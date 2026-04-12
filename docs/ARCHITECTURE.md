@@ -1,8 +1,10 @@
-# Archu Architecture Guide
+# Velocity Credit Architecture Guide
+
+> **Note**: The codebase uses `Archu.*` namespaces (inherited from the foundational architecture). These will be refactored to `VelocityCredit.*` in a future update.
 
 ## Overview
 
-Archu is built using **Clean Architecture** principles with **.NET Aspire** for cloud-native orchestration. This document explains the solution topology, project responsibilities, and architectural patterns.
+Velocity Credit is built using **Clean Architecture** principles with **.NET Aspire** for cloud-native orchestration. This document explains the solution topology, project responsibilities, and architectural patterns.
 
 ---
 
@@ -417,11 +419,11 @@ dotnet ef migrations add YourMigrationName --project src/Archu.Infrastructure
 
 ### **Current State**
 - `ICurrentUser` abstraction exists
-- `HttpContextCurrentUser` implementation (placeholder)
+- `HttpContextCurrentUser` implementation provides authenticated user context
+- **Authentication**: ASP.NET Core Identity / JWT Bearer tokens are implemented
+- **Authorization**: Policy-based authorization with `[Authorize]` attributes is in place
 
 ### **Future Enhancements**
-- **Authentication**: Add ASP.NET Core Identity or JWT Bearer tokens
-- **Authorization**: Policy-based authorization with `[Authorize]` attributes
 - **API Keys**: For machine-to-machine communication
 
 ---
@@ -482,6 +484,6 @@ Always respect the dependency flow: **Domain ← Application ← Infrastructure 
 
 ---
 
-**Last Updated**: 2025-01-22  
-**Version**: 2.0  
-**Maintainer**: Archu Development Team
+**Last Updated**: 2026-04-12  
+**Version**: 3.0  
+**Maintained by**: Velocity Credit Development Team
