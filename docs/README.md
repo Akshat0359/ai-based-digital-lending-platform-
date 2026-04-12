@@ -1,6 +1,9 @@
-# Archu Documentation Hub 📚
+# Velocity Credit — Documentation Hub 📚
 
-**Welcome to the complete documentation for the Archu platform!** This repository contains all the essential guides, API documentation, development notes, and testing information you need to effectively use and contribute to Archu.
+**Welcome to the complete documentation for the Velocity Credit digital lending platform!**
+This hub contains all essential guides, API references, architecture overviews, and testing information.
+
+> **Note**: The codebase uses `Archu.*` namespaces (inherited from the foundational architecture). These will be refactored to `VelocityCredit.*` in a future update.
 
 ---
 
@@ -8,166 +11,177 @@
 
 ### Essential Guides (Start Here)
 
-1. **[Getting Started Guide](GETTING_STARTED.md)** ⚡ **START HERE**
+1. **[System Architecture Overview](SYSTEM_ARCHITECTURE_OVERVIEW.md)** ⭐ NEW
+   - Velocity Credit-specific high-level architecture
+   - Module breakdown: Lending, Payments, Log Analyzer, AI
+   - Data flow and planned database schema
+
+2. **[Project Roadmap](PROJECT_ROADMAP.md)** ⭐ NEW
+   - 6-phase delivery plan (Foundation → Core Lending → Payments → AI → Admin → Profile)
+   - Complete 48-screen overview with statuses
+   - Tech stack additions planned
+
+3. **[Frontend Screens Map](FRONTEND_SCREENS_MAP.md)** ⭐ NEW
+   - All 48 screens across 9 modules
+   - Routes, purpose, and UX notes
+   - Razorpay UX flow diagram
+
+4. **[Getting Started Guide](GETTING_STARTED.md)** ⚡ START HERE FOR SETUP
    - Complete setup in 10 minutes
-   - JWT configuration
-   - Database seeding
+   - JWT configuration, database seeding
    - Testing your setup
 
-2. **[Architecture Guide](ARCHITECTURE.md)**
+5. **[Architecture Guide](ARCHITECTURE.md)**
    - Clean Architecture explained
    - Layer comparison and dependency flow
    - Project structure & design patterns
 
-3. **[Development Guide](DEVELOPMENT_GUIDE.md)**
+6. **[Development Guide](DEVELOPMENT_GUIDE.md)**
    - Development workflow
+   - Adding new entities (step-by-step tutorial)
    - Solution conventions & best practices
-   - Testing guidance
 
-4. **[API Guide](API_GUIDE.md)**
-   - Complete API reference for both Main API and Admin API
-   - All endpoints documented
-   - Authentication flows
-   - Common workflows
-   - Error handling
+7. **[API Guide](API_GUIDE.md)**
+   - Complete API reference (Main API + Admin API)
+   - Authentication flows, error handling
+   - Common workflows with examples
 
-5. **[Authentication Guide](AUTHENTICATION_GUIDE.md)**
-   - JWT configuration
-   - Token management
-   - Security best practices
-   - Troubleshooting
+8. **[Authentication Guide](AUTHENTICATION_GUIDE.md)**
+   - JWT configuration, token management
+   - Security architecture, troubleshooting
 
-6. **[Authorization Guide](AUTHORIZATION_GUIDE.md)**
+9. **[Authorization Guide](AUTHORIZATION_GUIDE.md)**
    - Role-based access control
-   - Security restrictions
    - Policy configuration
 
-7. **[Password Security Guide](PASSWORD_SECURITY_GUIDE.md)**
-   - Password policies
-   - Complexity rules
-   - Validation implementation
+10. **[Password Security Guide](PASSWORD_SECURITY_GUIDE.md)**
+    - Password policies and complexity rules
 
-8. **[Database Guide](DATABASE_GUIDE.md)**
-   - Database setup
-   - Migrations
-   - Seeding
-   - Retry strategy
+11. **[Database Guide](DATABASE_GUIDE.md)**
+    - Setup, migrations, seeding, concurrency control
 
-9. **[Testing Guide](../tests/TESTING_GUIDE.md)**
-   - Unified testing strategy
-   - Integration, unit, and UI testing workflows
-   - Tooling and environment setup
+12. **[Testing Guide](../tests/TESTING_GUIDE.md)**
+    - Unified testing strategy for all test types
 
 ---
 
 ## 🎯 Documentation by Task
 
-### I want to get started...
-1. ✅ **[Getting Started Guide](GETTING_STARTED.md)** - Complete setup (10 minutes)
-2. ✅ **[Architecture Guide](ARCHITECTURE.md)** - Understand the system (15 minutes)
-3. ✅ **[API Guide](API_GUIDE.md)** - Explore the APIs (20 minutes)
+### I want to understand the lending system…
+1. ✅ **[System Architecture Overview](SYSTEM_ARCHITECTURE_OVERVIEW.md)** — Velocity Credit architecture and module design
+2. ✅ **[Project Roadmap](PROJECT_ROADMAP.md)** — Phased plan for building the lending platform
+3. ✅ **[Architecture Guide](ARCHITECTURE.md)** — Clean Architecture foundation
+4. 📋 **[Lending System Guide](LENDING_SYSTEM_GUIDE.md)** *(Planned)*
 
-### I want to use the API...
-1. ✅ **[API Guide](API_GUIDE.md)** - Complete API reference
-2. ✅ **HTTP Request Files** - `src/Archu.Api/Archu.Api.http` (40+ examples)
-3. ✅ **Scalar UI** - https://localhost:7123/scalar/v1 (interactive docs)
+### I want to work with loan applications…
+1. ✅ **[Project Roadmap — Phase 2](PROJECT_ROADMAP.md)** — Loan Application domain design
+2. ✅ **[Frontend Screens Map — Module 3](FRONTEND_SCREENS_MAP.md)** — 7-screen loan application wizard
+3. ✅ **[Development Guide](DEVELOPMENT_GUIDE.md)** — How to add new entities and handlers
+4. 📋 **[Lending System Guide](LENDING_SYSTEM_GUIDE.md)** *(Planned)*
 
-### I want to build a frontend...
-1. ✅ **[Archu.Web README](../src/Archu.Web/README.md)** - Blazor WebAssembly application ⭐ NEW
-2. ✅ **[Archu.ApiClient README](../src/Archu.ApiClient/README.md)** - HTTP client library
-3. ✅ **[Authentication Framework](../src/Archu.ApiClient/Authentication/README.md)** - JWT authentication ⭐ NEW
-4. ✅ **[Archu.Ui README](../src/Archu.Ui/README.md)** - Shared component library
-5. ✅ **[API Guide](API_GUIDE.md)** - API endpoints and contracts
+### I want to integrate payments…
+1. ✅ **[System Architecture Overview — Payment Module](SYSTEM_ARCHITECTURE_OVERVIEW.md)** — Razorpay integration design
+2. ✅ **[Frontend Screens Map — Module 5](FRONTEND_SCREENS_MAP.md)** — 7 payment screens + Razorpay UX flow
+3. 📋 **[Payment Integration Guide](PAYMENT_INTEGRATION_GUIDE.md)** *(Planned)*
 
-### I want to develop features...
-1. ✅ **[Development Guide](DEVELOPMENT_GUIDE.md)** - Development workflow + Adding new entities tutorial
-2. ✅ **[Architecture Guide](ARCHITECTURE.md)** - Design patterns & layer responsibilities
-3. ✅ **[Application Layer](../src/Archu.Application/README.md)** - CQRS & use cases
-4. ✅ **[Infrastructure Layer](../src/Archu.Infrastructure/README.md)** - Data access & repositories
-5. ✅ **[Archu.AppHost](../src/Archu.AppHost/README.md)** - Local development orchestration ⭐ NEW
-6. ✅ **[Archu.ServiceDefaults](../src/Archu.ServiceDefaults/README.md)** - Shared configuration ⭐ NEW
+### I want to set up the log analyzer…
+1. ✅ **[System Architecture Overview — Log Analyzer Module](SYSTEM_ARCHITECTURE_OVERVIEW.md)** — Log analyzer design
+2. ✅ **[Frontend Screens Map — Module 6](FRONTEND_SCREENS_MAP.md)** — 6 analytics screens
+3. 📋 **[Log Analyzer Guide](LOG_ANALYZER_GUIDE.md)** *(Planned)*
 
-### I want to manage security...
-1. ✅ **[Authentication Guide](AUTHENTICATION_GUIDE.md)** - JWT setup + Security architecture
-2. ✅ **[Authentication Implementation](AUTHENTICATION_IMPLEMENTATION.md)** - Technical implementation details
-3. ✅ **[Authorization Guide](AUTHORIZATION_GUIDE.md)** - Role management
-4. ✅ **[Password Security Guide](PASSWORD_SECURITY_GUIDE.md)** - Password policies
+### I want to understand AI features… 🔮
+1. ✅ **[System Architecture Overview — AI Module](SYSTEM_ARCHITECTURE_OVERVIEW.md)** — AI integration approaches
+2. ✅ **[Project Roadmap — Phase 4](PROJECT_ROADMAP.md)** — AI features roadmap
+3. ✅ **[Frontend Screens Map — Module 7](FRONTEND_SCREENS_MAP.md)** — 5 AI screens
+4. 🔮 **[AI Features Guide](AI_FEATURES_GUIDE.md)** *(Future — not yet designed)*
 
-### I want to work with the database...
-1. ✅ **[Database Guide](DATABASE_GUIDE.md)** - Complete database guide + Concurrency control
-2. ✅ **[Development Guide](DEVELOPMENT_GUIDE.md)** - Migrations and patterns
-3. ✅ **[Infrastructure Layer](../src/Archu.Infrastructure/README.md)** - Repository implementations
+### I want to get started with development…
+1. ✅ **[Getting Started Guide](GETTING_STARTED.md)** — Complete setup (10 minutes)
+2. ✅ **[Architecture Guide](ARCHITECTURE.md)** — Understand the system (15 minutes)
+3. ✅ **[API Guide](API_GUIDE.md)** — Explore the APIs (20 minutes)
 
-### I want to build UI components...
-1. ✅ **[UI Guide](UI_GUIDE.md)** - UI authorization, loading boundaries, error handling
-2. ✅ **[Archu.Web README](../src/Archu.Web/README.md)** - Blazor WebAssembly application
-3. ✅ **[Archu.Ui README](../src/Archu.Ui/README.md)** - Shared component library
-4. ✅ **[API Client](../src/Archu.ApiClient/README.md)** - HTTP client with authentication
+### I want to use the API…
+1. ✅ **[API Guide](API_GUIDE.md)** — Complete API reference
+2. ✅ **HTTP Request Files** — `src/Archu.Api/Archu.Api.http` (40+ examples)
+3. ✅ **Scalar UI** — https://localhost:7123/scalar/v1 (interactive docs)
 
-### I want to test the application... ⭐ NEW
-1. ✅ **[Integration Tests](../tests/Archu.IntegrationTests/README.md)** - API integration testing
-2. ✅ **[API Client Tests](../tests/Archu.ApiClient.Tests/README.md)** - HTTP client unit tests
-3. ✅ **[UI Tests](../tests/Archu.Ui.Tests/README.md)** - Accessibility & component tests
-4. ✅ **[Unit Tests](../tests/Archu.UnitTests/README.md)** - Business logic tests ⭐ NEW
+### I want to build a frontend…
+1. ✅ **[Frontend Screens Map](FRONTEND_SCREENS_MAP.md)** — All 48 planned screens
+2. ✅ **[Archu.Web README](../src/Archu.Web/README.md)** — Blazor WebAssembly application
+3. ✅ **[Archu.ApiClient README](../src/Archu.ApiClient/README.md)** — HTTP client library
+4. ✅ **[Archu.Ui README](../src/Archu.Ui/README.md)** — Shared component library
+5. 📋 **[Frontend Screens Guide](FRONTEND_SCREENS_MAP.md)** — Screen routes and UX notes
+
+### I want to develop features…
+1. ✅ **[Development Guide](DEVELOPMENT_GUIDE.md)** — Development workflow + Adding new entities tutorial
+2. ✅ **[Architecture Guide](ARCHITECTURE.md)** — Design patterns & layer responsibilities
+3. ✅ **[Application Layer](../src/Archu.Application/README.md)** — CQRS & use cases
+4. ✅ **[Infrastructure Layer](../src/Archu.Infrastructure/README.md)** — Data access & repositories
+
+### I want to manage security…
+1. ✅ **[Authentication Guide](AUTHENTICATION_GUIDE.md)** — JWT setup + Security architecture
+2. ✅ **[Authentication Implementation](AUTHENTICATION_IMPLEMENTATION.md)** — Technical details
+3. ✅ **[Authorization Guide](AUTHORIZATION_GUIDE.md)** — Role management
+4. ✅ **[Password Security Guide](PASSWORD_SECURITY_GUIDE.md)** — Password policies
+
+### I want to work with the database…
+1. ✅ **[Database Guide](DATABASE_GUIDE.md)** — Complete database guide + Concurrency control
+2. ✅ **[Development Guide](DEVELOPMENT_GUIDE.md)** — Migrations and patterns
+
+### I want to build UI components…
+1. ✅ **[UI Guide](UI_GUIDE.md)** — UI authorization, loading boundaries, error handling
+2. ✅ **[Archu.Web README](../src/Archu.Web/README.md)** — Blazor WebAssembly application
+3. ✅ **[Archu.Ui README](../src/Archu.Ui/README.md)** — Shared component library
+
+### I want to test the application…
+1. ✅ **[Testing Guide](../tests/TESTING_GUIDE.md)** — Comprehensive testing strategy
+2. ✅ **[Integration Tests](../tests/INTEGRATION_TESTING_GUIDE.md)** — API integration testing
+3. ✅ **[tests/README.md](../tests/README.md)** — Testing overview for Velocity Credit
 
 ---
 
-### For Test Engineers ⭐ NEW
-**Testing strategy and infrastructure:**
-1. **[Integration Tests](../tests/Archu.IntegrationTests/README.md)** - API integration testing (17 tests)
-2. **[API Client Tests](../tests/Archu.ApiClient.Tests/README.md)** - HTTP client unit tests (11 tests)
-3. **[UI Tests](../tests/Archu.Ui.Tests/README.md)** - Accessibility testing (2 tests)
-4. **[Unit Tests](../tests/Archu.UnitTests/README.md)** - Business logic unit tests (37 test classes) ⭐ NEW
-5. **[Development Guide](DEVELOPMENT_GUIDE.md)** - Testing best practices
+## 📋 Planned Documentation
+
+The following guides are planned as lending features are built:
+
+| Document | Description | Status |
+|----------|-------------|--------|
+| `docs/LENDING_SYSTEM_GUIDE.md` | Loan lifecycle, domain entities, CQRS handlers | 📋 Planned |
+| `docs/PAYMENT_INTEGRATION_GUIDE.md` | Razorpay Checkout, Subscriptions, webhooks | 📋 Planned |
+| `docs/LOG_ANALYZER_GUIDE.md` | File upload, transaction parsing, financial statement generation | 📋 Planned |
+| `docs/AI_FEATURES_GUIDE.md` | Credit scoring, chatbot, financial insights | 🔮 Future |
+| `docs/FRONTEND_SCREENS_MAP.md` | All 48 screens *(already created)* | ✅ Done |
 
 ---
-# Project Structure
 
-## Overview
-The directory structure for the Archu solution is organized to separate different concerns and facilitate easy navigation and maintenance. Here's an overview of the top-level directories:
+## 🗂️ Project Structure
 
 ```
-├── src/                     # Source files for the application
-│   ├── Archu.Api/          # Main API project
-│   ├── Archu.Web/          # Blazor WebAssembly front-end
-│   ├── Archu.ApiClient/    # HTTP client for API access
-│   ├── Archu.Ui/           # Shared UI components
-│   ├── Archu.AppHost/      # Application host for local development
-│   └── Archu.ServiceDefaults/# Shared configuration values
-├── tests/                  # 🧪 Test Projects ⭐ NEW
-│   ├── Archu.IntegrationTests/  # API integration tests
-│   │   └── README.md    # 17 integration tests
-│   ├── Archu.ApiClient.Tests/   # API client unit tests
-│   │   └── README.md    # 11 unit tests
-│   ├── Archu.Ui.Tests/     # UI accessibility tests
-│   │   └── README.md       # 2 accessibility tests
-│   └── Archu.UnitTests/# Business logic unit tests ⭐ NEW
-│       └── README.md   # 37 test classes
-├── docs/                   # Documentation files
-└── README.md               # Solution overview and quick links
+velocity_credit/
+├── src/
+│   ├── Archu.Api/              # Main REST API (auth, loans, analytics endpoints)
+│   ├── Archu.AdminApi/         # Administrative REST API
+│   ├── Archu.Web/              # Blazor WebAssembly frontend
+│   ├── Archu.ApiClient/        # Typed HTTP client library
+│   ├── Archu.Ui/               # Shared MudBlazor components
+│   ├── Archu.Application/      # CQRS handlers & business logic
+│   ├── Archu.Contracts/        # Shared request/response DTOs
+│   ├── Archu.Domain/           # Domain entities and value objects
+│   ├── Archu.Infrastructure/   # EF Core, repositories, SQL Server
+│   ├── Archu.ServiceDefaults/  # Shared Aspire configuration
+│   └── Archu.AppHost/          # .NET Aspire orchestration
+├── tests/
+│   ├── Archu.IntegrationTests/ # API integration tests
+│   ├── Archu.ApiClient.Tests/  # HTTP client unit tests
+│   ├── Archu.Ui.Tests/         # Accessibility tests
+│   └── Archu.UnitTests/        # Business logic unit tests
+├── docs/                       # This directory — all documentation
+└── README.md                   # Root project overview
 ```
-
-## Details
-
-### src/
-
-- **Archu.Api/**: The main API project, containing the core application logic and API endpoints.
-- **Archu.Web/**: The Blazor WebAssembly front-end application.
-- **Archu.ApiClient/**: A dedicated HTTP client project for accessing the API, with authentication and error handling.
-- **Archu.Ui/**: A library of shared UI components used by both the Blazor front-end and the API.
-- **Archu.AppHost/**: The entry point for the application in development, configuring services and middleware.
-- **Archu.ServiceDefaults/**: Contains default settings and configurations used across the application.
-
-### tests/
-
-- **Archu.IntegrationTests/**: Contains integration tests for verifying API functionality and interactions between components.
-- **Archu.ApiClient.Tests/**: Unit tests for the Archu.ApiClient project, ensuring HTTP communication and data handling works as expected.
-- **Archu.Ui.Tests/**: Tests focused on the accessibility and rendering of UI components.
-- **Archu.UnitTests/**: Unit tests for the core business logic, covering use cases and domain services.
 
 ---
 
-## Running Tests ⭐ NEW
+## 🧪 Running Tests
 
 ```bash
 # Run all tests
@@ -183,7 +197,7 @@ dotnet test tests/Archu.UnitTests
 dotnet test /p:CollectCoverage=true
 ```
 
-**[Test Documentation →](#i-want-to-test-the-application-)**
+See **[tests/README.md](../tests/README.md)** for full testing documentation.
 
 ---
 
@@ -191,45 +205,13 @@ dotnet test /p:CollectCoverage=true
 
 | Metric | Value |
 |--------|-------|
-| **Docs Folder MD Files** | 12 files ✅ (reduced from 18) |
+| **Core Documentation Files** | 15 files |
 | **Quick Start Time** | 10 minutes |
 | **Full Onboarding Time** | 45 minutes |
 | **HTTP Request Examples** | 71+ examples |
-| **API Endpoints** | 28 total (16 Main + 12 Admin) |
-| **Project READMEs** | 13 |
-| **Test Project READMEs** | 4 ⭐ |
-| **Total Tests** | 67+ tests (17 integration + 11 API client + 2 UI + 37 unit test classes) |
-| **Documentation Consolidation** | Complete ✅ (33% reduction) |
-
----
-
-### Recent Updates ⭐
-
-**Date**: 2025-01-24
-
-**Documentation Consolidation:**
-- ✅ **Reduced docs folder from 18 to 12 files** (33% reduction)
-- ✅ **Consolidated authentication guides** (3 files → AUTHENTICATION_IMPLEMENTATION.md)
-- ✅ **Merged database guides** (CONCURRENCY_GUIDE → DATABASE_GUIDE.md)
-- ✅ **Combined UI guides** (3 files → UI_GUIDE.md)
-- ✅ **Integrated security architecture** (security.md → AUTHENTICATION_GUIDE.md)
-- ✅ **Added new entity tutorial** (ADDING_NEW_ENTITY → DEVELOPMENT_GUIDE.md)
-- ✅ **Maintained all content** (no information lost, better organization)
-
-**Previous Updates:**
-
-**Documentation Maintenance:**
-- ✅ **Removed temporary cleanup files** (3 files)
-- ✅ **Fixed date inconsistencies** (unified to 2025-01-24)
-- ✅ **Corrected broken links** (AppHost README path)
-- ✅ **Updated test statistics** (67+ total tests)
-- ✅ **Improved accuracy** (verified all metrics)
-
-**Test Documentation:**
-- ✅ Integration Tests: 17 tests (API endpoints)
-- ✅ API Client Tests: 11 tests (HTTP client behavior)
-- ✅ UI Tests: 2 tests (accessibility & WCAG 2.1)
-- ✅ Unit Tests: 37 test classes (Domain + Application layers) ⭐ NEW
+| **API Endpoints (current)** | 28 total (16 Main + 12 Admin) |
+| **Planned Screens** | 48 screens across 9 modules |
+| **Total Tests (current)** | 67+ tests |
 
 ---
 
@@ -237,47 +219,21 @@ dotnet test /p:CollectCoverage=true
 
 | Version | Date | Changes |
 |---------|------|---------|
-| 5.2 | 2025-01-24 | **Documentation consolidation** (18 → 12 files, 33% reduction, improved organization) ✅ NEW |
-| 5.1 | 2025-01-24 | **Documentation verification & cleanup** (removed 3 temp files, fixed dates/links) ✅ |
-| 5.0 | 2025-01-23 | **Documentation cleanup** (removed 12 files, improved organization) ✅ |
-| 4.4 | 2025-01-24 | **Added unit tests documentation** (Archu.UnitTests README) |
-| 4.3 | 2025-01-24 | **Added test documentation** (3 new test project READMEs) |
-| 4.2 | 2025-01-23 | **Added Aspire documentation** (AppHost, ServiceDefaults READMEs) |
-| 4.1 | 2025-01-23 | **Added frontend documentation** (Archu.Web, Authentication Framework) |
-| 4.0 | 2025-01-22 | **Major consolidation** (51 files → 39 files after cleanup) |
-| 3.0 | 2025-01-22 | Major API documentation overhaul (7 new docs, 71+ HTTP examples) |
-| 2.3 | 2025-01-22 | Added password policy and database seeding guides |
-| 2.2 | 2025-01-22 | Added JWT configuration guides |
-| 2.1 | 2025-01-22 | Added security fixes documentation |
-| 2.0 | 2025-01-22 | Major documentation overhaul |
+| 6.0 | 2026-04-12 | **Velocity Credit rebranding** — new system architecture, roadmap, frontend screens map docs |
+| 5.2 | 2025-01-24 | Documentation consolidation (18 → 12 files, 33% reduction) |
+| 5.1 | 2025-01-24 | Documentation verification & cleanup |
+| 5.0 | 2025-01-23 | Documentation cleanup (removed 12 files) |
+| 4.4 | 2025-01-24 | Added unit tests documentation |
+| 4.3 | 2025-01-24 | Added test documentation (3 new test project READMEs) |
+| 4.2 | 2025-01-23 | Added Aspire documentation |
+| 4.1 | 2025-01-23 | Added frontend documentation |
+| 4.0 | 2025-01-22 | Major consolidation |
+| 3.0 | 2025-01-22 | Major API documentation overhaul |
 | 1.0 | 2025-01-17 | Initial documentation |
 
 ---
 
-**Last Updated**: 2025-01-24  
-**Version**: 5.2 ⚡ **DOCUMENTATION CONSOLIDATED**  
-**Maintainer**: Archu Development Team
-**Questions?** Open an issue on [GitHub](https://github.com/chethandvg/archu/issues)
-
----
-
-## 📖 Documentation Best Practices
-
-### How This Documentation is Organized
-
-1. **Progressive Disclosure** - Start simple, get detailed as needed
-2. **Single Responsibility** - Each doc has one clear purpose
-3. **DRY Principle** - No duplication, cross-references instead
-4. **Task-Oriented** - Organized by what you need to do
-5. **Maintained** - Regular updates, version history tracked
-
-### Navigation Tips
-
-- Start with **[README.md](../README.md)** for project overview
-- Use **this page** as your navigation hub
-- Follow the "For..." guide above to find what you need
-- Check **[DOCUMENTATION_CLEANUP_SUMMARY.md](../DOCUMENTATION_CLEANUP_SUMMARY.md)** for complete structure
-
----
-
-**Need Help?** Start with [Getting Started](GETTING_STARTED.md) or open an [issue](https://github.com/chethandvg/archu/issues)!
+**Last Updated**: 2026-04-12  
+**Version**: 6.0  
+**Maintained by**: Velocity Credit Development Team  
+**Questions?** Open an issue on [GitHub](https://github.com/chethandvg/velocity_credit/issues)
