@@ -1,6 +1,6 @@
 # Velocity Credit — Digital Lending Platform
 
-Velocity Credit is a complete digital lending system built on .NET Clean Architecture. It covers the full lending lifecycle — from user registration and loan application, through AI-powered credit assessment, Razorpay payment integration, and an intelligent log analyzer that transforms transaction data into smart financial statements.
+Velocity Credit is a digital lending platform built on .NET Clean Architecture. The foundation layer (authentication, admin API, Blazor UI, .NET Aspire orchestration) is **available now**. Upcoming modules — loan application & management, Razorpay payment integration, a log analyzer for smart financial statements, and AI-powered credit assessment (🔮 Future) — are being built on this foundation.
 
 > **Note**: The codebase uses `Archu.*` namespaces (inherited from the foundational architecture). These will be refactored to `VelocityCredit.*` in a future update.
 
@@ -18,11 +18,11 @@ dotnet run
 
 The Aspire Dashboard will open automatically, showing all running services.
 
-- **API**: http://localhost:5000
-- **Scalar API Docs**: http://localhost:5000/scalar/v1
-- **Admin API**: http://localhost:5001
-- **Web App**: check Aspire Dashboard for dynamic port
-- **Aspire Dashboard**: http://localhost:15001
+All service ports are **dynamic** when running via Aspire. Find the actual URLs in the **Aspire Dashboard**:
+
+- **Aspire Dashboard**: http://localhost:15001 (check console output for actual port)
+- **API / Admin API / Web App**: Click the service endpoint links in the Aspire Dashboard
+- **Scalar API Docs**: Open the "api" endpoint from the Dashboard, then navigate to `/scalar/v1`
 
 See **[QUICKSTART.md](QUICKSTART.md)** for detailed setup, troubleshooting, and first-time configuration.
 
@@ -119,7 +119,7 @@ Velocity Credit follows **Clean Architecture** with orchestration-based design c
 | **Payments** | Razorpay (Checkout, Subscriptions, Routes) | 📋 Planned |
 | **AI / ML** | ML.NET / Azure AI / OpenAI | 🔮 Future |
 | **Chatbot** | OpenAI API / Semantic Kernel SDK | 🔮 Future |
-| **File Parsing** | CsvHelper, EPPlus, iTextSharp | 📋 Planned |
+| **File Parsing** | CsvHelper, EPPlus, PdfPig | 📋 Planned |
 | **Charts** | MudBlazor Charts / Chart.js | 📋 Planned |
 
 ---
@@ -198,7 +198,7 @@ dotnet test /p:CollectCoverage=true
 
 **Test Documentation:**
 - 📖 **[tests/README.md](tests/README.md)** — Testing overview
-- �� **[tests/TESTING_GUIDE.md](tests/TESTING_GUIDE.md)** — Comprehensive testing strategy
+- 📖 **[tests/TESTING_GUIDE.md](tests/TESTING_GUIDE.md)** — Comprehensive testing strategy
 - 📖 **[tests/INTEGRATION_TESTING_GUIDE.md](tests/INTEGRATION_TESTING_GUIDE.md)** — API integration tests
 
 ---

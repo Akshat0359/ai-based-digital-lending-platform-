@@ -85,35 +85,31 @@ dotnet run --project src\Archu.AppHost
 
 ### 4. Explore the Application
 
-**Currently available features:**
+**Available now:**
 
-1. **Authentication** (`/login`, `/register`)
+1. **Home Page** (`/`)
+   - Landing page for the application
+
+2. **Authentication** (`/login`, `/register`)
    - Register a new account
    - Log in with email/password
    - JWT-secured sessions
 
-2. **Dashboard** (`/dashboard` — *foundation available*)
-   - Central hub — will display Credit Score, Active Loans, EMI Due cards
-   - AI-powered financial insights *(🔮 Planned)*
+3. **Products** (`/products`) — *requires login*
+   - Browse product catalogue (foundation CRUD — will evolve into Loan Products)
+   - Create new products
 
-3. **Loan Products** (`/loans` — *Planned*)
-   - Browse Personal, Business, Education, Emergency loan types
-   - Interactive loan EMI calculator
+4. **Sample Pages** (`/counter`, `/fetchdata`)
+   - Blazor demonstration pages from the foundation scaffold
 
-4. **My Loans** (`/my-loans` — *Planned*)
-   - Track application status and repayment schedule
+**Planned features (not yet implemented):**
 
-5. **Payments** (`/payments` — *Planned*)
-   - Pay EMIs via Razorpay Checkout
-   - Auto-debit setup and payment history
-
-6. **Log Analyzer** (`/analytics` — *Planned*)
-   - Upload CSV/XLS/PDF bank statements
-   - View smart financial statements
-
-7. **User Profile** (user dropdown)
-   - View and edit profile information
-   - KYC status *(Planned)*
+- 📋 **Dashboard** (`/dashboard`) — Credit Score, Active Loans, EMI Due cards
+- 📋 **Loan Application** (`/loans`) — Multi-step wizard for loan applications
+- 📋 **My Loans** (`/my-loans`) — Loan tracking and repayment schedule
+- 📋 **Payments** (`/payments`) — Pay EMIs via Razorpay Checkout
+- 📋 **Log Analyzer** (`/analytics`) — Upload bank statements, view smart financial statements
+- 🔮 **AI Features** (`/ai`) — Credit assessment, chatbot, financial insights
 
 ---
 
@@ -172,8 +168,8 @@ When running with Aspire, all service ports are dynamic. Find them in the **Aspi
 
 ### Protected Routes
 
-Try accessing a protected route (e.g., `/dashboard`) without logging in:
-1. You'll be redirected to `/login?returnUrl=/dashboard`
+Try accessing a protected route (e.g., `/products`) without logging in:
+1. You'll be redirected to `/login?returnUrl=/products`
 2. After login, you'll be redirected back
 
 ### Logout
@@ -237,7 +233,7 @@ dotnet run --project src\Archu.AppHost
 ### "Database connection failed"
 ```sh
 # Check Docker container
-docker ps | grep sql
+docker ps --filter "name=sql"
 
 # Restart Aspire (recreates container)
 dotnet run --project src\Archu.AppHost

@@ -104,7 +104,7 @@ Transforms raw transaction data (CSV / XLS / PDF bank statements) into structure
 ```
 Upload Service:
   - Accepts CSV, XLS, XLSX, PDF
-  - Libraries: CsvHelper, EPPlus, iTextSharp / PdfPig
+  - Libraries: CsvHelper, EPPlus, PdfPig
   - Stores raw file in Azure Blob / local storage
 
 Parsing Pipeline (Application layer):
@@ -272,7 +272,7 @@ ChatMessages          (Id, SessionId, Role, Content, Timestamp, ...)
 var builder = DistributedApplication.CreateBuilder(args);
 
 var sql = builder.AddSqlServer("sql")
-                 .AddDatabase("VelocityCreditDb");
+                 .AddDatabase("archudb");
 
 var api = builder.AddProject<Projects.Archu_Api>("api")
                  .WithReference(sql);

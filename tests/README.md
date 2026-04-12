@@ -6,14 +6,14 @@ Comprehensive testing suite for the Velocity Credit digital lending platform, co
 
 ## 📋 Test Projects
 
-| Project | Type | Description | Test Count |
-|---------|------|-------------|------------|
-| **Archu.UnitTests** | Unit Tests | Business logic in Domain & Application layers | 9 tests |
-| **Archu.IntegrationTests** | Integration Tests | Full API endpoints with real database | 10 tests |
-| **Archu.ApiClient.Tests** | API Client Tests | HTTP client behaviour | 9 tests |
-| **Archu.Ui.Tests** | UI / Accessibility Tests | Blazor component accessibility (WCAG 2.1) | 2 tests |
+| Project | Type | Description |
+|---------|------|-------------|
+| **Archu.UnitTests** | Unit Tests | Business logic in Domain & Application layers |
+| **Archu.IntegrationTests** | Integration Tests | Full API endpoints with real database |
+| **Archu.ApiClient.Tests** | API Client Tests | HTTP client behaviour |
+| **Archu.Ui.Tests** | UI / Accessibility Tests | Blazor component accessibility (WCAG 2.1) |
 
-**Total**: 30 tests across the lending platform foundation
+> Run `dotnet test` to see the latest test count. Test counts grow as features are added.
 
 ---
 
@@ -223,7 +223,7 @@ dotnet test tests/Archu.Ui.Tests
 
 ## 📊 Test Results
 
-### Expected Output (Current)
+### Expected Output
 
 ```bash
 $ dotnet test
@@ -233,11 +233,10 @@ Test run for Archu.IntegrationTests.dll (.NET 9.0)
 Test run for Archu.ApiClient.Tests.dll (.NET 9.0)
 Test run for Archu.Ui.Tests.dll (.NET 9.0)
 
-Total tests: 30
-     Passed: 30
-     Failed: 0
-    Skipped: 0
+Passed!  (exact counts depend on current suite)
 ```
+
+> Run `dotnet test --logger "console;verbosity=normal"` for detailed per-project counts.
 
 ---
 
@@ -359,13 +358,11 @@ jobs:
 
 | Metric | Value |
 |--------|-------|
-| **Total Tests** | 30 |
-| **Unit Tests** | 9 |
-| **Integration Tests** | 10 |
-| **API Client Tests** | 9 |
-| **UI Tests** | 2 |
+| **Test Projects** | 4 |
 | **Execution Time** | ~25 seconds (including container startup) |
 | **Code Coverage** | > 95% for tested components |
+
+> Run `dotnet test` for the latest test counts per project.
 
 ---
 

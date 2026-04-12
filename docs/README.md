@@ -71,29 +71,29 @@ This hub contains all essential guides, API references, architecture overviews, 
 1. ✅ **[System Architecture Overview](SYSTEM_ARCHITECTURE_OVERVIEW.md)** — Velocity Credit architecture and module design
 2. ✅ **[Project Roadmap](PROJECT_ROADMAP.md)** — Phased plan for building the lending platform
 3. ✅ **[Architecture Guide](ARCHITECTURE.md)** — Clean Architecture foundation
-4. 📋 **[Lending System Guide](LENDING_SYSTEM_GUIDE.md)** *(Planned)*
+4. 📋 *Lending System Guide* — Planned (will cover loan lifecycle, domain entities, CQRS handlers)
 
 ### I want to work with loan applications…
 1. ✅ **[Project Roadmap — Phase 2](PROJECT_ROADMAP.md)** — Loan Application domain design
 2. ✅ **[Frontend Screens Map — Module 3](FRONTEND_SCREENS_MAP.md)** — 7-screen loan application wizard
 3. ✅ **[Development Guide](DEVELOPMENT_GUIDE.md)** — How to add new entities and handlers
-4. 📋 **[Lending System Guide](LENDING_SYSTEM_GUIDE.md)** *(Planned)*
+4. 📋 *Lending System Guide* — Planned
 
 ### I want to integrate payments…
 1. ✅ **[System Architecture Overview — Payment Module](SYSTEM_ARCHITECTURE_OVERVIEW.md)** — Razorpay integration design
 2. ✅ **[Frontend Screens Map — Module 5](FRONTEND_SCREENS_MAP.md)** — 7 payment screens + Razorpay UX flow
-3. 📋 **[Payment Integration Guide](PAYMENT_INTEGRATION_GUIDE.md)** *(Planned)*
+3. 📋 *Payment Integration Guide* — Planned
 
 ### I want to set up the log analyzer…
 1. ✅ **[System Architecture Overview — Log Analyzer Module](SYSTEM_ARCHITECTURE_OVERVIEW.md)** — Log analyzer design
 2. ✅ **[Frontend Screens Map — Module 6](FRONTEND_SCREENS_MAP.md)** — 6 analytics screens
-3. 📋 **[Log Analyzer Guide](LOG_ANALYZER_GUIDE.md)** *(Planned)*
+3. 📋 *Log Analyzer Guide* — Planned
 
 ### I want to understand AI features… 🔮
 1. ✅ **[System Architecture Overview — AI Module](SYSTEM_ARCHITECTURE_OVERVIEW.md)** — AI integration approaches
 2. ✅ **[Project Roadmap — Phase 4](PROJECT_ROADMAP.md)** — AI features roadmap
 3. ✅ **[Frontend Screens Map — Module 7](FRONTEND_SCREENS_MAP.md)** — 5 AI screens
-4. 🔮 **[AI Features Guide](AI_FEATURES_GUIDE.md)** *(Future — not yet designed)*
+4. 🔮 *AI Features Guide* — Future (not yet designed)
 
 ### I want to get started with development…
 1. ✅ **[Getting Started Guide](GETTING_STARTED.md)** — Complete setup (10 minutes)
@@ -103,7 +103,7 @@ This hub contains all essential guides, API references, architecture overviews, 
 ### I want to use the API…
 1. ✅ **[API Guide](API_GUIDE.md)** — Complete API reference
 2. ✅ **HTTP Request Files** — `src/Archu.Api/Archu.Api.http` (40+ examples)
-3. ✅ **Scalar UI** — https://localhost:7123/scalar/v1 (interactive docs)
+3. ✅ **Scalar UI** — Open the "api" endpoint from the Aspire Dashboard, then navigate to `/scalar/v1`
 
 ### I want to build a frontend…
 1. ✅ **[Frontend Screens Map](FRONTEND_SCREENS_MAP.md)** — All 48 planned screens
