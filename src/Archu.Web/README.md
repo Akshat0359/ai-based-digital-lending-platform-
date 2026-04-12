@@ -1,10 +1,13 @@
-# Archu.Web - Blazor WebAssembly Application
+# Velocity Credit Web - Blazor WebAssembly Application
 
-Blazor WebAssembly frontend application for the Archu platform, providing a modern, interactive user interface with authentication, product management, and feature toggles.
+
+> **Note**: The codebase uses `Archu.*` namespaces (inherited from the foundational architecture). These will be refactored to `VelocityCredit.*` in a future update.
+
+Blazor WebAssembly frontend application for the Velocity Credit platform, providing a modern, interactive user interface with authentication, product management, and feature toggles.
 
 ## 🌟 Overview
 
-Archu.Web is the primary client application built with **Blazor WebAssembly** that connects to the Archu API. It leverages:
+Archu.Web is the primary client application built with **Blazor WebAssembly** that connects to the Velocity Credit API. It leverages:
 
 - ✅ **Blazor WebAssembly** - Client-side SPA running entirely in the browser
 - ✅ **Archu.ApiClient** - Strongly-typed API client with automatic JWT authentication
@@ -18,7 +21,7 @@ Archu.Web is the primary client application built with **Blazor WebAssembly** th
 ### Prerequisites
 
 - .NET 9 SDK
-- Running instance of Archu.Api (default: `https://localhost:7123`)
+- Running instance of Velocity Credit.Api (default: `https://localhost:7123`)
 - Modern web browser (Chrome, Edge, Firefox, Safari)
 
 ### Running the Application
@@ -48,7 +51,7 @@ dotnet run
 ### Initial Login
 
 Use the default seeded account:
-- **Email**: `admin@archu.com`
+- **Email**: `admin@velocitycredit.com`
 - **Password**: `Admin123!`
 
 ## 📦 Project Structure

@@ -1,6 +1,9 @@
-# Archu Admin API
+# Velocity Credit Admin API
 
-Administrative API for managing users, roles, and system configuration in the Archu application.
+
+> **Note**: The codebase uses `Archu.*` namespaces (inherited from the foundational architecture). These will be refactored to `VelocityCredit.*` in a future update.
+
+Administrative API for managing users, roles, and system configuration in the Velocity Credit application.
 
 ## Overview
 
@@ -380,7 +383,7 @@ Standard response wrapper:
 - **Scalar UI**: `https://localhost:7290/scalar/v1` (when running)
 - **OpenAPI Spec**: `https://localhost:7290/openapi/v1.json`
 - **HTTP Examples**: `Archu.AdminApi.http` (30+ requests)
-- **GitHub**: [https://github.com/chethandvg/archu](https://github.com/chethandvg/archu)
+- **GitHub**: [https://github.com/chethandvg/velocity_credit](https://github.com/chethandvg/velocity_credit)
 
 ---
 

@@ -1341,7 +1341,7 @@ A network-related or instance-specific error occurred
 
 ### Shared Infrastructure Design
 
-This section captures how the Archu platform reuses a single identity store, JWT configuration, and permission model across every API surface.
+This section captures how the Velocity Credit platform reuses a single identity store, JWT configuration, and permission model across every API surface.
 
 #### Shared ApplicationDbContext & Connection String
 

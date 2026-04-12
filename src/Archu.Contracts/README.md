@@ -1,6 +1,9 @@
-# Archu.Contracts
+# Velocity Credit Contracts
 
-The Contracts layer defines Data Transfer Objects (DTOs) and API request/response models for the Archu system. This layer provides a stable API surface that decouples external communication from internal domain models.
+
+> **Note**: The codebase uses `Archu.*` namespaces (inherited from the foundational architecture). These will be refactored to `VelocityCredit.*` in a future update.
+
+The Contracts layer defines Data Transfer Objects (DTOs) and API request/response models for the Velocity Credit system. This layer provides a stable API surface that decouples external communication from internal domain models.
 
 ## 📋 Overview
 

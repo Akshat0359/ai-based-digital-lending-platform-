@@ -1,10 +1,13 @@
-# Archu.AppHost - .NET Aspire Orchestrator
+# Velocity Credit AppHost - .NET Aspire Orchestrator
 
-**Aspire-powered orchestration for the Archu application stack**
+
+> **Note**: The codebase uses `Archu.*` namespaces (inherited from the foundational architecture). These will be refactored to `VelocityCredit.*` in a future update.
+
+**Aspire-powered orchestration for the Velocity Credit application stack**
 
 ## Overview
 
-`Archu.AppHost` is the .NET Aspire orchestrator that manages local development and cloud deployment of the Archu application. It provides:
+`Archu.AppHost` is the .NET Aspire orchestrator that manages local development and cloud deployment of the Velocity Credit application. It provides:
 
 - 🚀 **One-Command Startup** - Run the entire application stack with a single command
 - 🐳 **Automatic Service Provisioning** - SQL Server, APIs, and web apps with service discovery

@@ -3,7 +3,7 @@
 All 48 planned UI screens across 9 modules for the Velocity Credit digital lending platform.
 
 > Screens marked 🔮 are part of the AI module and will be built in Phase 4.  
-> Screens marked ✅ already exist in the codebase (`Archu.Ui/Pages`).  
+> Screens marked ✅ already exist in the codebase (Velocity Credit UI pages at `Archu.Ui/Pages`).  
 > All other screens are 📋 Planned.
 
 ---

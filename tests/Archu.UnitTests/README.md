@@ -1,6 +1,9 @@
-# Archu.UnitTests
+# Velocity Credit Unit Tests
 
-Comprehensive unit tests for Archu's Domain, Application, and business logic layers using xUnit, Moq, AutoFixture, and FluentAssertions.
+
+> **Note**: The codebase uses `Archu.*` namespaces (inherited from the foundational architecture). These will be refactored to `VelocityCredit.*` in a future update.
+
+Comprehensive unit tests for Velocity Credit's Domain, Application, and business logic layers using xUnit, Moq, AutoFixture, and FluentAssertions.
 
 ## Overview
 

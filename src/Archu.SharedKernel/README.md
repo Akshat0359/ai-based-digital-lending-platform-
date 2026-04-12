@@ -1,4 +1,7 @@
-# Archu.SharedKernel
+# Velocity Credit Shared Kernel
+
+
+> **Note**: The codebase uses `Archu.*` namespaces (inherited from the foundational architecture). These will be refactored to `VelocityCredit.*` in a future update.
 
 This project contains shared constants and cross-cutting concerns that are used across multiple layers of the application.
 

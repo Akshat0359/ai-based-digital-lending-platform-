@@ -59,7 +59,7 @@ dotnet user-secrets set "Jwt:RefreshTokenExpirationDays" "7"
 dotnet user-secrets set "DatabaseSeeding:Enabled" "true"
 dotnet user-secrets set "DatabaseSeeding:SeedRoles" "true"
 dotnet user-secrets set "DatabaseSeeding:SeedAdminUser" "true"
-dotnet user-secrets set "DatabaseSeeding:AdminEmail" "admin@archu.com"
+dotnet user-secrets set "DatabaseSeeding:AdminEmail" "admin@velocitycredit.com"
 dotnet user-secrets set "DatabaseSeeding:AdminPassword" "Admin@123"
 ```
 
@@ -160,7 +160,7 @@ cd src/Archu.Api
 dotnet user-secrets set "DatabaseSeeding:Enabled" "true"
 dotnet user-secrets set "DatabaseSeeding:SeedRoles" "true"
 dotnet user-secrets set "DatabaseSeeding:SeedAdminUser" "true"
-dotnet user-secrets set "DatabaseSeeding:AdminEmail" "admin@archu.com"
+dotnet user-secrets set "DatabaseSeeding:AdminEmail" "admin@velocitycredit.com"
 dotnet user-secrets set "DatabaseSeeding:AdminPassword" "Admin@123"
 dotnet user-secrets set "DatabaseSeeding:AdminRoles" "SuperAdmin,Administrator,User"
 ```
@@ -178,7 +178,7 @@ info: Database seeding completed successfully
 ### Default Credentials
 
 After seeding completes:
-- **Email**: admin@archu.com
+- **Email**: admin@velocitycredit.com
 - **Password**: Admin@123
 - **Roles**: SuperAdmin, Administrator, User
 
@@ -255,7 +255,7 @@ POST /api/v1/authentication/login
 Content-Type: application/json
 
 {
-  "email": "admin@archu.com",
+  "email": "admin@velocitycredit.com",
   "password": "Admin@123"
 }
 ```

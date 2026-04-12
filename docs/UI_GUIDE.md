@@ -22,10 +22,10 @@ Complete guide for building user interfaces with Velocity Credit's Blazor compon
 ### UI Stack
 
 - **Framework**: Blazor WebAssembly
-- **Component Library**: MudBlazor + Archu.Ui
+- **Component Library**: MudBlazor + Velocity Credit UI (`Archu.Ui`)
 - **State Management**: UiState service
 - **Authorization**: Permission-based with JWT claims
-- **API Client**: Archu.ApiClient with authentication
+- **API Client**: Velocity Credit API Client (`Archu.ApiClient`) with authentication
 
 ### Key Components
 

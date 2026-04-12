@@ -1,10 +1,13 @@
-# Archu API
+# Velocity Credit API
 
-Main API for the Archu application providing authentication, product management, and core business services.
+
+> **Note**: The codebase uses `Archu.*` namespaces (inherited from the foundational architecture). These will be refactored to `VelocityCredit.*` in a future update.
+
+Main API for the Velocity Credit application providing authentication, product management, and core business services.
 
 ## Overview
 
-The Archu API is built using ASP.NET Core 9.0 and follows Clean Architecture principles with CQRS pattern. It provides:
+The Velocity Credit API is built using ASP.NET Core 9.0 and follows Clean Architecture principles with CQRS pattern. It provides:
 
 - **🔐 Authentication & Authorization** - JWT-based authentication with refresh tokens
 - **👤 User Account Management** - Registration, login, password management, email verification
@@ -417,7 +420,7 @@ dotnet ef database update --startup-project src/Archu.Api
 
 - **OpenAPI Documentation**: Available at `/scalar/v1` when running
 - **HTTP Request Examples**: `Archu.Api.http` (40+ examples)
-- **GitHub Repository**: [https://github.com/chethandvg/archu](https://github.com/chethandvg/archu)
+- **GitHub Repository**: [https://github.com/chethandvg/velocity_credit](https://github.com/chethandvg/velocity_credit)
 - **Clean Architecture**: [Microsoft Docs](https://docs.microsoft.com/en-us/dotnet/architecture/modern-web-apps-azure/common-web-application-architectures)
 
 ---

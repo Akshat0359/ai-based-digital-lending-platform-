@@ -1,6 +1,9 @@
-# Archu Authentication Infrastructure
+# Velocity Credit Authentication Infrastructure
 
-This directory contains the complete authentication infrastructure for the Archu application, including JWT token generation, password hashing, and refresh token management.
+
+> **Note**: The codebase uses `Archu.*` namespaces (inherited from the foundational architecture). These will be refactored to `VelocityCredit.*` in a future update.
+
+This directory contains the complete authentication infrastructure for the Velocity Credit application, including JWT token generation, password hashing, and refresh token management.
 
 ---
 
@@ -417,7 +420,7 @@ POST /api/v1/auth/login
 Content-Type: application/json
 
 {
-  "email": "admin@archu.com",
+  "email": "admin@velocitycredit.com",
   "password": "Admin@123"
 }
 ```
@@ -432,7 +435,7 @@ Content-Type: application/json
     "expiresAt": "2025-01-22T10:00:00Z",
     "user": {
       "id": "123",
-      "email": "admin@archu.com",
+      "email": "admin@velocitycredit.com",
       "userName": "admin"
     }
   }
