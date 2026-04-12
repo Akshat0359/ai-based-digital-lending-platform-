@@ -1,6 +1,8 @@
 using VelocityCredit.Application.Abstractions;
 using VelocityCredit.Application.Abstractions.Repositories;
+using VelocityCredit.Application.Abstractions.Repositories.Lending;
 using VelocityCredit.Infrastructure.Persistence;
+using VelocityCredit.Infrastructure.Repositories.Lending;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Logging;
 
@@ -15,6 +17,8 @@ public class UnitOfWork : IUnitOfWork
     private readonly ITimeProvider _timeProvider;
     private readonly ILoggerFactory _loggerFactory;
     private IDbContextTransaction? _currentTransaction;
+
+    // Phase 1 repositories (lazy-initialized)
     private IProductRepository? _productRepository;
     private IUserRepository? _userRepository;
     private IRoleRepository? _roleRepository;
@@ -24,6 +28,17 @@ public class UnitOfWork : IUnitOfWork
     private IUserRoleRepository? _userRoleRepository;
     private IEmailConfirmationTokenRepository? _emailConfirmationTokenRepository;
     private IPasswordResetTokenRepository? _passwordResetTokenRepository;
+
+    // Phase 2 repositories (lazy-initialized)
+    private IBorrowerRepository? _borrowerRepository;
+    private ILoanProductRepository? _loanProductRepository;
+    private ILoanApplicationRepository? _loanApplicationRepository;
+    private ILoanRepository? _loanRepository;
+    private IEmiRepository? _emiRepository;
+    private IDocumentRepository? _documentRepository;
+    private IGuarantorRepository? _guarantorRepository;
+    private IApplicationStatusHistoryRepository? _applicationStatusHistoryRepository;
+    private ILoanStatusHistoryRepository? _loanStatusHistoryRepository;
 
     public UnitOfWork(
         ApplicationDbContext context,
@@ -35,60 +50,56 @@ public class UnitOfWork : IUnitOfWork
         _loggerFactory = loggerFactory;
     }
 
-    /// <summary>
-    /// Gets the product repository scoped to the current unit of work transaction boundary.
-    /// </summary>
+    // ── Phase 1 Properties ────────────────────────────────────────────────────
+
     public IProductRepository Products => _productRepository ??= new ProductRepository(_context);
-
-    /// <summary>
-    /// Gets the user repository for retrieving and persisting user entities.
-    /// </summary>
     public IUserRepository Users => _userRepository ??= new UserRepository(_context);
-
-    /// <summary>
-    /// Gets the role repository for role-centric data operations.
-    /// </summary>
     public IRoleRepository Roles => _roleRepository ??= new RoleRepository(_context);
-
-    /// <summary>
-    /// Gets the permission repository for managing application permission definitions.
-    /// </summary>
     public IPermissionRepository Permissions => _permissionRepository ??= new PermissionRepository(_context);
-
-    /// <summary>
-    /// Gets the role-permission repository that manages many-to-many role assignments.
-    /// </summary>
     public IRolePermissionRepository RolePermissions =>
         _rolePermissionRepository ??= new RolePermissionRepository(_context);
-
-    /// <summary>
-    /// Gets the user-permission repository enabling direct permission grants.
-    /// </summary>
     public IUserPermissionRepository UserPermissions =>
         _userPermissionRepository ??= new UserPermissionRepository(_context);
-
-    /// <summary>
-    /// Gets the user-role repository for connecting users to roles.
-    /// </summary>
     public IUserRoleRepository UserRoles => _userRoleRepository ??= new UserRoleRepository(_context);
-
-    /// <summary>
-    /// Gets the email confirmation token repository for identity flows.
-    /// </summary>
     public IEmailConfirmationTokenRepository EmailConfirmationTokens =>
         _emailConfirmationTokenRepository ??= new EmailConfirmationTokenRepository(
-            _context,
-            _timeProvider,
+            _context, _timeProvider,
             _loggerFactory.CreateLogger<EmailConfirmationTokenRepository>());
-
-    /// <summary>
-    /// Gets the password reset token repository for credential recovery workflows.
-    /// </summary>
     public IPasswordResetTokenRepository PasswordResetTokens =>
         _passwordResetTokenRepository ??= new PasswordResetTokenRepository(
-            _context,
-            _timeProvider,
+            _context, _timeProvider,
             _loggerFactory.CreateLogger<PasswordResetTokenRepository>());
+
+    // ── Phase 2 Properties ────────────────────────────────────────────────────
+
+    public IBorrowerRepository Borrowers =>
+        _borrowerRepository ??= new BorrowerRepository(_context);
+
+    public ILoanProductRepository LoanProducts =>
+        _loanProductRepository ??= new LoanProductRepository(_context);
+
+    public ILoanApplicationRepository LoanApplications =>
+        _loanApplicationRepository ??= new LoanApplicationRepository(_context);
+
+    public ILoanRepository Loans =>
+        _loanRepository ??= new LoanRepository(_context);
+
+    public IEmiRepository Emis =>
+        _emiRepository ??= new EmiRepository(_context);
+
+    public IDocumentRepository Documents =>
+        _documentRepository ??= new DocumentRepository(_context);
+
+    public IGuarantorRepository Guarantors =>
+        _guarantorRepository ??= new GuarantorRepository(_context);
+
+    public IApplicationStatusHistoryRepository ApplicationStatusHistory =>
+        _applicationStatusHistoryRepository ??= new ApplicationStatusHistoryRepository(_context);
+
+    public ILoanStatusHistoryRepository LoanStatusHistory =>
+        _loanStatusHistoryRepository ??= new LoanStatusHistoryRepository(_context);
+
+    // ── Transaction & Persistence ─────────────────────────────────────────────
 
     public async Task<TResult> ExecuteWithRetryAsync<TResult>(Func<Task<TResult>> operation, CancellationToken cancellationToken = default)
     {
@@ -108,9 +119,7 @@ public class UnitOfWork : IUnitOfWork
     public async Task BeginTransactionAsync(CancellationToken cancellationToken = default)
     {
         if (_currentTransaction != null)
-        {
             throw new InvalidOperationException("A transaction is already in progress");
-        }
 
         _currentTransaction = await _context.Database.BeginTransactionAsync(cancellationToken);
     }
@@ -118,9 +127,7 @@ public class UnitOfWork : IUnitOfWork
     public async Task CommitTransactionAsync(CancellationToken cancellationToken = default)
     {
         if (_currentTransaction == null)
-        {
             throw new InvalidOperationException("No transaction in progress");
-        }
 
         try
         {
@@ -142,9 +149,7 @@ public class UnitOfWork : IUnitOfWork
     public async Task RollbackTransactionAsync(CancellationToken cancellationToken = default)
     {
         if (_currentTransaction == null)
-        {
             throw new InvalidOperationException("No transaction in progress");
-        }
 
         try
         {

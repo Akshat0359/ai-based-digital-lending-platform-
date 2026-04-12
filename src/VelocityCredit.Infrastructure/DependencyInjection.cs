@@ -2,11 +2,14 @@ using System.Text;
 using VelocityCredit.Application.Abstractions;
 using VelocityCredit.Application.Abstractions.Authentication;
 using VelocityCredit.Application.Abstractions.Repositories;
+using VelocityCredit.Application.Abstractions.Repositories.Lending;
 using VelocityCredit.Domain.ValueObjects;
 using VelocityCredit.Infrastructure.Authentication;
 using VelocityCredit.Infrastructure.Persistence;
 using VelocityCredit.Infrastructure.Repositories;
+using VelocityCredit.Infrastructure.Storage;
 using VelocityCredit.Infrastructure.Time;
+
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -209,6 +212,10 @@ public static class DependencyInjection
         services.AddSingleton(TimeProvider.System);
         services.AddScoped<ITimeProvider, SystemTimeProvider>();
 
+        // Document storage — LocalFile for dev; swap to AzureBlobDocumentStorageService in prod
+        services.AddScoped<IDocumentStorageService, LocalFileDocumentStorageService>();
+
         return services;
     }
 }
+

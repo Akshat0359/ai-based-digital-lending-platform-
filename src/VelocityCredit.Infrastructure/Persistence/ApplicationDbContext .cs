@@ -2,6 +2,7 @@ using VelocityCredit.Application.Abstractions;
 using VelocityCredit.Domain.Abstractions;
 using VelocityCredit.Domain.Entities;
 using VelocityCredit.Domain.Entities.Identity;
+using VelocityCredit.Domain.Entities.Lending;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using System.Reflection;
@@ -44,10 +45,21 @@ public class ApplicationDbContext : DbContext
     /// Provides access to user-permission junction entities for direct permission grants.
     /// </summary>
     public DbSet<UserPermission> UserPermissions => Set<UserPermission>();
-    
+
     // Token DbSets for secure authentication flows
     public DbSet<EmailConfirmationToken> EmailConfirmationTokens => Set<EmailConfirmationToken>();
     public DbSet<PasswordResetToken> PasswordResetTokens => Set<PasswordResetToken>();
+
+    // Lending DbSets — Phase 2
+    public DbSet<Borrower> Borrowers => Set<Borrower>();
+    public DbSet<LoanProduct> LoanProducts => Set<LoanProduct>();
+    public DbSet<LoanApplication> LoanApplications => Set<LoanApplication>();
+    public DbSet<ApplicationStatusHistory> ApplicationStatusHistory => Set<ApplicationStatusHistory>();
+    public DbSet<Loan> Loans => Set<Loan>();
+    public DbSet<Emi> Emis => Set<Emi>();
+    public DbSet<Document> Documents => Set<Document>();
+    public DbSet<Guarantor> Guarantors => Set<Guarantor>();
+    public DbSet<LoanStatusHistory> LoanStatusHistory => Set<LoanStatusHistory>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
