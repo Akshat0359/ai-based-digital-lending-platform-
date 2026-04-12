@@ -31,6 +31,8 @@ builder.Services.AddMediatR(cfg =>
 {
     cfg.RegisterServicesFromAssembly(typeof(VelocityCredit.Application.AssemblyReference).Assembly);
     cfg.AddOpenBehavior(typeof(ValidationBehavior<,>));
+    cfg.AddOpenBehavior(typeof(IdempotencyBehavior<,>));
+    cfg.AddOpenBehavior(typeof(TransactionBehavior<,>));
     cfg.AddOpenBehavior(typeof(PerformanceBehavior<,>));
 });
 

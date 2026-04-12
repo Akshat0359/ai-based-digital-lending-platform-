@@ -3,10 +3,15 @@ using VelocityCredit.Application.Abstractions;
 using VelocityCredit.Application.Abstractions.Authentication;
 using VelocityCredit.Application.Abstractions.Repositories;
 using VelocityCredit.Application.Abstractions.Repositories.Lending;
+using VelocityCredit.Application.Analytics;
 using VelocityCredit.Domain.ValueObjects;
 using VelocityCredit.Infrastructure.Authentication;
+using VelocityCredit.Infrastructure.Jobs;
+using VelocityCredit.Infrastructure.Options;
+using VelocityCredit.Infrastructure.Parsers;
 using VelocityCredit.Infrastructure.Persistence;
 using VelocityCredit.Infrastructure.Repositories;
+using VelocityCredit.Infrastructure.Services;
 using VelocityCredit.Infrastructure.Storage;
 using VelocityCredit.Infrastructure.Time;
 
@@ -16,6 +21,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 
 namespace VelocityCredit.Infrastructure;
@@ -49,6 +55,9 @@ public static class DependencyInjection
 
         // Add other infrastructure services
         services.AddInfrastructureServices();
+
+        // Add Phase 3 services
+        services.AddPhase3Services(configuration, environment);
 
         return services;
     }
@@ -214,6 +223,50 @@ public static class DependencyInjection
 
         // Document storage — LocalFile for dev; swap to AzureBlobDocumentStorageService in prod
         services.AddScoped<IDocumentStorageService, LocalFileDocumentStorageService>();
+
+        return services;
+    }
+
+    /// <summary>
+    /// Registers Phase 3 services: Razorpay, notifications, parsers, analytics, and background jobs.
+    /// </summary>
+    private static IServiceCollection AddPhase3Services(
+        this IServiceCollection services,
+        IConfiguration configuration,
+        IHostEnvironment environment)
+    {
+        // Razorpay
+        services.Configure<RazorpayOptions>(configuration.GetSection(RazorpayOptions.SectionName));
+        services.AddHttpClient("Razorpay", (sp, client) =>
+        {
+            var options = sp.GetRequiredService<IOptions<RazorpayOptions>>().Value;
+            client.BaseAddress = new Uri(options.BaseUrl);
+            var credentials = Convert.ToBase64String(
+                Encoding.UTF8.GetBytes($"{options.KeyId}:{options.KeySecret}"));
+            client.DefaultRequestHeaders.Authorization =
+                new System.Net.Http.Headers.AuthenticationHeaderValue("Basic", credentials);
+        });
+        services.AddScoped<IRazorpayService, RazorpayService>();
+
+        // Notification sender (dev mode)
+        if (environment.IsDevelopment())
+            services.AddScoped<INotificationSender, LoggingNotificationSender>();
+        else
+            services.AddScoped<INotificationSender, LoggingNotificationSender>(); // TODO: Use SendGridNotificationSender in prod
+
+        // Parsers & Analytics
+        services.AddScoped<ITransactionParser, CsvTransactionParser>();
+        services.AddScoped<TransactionParserResolver>();
+        services.AddSingleton<TransactionCategorizationEngine>();
+        services.AddScoped<RecurrenceDetector>();
+
+        // Background jobs
+        services.Configure<BackgroundJobOptions>(configuration.GetSection(BackgroundJobOptions.SectionName));
+        services.AddHostedService<EmiStatusUpdateJob>();
+        services.AddHostedService<StalePaymentCleanupJob>();
+        services.AddHostedService<NotificationProcessorJob>();
+        services.AddHostedService<EmiReminderJob>();
+        services.AddHostedService<DisbursementPollingJob>();
 
         return services;
     }
