@@ -168,7 +168,7 @@ public static class FinancialStatementGenerator
             return null;
 
         decimal mean = monthlyIncomes.Average();
-        if (mean == 0)
+        if (mean < 0.01m)
             return 0m;
 
         double variance = monthlyIncomes.Average(i => Math.Pow((double)(i - mean), 2));

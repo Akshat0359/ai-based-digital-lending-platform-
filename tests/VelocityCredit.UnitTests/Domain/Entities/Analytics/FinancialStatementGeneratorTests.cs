@@ -77,7 +77,7 @@ public class FinancialStatementGeneratorTests
     }
 
     [Fact]
-    public void Generate_WithZeroIncome_SavingsRateIsZero()
+    public void Generate_WithOnlyExpenses_SavingsRateIsZero()
     {
         var transactions = new List<TransactionRecord>
         {
