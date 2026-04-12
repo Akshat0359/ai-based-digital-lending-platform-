@@ -1,6 +1,5 @@
 # Velocity Credit Authentication Guide
 
-> **Note**: The codebase uses `Archu.*` namespaces (inherited from the foundational architecture). These will be refactored to `VelocityCredit.*` in a future update.
 
 Complete guide to authentication in Velocity Credit, including JWT configuration, token management, security best practices, and troubleshooting.
 
@@ -38,12 +37,12 @@ Velocity Credit uses **JWT (JSON Web Token)** authentication with:
 
 | Component | Purpose | Location |
 |-----------|---------|----------|
-| **JwtTokenService** | Generates and validates JWT tokens | `Archu.Infrastructure/Authentication/JwtTokenService.cs` |
-| **AuthenticationService** | Handles login, register, password management | `Archu.Infrastructure/Authentication/AuthenticationService.cs` |
-| **PasswordHasher** | Securely hashes and verifies passwords (BCrypt) | `Archu.Infrastructure/Authentication/PasswordHasher.cs` |
-| **PasswordValidator** | Validates password complexity | `Archu.Infrastructure/Authentication/PasswordValidator.cs` |
-| **RefreshTokenHandler** | Manages refresh token lifecycle | `Archu.Infrastructure/Authentication/RefreshTokenHandler.cs` |
-| **AuthenticationController** | API endpoints for authentication | `Archu.Api/Controllers/AuthenticationController.cs` |
+| **JwtTokenService** | Generates and validates JWT tokens | `VelocityCredit.Infrastructure/Authentication/JwtTokenService.cs` |
+| **AuthenticationService** | Handles login, register, password management | `VelocityCredit.Infrastructure/Authentication/AuthenticationService.cs` |
+| **PasswordHasher** | Securely hashes and verifies passwords (BCrypt) | `VelocityCredit.Infrastructure/Authentication/PasswordHasher.cs` |
+| **PasswordValidator** | Validates password complexity | `VelocityCredit.Infrastructure/Authentication/PasswordValidator.cs` |
+| **RefreshTokenHandler** | Manages refresh token lifecycle | `VelocityCredit.Infrastructure/Authentication/RefreshTokenHandler.cs` |
+| **AuthenticationController** | API endpoints for authentication | `VelocityCredit.Api/Controllers/AuthenticationController.cs` |
 
 ---
 
@@ -85,7 +84,7 @@ JWT settings are configured in `appsettings.json` under the `Jwt` section:
 **Recommended for local development** - keeps secrets out of source control:
 
 ```bash
-cd src/Archu.Api
+cd src/VelocityCredit.Api
 dotnet user-secrets init
 dotnet user-secrets set "Jwt:Secret" "your-ultra-secure-secret-key-at-least-32-characters-long"
 dotnet user-secrets set "Jwt:Issuer" "https://localhost:7123"
@@ -829,7 +828,7 @@ builder.Services.AddCors(options =>
 
 ### JWT Token Generation
 
-**Location:** `src/Archu.Infrastructure/Authentication/JwtTokenService.cs`
+**Location:** `src/VelocityCredit.Infrastructure/Authentication/JwtTokenService.cs`
 
 ```csharp
 public string GenerateAccessToken(IEnumerable<Claim> claims)
@@ -861,7 +860,7 @@ public string GenerateAccessToken(IEnumerable<Claim> claims)
 
 ### Password Hashing
 
-**Location:** `src/Archu.Infrastructure/Authentication/PasswordHasher.cs`
+**Location:** `src/VelocityCredit.Infrastructure/Authentication/PasswordHasher.cs`
 
 ```csharp
 public string HashPassword(string password)
@@ -886,7 +885,7 @@ public bool VerifyPassword(string hashedPassword, string providedPassword)
 
 ### Authentication Middleware
 
-**Location:** `src/Archu.Api/Program.cs`
+**Location:** `src/VelocityCredit.Api/Program.cs`
 
 ```csharp
 // Order is critical!
@@ -900,7 +899,7 @@ app.UseAuthorization();  // 2. Check policies and roles
 
 ### JWT Validation Configuration
 
-**Location:** `src/Archu.Infrastructure/DependencyInjection.cs`
+**Location:** `src/VelocityCredit.Infrastructure/DependencyInjection.cs`
 
 ```csharp
 services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
@@ -929,7 +928,7 @@ services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 ### 1. Using Scalar UI (Interactive Testing)
 
 **Steps:**
-1. Start API: `dotnet run --project src/Archu.Api`
+1. Start API: `dotnet run --project src/VelocityCredit.Api`
 2. Open browser: `https://localhost:7123/scalar/v1`
 3. Find "Authentication" section
 4. Test **Register** endpoint:
@@ -944,7 +943,7 @@ services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 
 ### 2. Using HTTP Files (Visual Studio)
 
-**Location:** `src/Archu.Api/Archu.Api.http`
+**Location:** `src/VelocityCredit.Api/VelocityCredit.Api.http`
 
 ```http
 @baseUrl = https://localhost:7123/api/v1
@@ -1019,7 +1018,7 @@ Please set Jwt:Secret in appsettings.json
 
 **Option A - User Secrets (Development):**
 ```bash
-cd src/Archu.Api
+cd src/VelocityCredit.Api
 dotnet user-secrets set "Jwt:Secret" "your-secret-at-least-32-characters-long"
 dotnet user-secrets set "Jwt:Issuer" "https://localhost:7123"
 dotnet user-secrets set "Jwt:Audience" "https://localhost:7123"
@@ -1194,7 +1193,7 @@ No 'Access-Control-Allow-Origin' header is present
 
 **Solution:**
 
-Verify CORS is configured in `src/Archu.Api/Program.cs`:
+Verify CORS is configured in `src/VelocityCredit.Api/Program.cs`:
 
 ```csharp
 if (builder.Environment.IsDevelopment())
@@ -1287,7 +1286,7 @@ A network-related or instance-specific error occurred
    // appsettings.Development.json
    {
      "ConnectionStrings": {
-       "archudb": "Server=localhost;Database=ArchuDb;Trusted_Connection=True;TrustServerCertificate=True;"
+       "velocitycreditdb": "Server=localhost;Database=VelocityCreditDb;Trusted_Connection=True;TrustServerCertificate=True;"
      }
    }
    ```
@@ -1303,8 +1302,8 @@ A network-related or instance-specific error occurred
 
 3. **Test Connection:**
    ```bash
-   cd src/Archu.Infrastructure
-   dotnet ef database update --startup-project ../Archu.Api
+   cd src/VelocityCredit.Infrastructure
+   dotnet ef database update --startup-project ../VelocityCredit.Api
    ```
 
 ---
@@ -1316,7 +1315,7 @@ A network-related or instance-specific error occurred
 - **[API Guide](API_GUIDE.md)** - Complete API reference with all endpoints
 - **[Getting Started](GETTING_STARTED.md)** - Initial setup and configuration
 - **[Database Guide](DATABASE_GUIDE.md)** - Database setup, migrations, seeding
-- **[Archu.ApiClient Authentication](../src/Archu.ApiClient/Authentication/README.md)** - Client-side authentication framework
+- **[VelocityCredit.ApiClient Authentication](../src/VelocityCredit.ApiClient/Authentication/README.md)** - Client-side authentication framework
 
 ---
 
@@ -1345,12 +1344,12 @@ This section captures how the Velocity Credit platform reuses a single identity 
 
 #### Shared ApplicationDbContext & Connection String
 
-Both **Archu.Api** and **Archu.AdminApi** call `services.AddInfrastructure(configuration, environment)` during startup, which registers `ApplicationDbContext` with the same configuration for both APIs. The Infrastructure layer resolves the connection string from the `Sql` (fallback `archudb`) connection string entry and wires up Entity Framework Core with retry and migration settings.
+Both **VelocityCredit.Api** and **VelocityCredit.AdminApi** call `services.AddInfrastructure(configuration, environment)` during startup, which registers `ApplicationDbContext` with the same configuration for both APIs. The Infrastructure layer resolves the connection string from the `Sql` (fallback `velocitycreditdb`) connection string entry and wires up Entity Framework Core with retry and migration settings.
 
 **Key Files:**
-- `src/Archu.Api/Program.cs` → `builder.Services.AddInfrastructure(...)`
-- `src/Archu.AdminApi/Program.cs` → `builder.Services.AddInfrastructure(...)`
-- `src/Archu.Infrastructure/DependencyInjection.cs` → `AddDatabase` configures `ApplicationDbContext`
+- `src/VelocityCredit.Api/Program.cs` → `builder.Services.AddInfrastructure(...)`
+- `src/VelocityCredit.AdminApi/Program.cs` → `builder.Services.AddInfrastructure(...)`
+- `src/VelocityCredit.Infrastructure/DependencyInjection.cs` → `AddDatabase` configures `ApplicationDbContext`
 
 Because both APIs resolve the context from the same DI registration, every write to roles, permissions, or tokens is persisted to the same database and becomes visible to the other API after the transaction is committed.
 
@@ -1388,7 +1387,7 @@ Tokens from either API carry the same claim shape, allowing downstream services 
 
 When building a new API or background worker:
 
-1. Reference `Archu.Infrastructure` and call `services.AddInfrastructure(configuration, environment)`
+1. Reference `VelocityCredit.Infrastructure` and call `services.AddInfrastructure(configuration, environment)`
 2. Consume `ApplicationDbContext` or repository abstractions
 3. Configure your host to read the shared `Jwt` configuration for token validation
 4. Use JWT permission claims to enforce policies

@@ -1,6 +1,5 @@
 # Velocity Credit — System Architecture Overview
 
-> **Note**: The codebase uses `Archu.*` namespaces (inherited from the foundational architecture). These will be refactored to `VelocityCredit.*` in a future update.
 
 ---
 
@@ -10,13 +9,13 @@ Velocity Credit uses an **orchestration-based design** where `.NET Aspire` conne
 
 ```
 ┌──────────────────────────────────────────────────────┐
-│              Archu.AppHost (.NET Aspire)              │
+│              VelocityCredit.AppHost (.NET Aspire)              │
 │              (Orchestration Layer)                    │
 └───┬──────────────────┬────────────────┬──────────────┘
     │                  │                │
     ▼                  ▼                ▼
 ┌────────┐       ┌──────────┐    ┌──────────┐
-│Archu.  │       │Archu.    │    │Archu.    │
+│VelocityCredit.  │       │VelocityCredit.    │    │VelocityCredit.    │
 │Api     │       │AdminApi  │    │Web       │
 │        │       │          │    │(Blazor)  │
 └───┬────┘       └────┬─────┘    └──────────┘
@@ -24,7 +23,7 @@ Velocity Credit uses an **orchestration-based design** where `.NET Aspire` conne
     └────────┬────────┘
              ▼
 ┌──────────────────────────────┐
-│     Archu.Application        │
+│     VelocityCredit.Application        │
 │   (CQRS / MediatR pipeline)  │
 │  ┌────────────────────────┐  │
 │  │  Lending Module        │  │
@@ -35,13 +34,13 @@ Velocity Credit uses an **orchestration-based design** where `.NET Aspire` conne
 └──────────────┬───────────────┘
                ▼
 ┌──────────────────────────────┐
-│       Archu.Domain           │
+│       VelocityCredit.Domain           │
 │  (Entities, Business Logic)  │
 │  Zero external dependencies  │
 └──────────────┬───────────────┘
                ▼
 ┌──────────────────────────────┐
-│    Archu.Infrastructure      │
+│    VelocityCredit.Infrastructure      │
 │  EF Core · SQL Server        │
 │  ┌────────────────────────┐  │
 │  │  Razorpay SDK (📋)     │  │
@@ -135,7 +134,7 @@ Frontend (Blazor):
   - Pre-filled with EMI amount, user email, phone
   - On success/failure, callback posts to backend
 
-Backend (Archu.Infrastructure → Archu.Api):
+Backend (VelocityCredit.Infrastructure → VelocityCredit.Api):
   - POST /api/v1/payments/initiate  → creates Razorpay order
   - POST /api/v1/payments/webhook   → verifies Razorpay signature, updates EMI status
   - GET  /api/v1/payments/history   → paginated payment history
@@ -188,12 +187,12 @@ Planned Sub-modules:
 
 ```
 User (Browser)
-  → Blazor WebAssembly (Archu.Web)
-    → Archu.ApiClient (typed HTTP client)
-      → Archu.Api (REST endpoint)
-        → MediatR pipeline (Archu.Application)
-          → Domain validation (Archu.Domain)
-            → Repository (Archu.Infrastructure)
+  → Blazor WebAssembly (VelocityCredit.Web)
+    → VelocityCredit.ApiClient (typed HTTP client)
+      → VelocityCredit.Api (REST endpoint)
+        → MediatR pipeline (VelocityCredit.Application)
+          → Domain validation (VelocityCredit.Domain)
+            → Repository (VelocityCredit.Infrastructure)
               → SQL Server
 ```
 
@@ -203,7 +202,7 @@ User (Browser)
 User clicks "Pay Now"
   → Blazor loads Razorpay Checkout JS
     → User completes payment in Razorpay popup
-      → Razorpay calls webhook → Archu.Api /payments/webhook
+      → Razorpay calls webhook → VelocityCredit.Api /payments/webhook
         → Verify HMAC signature
           → MediatR → RecordEmiPaymentCommand
             → Update EMI status in SQL Server
@@ -214,7 +213,7 @@ User clicks "Pay Now"
 
 ```
 User uploads CSV/XLS/PDF
-  → Archu.Api (multipart upload endpoint)
+  → VelocityCredit.Api (multipart upload endpoint)
     → Store raw file
       → Parse → normalize → categorize (Application layer)
         → Aggregate into FinancialStatement
@@ -268,19 +267,19 @@ ChatMessages          (Id, SessionId, Role, Content, Timestamp, ...)
 ## Aspire Service Configuration
 
 ```csharp
-// src/Archu.AppHost/Program.cs (illustrative — planned additions)
+// src/VelocityCredit.AppHost/Program.cs (illustrative — planned additions)
 var builder = DistributedApplication.CreateBuilder(args);
 
 var sql = builder.AddSqlServer("sql")
-                 .AddDatabase("archudb");
+                 .AddDatabase("velocitycreditdb");
 
-var api = builder.AddProject<Projects.Archu_Api>("api")
+var api = builder.AddProject<Projects.VelocityCredit_Api>("api")
                  .WithReference(sql);
 
-var adminApi = builder.AddProject<Projects.Archu_AdminApi>("admin-api")
+var adminApi = builder.AddProject<Projects.VelocityCredit_AdminApi>("admin-api")
                       .WithReference(sql);
 
-var web = builder.AddProject<Projects.Archu_Web>("web")
+var web = builder.AddProject<Projects.VelocityCredit_Web>("web")
                  .WithReference(api);
 
 // Planned: AI microservice reference

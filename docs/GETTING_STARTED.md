@@ -1,6 +1,5 @@
 # Velocity Credit — Getting Started Guide
 
-> **Note**: The codebase uses `Archu.*` namespaces (inherited from the foundational architecture). These will be refactored to `VelocityCredit.*` in a future update.
 
 Complete guide to set up and start using Velocity Credit from scratch.
 
@@ -21,7 +20,7 @@ Complete guide to set up and start using Velocity Credit from scratch.
 
 ```bash
 git clone https://github.com/chethandvg/velocity_credit.git
-cd velocity_credit/src/Archu.AppHost
+cd velocity_credit/src/VelocityCredit.AppHost
 dotnet run
 ```
 
@@ -33,7 +32,7 @@ The Aspire Dashboard will open automatically with all services.
 
 **Windows:**
 ```powershell
-cd ../Archu.Api
+cd ../VelocityCredit.Api
 dotnet user-secrets init
 dotnet user-secrets set "Jwt:Secret" "YourSecure64CharacterSecretKeyForJWTTokenGeneration1234567890"
 dotnet user-secrets set "Jwt:Issuer" "https://localhost:7123"
@@ -44,7 +43,7 @@ dotnet user-secrets set "Jwt:RefreshTokenExpirationDays" "7"
 
 **Linux/macOS:**
 ```bash
-cd ../Archu.Api
+cd ../VelocityCredit.Api
 dotnet user-secrets init
 dotnet user-secrets set "Jwt:Secret" "YourSecure64CharacterSecretKeyForJWTTokenGeneration1234567890"
 dotnet user-secrets set "Jwt:Issuer" "https://localhost:7123"
@@ -81,7 +80,7 @@ The repository no longer includes automated setup scripts, so use the manual com
 
 **Windows (PowerShell):**
 ```powershell
-cd ../Archu.Api
+cd ../VelocityCredit.Api
 dotnet user-secrets init
 dotnet user-secrets set "Jwt:Secret" "YourSecure64CharacterSecretKeyForJWTTokenGeneration1234567890"
 dotnet user-secrets set "Jwt:Issuer" "https://localhost:7123"
@@ -92,7 +91,7 @@ dotnet user-secrets set "Jwt:RefreshTokenExpirationDays" "7"
 
 **Linux/macOS (bash):**
 ```bash
-cd ../Archu.Api
+cd ../VelocityCredit.Api
 dotnet user-secrets init
 dotnet user-secrets set "Jwt:Secret" "YourSecure64CharacterSecretKeyForJWTTokenGeneration1234567890"
 dotnet user-secrets set "Jwt:Issuer" "https://localhost:7123"
@@ -156,7 +155,7 @@ Automatic initialization of:
 Enable seeding in User Secrets:
 
 ```bash
-cd src/Archu.Api
+cd src/VelocityCredit.Api
 dotnet user-secrets set "DatabaseSeeding:Enabled" "true"
 dotnet user-secrets set "DatabaseSeeding:SeedRoles" "true"
 dotnet user-secrets set "DatabaseSeeding:SeedAdminUser" "true"
@@ -196,9 +195,9 @@ Follow the same manual process for the Admin API:
 
 **Windows (PowerShell):**
 ```powershell
-cd ../Archu.AdminApi
+cd ../VelocityCredit.AdminApi
 dotnet user-secrets init
-dotnet user-secrets list --project ../Archu.Api
+dotnet user-secrets list --project ../VelocityCredit.Api
 # Copy the Jwt:Secret value from the output above and paste it below
 dotnet user-secrets set "Jwt:Secret" "<paste-secret-from-main-api>"
 dotnet user-secrets set "Jwt:Issuer" "https://localhost:7123"
@@ -209,9 +208,9 @@ dotnet user-secrets set "Jwt:RefreshTokenExpirationDays" "7"
 
 **Linux/macOS (bash):**
 ```bash
-cd ../Archu.AdminApi
+cd ../VelocityCredit.AdminApi
 dotnet user-secrets init
-dotnet user-secrets list --project ../Archu.Api
+dotnet user-secrets list --project ../VelocityCredit.Api
 # Copy the Jwt:Secret value from the output above and paste it below
 dotnet user-secrets set "Jwt:Secret" "<paste-secret-from-main-api>"
 dotnet user-secrets set "Jwt:Issuer" "https://localhost:7123"
@@ -228,7 +227,7 @@ Before using admin features, initialize the system:
 
 ```bash
 # Start AdminApi
-cd Archu.AdminApi
+cd VelocityCredit.AdminApi
 dotnet run
 
 # Initialize (creates roles and super admin)
@@ -304,11 +303,11 @@ Velocity Credit includes ready-to-use HTTP request files for testing:
 
 ### Main API Requests
 
-**File**: `src/Archu.Api/Archu.Api.http`
+**File**: `src/VelocityCredit.Api/VelocityCredit.Api.http`
 **Requests**: 40+ examples
 
 **Setup**:
-1. Open `Archu.Api.http` in Visual Studio
+1. Open `VelocityCredit.Api.http` in Visual Studio
 2. Update the `jwt_token` variable with your token
 3. Click "Send Request" next to any request
 
@@ -320,11 +319,11 @@ Velocity Credit includes ready-to-use HTTP request files for testing:
 
 ### Admin API Requests
 
-**File**: `Archu.AdminApi/Archu.AdminApi.http`
+**File**: `VelocityCredit.AdminApi/VelocityCredit.AdminApi.http`
 **Requests**: 31 examples
 
 **Setup**:
-1. Open `Archu.AdminApi.http` in Visual Studio
+1. Open `VelocityCredit.AdminApi.http` in Visual Studio
 2. Update the `jwt_token` variable with your token
 3. Click "Send Request" next to any request
 
@@ -377,7 +376,7 @@ dotnet user-secrets set "Jwt:Secret" "<secure-secret>"
 
 **Fix**:
 ```bash
-cd src/Archu.Api
+cd src/VelocityCredit.Api
 dotnet user-secrets set "Jwt:Secret" "YourSecure64CharacterSecretKeyForJWTTokenGeneration1234567890"
 ```
 
@@ -408,11 +407,11 @@ dotnet user-secrets set "DatabaseSeeding:Enabled" "true"
 **Fix**: Ensure both APIs use the SAME JWT secret
 ```bash
 # Check Main API
-cd src/Archu.Api
+cd src/VelocityCredit.Api
 dotnet user-secrets list | grep Jwt:Secret
 
 # Check Admin API
-cd ../../Archu.AdminApi
+cd ../../VelocityCredit.AdminApi
 dotnet user-secrets list | grep Jwt:Secret
 
 # They should be identical

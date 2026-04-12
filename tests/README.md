@@ -2,16 +2,15 @@
 
 Comprehensive testing suite for the Velocity Credit digital lending platform, covering unit tests, integration tests, API client tests, and UI accessibility tests.
 
-> **Note**: The codebase uses `Archu.*` namespaces (inherited from the foundational architecture). These will be refactored to `VelocityCredit.*` in a future update.
 
 ## 📋 Test Projects
 
 | Project | Type | Description |
 |---------|------|-------------|
-| **Archu.UnitTests** | Unit Tests | Business logic in Domain & Application layers |
-| **Archu.IntegrationTests** | Integration Tests | Full API endpoints with real database |
-| **Archu.ApiClient.Tests** | API Client Tests | HTTP client behaviour |
-| **Archu.Ui.Tests** | UI / Accessibility Tests | Blazor component accessibility (WCAG 2.1) |
+| **VelocityCredit.UnitTests** | Unit Tests | Business logic in Domain & Application layers |
+| **VelocityCredit.IntegrationTests** | Integration Tests | Full API endpoints with real database |
+| **VelocityCredit.ApiClient.Tests** | API Client Tests | HTTP client behaviour |
+| **VelocityCredit.Ui.Tests** | UI / Accessibility Tests | Blazor component accessibility (WCAG 2.1) |
 
 > Run `dotnet test` to see the latest test count. Test counts grow as features are added.
 
@@ -42,21 +41,21 @@ dotnet test /p:CollectCoverage=true /p:CoverletOutputFormat=cobertura
 
 ```bash
 # Unit Tests only
-dotnet test tests/Archu.UnitTests
+dotnet test tests/VelocityCredit.UnitTests
 
 # Integration Tests only (requires Docker)
-dotnet test tests/Archu.IntegrationTests
+dotnet test tests/VelocityCredit.IntegrationTests
 
 # API Client Tests only
-dotnet test tests/Archu.ApiClient.Tests
+dotnet test tests/VelocityCredit.ApiClient.Tests
 
 # UI / Accessibility Tests only
-dotnet test tests/Archu.Ui.Tests
+dotnet test tests/VelocityCredit.Ui.Tests
 ```
 
 ### Run in Visual Studio
 
-1. Open `Archana.sln`
+1. Open `VelocityCredit.sln`
 2. Open **Test Explorer** (Test → Test Explorer)
 3. Click **Run All Tests** or right-click specific tests
 
@@ -64,7 +63,7 @@ dotnet test tests/Archu.Ui.Tests
 
 ## 📦 Test Coverage
 
-### Unit Tests (`Archu.UnitTests`)
+### Unit Tests (`VelocityCredit.UnitTests`)
 
 **Target**: Application layer handlers (e.g., `GetProductsQueryHandler`)
 
@@ -91,7 +90,7 @@ dotnet test tests/Archu.Ui.Tests
 
 ---
 
-### Integration Tests (`Archu.IntegrationTests`)
+### Integration Tests (`VelocityCredit.IntegrationTests`)
 
 **Target**: Full HTTP request/response cycle through the API with a real database
 
@@ -120,7 +119,7 @@ dotnet test tests/Archu.Ui.Tests
 
 ---
 
-### API Client Tests (`Archu.ApiClient.Tests`)
+### API Client Tests (`VelocityCredit.ApiClient.Tests`)
 
 **Target**: Typed HTTP client implementation (`ProductsApiClient`, future `LoansApiClient`, etc.)
 
@@ -145,7 +144,7 @@ dotnet test tests/Archu.Ui.Tests
 
 ---
 
-### UI / Accessibility Tests (`Archu.Ui.Tests`)
+### UI / Accessibility Tests (`VelocityCredit.Ui.Tests`)
 
 **Target**: Blazor component accessibility (WCAG 2.1)
 
@@ -166,23 +165,23 @@ dotnet test tests/Archu.Ui.Tests
 
 ```
 ┌───────────────────────────────────┐
-│  Archu.ApiClient.Tests            │  HTTP Client Layer
+│  VelocityCredit.ApiClient.Tests            │  HTTP Client Layer
 │  (Mock HTTP responses)            │
 └─────────────────┬─────────────────┘
                   │
 ┌─────────────────▼─────────────────┐
-│  Archu.IntegrationTests           │  API Layer + Database
+│  VelocityCredit.IntegrationTests           │  API Layer + Database
 │  (WebApplicationFactory +         │
 │   SQL Server Container)           │
 └─────────────────┬─────────────────┘
                   │
 ┌─────────────────▼─────────────────┐
-│  Archu.UnitTests                  │  Application Layer
+│  VelocityCredit.UnitTests                  │  Application Layer
 │  (Mocked Repositories)            │
 └───────────────────────────────────┘
          │
 ┌────────▼──────────────────────────┐
-│  Archu.Ui.Tests                   │  Blazor UI Layer
+│  VelocityCredit.Ui.Tests                   │  Blazor UI Layer
 │  (Accessibility / WCAG checks)    │
 └───────────────────────────────────┘
 ```
@@ -228,10 +227,10 @@ dotnet test tests/Archu.Ui.Tests
 ```bash
 $ dotnet test
 
-Test run for Archu.UnitTests.dll (.NET 9.0)
-Test run for Archu.IntegrationTests.dll (.NET 9.0)
-Test run for Archu.ApiClient.Tests.dll (.NET 9.0)
-Test run for Archu.Ui.Tests.dll (.NET 9.0)
+Test run for VelocityCredit.UnitTests.dll (.NET 9.0)
+Test run for VelocityCredit.IntegrationTests.dll (.NET 9.0)
+Test run for VelocityCredit.ApiClient.Tests.dll (.NET 9.0)
+Test run for VelocityCredit.Ui.Tests.dll (.NET 9.0)
 
 Passed!  (exact counts depend on current suite)
 ```
@@ -247,7 +246,7 @@ Passed!  (exact counts depend on current suite)
 ```bash
 docker info   # Check Docker status
 # Start Docker Desktop, then:
-dotnet test tests/Archu.IntegrationTests
+dotnet test tests/VelocityCredit.IntegrationTests
 ```
 
 ### "Connection refused" — Testcontainers timeout
@@ -330,16 +329,16 @@ jobs:
       run: dotnet build --no-restore
 
     - name: Unit Tests
-      run: dotnet test tests/Archu.UnitTests --no-build --verbosity normal
+      run: dotnet test tests/VelocityCredit.UnitTests --no-build --verbosity normal
 
     - name: Integration Tests
-      run: dotnet test tests/Archu.IntegrationTests --no-build --verbosity normal
+      run: dotnet test tests/VelocityCredit.IntegrationTests --no-build --verbosity normal
 
     - name: API Client Tests
-      run: dotnet test tests/Archu.ApiClient.Tests --no-build --verbosity normal
+      run: dotnet test tests/VelocityCredit.ApiClient.Tests --no-build --verbosity normal
 
     - name: UI Tests
-      run: dotnet test tests/Archu.Ui.Tests --no-build --verbosity normal
+      run: dotnet test tests/VelocityCredit.Ui.Tests --no-build --verbosity normal
 ```
 
 ---

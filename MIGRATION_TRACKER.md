@@ -10,20 +10,21 @@
 
 | Category | Total Files | Rebranded | Remaining | Notes |
 |----------|------------|-----------|-----------|-------|
-| Documentation (`docs/`) | 18 | ✅ 18 | 0 | Titles & brand text updated; `Archu.*` namespace refs kept (correct) |
-| Source READMEs (`src/`) | 16 | ✅ 16 | 0 | Titles & brand text updated; namespace note added |
-| Test READMEs (`tests/`) | 5 | ✅ 5 | 0 | Titles & brand text updated; namespace note added |
+| Documentation (`docs/`) | 18 | ✅ 18 | 0 | Titles & brand text updated (Phase 1) |
+| Source READMEs (`src/`) | 16 | ✅ 16 | 0 | Titles & brand text updated (Phase 1) |
+| Test READMEs (`tests/`) | 5 | ✅ 5 | 0 | Titles & brand text updated (Phase 1) |
 | Root files | 2 | ✅ 2 | 0 | Already rebranded in PR #1 |
-| Program.cs (user-facing) | 2 | ✅ 2 | 0 | OpenAPI titles, descriptions, contact info updated |
-| HTTP test files | 2 | ✅ 2 | 0 | Comments updated, variable names kept (reference project names) |
-| C# source code (namespaces) | 333 | ⏳ 0 | 333 | Requires full namespace refactor (`Archu.*` → `VelocityCredit.*`) |
-| Project files (`.csproj`) | 14 | ⏳ 0 | 14 | Requires project rename + solution update |
-| Solution files (`.sln`) | 2 | ⏳ 0 | 2 | `Archana.sln` → `VelocityCredit.sln` |
-| Config files (`.json`) | 10 | ⏳ 0 | 10 | Connection string `archudb`, project paths |
-| Razor files (`.razor`) | 10 | ⏳ 0 | 10 | `@using Archu.*` directives |
-| CSS/JS/HTML files | 3 | ⏳ 0 | 3 | Theme files, index.html |
-| CI/CD workflow (`.yml`) | 1 | ⏳ 0 | 1 | `.github/workflows/dotnet-build.yml` |
-| **TOTAL** | **418** | **45** | **373** | |
+| Program.cs (user-facing) | 2 | ✅ 2 | 0 | OpenAPI titles, descriptions, contact info updated (Phase 1) |
+| HTTP test files | 2 | ✅ 2 | 0 | Fully rebranded: variable names, comments, project refs (Phase 2) |
+| C# source code (namespaces) | 334 | ✅ 334 | 0 | Full namespace refactor `Archu.*` → `VelocityCredit.*` (Phase 2) |
+| Project files (`.csproj`) | 16 | ✅ 16 | 0 | Files renamed + project references updated (Phase 2) |
+| Solution files (`.sln`) | 2 | ✅ 2 | 0 | `Archana.sln` → `VelocityCredit.sln`, inner sln renamed (Phase 2) |
+| Config files (`.json`) | 10 | ✅ 10 | 0 | Connection strings, URLs, keys rebranded (Phase 2) |
+| Razor files (`.razor`) | 14 | ✅ 14 | 0 | `@using Archu.*` → `@using VelocityCredit.*` + type refs (Phase 2) |
+| CSS/JS/HTML files | 3 | ✅ 3 | 0 | Files renamed, CSS vars `--archu-` → `--vc-`, classes renamed (Phase 2) |
+| CI/CD workflow (`.yml`) | 1 | ✅ 1 | 0 | Updated solution/project paths (Phase 2) |
+| Directories | 16 | ✅ 16 | 0 | All `Archu.*` dirs renamed to `VelocityCredit.*` (Phase 2) |
+| **TOTAL** | **441** | **✅ 441** | **0** | **Migration complete** |
 
 ---
 
@@ -100,145 +101,80 @@
 
 ---
 
-## ⏳ Phase 2: Pending — Full Namespace & Project Refactor
+## ✅ Phase 2: Complete — Full Namespace & Project Refactor
 
-> **⚠️ Breaking Change Warning**: Phase 2 requires renaming directories, namespaces, project files, and solution references. This is a large coordinated change that will affect all developers.
+> **Completed in PR #4.** All directories, solution files, project files, namespaces, Razor directives, config files, CSS assets, and CI/CD workflow have been fully rebranded.
 
-### 2A. Solution & Project Files (16 files)
+### 2A. Solution & Project Files (18 files)
 
-| # | File | Target Name | Status |
-|---|------|------------|--------|
-| 1 | `Archana.sln` | `VelocityCredit.sln` | ⏳ Pending |
-| 2 | `src/Archu.Web/Archu.Web.sln` | `VelocityCredit.Web.sln` | ⏳ Pending |
-| 3 | `src/Archu.AdminApi/Archu.AdminApi.csproj` | `VelocityCredit.AdminApi.csproj` | ⏳ Pending |
-| 4 | `src/Archu.Api/Archu.Api.csproj` | `VelocityCredit.Api.csproj` | ⏳ Pending |
-| 5 | `src/Archu.ApiClient/Archu.ApiClient.csproj` | `VelocityCredit.ApiClient.csproj` | ⏳ Pending |
-| 6 | `src/Archu.AppHost/Archu.AppHost.csproj` | `VelocityCredit.AppHost.csproj` | ⏳ Pending |
-| 7 | `src/Archu.Application/Archu.Application.csproj` | `VelocityCredit.Application.csproj` | ⏳ Pending |
-| 8 | `src/Archu.Contracts/Archu.Contracts.csproj` | `VelocityCredit.Contracts.csproj` | ⏳ Pending |
-| 9 | `src/Archu.Domain/Archu.Domain.csproj` | `VelocityCredit.Domain.csproj` | ⏳ Pending |
-| 10 | `src/Archu.Infrastructure/Archu.Infrastructure.csproj` | `VelocityCredit.Infrastructure.csproj` | ⏳ Pending |
-| 11 | `src/Archu.Ui/Archu.Ui.csproj` | `VelocityCredit.Ui.csproj` | ⏳ Pending |
-| 12 | `src/Archu.Web/Archu.Web.csproj` | `VelocityCredit.Web.csproj` | ⏳ Pending |
-| 13 | `tests/Archu.ApiClient.Tests/Archu.ApiClient.Tests.csproj` | `VelocityCredit.ApiClient.Tests.csproj` | ⏳ Pending |
-| 14 | `tests/Archu.IntegrationTests/Archu.IntegrationTests.csproj` | `VelocityCredit.IntegrationTests.csproj` | ⏳ Pending |
-| 15 | `tests/Archu.Ui.Tests/Archu.Ui.Tests.csproj` | `VelocityCredit.Ui.Tests.csproj` | ⏳ Pending |
-| 16 | `tests/Archu.UnitTests/Archu.UnitTests.csproj` | `VelocityCredit.UnitTests.csproj` | ⏳ Pending |
+| # | Old Name | New Name | Status |
+|---|---------|----------|--------|
+| 1 | `Archana.sln` | `VelocityCredit.sln` | ✅ Done |
+| 2 | `src/Archu.Web/Archu.Web.sln` | `src/VelocityCredit.Web/VelocityCredit.Web.sln` | ✅ Done |
+| 3 | `src/Archu.AdminApi/Archu.AdminApi.csproj` | `src/VelocityCredit.AdminApi/VelocityCredit.AdminApi.csproj` | ✅ Done |
+| 4 | `src/Archu.Api/Archu.Api.csproj` | `src/VelocityCredit.Api/VelocityCredit.Api.csproj` | ✅ Done |
+| 5 | `src/Archu.ApiClient/Archu.ApiClient.csproj` | `src/VelocityCredit.ApiClient/VelocityCredit.ApiClient.csproj` | ✅ Done |
+| 6 | `src/Archu.AppHost/Archu.AppHost.csproj` | `src/VelocityCredit.AppHost/VelocityCredit.AppHost.csproj` | ✅ Done |
+| 7 | `src/Archu.Application/Archu.Application.csproj` | `src/VelocityCredit.Application/VelocityCredit.Application.csproj` | ✅ Done |
+| 8 | `src/Archu.Contracts/Archu.Contracts.csproj` | `src/VelocityCredit.Contracts/VelocityCredit.Contracts.csproj` | ✅ Done |
+| 9 | `src/Archu.Domain/Archu.Domain.csproj` | `src/VelocityCredit.Domain/VelocityCredit.Domain.csproj` | ✅ Done |
+| 10 | `src/Archu.Infrastructure/Archu.Infrastructure.csproj` | `src/VelocityCredit.Infrastructure/VelocityCredit.Infrastructure.csproj` | ✅ Done |
+| 11 | `src/Archu.ServiceDefaults/Archu.ServiceDefaults.csproj` | `src/VelocityCredit.ServiceDefaults/VelocityCredit.ServiceDefaults.csproj` | ✅ Done |
+| 12 | `src/Archu.SharedKernel/Archu.SharedKernel.csproj` | `src/VelocityCredit.SharedKernel/VelocityCredit.SharedKernel.csproj` | ✅ Done |
+| 13 | `src/Archu.Ui/Archu.Ui.csproj` | `src/VelocityCredit.Ui/VelocityCredit.Ui.csproj` | ✅ Done |
+| 14 | `src/Archu.Web/Archu.Web.csproj` | `src/VelocityCredit.Web/VelocityCredit.Web.csproj` | ✅ Done |
+| 15 | `tests/Archu.ApiClient.Tests/Archu.ApiClient.Tests.csproj` | `tests/VelocityCredit.ApiClient.Tests/VelocityCredit.ApiClient.Tests.csproj` | ✅ Done |
+| 16 | `tests/Archu.IntegrationTests/Archu.IntegrationTests.csproj` | `tests/VelocityCredit.IntegrationTests/VelocityCredit.IntegrationTests.csproj` | ✅ Done |
+| 17 | `tests/Archu.Ui.Tests/Archu.Ui.Tests.csproj` | `tests/VelocityCredit.Ui.Tests/VelocityCredit.Ui.Tests.csproj` | ✅ Done |
+| 18 | `tests/Archu.UnitTests/Archu.UnitTests.csproj` | `tests/VelocityCredit.UnitTests/VelocityCredit.UnitTests.csproj` | ✅ Done |
 
-### 2B. Directory Renames (16 directories)
+### 2B. Directory Renames (16 directories) — ✅ All Done
 
-| # | Current Path | Target Path | Status |
-|---|-------------|------------|--------|
-| 1 | `src/Archu.AdminApi/` | `src/VelocityCredit.AdminApi/` | ⏳ Pending |
-| 2 | `src/Archu.Api/` | `src/VelocityCredit.Api/` | ⏳ Pending |
-| 3 | `src/Archu.ApiClient/` | `src/VelocityCredit.ApiClient/` | ⏳ Pending |
-| 4 | `src/Archu.AppHost/` | `src/VelocityCredit.AppHost/` | ⏳ Pending |
-| 5 | `src/Archu.Application/` | `src/VelocityCredit.Application/` | ⏳ Pending |
-| 6 | `src/Archu.Contracts/` | `src/VelocityCredit.Contracts/` | ⏳ Pending |
-| 7 | `src/Archu.Domain/` | `src/VelocityCredit.Domain/` | ⏳ Pending |
-| 8 | `src/Archu.Infrastructure/` | `src/VelocityCredit.Infrastructure/` | ⏳ Pending |
-| 9 | `src/Archu.ServiceDefaults/` | `src/VelocityCredit.ServiceDefaults/` | ⏳ Pending |
-| 10 | `src/Archu.SharedKernel/` | `src/VelocityCredit.SharedKernel/` | ⏳ Pending |
-| 11 | `src/Archu.Ui/` | `src/VelocityCredit.Ui/` | ⏳ Pending |
-| 12 | `src/Archu.Web/` | `src/VelocityCredit.Web/` | ⏳ Pending |
-| 13 | `tests/Archu.ApiClient.Tests/` | `tests/VelocityCredit.ApiClient.Tests/` | ⏳ Pending |
-| 14 | `tests/Archu.IntegrationTests/` | `tests/VelocityCredit.IntegrationTests/` | ⏳ Pending |
-| 15 | `tests/Archu.Ui.Tests/` | `tests/VelocityCredit.Ui.Tests/` | ⏳ Pending |
-| 16 | `tests/Archu.UnitTests/` | `tests/VelocityCredit.UnitTests/` | ⏳ Pending |
+All `src/Archu.*` → `src/VelocityCredit.*` and `tests/Archu.*` → `tests/VelocityCredit.*` directories renamed.
 
-### 2C. C# Namespace Refactor (333 source files)
+### 2C. C# Namespace Refactor (334 source files) — ✅ All Done
 
-All C# files in the following projects need `namespace Archu.*` → `namespace VelocityCredit.*` and corresponding `using` statement updates:
+All `namespace Archu.*` → `namespace VelocityCredit.*` and `using Archu.*` → `using VelocityCredit.*` updated across all 334 `.cs` files.
 
-| Project | File Count | Status |
-|---------|-----------|--------|
-| `Archu.Application` | 102 | ⏳ Pending |
-| `Archu.UnitTests` | 57 | ⏳ Pending |
-| `Archu.Infrastructure` | 37 | ⏳ Pending |
-| `Archu.Ui` | 34 | ⏳ Pending |
-| `Archu.ApiClient` | 32 | ⏳ Pending |
-| `Archu.Domain` | 23 | ⏳ Pending |
-| `Archu.Contracts` | 21 | ⏳ Pending |
-| `Archu.Api` | 19 | ⏳ Pending |
-| `Archu.AdminApi` | 19 | ⏳ Pending |
-| `Archu.IntegrationTests` | 14 | ⏳ Pending |
-| `Archu.Web` | 11 | ⏳ Pending |
-| `Archu.Ui.Tests` | 7 | ⏳ Pending |
-| `Archu.ApiClient.Tests` | 6 | ⏳ Pending |
-| `Archu.SharedKernel` | 4 | ⏳ Pending |
-| `Archu.AppHost` | 4 | ⏳ Pending |
-| `Archu.ServiceDefaults` | 1 | ⏳ Pending |
+### 2D. Razor Files (14 files) — ✅ All Done
 
-### 2D. Razor Files (10 files)
+All `@using Archu.*` → `@using VelocityCredit.*` and type references updated in all Razor files.
 
-| # | File | Change Needed | Status |
-|---|------|--------------|--------|
-| 1 | `src/Archu.Ui/Components/Authorization/Authorized.razor` | `@using Archu.*` → `@using VelocityCredit.*` | ⏳ Pending |
-| 2 | `src/Archu.Ui/Components/Navigation/NavMenu.razor` | Same | ⏳ Pending |
-| 3 | `src/Archu.Ui/Components/State/BusyBoundary.razor` | Same | ⏳ Pending |
-| 4 | `src/Archu.Ui/Layouts/MainLayout.razor` | Same | ⏳ Pending |
-| 5 | `src/Archu.Ui/Pages/Index.razor` | Same | ⏳ Pending |
-| 6 | `src/Archu.Ui/Pages/Login.razor` | Same | ⏳ Pending |
-| 7 | `src/Archu.Ui/Pages/Products.razor` | Same | ⏳ Pending |
-| 8 | `src/Archu.Ui/_Imports.razor` | Same | ⏳ Pending |
-| 9 | `src/Archu.Web/App.razor` | Same | ⏳ Pending |
-| 10 | `src/Archu.Web/_Imports.razor` | Same | ⏳ Pending |
+### 2E. Configuration Files (10 files) — ✅ All Done
 
-### 2E. Configuration Files (10 files)
+- Connection string keys: `archudb` → `velocitycreditdb`
+- JWT issuer/audience URLs: `archu.com` → `velocitycredit.com`
+- API base URLs: `archu.example` → `velocitycredit.example`
+- Key Vault: `archu-keyvault` → `velocitycredit-keyvault`
+- Log categories: `Archu` → `VelocityCredit`
+- Launch profile: `Archu.IntegrationTests` → `VelocityCredit.IntegrationTests`
+- DocFx: project path updated
 
-| # | File | Change Needed | Status |
-|---|------|--------------|--------|
-| 1 | `src/Archu.Api/appsettings.json` | Connection string key/DB name | ⏳ Pending |
-| 2 | `src/Archu.Api/appsettings.Development.json` | Connection string key/DB name | ⏳ Pending |
-| 3 | `src/Archu.Api/appsettings.Production.json` | Connection string key/DB name | ⏳ Pending |
-| 4 | `src/Archu.Api/appsettings.Staging.json` | Connection string key/DB name | ⏳ Pending |
-| 5 | `src/Archu.AdminApi/appsettings.json` | Connection string key/DB name | ⏳ Pending |
-| 6 | `src/Archu.AdminApi/appsettings.Development.json` | Connection string key/DB name | ⏳ Pending |
-| 7 | `src/Archu.Web/wwwroot/appsettings.Production.json` | API base URL config | ⏳ Pending |
-| 8 | `src/Archu.Web/wwwroot/appsettings.Staging.json` | API base URL config | ⏳ Pending |
-| 9 | `tests/Archu.IntegrationTests/Properties/launchSettings.json` | Launch profile | ⏳ Pending |
-| 10 | `docs/archu-ui/docfx.json` | Project path reference | ⏳ Pending |
+### 2F. Static Assets (3 files) — ✅ All Done
 
-### 2F. Static Assets (3 files)
+- `archu-theme-tokens.css` → `velocitycredit-theme-tokens.css` (CSS variables: `--archu-` → `--vc-`)
+- `archu-ui.css` → `velocitycredit-ui.css` (classes: `.archu-` → `.vc-`)
+- `index.html`: title → "Velocity Credit"
 
-| # | File | Change Needed | Status |
-|---|------|--------------|--------|
-| 1 | `src/Archu.Ui/wwwroot/archu-theme-tokens.css` | File rename + CSS references | ⏳ Pending |
-| 2 | `src/Archu.Ui/wwwroot/archu-ui.css` | File rename + CSS references | ⏳ Pending |
-| 3 | `src/Archu.Web/wwwroot/index.html` | Title & CSS references | ⏳ Pending |
+### 2G. CI/CD Workflow (1 file) — ✅ Done
 
-### 2G. CI/CD Workflow (1 file)
+- Solution reference: `Archana.sln` → `VelocityCredit.sln`
+- Test project path updated
 
-| # | File | Change Needed | Status |
-|---|------|--------------|--------|
-| 1 | `.github/workflows/dotnet-build.yml` | Project path references | ⏳ Pending |
+### 2H. Additional Changes
 
----
-
-## 🗂️ Phase 2 Execution Plan
-
-The Phase 2 namespace refactor should be executed in this order to minimize breakage:
-
-1. **Rename directories** (`src/Archu.*` → `src/VelocityCredit.*`)
-2. **Rename solution file** (`Archana.sln` → `VelocityCredit.sln`)
-3. **Rename `.csproj` files** and update project references inside them
-4. **Update solution file** with new project paths
-5. **Find & replace namespaces** in all `.cs` files (`namespace Archu.` → `namespace VelocityCredit.`)
-6. **Find & replace using statements** in all `.cs` files (`using Archu.` → `using VelocityCredit.`)
-7. **Update `_Imports.razor`** files with new namespaces
-8. **Update Razor component** `@using` directives
-9. **Update config files** (connection strings, launch settings)
-10. **Rename CSS files** and update HTML references
-11. **Update CI/CD workflow** with new project paths
-12. **Update all documentation** to remove namespace refactoring notes
-13. **Build & test** to verify everything compiles
+- `.http` test files: variable names `@Archu.*` → `@VelocityCredit.*`, all URL references updated
+- C# method names: `ConfigureArchuPolicies` → `ConfigureVelocityCreditPolicies`, `AddArchuUi` → `AddVelocityCreditUi`, `AddArchuTheming` → `AddVelocityCreditTheming`
+- AppHost: `Projects.Archu_*` → `Projects.VelocityCredit_*`, env var `ARCHU_USE_LOCAL_DB` → `VELOCITYCREDIT_USE_LOCAL_DB`
+- Browser storage key: `archu_auth_token` → `velocitycredit_auth_token`
+- UI text: app name "Archu" → "Velocity Credit" in MainLayout and Login page
 
 ---
 
 ## 📝 Notes
 
-- **Phase 1** (this PR) focuses on **branding & documentation** — safe, non-breaking changes
-- **Phase 2** is a **large coordinated refactor** that should be done in a dedicated PR
-- All docs retain `Archu.*` references where they refer to actual project folder/namespace names (these are correct until Phase 2)
-- The `> Note: The codebase uses Archu.* namespaces...` banner has been added to all READMEs to set expectations
-- Database name `ArchuDb` and connection string key `archudb` are kept as-is (they're actual config values)
+- **Phase 1** (PR #3) focused on **branding & documentation** — safe, non-breaking text changes
+- **Phase 2** (PR #4) completed the **full namespace & project refactor** — all code, config, and assets rebranded
+- Build verified: **0 errors**, only pre-existing warnings
+- Unit tests: **449/449 passed**
+- CSS variable prefix shortened to `--vc-` (from `--archu-`) for conciseness

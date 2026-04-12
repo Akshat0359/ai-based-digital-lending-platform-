@@ -1,16 +1,15 @@
 # Velocity Credit API Guide
 
-> **Note**: The codebase uses `Archu.*` namespaces (inherited from the foundational architecture). These will be refactored to `VelocityCredit.*` in a future update.
 
-Complete reference for Velocity Credit's two complementary APIs: **Main API** (`Archu.Api`) and **Admin API** (`Archu.AdminApi`).
+Complete reference for Velocity Credit's two complementary APIs: **Main API** (`VelocityCredit.Api`) and **Admin API** (`VelocityCredit.AdminApi`).
 
 ---
 
 ## 📚 Table of Contents
 
 - [Overview](#overview)
-- [Main API (Archu.Api)](#main-api-archuapi)
-- [Admin API (Archu.AdminApi)](#admin-api-archuadminapi)
+- [Main API (VelocityCredit.Api)](#main-api-velocitycreditapi)
+- [Admin API (VelocityCredit.AdminApi)](#admin-api-velocitycreditadminapi)
 - [Authentication](#authentication)
 - [Common Workflows](#common-workflows)
 - [HTTP Examples](#http-examples)
@@ -25,7 +24,7 @@ Complete reference for Velocity Credit's two complementary APIs: **Main API** (`
 
 Velocity Credit provides **two complementary APIs** that work together:
 
-| Aspect | Main API (Archu.Api) | Admin API (Archu.AdminApi) |
+| Aspect | Main API (VelocityCredit.Api) | Admin API (VelocityCredit.AdminApi) |
 |--------|---------------------|---------------------------|
 | **Purpose** | Public-facing API | Administrative operations |
 | **Port** | Dynamic (via Aspire) | Dynamic (via Aspire) |
@@ -44,7 +43,7 @@ Both APIs share:
 
 ---
 
-## 🌐 Main API (Archu.Api)
+## 🌐 Main API (VelocityCredit.Api)
 
 **Base URL**: Dynamic — find in the Aspire Dashboard  
 **API Docs**: Navigate to `/scalar/v1` from the service URL
@@ -187,7 +186,7 @@ Response 200 OK:
 
 ---
 
-## 🛡️ Admin API (Archu.AdminApi)
+## 🛡️ Admin API (VelocityCredit.AdminApi)
 
 **Base URL**: Dynamic — find in the Aspire Dashboard  
 **API Docs**: Navigate to `/scalar/v1` from the service URL
@@ -565,7 +564,7 @@ Response 200 OK:
 
 ### Main API Examples
 
-**File**: `src/Archu.Api/Archu.Api.http`  
+**File**: `src/VelocityCredit.Api/VelocityCredit.Api.http`  
 **Total**: 40+ request examples
 
 **Categories**:
@@ -588,13 +587,13 @@ Response 200 OK:
   - Reset password
 
 **Usage in Visual Studio**:
-1. Open `Archu.Api.http`
+1. Open `VelocityCredit.Api.http`
 2. Update `jwt_token` variable
 3. Click "Send Request" next to any example
 
 ### Admin API Examples
 
-**File**: `Archu.AdminApi/Archu.AdminApi.http`  
+**File**: `VelocityCredit.AdminApi/VelocityCredit.AdminApi.http`  
 **Total**: 31 request examples
 
 **Categories**:
@@ -615,7 +614,7 @@ Response 200 OK:
   - Security restrictions
 
 **Usage in Visual Studio**:
-1. Open `Archu.AdminApi.http`
+1. Open `VelocityCredit.AdminApi.http`
 2. Update `jwt_token` variable
 3. Click "Send Request" next to any example
 
@@ -786,8 +785,8 @@ All APIs return errors in a consistent format:
 - **[AUTHENTICATION_GUIDE.md](AUTHENTICATION_GUIDE.md)** - JWT and authentication details
 - **[AUTHORIZATION_GUIDE.md](AUTHORIZATION_GUIDE.md)** - Role-based authorization
 - **[ARCHITECTURE.md](ARCHITECTURE.md)** - System architecture
-- **[Main API README](../src/Archu.Api/README.md)** - Main API project details
-- **[Admin API README](../src/Archu.AdminApi/README.md)** - Admin API project details
+- **[Main API README](../src/VelocityCredit.Api/README.md)** - Main API project details
+- **[Admin API README](../src/VelocityCredit.AdminApi/README.md)** - Admin API project details
 
 ---
 

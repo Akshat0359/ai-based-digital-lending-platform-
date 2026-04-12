@@ -1,0 +1,119 @@
+using VelocityCredit.Application.Abstractions;
+using VelocityCredit.Domain.Abstractions;
+using VelocityCredit.Domain.Entities;
+using VelocityCredit.Domain.Entities.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
+using System.Reflection;
+
+namespace VelocityCredit.Infrastructure.Persistence;
+
+public class ApplicationDbContext : DbContext
+{
+    private readonly ICurrentUser _currentUser;
+    private readonly ITimeProvider _time;
+
+    public ApplicationDbContext(
+        DbContextOptions<ApplicationDbContext> options,
+        ICurrentUser currentUser,
+        ITimeProvider time) : base(options)
+    {
+        _currentUser = currentUser;
+        _time = time;
+    }
+
+    // Business DbSets
+    public DbSet<Product> Products => Set<Product>();
+
+    // Identity DbSets
+    public DbSet<ApplicationUser> Users => Set<ApplicationUser>();
+    public DbSet<ApplicationRole> Roles => Set<ApplicationRole>();
+    public DbSet<UserRole> UserRoles => Set<UserRole>();
+
+    /// <summary>
+    /// Exposes all discrete application permissions for assignment to roles or users.
+    /// </summary>
+    public DbSet<ApplicationPermission> Permissions => Set<ApplicationPermission>();
+
+    /// <summary>
+    /// Provides access to role-permission junction entities supporting authorization policies.
+    /// </summary>
+    public DbSet<RolePermission> RolePermissions => Set<RolePermission>();
+
+    /// <summary>
+    /// Provides access to user-permission junction entities for direct permission grants.
+    /// </summary>
+    public DbSet<UserPermission> UserPermissions => Set<UserPermission>();
+    
+    // Token DbSets for secure authentication flows
+    public DbSet<EmailConfirmationToken> EmailConfirmationTokens => Set<EmailConfirmationToken>();
+    public DbSet<PasswordResetToken> PasswordResetTokens => Set<PasswordResetToken>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+
+        // Scan & apply IEntityTypeConfiguration<T> from this assembly
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(ApplicationDbContext).Assembly);
+
+        // Global query filter for soft delete on all entities implementing ISoftDeletable
+        foreach (var entityType in modelBuilder.Model.GetEntityTypes())
+        {
+            if (typeof(ISoftDeletable).IsAssignableFrom(entityType.ClrType))
+            {
+                var method = typeof(ApplicationDbContext)
+                    .GetMethod(nameof(SetSoftDeleteFilter), BindingFlags.NonPublic | BindingFlags.Static)!
+                    .MakeGenericMethod(entityType.ClrType);
+
+                method.Invoke(null, new object[] { modelBuilder });
+            }
+        }
+    }
+
+    private static void SetSoftDeleteFilter<TEntity>(ModelBuilder builder)
+        where TEntity : class, ISoftDeletable
+        => builder.Entity<TEntity>().HasQueryFilter(e => !e.IsDeleted);
+
+    public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    {
+        ApplyAuditing();
+        ApplySoftDeleteTransform();
+        return await base.SaveChangesAsync(cancellationToken);
+    }
+
+    private void ApplyAuditing()
+    {
+        var now = _time.UtcNow;
+        var user = _currentUser.UserId;
+
+        foreach (var entry in ChangeTracker.Entries<IAuditable>())
+        {
+            if (entry.State == EntityState.Added)
+            {
+                entry.Entity.CreatedAtUtc = now;
+                entry.Entity.CreatedBy = user;
+            }
+
+            if (entry.State == EntityState.Modified)
+            {
+                entry.Entity.ModifiedAtUtc = now;
+                entry.Entity.ModifiedBy = user;
+            }
+        }
+    }
+
+    private void ApplySoftDeleteTransform()
+    {
+        var now = _time.UtcNow;
+        var user = _currentUser.UserId;
+
+        foreach (var entry in ChangeTracker.Entries<ISoftDeletable>()
+                     .Where(e => e.State == EntityState.Deleted))
+        {
+            entry.State = EntityState.Modified;
+            entry.Entity.IsDeleted = true;
+            entry.Entity.DeletedAtUtc = now;
+            entry.Entity.DeletedBy = user;
+        }
+    }
+}

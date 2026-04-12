@@ -1,6 +1,5 @@
 # Velocity Credit Database Guide
 
-> **Note**: The codebase uses `Archu.*` namespaces (inherited from the foundational architecture). These will be refactored to `VelocityCredit.*` in a future update.
 
 Complete guide to database setup, migrations, seeding, and best practices.
 
@@ -48,7 +47,7 @@ Complete guide to database setup, migrations, seeding, and best practices.
 ```json
 {
   "ConnectionStrings": {
-    "DefaultConnection": "Server=(localdb)\\mssqllocaldb;Database=ArchuDb;Trusted_Connection=true;TrustServerCertificate=true;"
+    "DefaultConnection": "Server=(localdb)\\mssqllocaldb;Database=VelocityCreditDb;Trusted_Connection=true;TrustServerCertificate=true;"
   }
 }
 ```
@@ -57,7 +56,7 @@ Complete guide to database setup, migrations, seeding, and best practices.
 ```json
 {
   "ConnectionStrings": {
-    "DefaultConnection": "Server=your-server;Database=ArchuDb;User Id=your-user;Password=your-password;TrustServerCertificate=true;"
+    "DefaultConnection": "Server=your-server;Database=VelocityCreditDb;User Id=your-user;Password=your-password;TrustServerCertificate=true;"
   }
 }
 ```
@@ -68,9 +67,9 @@ Complete guide to database setup, migrations, seeding, and best practices.
 ```csharp
 var sqlServer = builder.AddSqlServer("sql")
     .WithDataVolume()
-    .AddDatabase("archudatabase");
+    .AddDatabase("velocitycreditdatabase");
 
-var api = builder.AddProject<Projects.Archu_Api>("api")
+var api = builder.AddProject<Projects.VelocityCredit_Api>("api")
     .WithReference(sqlServer);
 ```
 
@@ -114,7 +113,7 @@ Automatic initialization creates:
 
 **Enable Seeding** (User Secrets):
 ```bash
-cd src/Archu.Api
+cd src/VelocityCredit.Api
 dotnet user-secrets set "DatabaseSeeding:Enabled" "true"
 dotnet user-secrets set "DatabaseSeeding:SeedRoles" "true"
 dotnet user-secrets set "DatabaseSeeding:SeedAdminUser" "true"
@@ -219,8 +218,8 @@ WHERE u.Email = 'admin@velocitycredit.com';
 ### Creating Migrations
 
 ```bash
-cd src/Archu.Infrastructure
-dotnet ef migrations add MigrationName --startup-project ../Archu.Api
+cd src/VelocityCredit.Infrastructure
+dotnet ef migrations add MigrationName --startup-project ../VelocityCredit.Api
 ```
 
 #### Regenerating Permission Tables
@@ -228,9 +227,9 @@ dotnet ef migrations add MigrationName --startup-project ../Archu.Api
 When resetting the database and removing prior migrations, recreate the permissions schema and tables with:
 
 ```bash
-dotnet ef migrations add AddPermissionsSchema --project src/Archu.Infrastructure --startup-project src/Archu.Api --output-dir Persistence/Migrations --context ApplicationDbContext
+dotnet ef migrations add AddPermissionsSchema --project src/VelocityCredit.Infrastructure --startup-project src/VelocityCredit.Api --output-dir Persistence/Migrations --context ApplicationDbContext
 
-dotnet ef database update --project src/Archu.Infrastructure --startup-project src/Archu.Api --context ApplicationDbContext
+dotnet ef database update --project src/VelocityCredit.Infrastructure --startup-project src/VelocityCredit.Api --context ApplicationDbContext
 ```
 
 The migration will create the `Permissions`, `RolePermissions`, and `UserPermissions` tables with their configured keys,
@@ -251,13 +250,13 @@ if (app.Environment.IsDevelopment())
 
 **Production** (manual or CI/CD):
 ```bash
-dotnet ef database update --startup-project ../Archu.Api
+dotnet ef database update --startup-project ../VelocityCredit.Api
 ```
 
 ### Removing Migrations
 
 ```bash
-dotnet ef migrations remove --startup-project ../Archu.Api
+dotnet ef migrations remove --startup-project ../VelocityCredit.Api
 ```
 
 ### Migration Best Practices

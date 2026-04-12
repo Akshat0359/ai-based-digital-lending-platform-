@@ -1,6 +1,5 @@
 # Velocity Credit UI Development Guide
 
-> **Note**: The codebase uses `Archu.*` namespaces (inherited from the foundational architecture). These will be refactored to `VelocityCredit.*` in a future update.
 
 Complete guide for building user interfaces with Velocity Credit's Blazor components, authorization, and loading patterns.
 
@@ -22,19 +21,19 @@ Complete guide for building user interfaces with Velocity Credit's Blazor compon
 ### UI Stack
 
 - **Framework**: Blazor WebAssembly
-- **Component Library**: MudBlazor + Velocity Credit UI (`Archu.Ui`)
+- **Component Library**: MudBlazor + Velocity Credit UI (`VelocityCredit.Ui`)
 - **State Management**: UiState service
 - **Authorization**: Permission-based with JWT claims
-- **API Client**: Velocity Credit API Client (`Archu.ApiClient`) with authentication
+- **API Client**: Velocity Credit API Client (`VelocityCredit.ApiClient`) with authentication
 
 ### Key Components
 
 | Component | Purpose | Location |
 |-----------|---------|----------|
-| `BusyBoundary` | Loading & error handling | Archu.Ui |
-| `UiState` | Global UI state | Archu.Ui |
-| `ClaimsPrincipalAuthorizationExtensions` | Permission checks | Archu.ApiClient.Authentication |
-| `PermissionNames` | Permission constants | Archu.SharedKernel.Constants |
+| `BusyBoundary` | Loading & error handling | VelocityCredit.Ui |
+| `UiState` | Global UI state | VelocityCredit.Ui |
+| `ClaimsPrincipalAuthorizationExtensions` | Permission checks | VelocityCredit.ApiClient.Authentication |
+| `PermissionNames` | Permission constants | VelocityCredit.SharedKernel.Constants |
 
 ---
 
@@ -43,7 +42,7 @@ Complete guide for building user interfaces with Velocity Credit's Blazor compon
 ### Register Services
 
 ```csharp
-builder.Services.AddArchuUi();
+builder.Services.AddVelocityCreditUi();
 ```
 
 This automatically registers:
@@ -63,7 +62,7 @@ The UI authorization system reads permissions from JWT claims, eliminating the n
 
 ### Architecture
 
-Authorization constants are located in `Archu.SharedKernel.Constants` to maintain Clean Architecture principles:
+Authorization constants are located in `VelocityCredit.SharedKernel.Constants` to maintain Clean Architecture principles:
 
 ```
 External Apps (UI, Mobile, 3rd Party)
@@ -91,7 +90,7 @@ This ensures:
 Extension methods for `ClaimsPrincipal` that make it easy to check permissions and roles:
 
 ```csharp
-using Archu.ApiClient.Authentication.Extensions;
+using VelocityCredit.ApiClient.Authentication.Extensions;
 
 // Check a single permission
 bool canDelete = user.HasPermission(PermissionNames.Products.Delete);
@@ -120,7 +119,7 @@ bool hasAllRoles = user.HasAllRoles(RoleNames.User, RoleNames.Manager);
 ```razor
 @page "/products"
 @inject AuthenticationStateProvider AuthStateProvider
-@using Archu.SharedKernel.Constants
+@using VelocityCredit.SharedKernel.Constants
 
 <PageTitle>Products</PageTitle>
 
@@ -177,7 +176,7 @@ bool hasAllRoles = user.HasAllRoles(RoleNames.User, RoleNames.Manager);
 ### Permission Constants
 
 ```csharp
-// From Archu.SharedKernel.Constants
+// From VelocityCredit.SharedKernel.Constants
 public static class PermissionNames
 {
     public static class Products
@@ -478,7 +477,7 @@ dotnet docfx docs/archu-ui/docfx.json
 
 ### XML Documentation
 
-DocFX uses the `Archu.Ui` project file as its metadata source. Any XML comments added to components automatically appear in the rendered documentation.
+DocFX uses the `VelocityCredit.Ui` project file as its metadata source. Any XML comments added to components automatically appear in the rendered documentation.
 
 **Example:**
 
@@ -555,10 +554,10 @@ public partial class BusyBoundary : ComponentBase
 
 ## 📖 Related Documentation
 
-- **[Archu.Web README](../src/Archu.Web/README.md)** - Blazor WebAssembly application
-- **[Archu.ApiClient README](../src/Archu.ApiClient/README.md)** - HTTP client library
-- **[Authentication Framework](../src/Archu.ApiClient/Authentication/README.md)** - JWT authentication
-- **[Archu.Ui README](../src/Archu.Ui/README.md)** - Shared component library
+- **[VelocityCredit.Web README](../src/VelocityCredit.Web/README.md)** - Blazor WebAssembly application
+- **[VelocityCredit.ApiClient README](../src/VelocityCredit.ApiClient/README.md)** - HTTP client library
+- **[Authentication Framework](../src/VelocityCredit.ApiClient/Authentication/README.md)** - JWT authentication
+- **[VelocityCredit.Ui README](../src/VelocityCredit.Ui/README.md)** - Shared component library
 - **[Authorization Guide](./AUTHORIZATION_GUIDE.md)** - Role and permission system
 
 ---

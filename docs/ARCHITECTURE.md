@@ -1,6 +1,5 @@
 # Velocity Credit Architecture Guide
 
-> **Note**: The codebase uses `Archu.*` namespaces (inherited from the foundational architecture). These will be refactored to `VelocityCredit.*` in a future update.
 
 ## Overview
 
@@ -12,27 +11,27 @@ Velocity Credit is built using **Clean Architecture** principles with **.NET Asp
 
 ```
 ┌──────────────────────────────────────────┐
-│         Archu.AppHost                    │
+│         VelocityCredit.AppHost                    │
 │    (.NET Aspire Orchestration)           │
 └─────────────┬────────────────────────────┘
               │
        ┌──────┴──────┐
        │             │
 ┌──────▼─────┐ ┌────▼──────────┐
-│  Archu.Api │ │ SQL Server DB │
+│  VelocityCredit.Api │ │ SQL Server DB │
 │   (API)    │ │ (via Aspire)  │
 └──────┬─────┘ └───────────────┘
        │
        │ References
        │
-       ├─ Archu.ServiceDefaults
-       ├─ Archu.Contracts
-       ├─ Archu.Infrastructure
-       │     └─ Archu.Application
-       │           └─ Archu.Domain
+       ├─ VelocityCredit.ServiceDefaults
+       ├─ VelocityCredit.Contracts
+       ├─ VelocityCredit.Infrastructure
+       │     └─ VelocityCredit.Application
+       │           └─ VelocityCredit.Domain
        │
 ┌──────▼────────────────┐
-│     Archu.Ui          │
+│     VelocityCredit.Ui          │
 │ (Blazor Components)   │
 └───────────────────────┘
 ```
@@ -41,7 +40,7 @@ Velocity Credit is built using **Clean Architecture** principles with **.NET Asp
 
 ## 📦 Project Structure
 
-### **Archu.Domain** (Core Layer)
+### **VelocityCredit.Domain** (Core Layer)
 **Target Framework**: .NET 9
 
 **Purpose**: Core business logic and entities - the heart of your application.
@@ -74,13 +73,13 @@ public abstract class BaseEntity
 
 ---
 
-### **Archu.Application** (Application Layer)
+### **VelocityCredit.Application** (Application Layer)
 **Target Framework**: .NET 9
 
 **Purpose**: Use cases, application services, CQRS handlers, and abstractions.
 
 **Dependencies**: 
-- `Archu.Domain`
+- `VelocityCredit.Domain`
 - MediatR, FluentValidation
 
 **Contents**:
@@ -115,14 +114,14 @@ public class UpdateProductCommandHandler : IRequestHandler<UpdateProductCommand,
 
 ---
 
-### **Archu.Infrastructure** (Infrastructure Layer)
+### **VelocityCredit.Infrastructure** (Infrastructure Layer)
 **Target Framework**: .NET 9
 
 **Purpose**: External concerns (database, time, caching, external APIs).
 
 **Dependencies**:
-- `Archu.Domain`
-- `Archu.Application`
+- `VelocityCredit.Domain`
+- `VelocityCredit.Application`
 - Entity Framework Core 9
 - SQL Server provider
 
@@ -151,7 +150,7 @@ public class ProductRepository : BaseRepository<Product>, IProductRepository
 
 ---
 
-### **Archu.Contracts** (API Contracts)
+### **VelocityCredit.Contracts** (API Contracts)
 **Target Framework**: .NET 9
 
 **Purpose**: Data Transfer Objects (DTOs) for API requests/responses.
@@ -185,16 +184,16 @@ public sealed class UpdateProductRequest
 
 ---
 
-### **Archu.Api** (Presentation Layer)
+### **VelocityCredit.Api** (Presentation Layer)
 **Target Framework**: .NET 9
 
 **Purpose**: ASP.NET Core Web API.
 
 **Dependencies**:
-- `Archu.Contracts`
-- `Archu.Application`
-- `Archu.Infrastructure`
-- `Archu.ServiceDefaults`
+- `VelocityCredit.Contracts`
+- `VelocityCredit.Application`
+- `VelocityCredit.Infrastructure`
+- `VelocityCredit.ServiceDefaults`
 - Scalar.AspNetCore (API documentation)
 
 **Contents**:
@@ -232,7 +231,7 @@ public class ProductsController : ControllerBase
 
 ---
 
-### **Archu.Ui** (Component Library)
+### **VelocityCredit.Ui** (Component Library)
 **Target Framework**: .NET 9
 
 **Purpose**: Reusable Blazor component library with MudBlazor.
@@ -246,11 +245,11 @@ public class ProductsController : ControllerBase
 - Platform-agnostic (no ASP.NET Core dependencies)
 - MudBlazor-based components
 - CSS isolation
-- Easy service registration with `AddArchuUi()`
+- Easy service registration with `AddVelocityCreditUi()`
 
 ---
 
-### **Archu.ServiceDefaults** (.NET Aspire Shared Defaults)
+### **VelocityCredit.ServiceDefaults** (.NET Aspire Shared Defaults)
 **Target Framework**: .NET 9
 
 **Purpose**: Shared Aspire service configurations.
@@ -268,7 +267,7 @@ public class ProductsController : ControllerBase
 
 ---
 
-### **Archu.AppHost** (.NET Aspire Orchestrator)
+### **VelocityCredit.AppHost** (.NET Aspire Orchestrator)
 **Target Framework**: .NET 8 (Aspire requirement)
 
 **Purpose**: Local development orchestration and deployment.
@@ -292,17 +291,17 @@ public class ProductsController : ControllerBase
 ## 🔀 Dependency Flow
 
 ```
-Archu.Domain (no dependencies)
+VelocityCredit.Domain (no dependencies)
       ↑
-Archu.Application
+VelocityCredit.Application
       ↑
-Archu.Infrastructure
+VelocityCredit.Infrastructure
       ↑
-Archu.Api ← Archu.Contracts
+VelocityCredit.Api ← VelocityCredit.Contracts
       ↑
-Archu.ServiceDefaults
+VelocityCredit.ServiceDefaults
       ↑
-Archu.AppHost
+VelocityCredit.AppHost
 ```
 
 **Dependency Rule**: Inner layers (Domain) should **never** depend on outer layers (API, Infrastructure). Dependencies point **inward**.
@@ -361,7 +360,7 @@ Archu.AppHost
 - **Developer Experience**: Dashboard for monitoring services during development
 
 ### **Aspire Dashboard**
-When running `Archu.AppHost`, you get:
+When running `VelocityCredit.AppHost`, you get:
 - Real-time service status
 - Logs from all services
 - Distributed tracing
@@ -374,7 +373,7 @@ When running `Archu.AppHost`, you get:
 ### **Entity Framework Core**
 - **Version**: 9.0.10
 - **Provider**: SQL Server
-- **Migrations**: Code-first migrations managed in `Archu.Infrastructure`
+- **Migrations**: Code-first migrations managed in `VelocityCredit.Infrastructure`
 
 ### **Key Features**:
 1. **Optimistic Concurrency Control** via `rowversion` column
@@ -388,10 +387,10 @@ When running `Archu.AppHost`, you get:
 # Enabled in Program.cs during development
 
 # CI/CD Pipeline
-dotnet ef database update --project src/Archu.Infrastructure
+dotnet ef database update --project src/VelocityCredit.Infrastructure
 
 # Create new migration
-dotnet ef migrations add YourMigrationName --project src/Archu.Infrastructure
+dotnet ef migrations add YourMigrationName --project src/VelocityCredit.Infrastructure
 ```
 
 ---
@@ -399,12 +398,12 @@ dotnet ef migrations add YourMigrationName --project src/Archu.Infrastructure
 ## 🧪 Testing Strategy
 
 ### **Unit Tests**
-- **Target**: `Archu.Domain`, `Archu.Application`
+- **Target**: `VelocityCredit.Domain`, `VelocityCredit.Application`
 - **Tools**: xUnit, FluentAssertions
 - **Focus**: Business logic without dependencies
 
 ### **Integration Tests**
-- **Target**: `Archu.Infrastructure`, `Archu.Api`
+- **Target**: `VelocityCredit.Infrastructure`, `VelocityCredit.Api`
 - **Tools**: xUnit, Testcontainers (for SQL Server), WebApplicationFactory
 - **Focus**: Database interactions, API endpoints
 
@@ -432,7 +431,7 @@ dotnet ef migrations add YourMigrationName --project src/Archu.Infrastructure
 
 ### **Local Development**
 ```bash
-cd src/Archu.AppHost
+cd src/VelocityCredit.AppHost
 dotnet run
 ```
 Opens Aspire dashboard and spins up all services.
@@ -458,11 +457,11 @@ dotnet publish --os linux --arch x64 -p:PublishProfile=DefaultContainer
 ## 📋 Best Practices
 
 ### **When Adding New Features**
-1. **Domain entities** go in `Archu.Domain/Entities/`
-2. **Application interfaces** go in `Archu.Application/Abstractions/`
-3. **Infrastructure implementations** go in `Archu.Infrastructure/`
-4. **API contracts** go in `Archu.Contracts/`
-5. **Controllers** go in `Archu.Api/Controllers/`
+1. **Domain entities** go in `VelocityCredit.Domain/Entities/`
+2. **Application interfaces** go in `VelocityCredit.Application/Abstractions/`
+3. **Infrastructure implementations** go in `VelocityCredit.Infrastructure/`
+4. **API contracts** go in `VelocityCredit.Contracts/`
+5. **Controllers** go in `VelocityCredit.Api/Controllers/`
 
 Always respect the dependency flow: **Domain ← Application ← Infrastructure ← API**.
 

@@ -3,7 +3,7 @@
 All 48 planned UI screens across 9 modules for the Velocity Credit digital lending platform.
 
 > Screens marked 🔮 are part of the AI module and will be built in Phase 4.  
-> Screens marked ✅ already exist in the codebase (Velocity Credit UI pages at `Archu.Ui/Pages`).  
+> Screens marked ✅ already exist in the codebase (Velocity Credit UI pages at `VelocityCredit.Ui/Pages`).  
 > All other screens are 📋 Planned.
 
 ---
@@ -163,7 +163,7 @@ The most critical user flow — designed as a **multi-step wizard** with a top p
 
 ## Module 9: Admin Panel
 
-*Building on the existing `Archu.AdminApi`.*
+*Building on the existing `VelocityCredit.AdminApi`.*
 
 | # | Screen | Route | Purpose | UX Notes |
 |---|--------|-------|---------|----------|
