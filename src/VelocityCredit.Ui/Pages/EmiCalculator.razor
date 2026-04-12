@@ -1,0 +1,159 @@
+@page "/loans/calculator"
+
+<MudContainer MaxWidth="MaxWidth.Medium" Class="mt-6">
+
+    <MudText Typo="Typo.h4" GutterBottom="true">EMI Calculator</MudText>
+    <MudText Typo="Typo.body1" Color="Color.Secondary" Class="mb-6">
+        Adjust the sliders to calculate your monthly EMI instantly.
+    </MudText>
+
+    <MudGrid>
+        <!-- Input Panel -->
+        <MudItem xs="12" md="6">
+            <MudPaper Elevation="2" Class="pa-6">
+                <MudText Typo="Typo.h6" Class="mb-4">Loan Parameters</MudText>
+
+                <!-- Loan Amount Slider -->
+                <MudText Typo="Typo.body2" Class="mb-1">
+                    Loan Amount: <strong>₹@loanAmount.ToString("N0")</strong>
+                </MudText>
+                <MudSlider T="decimal"
+                          @bind-Value="loanAmount"
+                          @bind-Value:after="OnParameterChangedAsync"
+                          Min="10000"
+                          Max="5000000"
+                          Step="10000"
+                          Color="Color.Primary"
+                          Class="mb-4" />
+                <MudStack Row="true" Justify="Justify.SpaceBetween" Class="mb-6">
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">₹10,000</MudText>
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">₹50,00,000</MudText>
+                </MudStack>
+
+                <!-- Interest Rate Slider -->
+                <MudText Typo="Typo.body2" Class="mb-1">
+                    Interest Rate: <strong>@interestRate% p.a.</strong>
+                </MudText>
+                <MudSlider T="decimal"
+                          @bind-Value="interestRate"
+                          @bind-Value:after="OnParameterChangedAsync"
+                          Min="6"
+                          Max="36"
+                          Step="0.5m"
+                          Color="Color.Secondary"
+                          Class="mb-4" />
+                <MudStack Row="true" Justify="Justify.SpaceBetween" Class="mb-6">
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">6%</MudText>
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">36%</MudText>
+                </MudStack>
+
+                <!-- Tenure Slider -->
+                <MudText Typo="Typo.body2" Class="mb-1">
+                    Tenure: <strong>@tenureMonths months (@(tenureMonths / 12) yrs @(tenureMonths % 12) mo)</strong>
+                </MudText>
+                <MudSlider T="int"
+                          @bind-Value="tenureMonths"
+                          @bind-Value:after="OnParameterChangedAsync"
+                          Min="3"
+                          Max="84"
+                          Step="3"
+                          Color="Color.Info"
+                          Class="mb-4" />
+                <MudStack Row="true" Justify="Justify.SpaceBetween" Class="mb-6">
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">3 months</MudText>
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">84 months</MudText>
+                </MudStack>
+
+                <MudButton Variant="Variant.Filled"
+                          Color="Color.Primary"
+                          FullWidth="true"
+                          OnClick="CalculateAsync"
+                          Disabled="@isCalculating"
+                          StartIcon="@Icons.Material.Filled.Calculate">
+                    @if (isCalculating)
+                    {
+                        <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+                        <span>Calculating...</span>
+                    }
+                    else
+                    {
+                        <span>Calculate EMI</span>
+                    }
+                </MudButton>
+            </MudPaper>
+        </MudItem>
+
+        <!-- Result Panel -->
+        <MudItem xs="12" md="6">
+            <MudPaper Elevation="2" Class="pa-6" Style="height: 100%;">
+                <MudText Typo="Typo.h6" Class="mb-4">Calculation Result</MudText>
+
+                @if (!string.IsNullOrEmpty(errorMessage))
+                {
+                    <MudAlert Severity="Severity.Error">@errorMessage</MudAlert>
+                }
+                else if (result is not null)
+                {
+                    <MudStack Spacing="4">
+                        <!-- Monthly EMI — Hero number -->
+                        <MudPaper Elevation="0" Class="pa-4 rounded" Style="background: var(--mud-palette-primary-lighten); text-align: center;">
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">MONTHLY EMI</MudText>
+                            <MudText Typo="Typo.h3" Color="Color.Primary">
+                                ₹@result.EmiAmount.ToString("N0")
+                            </MudText>
+                        </MudPaper>
+
+                        <MudDivider />
+
+                        <!-- Breakdown -->
+                        <MudStack Spacing="2">
+                            <MudStack Row="true" Justify="Justify.SpaceBetween">
+                                <MudText Typo="Typo.body2" Color="Color.Secondary">Principal Amount</MudText>
+                                <MudText Typo="Typo.body2"><strong>₹@result.PrincipalAmount.ToString("N0")</strong></MudText>
+                            </MudStack>
+                            <MudStack Row="true" Justify="Justify.SpaceBetween">
+                                <MudText Typo="Typo.body2" Color="Color.Secondary">Total Interest</MudText>
+                                <MudText Typo="Typo.body2" Color="Color.Warning"><strong>₹@result.TotalInterest.ToString("N0")</strong></MudText>
+                            </MudStack>
+                            <MudDivider />
+                            <MudStack Row="true" Justify="Justify.SpaceBetween">
+                                <MudText Typo="Typo.body1" Color="Color.Secondary">Total Payable</MudText>
+                                <MudText Typo="Typo.body1"><strong>₹@result.TotalPayable.ToString("N0")</strong></MudText>
+                            </MudStack>
+                        </MudStack>
+
+                        <!-- Interest ratio bar -->
+                        <MudStack Spacing="1">
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">
+                                Interest is @((result.TotalInterest / result.TotalPayable * 100).ToString("F1"))% of total payable
+                            </MudText>
+                            <MudProgressLinear Value="@((double)(result.TotalInterest / result.TotalPayable * 100))"
+                                             Color="Color.Warning"
+                                             Rounded="true"
+                                             Size="Size.Large" />
+                        </MudStack>
+
+                        <MudButton Variant="Variant.Outlined"
+                                  Color="Color.Primary"
+                                  FullWidth="true"
+                                  Href="/loans">
+                            Browse Loan Products
+                        </MudButton>
+                    </MudStack>
+                }
+                else
+                {
+                    <MudStack AlignItems="AlignItems.Center" Class="py-8">
+                        <MudIcon Icon="@Icons.Material.Filled.Calculate"
+                                Style="font-size: 3rem;"
+                                Color="Color.Secondary" />
+                        <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mt-2">
+                            Adjust the sliders and click Calculate to see your EMI.
+                        </MudText>
+                    </MudStack>
+                }
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+
+</MudContainer>

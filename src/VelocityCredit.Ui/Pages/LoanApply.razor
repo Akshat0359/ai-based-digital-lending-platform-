@@ -1,0 +1,303 @@
+@page "/loans/apply"
+@attribute [Authorize]
+
+<MudContainer MaxWidth="MaxWidth.Medium" Class="mt-6">
+
+    <MudText Typo="Typo.h4" GutterBottom="true">Apply for a Loan</MudText>
+
+    <!-- Step Progress Indicator -->
+    <MudPaper Elevation="0" Class="mb-6 pa-4" Style="background: transparent;">
+        <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.Center" Spacing="0">
+            @for (var i = 0; i < stepLabels.Length; i++)
+            {
+                var stepIndex = i;
+                var isCompleted = currentStep > stepIndex;
+                var isActive = currentStep == stepIndex;
+
+                <MudStack AlignItems="AlignItems.Center" Spacing="1" Style="min-width: 80px;">
+                    <MudAvatar Size="Size.Medium"
+                              Color="@(isCompleted ? Color.Success : isActive ? Color.Primary : Color.Default)"
+                              Style="@(isActive ? "border: 2px solid var(--mud-palette-primary);" : "")">
+                        @if (isCompleted)
+                        {
+                            <MudIcon Icon="@Icons.Material.Filled.Check" />
+                        }
+                        else
+                        {
+                            <MudText>@(stepIndex + 1)</MudText>
+                        }
+                    </MudAvatar>
+                    <MudText Typo="Typo.caption"
+                            Color="@(isActive ? Color.Primary : Color.Secondary)">
+                        @stepLabels[stepIndex]
+                    </MudText>
+                </MudStack>
+
+                @if (stepIndex < stepLabels.Length - 1)
+                {
+                    <MudDivider Style="flex: 1; margin-bottom: 20px;"
+                               Class="@(currentStep > stepIndex ? "mud-border-success" : "")" />
+                }
+            }
+        </MudStack>
+    </MudPaper>
+
+    @if (!string.IsNullOrEmpty(errorMessage))
+    {
+        <MudAlert Severity="Severity.Error" Class="mb-4" ShowCloseIcon="true"
+                 CloseIconClicked="() => errorMessage = null">
+            @errorMessage
+        </MudAlert>
+    }
+
+    <!-- Step 0: Choose Product -->
+    @if (currentStep == 0)
+    {
+        <MudPaper Elevation="2" Class="pa-6">
+            <MudText Typo="Typo.h6" Class="mb-4">Select a Loan Product</MudText>
+
+            @if (isLoadingProducts)
+            {
+                <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+            }
+            else if (products.Count == 0)
+            {
+                <MudAlert Severity="Severity.Info">No loan products available at the moment.</MudAlert>
+            }
+            else
+            {
+                <MudGrid>
+                    @foreach (var product in products)
+                    {
+                        <MudItem xs="12" sm="6">
+                            <MudCard Elevation="@(selectedProductId == product.Id ? 4 : 1)"
+                                    Style="@(selectedProductId == product.Id
+                                        ? "border: 2px solid var(--mud-palette-primary); cursor: pointer;"
+                                        : "cursor: pointer;")"
+                                    @onclick="() => SelectProduct(product)">
+                                <MudCardContent>
+                                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3">
+                                        <MudAvatar Color="@GetProductColor(product.Type)" Size="Size.Medium">
+                                            <MudIcon Icon="@GetProductIcon(product.Type)" />
+                                        </MudAvatar>
+                                        <MudStack Spacing="0">
+                                            <MudText Typo="Typo.subtitle1"><strong>@product.Name</strong></MudText>
+                                            <MudText Typo="Typo.caption" Color="Color.Secondary">
+                                                @product.InterestRatePerAnnum% p.a. ·
+                                                ₹@product.MinAmount.ToString("N0")–₹@product.MaxAmount.ToString("N0")
+                                            </MudText>
+                                        </MudStack>
+                                        @if (selectedProductId == product.Id)
+                                        {
+                                            <MudSpacer />
+                                            <MudIcon Icon="@Icons.Material.Filled.CheckCircle" Color="Color.Primary" />
+                                        }
+                                    </MudStack>
+                                </MudCardContent>
+                            </MudCard>
+                        </MudItem>
+                    }
+                </MudGrid>
+
+                <MudButton Variant="Variant.Filled"
+                          Color="Color.Primary"
+                          Class="mt-6"
+                          Disabled="@(selectedProductId == Guid.Empty)"
+                          OnClick="GoToStep1">
+                    Continue →
+                </MudButton>
+            }
+        </MudPaper>
+    }
+
+    <!-- Step 1: Loan Details -->
+    @if (currentStep == 1)
+    {
+        <MudPaper Elevation="2" Class="pa-6">
+            <MudText Typo="Typo.h6" Class="mb-4">Loan Details</MudText>
+
+            @if (selectedProduct is not null)
+            {
+                <MudAlert Severity="Severity.Info" Class="mb-4" Dense="true">
+                    <strong>@selectedProduct.Name</strong> — @selectedProduct.InterestRatePerAnnum% p.a. interest
+                </MudAlert>
+            }
+
+            <EditForm Model="@detailsModel" OnValidSubmit="GoToStep2">
+                <DataAnnotationsValidator />
+
+                <MudNumericField @bind-Value="detailsModel.RequestedAmount"
+                               T="decimal"
+                               Label="Loan Amount (₹)"
+                               Variant="Variant.Outlined"
+                               Margin="Margin.Normal"
+                               FullWidth="true"
+                               Min="@(selectedProduct?.MinAmount ?? 10000m)"
+                               Max="@(selectedProduct?.MaxAmount ?? 5000000m)"
+                               Required="true"
+                               HelperText="@($"₹{selectedProduct?.MinAmount:N0} – ₹{selectedProduct?.MaxAmount:N0}")" />
+
+                <MudNumericField @bind-Value="detailsModel.RequestedTenureMonths"
+                               T="int"
+                               Label="Tenure (months)"
+                               Variant="Variant.Outlined"
+                               Margin="Margin.Normal"
+                               FullWidth="true"
+                               Min="@(selectedProduct?.MinTenureMonths ?? 3)"
+                               Max="@(selectedProduct?.MaxTenureMonths ?? 84)"
+                               Required="true"
+                               HelperText="@($"{selectedProduct?.MinTenureMonths} – {selectedProduct?.MaxTenureMonths} months")" />
+
+                <MudTextField @bind-Value="detailsModel.Purpose"
+                             Label="Purpose of Loan"
+                             Variant="Variant.Outlined"
+                             Margin="Margin.Normal"
+                             FullWidth="true"
+                             Lines="3"
+                             Required="true"
+                             HelperText="Briefly describe why you need this loan" />
+
+                <!-- Live EMI preview -->
+                @if (emiPreview is not null)
+                {
+                    <MudPaper Elevation="0" Class="pa-4 mt-4 rounded"
+                             Style="background: var(--mud-palette-primary-lighten);">
+                        <MudStack Row="true" Justify="Justify.SpaceAround">
+                            <MudStack AlignItems="AlignItems.Center">
+                                <MudText Typo="Typo.caption" Color="Color.Secondary">Monthly EMI</MudText>
+                                <MudText Typo="Typo.h6" Color="Color.Primary">
+                                    ₹@emiPreview.EmiAmount.ToString("N0")
+                                </MudText>
+                            </MudStack>
+                            <MudStack AlignItems="AlignItems.Center">
+                                <MudText Typo="Typo.caption" Color="Color.Secondary">Total Interest</MudText>
+                                <MudText Typo="Typo.h6" Color="Color.Warning">
+                                    ₹@emiPreview.TotalInterest.ToString("N0")
+                                </MudText>
+                            </MudStack>
+                            <MudStack AlignItems="AlignItems.Center">
+                                <MudText Typo="Typo.caption" Color="Color.Secondary">Total Payable</MudText>
+                                <MudText Typo="Typo.h6">₹@emiPreview.TotalPayable.ToString("N0")</MudText>
+                            </MudStack>
+                        </MudStack>
+                    </MudPaper>
+                }
+
+                <MudStack Row="true" Justify="Justify.SpaceBetween" Class="mt-6">
+                    <MudButton Variant="Variant.Outlined" OnClick="() => currentStep = 0">← Back</MudButton>
+                    <MudButton ButtonType="ButtonType.Submit"
+                              Variant="Variant.Filled"
+                              Color="Color.Primary"
+                              Disabled="@isCalculating">
+                        @if (isCalculating)
+                        {
+                            <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+                        }
+                        Review Application →
+                    </MudButton>
+                </MudStack>
+            </EditForm>
+        </MudPaper>
+    }
+
+    <!-- Step 2: Review & Submit -->
+    @if (currentStep == 2)
+    {
+        <MudPaper Elevation="2" Class="pa-6">
+            <MudText Typo="Typo.h6" Class="mb-4">Review Your Application</MudText>
+
+            <MudSimpleTable Dense="true" Hover="false" Class="mb-4">
+                <tbody>
+                    <tr>
+                        <td><MudText Typo="Typo.body2" Color="Color.Secondary">Product</MudText></td>
+                        <td><MudText Typo="Typo.body2"><strong>@selectedProduct?.Name</strong></MudText></td>
+                    </tr>
+                    <tr>
+                        <td><MudText Typo="Typo.body2" Color="Color.Secondary">Requested Amount</MudText></td>
+                        <td><MudText Typo="Typo.body2">
+                            <strong>₹@detailsModel.RequestedAmount.ToString("N0")</strong>
+                        </MudText></td>
+                    </tr>
+                    <tr>
+                        <td><MudText Typo="Typo.body2" Color="Color.Secondary">Tenure</MudText></td>
+                        <td><MudText Typo="Typo.body2">
+                            <strong>@detailsModel.RequestedTenureMonths months</strong>
+                        </MudText></td>
+                    </tr>
+                    <tr>
+                        <td><MudText Typo="Typo.body2" Color="Color.Secondary">Monthly EMI</MudText></td>
+                        <td><MudText Typo="Typo.body2" Color="Color.Primary">
+                            <strong>₹@(emiPreview?.EmiAmount.ToString("N0") ?? "—")</strong>
+                        </MudText></td>
+                    </tr>
+                    <tr>
+                        <td><MudText Typo="Typo.body2" Color="Color.Secondary">Total Interest</MudText></td>
+                        <td><MudText Typo="Typo.body2" Color="Color.Warning">
+                            ₹@(emiPreview?.TotalInterest.ToString("N0") ?? "—")
+                        </MudText></td>
+                    </tr>
+                    <tr>
+                        <td><MudText Typo="Typo.body2" Color="Color.Secondary">Total Payable</MudText></td>
+                        <td><MudText Typo="Typo.body2">
+                            ₹@(emiPreview?.TotalPayable.ToString("N0") ?? "—")
+                        </MudText></td>
+                    </tr>
+                    <tr>
+                        <td><MudText Typo="Typo.body2" Color="Color.Secondary">Purpose</MudText></td>
+                        <td><MudText Typo="Typo.body2">@detailsModel.Purpose</MudText></td>
+                    </tr>
+                </tbody>
+            </MudSimpleTable>
+
+            <MudAlert Severity="Severity.Info" Class="mb-4" Dense="true">
+                By submitting, you confirm that all information is accurate and you agree to our
+                <MudLink Href="#">Terms &amp; Conditions</MudLink>.
+            </MudAlert>
+
+            <MudStack Row="true" Justify="Justify.SpaceBetween">
+                <MudButton Variant="Variant.Outlined" OnClick="() => currentStep = 1">← Back</MudButton>
+                <MudButton Variant="Variant.Filled"
+                          Color="Color.Success"
+                          OnClick="SubmitApplicationAsync"
+                          Disabled="@isSubmitting"
+                          StartIcon="@Icons.Material.Filled.Send">
+                    @if (isSubmitting)
+                    {
+                        <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+                        <MudText>Submitting...</MudText>
+                    }
+                    else
+                    {
+                        <MudText>Submit Application</MudText>
+                    }
+                </MudButton>
+            </MudStack>
+        </MudPaper>
+    }
+
+    <!-- Step 3: Success -->
+    @if (currentStep == 3)
+    {
+        <MudPaper Elevation="2" Class="pa-8 text-center">
+            <MudIcon Icon="@Icons.Material.Filled.CheckCircle"
+                    Color="Color.Success"
+                    Style="font-size: 5rem;" />
+            <MudText Typo="Typo.h5" Class="mt-4">Application Submitted! 🎉</MudText>
+            <MudText Typo="Typo.body1" Color="Color.Secondary" Class="mt-2 mb-2">
+                Application Number: <strong>@submittedApplicationNumber</strong>
+            </MudText>
+            <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-6">
+                Our team will review your application and get back to you within 2–3 business days.
+            </MudText>
+            <MudStack Row="true" Justify="Justify.Center" Spacing="3">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Href="/dashboard">
+                    Go to Dashboard
+                </MudButton>
+                <MudButton Variant="Variant.Outlined" Color="Color.Primary" Href="/my-loans">
+                    View My Loans
+                </MudButton>
+            </MudStack>
+        </MudPaper>
+    }
+
+</MudContainer>

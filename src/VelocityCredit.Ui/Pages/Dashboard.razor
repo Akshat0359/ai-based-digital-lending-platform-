@@ -1,0 +1,205 @@
+@page "/dashboard"
+@attribute [Authorize]
+
+<MudContainer MaxWidth="MaxWidth.Large" Class="mt-6">
+
+    <MudText Typo="Typo.h4" GutterBottom="true">Dashboard</MudText>
+
+    @if (isLoading)
+    {
+        <MudGrid>
+            @for (var i = 0; i < 4; i++)
+            {
+                <MudItem xs="12" sm="6" md="3">
+                    <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="120px" />
+                </MudItem>
+            }
+        </MudGrid>
+    }
+    else if (!string.IsNullOrEmpty(errorMessage))
+    {
+        <MudAlert Severity="Severity.Error">@errorMessage</MudAlert>
+    }
+    else if (dashboard is not null)
+    {
+        <!-- KYC Status Banner -->
+        @if (dashboard.KycStatus.Status != KycStatus.Verified)
+        {
+            <MudAlert Severity="@KycAlertSeverity"
+                     Class="mb-6"
+                     Icon="@KycAlertIcon"
+                     ContentAlignment="HorizontalAlignment.Left">
+                @KycAlertMessage
+                @if (dashboard.KycStatus.Status == KycStatus.Pending || dashboard.KycStatus.Status == KycStatus.Rejected)
+                {
+                    <MudLink Href="/onboarding/kyc" Class="ml-2"><strong>Complete KYC →</strong></MudLink>
+                }
+            </MudAlert>
+        }
+
+        <!-- Summary Cards Row -->
+        <MudGrid Class="mb-6">
+            <!-- KYC Card -->
+            <MudItem xs="12" sm="6" md="3">
+                <MudPaper Elevation="2" Class="pa-4" Style="height: 120px;">
+                    <MudStack>
+                        <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">KYC STATUS</MudText>
+                            <MudIcon Icon="@Icons.Material.Filled.VerifiedUser" Color="@KycIconColor" Size="Size.Small" />
+                        </MudStack>
+                        <MudText Typo="Typo.h6">@dashboard.KycStatus.Status</MudText>
+                    </MudStack>
+                </MudPaper>
+            </MudItem>
+
+            <!-- Active Loans Card -->
+            <MudItem xs="12" sm="6" md="3">
+                <MudPaper Elevation="2" Class="pa-4" Style="height: 120px;">
+                    <MudStack>
+                        <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">ACTIVE LOANS</MudText>
+                            <MudIcon Icon="@Icons.Material.Filled.CreditCard" Color="Color.Primary" Size="Size.Small" />
+                        </MudStack>
+                        <MudText Typo="Typo.h6">@dashboard.ActiveLoans.Count</MudText>
+                        @if (dashboard.ActiveLoans.Count > 0)
+                        {
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">
+                                ₹@dashboard.ActiveLoans.TotalOutstanding.ToString("N0") outstanding
+                            </MudText>
+                        }
+                    </MudStack>
+                </MudPaper>
+            </MudItem>
+
+            <!-- Next EMI Card -->
+            <MudItem xs="12" sm="6" md="3">
+                <MudPaper Elevation="2" Class="pa-4" Style="height: 120px;">
+                    <MudStack>
+                        <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">NEXT EMI</MudText>
+                            <MudIcon Icon="@Icons.Material.Filled.CalendarToday" Color="Color.Info" Size="Size.Small" />
+                        </MudStack>
+                        @if (dashboard.NextEmi is not null)
+                        {
+                            <MudText Typo="Typo.h6">₹@dashboard.NextEmi.Amount.ToString("N0")</MudText>
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">
+                                Due @dashboard.NextEmi.DueDate.ToString("dd MMM yyyy")
+                            </MudText>
+                        }
+                        else
+                        {
+                            <MudText Typo="Typo.h6" Color="Color.Success">No EMI due</MudText>
+                        }
+                    </MudStack>
+                </MudPaper>
+            </MudItem>
+
+            <!-- Overdue Card -->
+            <MudItem xs="12" sm="6" md="3">
+                <MudPaper Elevation="2" Class="pa-4"
+                         Style="@($"height: 120px;{(dashboard.Overdue.EmiCount > 0 ? " border-left: 4px solid var(--mud-palette-error);" : "")}")">
+                    <MudStack>
+                        <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">OVERDUE</MudText>
+                            <MudIcon Icon="@Icons.Material.Filled.Warning"
+                                    Color="@(dashboard.Overdue.EmiCount > 0 ? Color.Error : Color.Success)"
+                                    Size="Size.Small" />
+                        </MudStack>
+                        @if (dashboard.Overdue.EmiCount > 0)
+                        {
+                            <MudText Typo="Typo.h6" Color="Color.Error">@dashboard.Overdue.EmiCount EMIs</MudText>
+                            <MudText Typo="Typo.caption" Color="Color.Error">
+                                ₹@dashboard.Overdue.TotalAmount.ToString("N0") pending
+                            </MudText>
+                        }
+                        else
+                        {
+                            <MudText Typo="Typo.h6" Color="Color.Success">All clear!</MudText>
+                        }
+                    </MudStack>
+                </MudPaper>
+            </MudItem>
+        </MudGrid>
+
+        <!-- Quick Actions -->
+        <MudGrid Class="mb-6">
+            <MudItem xs="12" sm="6" md="4">
+                <MudButton Variant="Variant.Filled"
+                          Color="Color.Primary"
+                          FullWidth="true"
+                          Size="Size.Large"
+                          StartIcon="@Icons.Material.Filled.AddCircle"
+                          Href="/loans/apply">
+                    Apply for Loan
+                </MudButton>
+            </MudItem>
+            <MudItem xs="12" sm="6" md="4">
+                <MudButton Variant="Variant.Outlined"
+                          Color="Color.Primary"
+                          FullWidth="true"
+                          Size="Size.Large"
+                          StartIcon="@Icons.Material.Filled.CreditCard"
+                          Href="/my-loans">
+                    View My Loans
+                </MudButton>
+            </MudItem>
+            <MudItem xs="12" sm="6" md="4">
+                <MudButton Variant="Variant.Outlined"
+                          Color="Color.Secondary"
+                          FullWidth="true"
+                          Size="Size.Large"
+                          StartIcon="@Icons.Material.Filled.Calculate"
+                          Href="/loans/calculator">
+                    EMI Calculator
+                </MudButton>
+            </MudItem>
+        </MudGrid>
+
+        <!-- Recent Applications -->
+        @if (dashboard.RecentApplications.Count > 0)
+        {
+            <MudText Typo="Typo.h6" Class="mb-3">Recent Applications</MudText>
+            <MudPaper Elevation="1">
+                <MudTable Items="@dashboard.RecentApplications" Hover="true" Dense="true" Elevation="0">
+                    <HeaderContent>
+                        <MudTh>Application #</MudTh>
+                        <MudTh>Product</MudTh>
+                        <MudTh>Amount</MudTh>
+                        <MudTh>Status</MudTh>
+                        <MudTh>Date</MudTh>
+                        <MudTh></MudTh>
+                    </HeaderContent>
+                    <RowTemplate>
+                        <MudTd DataLabel="Application #">@context.ApplicationNumber</MudTd>
+                        <MudTd DataLabel="Product">@context.ProductName</MudTd>
+                        <MudTd DataLabel="Amount">₹@context.RequestedAmount.ToString("N0")</MudTd>
+                        <MudTd DataLabel="Status">
+                            <MudChip T="string" Size="Size.Small" Color="@GetApplicationStatusColor(context.Status)">
+                                @context.Status
+                            </MudChip>
+                        </MudTd>
+                        <MudTd DataLabel="Date">@context.CreatedAtUtc.ToString("dd MMM yyyy")</MudTd>
+                        <MudTd>
+                            <MudIconButton Icon="@Icons.Material.Filled.ChevronRight"
+                                          Size="Size.Small"
+                                          Href="@($"/my-loans")" />
+                        </MudTd>
+                    </RowTemplate>
+                </MudTable>
+            </MudPaper>
+        }
+        else
+        {
+            <MudPaper Elevation="1" Class="pa-8 text-center">
+                <MudIcon Icon="@Icons.Material.Filled.AccountBalance" Style="font-size: 3rem;" Color="Color.Secondary" />
+                <MudText Typo="Typo.h6" Class="mt-4">No loan applications yet</MudText>
+                <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-4">
+                    Explore our loan products and apply in minutes.
+                </MudText>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Href="/loans">
+                    Browse Loan Products
+                </MudButton>
+            </MudPaper>
+        }
+    }
+</MudContainer>

@@ -18,6 +18,7 @@
     <PackageReference Include="bunit.web" />
     <PackageReference Include="Microsoft.Playwright" />
     <PackageReference Include="Playwright.Axe" />
+    <PackageReference Include="Moq" />
     <PackageReference Include="coverlet.collector">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>

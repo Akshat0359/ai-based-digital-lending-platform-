@@ -38,6 +38,7 @@ public static class UiTestContextFactory
         context.Services.AddSingleton<IAuthenticationService, NoopAuthenticationService>();
         context.Services.AddSingleton<IThemeTokenService>(new TestThemeTokenService());
         context.Services.AddSingleton<IClientFeatureService>(new TestClientFeatureService());
+        context.Services.AddSingleton<IUiAuthorizationService>(new AllowAllUiAuthorizationService());
         var authenticationStateProvider = new FixedAuthenticationStateProvider();
         context.Services.AddSingleton<AuthenticationStateProvider>(authenticationStateProvider);
         context.Services.AddSingleton(authenticationStateProvider);
@@ -175,5 +176,33 @@ public static class UiTestContextFactory
         /// </summary>
         public Task<AuthorizationResult> AuthorizeAsync(ClaimsPrincipal user, object? resource, string policyName)
             => Task.FromResult(AuthorizationResult.Success());
+    }
+
+    /// <summary>
+    /// Stub <see cref="IUiAuthorizationService"/> that grants every permission and role check —
+    /// sufficient for accessibility and layout tests that don't exercise permission logic.
+    /// </summary>
+    private sealed class AllowAllUiAuthorizationService : IUiAuthorizationService
+    {
+        /// <summary>Returns null — accessibility tests don't need a real principal.</summary>
+        public Task<ClaimsPrincipal?> GetCurrentUserAsync() => Task.FromResult<ClaimsPrincipal?>(null);
+
+        /// <summary>Always returns true so Authorized components render their child content.</summary>
+        public Task<bool> HasPermissionAsync(string permission) => Task.FromResult(true);
+
+        /// <summary>Always returns true.</summary>
+        public Task<bool> HasAnyPermissionAsync(params string[] permissions) => Task.FromResult(true);
+
+        /// <summary>Always returns true.</summary>
+        public Task<bool> HasAllPermissionsAsync(params string[] permissions) => Task.FromResult(true);
+
+        /// <summary>Always returns true.</summary>
+        public Task<bool> HasRoleAsync(string role) => Task.FromResult(true);
+
+        /// <summary>Always returns true.</summary>
+        public Task<bool> HasAnyRoleAsync(params string[] roles) => Task.FromResult(true);
+
+        /// <summary>Always returns true.</summary>
+        public Task<bool> HasAllRolesAsync(params string[] roles) => Task.FromResult(true);
     }
 }

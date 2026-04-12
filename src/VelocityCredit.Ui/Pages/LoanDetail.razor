@@ -1,0 +1,219 @@
+@page "/my-loans/{LoanId:guid}"
+@attribute [Authorize]
+
+<MudContainer MaxWidth="MaxWidth.Large" Class="mt-6">
+
+    <!-- Breadcrumb -->
+    <MudBreadcrumbs Items="@breadcrumbs" Class="mb-4" />
+
+    @if (isLoading)
+    {
+        <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="200px" Class="mb-4" />
+        <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="400px" />
+    }
+    else if (!string.IsNullOrEmpty(errorMessage))
+    {
+        <MudAlert Severity="Severity.Error">@errorMessage</MudAlert>
+    }
+    else if (loan is not null)
+    {
+        <!-- Loan Header Card -->
+        <MudPaper Elevation="2" Class="pa-6 mb-6">
+            <MudGrid>
+                <MudItem xs="12" md="6">
+                    <MudText Typo="Typo.h5">@loan.LoanNumber</MudText>
+                    <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-2">@loan.ProductName</MudText>
+                    <MudChip T="string" Size="Size.Small" Color="@GetLoanStatusColor(loan.Status)">
+                        @loan.Status
+                    </MudChip>
+                </MudItem>
+                <MudItem xs="12" md="6">
+                    <MudStack Row="true" Justify="Justify.FlexEnd" Spacing="3" Class="flex-wrap">
+                        <MudButton Variant="Variant.Outlined"
+                                  Color="Color.Primary"
+                                  StartIcon="@Icons.Material.Filled.TableChart"
+                                  Href="@($"/my-loans/{LoanId}/schedule")">
+                            View Schedule
+                        </MudButton>
+                    </MudStack>
+                </MudItem>
+            </MudGrid>
+        </MudPaper>
+
+        <!-- Key Metrics Grid -->
+        <MudGrid Class="mb-6">
+            <MudItem xs="6" sm="4" md="2">
+                <MudPaper Elevation="1" Class="pa-4 text-center">
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">PRINCIPAL</MudText>
+                    <MudText Typo="Typo.h6">₹@loan.PrincipalAmount.ToString("N0")</MudText>
+                </MudPaper>
+            </MudItem>
+            <MudItem xs="6" sm="4" md="2">
+                <MudPaper Elevation="1" Class="pa-4 text-center">
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">MONTHLY EMI</MudText>
+                    <MudText Typo="Typo.h6" Color="Color.Primary">₹@loan.EmiAmount.ToString("N0")</MudText>
+                </MudPaper>
+            </MudItem>
+            <MudItem xs="6" sm="4" md="2">
+                <MudPaper Elevation="1" Class="pa-4 text-center">
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">INTEREST RATE</MudText>
+                    <MudText Typo="Typo.h6">@loan.InterestRatePerAnnum%</MudText>
+                </MudPaper>
+            </MudItem>
+            <MudItem xs="6" sm="4" md="2">
+                <MudPaper Elevation="1" Class="pa-4 text-center">
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">OUTSTANDING</MudText>
+                    <MudText Typo="Typo.h6" Color="Color.Warning">₹@loan.OutstandingAmount.ToString("N0")</MudText>
+                </MudPaper>
+            </MudItem>
+            <MudItem xs="6" sm="4" md="2">
+                <MudPaper Elevation="1" Class="pa-4 text-center">
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">EMIs PAID</MudText>
+                    <MudText Typo="Typo.h6" Color="Color.Success">@loan.PaidEmiCount / @loan.TenureMonths</MudText>
+                </MudPaper>
+            </MudItem>
+            <MudItem xs="6" sm="4" md="2">
+                <MudPaper Elevation="1" Class="pa-4 text-center"
+                         Style="@(loan.OverdueEmiCount > 0 ? "border-left: 3px solid var(--mud-palette-error);" : "")">
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">OVERDUE</MudText>
+                    <MudText Typo="Typo.h6" Color="@(loan.OverdueEmiCount > 0 ? Color.Error : Color.Success)">
+                        @loan.OverdueEmiCount
+                    </MudText>
+                </MudPaper>
+            </MudItem>
+        </MudGrid>
+
+        <MudPaper Elevation="1" Class="pa-4 mb-6">
+            <MudStack Row="true" Justify="Justify.SpaceBetween" Class="mb-2">
+                <MudText Typo="Typo.body2">Repayment Progress</MudText>
+                <MudText Typo="Typo.body2" Color="Color.Success">@GetProgressPct(loan).ToString("F0")% complete</MudText>
+            </MudStack>
+            <MudProgressLinear Value="@GetProgressPct(loan)"
+                             Color="Color.Success"
+                             Rounded="true"
+                             Size="Size.Large" />
+        </MudPaper>
+
+        <!-- Tabs: Details | Upcoming EMIs | History -->
+        <MudTabs Elevation="2" Rounded="true" ApplyEffectsToContainer="true">
+            <MudTabPanel Text="Loan Details" Icon="@Icons.Material.Filled.Info">
+                <MudPaper Elevation="0" Class="pa-4">
+                    <MudSimpleTable Dense="true" Hover="false">
+                        <tbody>
+                            <tr>
+                                <td><MudText Typo="Typo.body2" Color="Color.Secondary">Application #</MudText></td>
+                                <td><MudText Typo="Typo.body2">@loan.ApplicationNumber</MudText></td>
+                            </tr>
+                            <tr>
+                                <td><MudText Typo="Typo.body2" Color="Color.Secondary">Disbursed Amount</MudText></td>
+                                <td><MudText Typo="Typo.body2">
+                                    ₹@(loan.DisbursedAmount?.ToString("N0") ?? "—")
+                                </MudText></td>
+                            </tr>
+                            <tr>
+                                <td><MudText Typo="Typo.body2" Color="Color.Secondary">Disbursed On</MudText></td>
+                                <td><MudText Typo="Typo.body2">
+                                    @(loan.DisbursedAt?.ToString("dd MMM yyyy") ?? "—")
+                                </MudText></td>
+                            </tr>
+                            <tr>
+                                <td><MudText Typo="Typo.body2" Color="Color.Secondary">Next EMI Due</MudText></td>
+                                <td><MudText Typo="Typo.body2">
+                                    @(loan.NextEmiDueDate?.ToString("dd MMM yyyy") ?? "—")
+                                </MudText></td>
+                            </tr>
+                            <tr>
+                                <td><MudText Typo="Typo.body2" Color="Color.Secondary">Processing Fee</MudText></td>
+                                <td><MudText Typo="Typo.body2">₹@loan.ProcessingFee.ToString("N0")</MudText></td>
+                            </tr>
+                            <tr>
+                                <td><MudText Typo="Typo.body2" Color="Color.Secondary">Total Interest</MudText></td>
+                                <td><MudText Typo="Typo.body2">₹@loan.TotalInterest.ToString("N0")</MudText></td>
+                            </tr>
+                            <tr>
+                                <td><MudText Typo="Typo.body2" Color="Color.Secondary">Total Payable</MudText></td>
+                                <td><MudText Typo="Typo.body2"><strong>₹@loan.TotalPayable.ToString("N0")</strong></MudText></td>
+                            </tr>
+                        </tbody>
+                    </MudSimpleTable>
+                </MudPaper>
+            </MudTabPanel>
+
+            <MudTabPanel Text="Upcoming EMIs" Icon="@Icons.Material.Filled.CalendarMonth">
+                <MudPaper Elevation="0" Class="pa-4">
+                    @{
+                        var upcoming = loan.Emis
+                            .Where(e => e.Status is EmiStatus.Upcoming or EmiStatus.Due or EmiStatus.Overdue)
+                            .OrderBy(e => e.DueDate)
+                            .Take(6)
+                            .ToList();
+                    }
+                    @if (upcoming.Count == 0)
+                    {
+                        <MudText Typo="Typo.body2" Color="Color.Secondary">No upcoming EMIs.</MudText>
+                    }
+                    else
+                    {
+                        <MudTable Items="@upcoming" Hover="true" Dense="true" Elevation="0">
+                            <HeaderContent>
+                                <MudTh>#</MudTh>
+                                <MudTh>Due Date</MudTh>
+                                <MudTh>Amount</MudTh>
+                                <MudTh>Principal</MudTh>
+                                <MudTh>Interest</MudTh>
+                                <MudTh>Status</MudTh>
+                            </HeaderContent>
+                            <RowTemplate>
+                                <MudTd>@context.InstallmentNumber</MudTd>
+                                <MudTd>@context.DueDate.ToString("dd MMM yyyy")</MudTd>
+                                <MudTd>₹@context.TotalAmount.ToString("N0")</MudTd>
+                                <MudTd>₹@context.PrincipalComponent.ToString("N0")</MudTd>
+                                <MudTd>₹@context.InterestComponent.ToString("N0")</MudTd>
+                                <MudTd>
+                                    <MudChip T="string" Size="Size.Small" Color="@GetEmiStatusColor(context.Status)">
+                                        @context.Status
+                                    </MudChip>
+                                </MudTd>
+                            </RowTemplate>
+                        </MudTable>
+                        @if (loan.Emis.Count > 6)
+                        {
+                            <MudButton Variant="Variant.Text"
+                                      Color="Color.Primary"
+                                      Class="mt-2"
+                                      Href="@($"/my-loans/{LoanId}/schedule")">
+                                View full schedule →
+                            </MudButton>
+                        }
+                    }
+                </MudPaper>
+            </MudTabPanel>
+
+            <MudTabPanel Text="Status History" Icon="@Icons.Material.Filled.History">
+                <MudPaper Elevation="0" Class="pa-4">
+                    <MudTimeline TimelinePosition="TimelinePosition.Start">
+                        @foreach (var history in loan.StatusHistory.OrderByDescending(h => h.ChangedAt))
+                        {
+                            <MudTimelineItem Color="@GetLoanStatusColor(history.ToStatus)"
+                                           Size="Size.Small">
+                                <ItemContent>
+                                    <MudText Typo="Typo.body2">
+                                        <strong>@history.ToStatus</strong>
+                                        @if (!string.IsNullOrEmpty(history.ChangedBy))
+                                        {
+                                            <span> by @history.ChangedBy</span>
+                                        }
+                                    </MudText>
+                                    <MudText Typo="Typo.caption" Color="Color.Secondary">
+                                        @history.ChangedAt.ToString("dd MMM yyyy HH:mm")
+                                    </MudText>
+                                </ItemContent>
+                            </MudTimelineItem>
+                        }
+                    </MudTimeline>
+                </MudPaper>
+            </MudTabPanel>
+        </MudTabs>
+    }
+
+</MudContainer>

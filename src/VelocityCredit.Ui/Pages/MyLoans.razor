@@ -1,0 +1,120 @@
+@page "/my-loans"
+@attribute [Authorize]
+
+<MudContainer MaxWidth="MaxWidth.Large" Class="mt-6">
+
+    <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-6">
+        <MudText Typo="Typo.h4">My Loans</MudText>
+        <MudButton Variant="Variant.Filled"
+                  Color="Color.Primary"
+                  StartIcon="@Icons.Material.Filled.AddCircle"
+                  Href="/loans/apply">
+            Apply for Loan
+        </MudButton>
+    </MudStack>
+
+    @if (isLoading)
+    {
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="mb-4" />
+        <MudGrid>
+            @for (var i = 0; i < 3; i++)
+            {
+                <MudItem xs="12">
+                    <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="100px" />
+                </MudItem>
+            }
+        </MudGrid>
+    }
+    else if (!string.IsNullOrEmpty(errorMessage))
+    {
+        <MudAlert Severity="Severity.Error">@errorMessage</MudAlert>
+    }
+    else if (loans.Count == 0)
+    {
+        <MudPaper Elevation="1" Class="pa-8 text-center">
+            <MudIcon Icon="@Icons.Material.Filled.AccountBalance"
+                    Style="font-size: 4rem;"
+                    Color="Color.Secondary" />
+            <MudText Typo="Typo.h6" Class="mt-4">No active loans yet</MudText>
+            <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-4">
+                Apply for a loan to get started on your financial journey.
+            </MudText>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Href="/loans">
+                Browse Loan Products
+            </MudButton>
+        </MudPaper>
+    }
+    else
+    {
+        <MudGrid>
+            @foreach (var loan in loans)
+            {
+                <MudItem xs="12">
+                    <MudCard Elevation="2" Style="cursor: pointer;"
+                            @onclick="() => NavigateToLoan(loan.Id)">
+                        <MudCardContent>
+                            <MudGrid>
+                                <MudItem xs="12" sm="3">
+                                    <MudStack>
+                                        <MudText Typo="Typo.caption" Color="Color.Secondary">LOAN NUMBER</MudText>
+                                        <MudText Typo="Typo.subtitle1"><strong>@loan.LoanNumber</strong></MudText>
+                                        <MudText Typo="Typo.caption" Color="Color.Secondary">@loan.ProductName</MudText>
+                                    </MudStack>
+                                </MudItem>
+                                <MudItem xs="6" sm="2">
+                                    <MudStack>
+                                        <MudText Typo="Typo.caption" Color="Color.Secondary">PRINCIPAL</MudText>
+                                        <MudText Typo="Typo.body1">₹@loan.PrincipalAmount.ToString("N0")</MudText>
+                                    </MudStack>
+                                </MudItem>
+                                <MudItem xs="6" sm="2">
+                                    <MudStack>
+                                        <MudText Typo="Typo.caption" Color="Color.Secondary">MONTHLY EMI</MudText>
+                                        <MudText Typo="Typo.body1" Color="Color.Primary">
+                                            ₹@loan.EmiAmount.ToString("N0")
+                                        </MudText>
+                                    </MudStack>
+                                </MudItem>
+                                <MudItem xs="6" sm="2">
+                                    <MudStack>
+                                        <MudText Typo="Typo.caption" Color="Color.Secondary">OUTSTANDING</MudText>
+                                        <MudText Typo="Typo.body1">₹@loan.OutstandingAmount.ToString("N0")</MudText>
+                                    </MudStack>
+                                </MudItem>
+                                <MudItem xs="6" sm="2">
+                                    <MudStack>
+                                        <MudText Typo="Typo.caption" Color="Color.Secondary">STATUS</MudText>
+                                        <MudChip T="string" Size="Size.Small" Color="@GetLoanStatusColor(loan.Status)">
+                                            @loan.Status
+                                        </MudChip>
+                                        @if (loan.OverdueEmiCount > 0)
+                                        {
+                                            <MudText Typo="Typo.caption" Color="Color.Error">
+                                                @loan.OverdueEmiCount overdue EMI(s)
+                                            </MudText>
+                                        }
+                                    </MudStack>
+                                </MudItem>
+                                <MudItem xs="12" sm="1" Class="d-flex align-center justify-end">
+                                    <MudIcon Icon="@Icons.Material.Filled.ChevronRight"
+                                            Color="Color.Secondary" />
+                                </MudItem>
+                            </MudGrid>
+                        </MudCardContent>
+                    </MudCard>
+                </MudItem>
+            }
+        </MudGrid>
+
+        @if (totalPages > 1)
+        {
+            <MudStack Row="true" Justify="Justify.Center" Class="mt-6">
+                <MudPagination Count="@totalPages"
+                              Selected="@currentPage"
+                              SelectedChanged="OnPageChangedAsync"
+                              Color="Color.Primary" />
+            </MudStack>
+        }
+    }
+
+</MudContainer>

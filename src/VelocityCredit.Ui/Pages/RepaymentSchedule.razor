@@ -1,0 +1,115 @@
+@page "/my-loans/{LoanId:guid}/schedule"
+@attribute [Authorize]
+
+<MudContainer MaxWidth="MaxWidth.Large" Class="mt-6">
+
+    <MudBreadcrumbs Items="@breadcrumbs" Class="mb-4" />
+
+    <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-6">
+        <MudText Typo="Typo.h4">Repayment Schedule</MudText>
+        <MudButton Variant="Variant.Outlined"
+                  Color="Color.Primary"
+                  StartIcon="@Icons.Material.Filled.ArrowBack"
+                  Href="@($"/my-loans/{LoanId}")">
+            Back to Loan
+        </MudButton>
+    </MudStack>
+
+    @if (isLoading)
+    {
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="mb-4" />
+        <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="400px" />
+    }
+    else if (!string.IsNullOrEmpty(errorMessage))
+    {
+        <MudAlert Severity="Severity.Error">@errorMessage</MudAlert>
+    }
+    else if (schedule.Count > 0)
+    {
+        <!-- Summary chips -->
+        <MudStack Row="true" Spacing="2" Class="mb-4 flex-wrap">
+            <MudChip T="string" Color="Color.Success" Icon="@Icons.Material.Filled.CheckCircle">
+                Paid: @schedule.Count(e => e.Status == EmiStatus.Paid)
+            </MudChip>
+            <MudChip T="string" Color="Color.Warning" Icon="@Icons.Material.Filled.Schedule">
+                Upcoming: @schedule.Count(e => e.Status == EmiStatus.Upcoming)
+            </MudChip>
+            <MudChip T="string" Color="Color.Error" Icon="@Icons.Material.Filled.Warning">
+                Overdue: @schedule.Count(e => e.Status == EmiStatus.Overdue)
+            </MudChip>
+            <MudChip T="string" Color="Color.Info" Icon="@Icons.Material.Filled.Payment">
+                Due: @schedule.Count(e => e.Status == EmiStatus.Due)
+            </MudChip>
+        </MudStack>
+
+        <MudPaper Elevation="2">
+            <MudTable Items="@schedule"
+                     Hover="true"
+                     Dense="true"
+                     Elevation="0"
+                     RowStyleFunc="@RowStyle">
+                <HeaderContent>
+                    <MudTh>#</MudTh>
+                    <MudTh>Due Date</MudTh>
+                    <MudTh>Total Amount</MudTh>
+                    <MudTh>Principal</MudTh>
+                    <MudTh>Interest</MudTh>
+                    <MudTh>Late Fee</MudTh>
+                    <MudTh>Balance After</MudTh>
+                    <MudTh>Status</MudTh>
+                    <MudTh>Paid On</MudTh>
+                </HeaderContent>
+                <RowTemplate>
+                    <MudTd DataLabel="#">@context.InstallmentNumber</MudTd>
+                    <MudTd DataLabel="Due Date">@context.DueDate.ToString("dd MMM yyyy")</MudTd>
+                    <MudTd DataLabel="Total Amount">₹@context.TotalAmount.ToString("N0")</MudTd>
+                    <MudTd DataLabel="Principal">₹@context.PrincipalComponent.ToString("N0")</MudTd>
+                    <MudTd DataLabel="Interest">₹@context.InterestComponent.ToString("N0")</MudTd>
+                    <MudTd DataLabel="Late Fee">
+                        @if (context.LateFee > 0)
+                        {
+                            <MudText Color="Color.Error">₹@context.LateFee.ToString("N0")</MudText>
+                        }
+                        else
+                        {
+                            <MudText Color="Color.Secondary">—</MudText>
+                        }
+                    </MudTd>
+                    <MudTd DataLabel="Balance">₹@context.RemainingBalance.ToString("N0")</MudTd>
+                    <MudTd DataLabel="Status">
+                        <MudChip T="string" Size="Size.Small" Color="@GetEmiStatusColor(context.Status)">
+                            @context.Status
+                        </MudChip>
+                    </MudTd>
+                    <MudTd DataLabel="Paid On">
+                        @(context.PaidAt?.ToString("dd MMM yyyy") ?? "—")
+                    </MudTd>
+                </RowTemplate>
+                <FooterContent>
+                    <MudTd colspan="2"><strong>Totals</strong></MudTd>
+                    <MudTd><strong>₹@schedule.Sum(e => e.TotalAmount).ToString("N0")</strong></MudTd>
+                    <MudTd><strong>₹@schedule.Sum(e => e.PrincipalComponent).ToString("N0")</strong></MudTd>
+                    <MudTd><strong>₹@schedule.Sum(e => e.InterestComponent).ToString("N0")</strong></MudTd>
+                    <MudTd>
+                        @if (schedule.Sum(e => e.LateFee) > 0)
+                        {
+                            <strong style="color: var(--mud-palette-error);">
+                                ₹@schedule.Sum(e => e.LateFee).ToString("N0")
+                            </strong>
+                        }
+                        else
+                        {
+                            <span>—</span>
+                        }
+                    </MudTd>
+                    <MudTd colspan="3"></MudTd>
+                </FooterContent>
+            </MudTable>
+        </MudPaper>
+    }
+    else
+    {
+        <MudAlert Severity="Severity.Info">No repayment schedule available yet.</MudAlert>
+    }
+
+</MudContainer>

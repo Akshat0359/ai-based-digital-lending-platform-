@@ -1,0 +1,123 @@
+@page "/loans"
+
+<MudContainer MaxWidth="MaxWidth.Large" Class="mt-6">
+
+    <MudText Typo="Typo.h4" GutterBottom="true">Loan Products</MudText>
+    <MudText Typo="Typo.body1" Color="Color.Secondary" Class="mb-6">
+        Choose from our range of flexible loan products tailored to your needs.
+    </MudText>
+
+    @if (isLoading)
+    {
+        <MudGrid>
+            @for (var i = 0; i < 4; i++)
+            {
+                <MudItem xs="12" sm="6" md="3">
+                    <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="320px" />
+                </MudItem>
+            }
+        </MudGrid>
+    }
+    else if (!string.IsNullOrEmpty(errorMessage))
+    {
+        <MudAlert Severity="Severity.Error">@errorMessage</MudAlert>
+    }
+    else if (products.Count == 0)
+    {
+        <MudAlert Severity="Severity.Info">No loan products available at the moment.</MudAlert>
+    }
+    else
+    {
+        <MudGrid>
+            @foreach (var product in products)
+            {
+                <MudItem xs="12" sm="6" md="3">
+                    <MudCard Elevation="2" Style="height: 100%;">
+                        <MudCardHeader>
+                            <CardHeaderAvatar>
+                                <MudAvatar Color="@GetProductColor(product.Type)" Size="Size.Medium">
+                                    <MudIcon Icon="@GetProductIcon(product.Type)" />
+                                </MudAvatar>
+                            </CardHeaderAvatar>
+                            <CardHeaderContent>
+                                <MudText Typo="Typo.h6">@product.Name</MudText>
+                                <MudText Typo="Typo.caption" Color="Color.Secondary">@product.Type Loan</MudText>
+                            </CardHeaderContent>
+                        </MudCardHeader>
+
+                        <MudCardContent>
+                            <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-4">
+                                @product.Description
+                            </MudText>
+
+                            <MudDivider Class="mb-3" />
+
+                            <MudStack Spacing="1">
+                                <MudStack Row="true" Justify="Justify.SpaceBetween">
+                                    <MudText Typo="Typo.caption" Color="Color.Secondary">Interest Rate</MudText>
+                                    <MudText Typo="Typo.caption"><strong>@product.InterestRatePerAnnum%</strong> p.a.</MudText>
+                                </MudStack>
+                                <MudStack Row="true" Justify="Justify.SpaceBetween">
+                                    <MudText Typo="Typo.caption" Color="Color.Secondary">Loan Amount</MudText>
+                                    <MudText Typo="Typo.caption">
+                                        ₹@product.MinAmount.ToString("N0") – ₹@product.MaxAmount.ToString("N0")
+                                    </MudText>
+                                </MudStack>
+                                <MudStack Row="true" Justify="Justify.SpaceBetween">
+                                    <MudText Typo="Typo.caption" Color="Color.Secondary">Tenure</MudText>
+                                    <MudText Typo="Typo.caption">
+                                        @product.MinTenureMonths – @product.MaxTenureMonths months
+                                    </MudText>
+                                </MudStack>
+                                <MudStack Row="true" Justify="Justify.SpaceBetween">
+                                    <MudText Typo="Typo.caption" Color="Color.Secondary">Processing Fee</MudText>
+                                    <MudText Typo="Typo.caption">@product.ProcessingFeePercent%</MudText>
+                                </MudStack>
+                            </MudStack>
+                        </MudCardContent>
+
+                        <MudCardActions Class="px-4 pb-4">
+                            <MudButton Variant="Variant.Filled"
+                                      Color="@GetProductColor(product.Type)"
+                                      FullWidth="true"
+                                      Href="@($"/loans/apply?productId={product.Id}")">
+                                Apply Now
+                            </MudButton>
+                        </MudCardActions>
+                    </MudCard>
+                </MudItem>
+            }
+        </MudGrid>
+
+        <!-- Pagination -->
+        @if (totalPages > 1)
+        {
+            <MudStack Row="true" Justify="Justify.Center" Class="mt-6">
+                <MudPagination Count="@totalPages"
+                              Selected="@currentPage"
+                              SelectedChanged="OnPageChangedAsync"
+                              Color="Color.Primary" />
+            </MudStack>
+        }
+    }
+
+    <!-- Calculator CTA -->
+    <MudPaper Elevation="1" Class="pa-6 mt-8" Style="background: var(--mud-palette-primary-lighten);">
+        <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween"
+                 Class="flex-wrap gap-4">
+            <MudStack>
+                <MudText Typo="Typo.h6">Not sure which loan to pick?</MudText>
+                <MudText Typo="Typo.body2" Color="Color.Secondary">
+                    Use our EMI calculator to compare monthly payments across products.
+                </MudText>
+            </MudStack>
+            <MudButton Variant="Variant.Filled"
+                      Color="Color.Primary"
+                      StartIcon="@Icons.Material.Filled.Calculate"
+                      Href="/loans/calculator">
+                Open EMI Calculator
+            </MudButton>
+        </MudStack>
+    </MudPaper>
+
+</MudContainer>
