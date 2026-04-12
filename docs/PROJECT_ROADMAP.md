@@ -502,7 +502,7 @@ public sealed record PaymentOrchestrationContext
 public record AuditEntry(string Step, DateTimeOffset Timestamp);
 ```
 
-The `RecordEmiPaymentCommandHandler` creates a `PaymentOrchestrationContext` at the start and calls `AdvanceTo(step)` as it progresses. The completed audit trail is serialised to JSON and stored in the `Payment.OrchestractionAudit` column for compliance and debugging.
+The `RecordEmiPaymentCommandHandler` creates a `PaymentOrchestrationContext` at the start and calls `AdvanceTo(step)` as it progresses. The completed audit trail is serialised to JSON and stored in the `Payment.OrchestrationAudit` column for compliance and debugging.
 
 ### 3.1c Compensation & Rollback Strategy
 
