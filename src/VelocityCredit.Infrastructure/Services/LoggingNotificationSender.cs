@@ -1,0 +1,31 @@
+using Microsoft.Extensions.Logging;
+using VelocityCredit.Application.Abstractions;
+using VelocityCredit.Domain.Entities.Notifications;
+
+namespace VelocityCredit.Infrastructure.Services;
+
+/// <summary>
+/// Development-mode notification sender that logs instead of sending.
+/// </summary>
+public class LoggingNotificationSender : INotificationSender
+{
+    private readonly ILogger<LoggingNotificationSender> _logger;
+
+    public LoggingNotificationSender(ILogger<LoggingNotificationSender> logger)
+    {
+        _logger = logger;
+    }
+
+    public Task<NotificationSendResult> SendAsync(
+        Notification notification, CancellationToken ct = default)
+    {
+        _logger.LogInformation(
+            "[DEV] Would send {Channel} to {Recipient}: {Subject}",
+            notification.Channel, notification.Recipient, notification.Subject);
+
+        return Task.FromResult(new NotificationSendResult(
+            Success: true,
+            ExternalId: $"dev-{Guid.NewGuid():N}",
+            ErrorMessage: null));
+    }
+}
