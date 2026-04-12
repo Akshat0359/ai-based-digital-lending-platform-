@@ -189,13 +189,21 @@ if 'Debt-To-Income Ratio' in df_rej_sample.columns:
     )
 
 # Map rejected data to feature space (limited features available)
+# Defaults for rejected applications (features not available in rejected data):
+# - Loan amount: use actual Amount Requested, default ₹10,000 (minimum personal loan)
+# - Monthly income: ₹50,000 (India middle-class median, since rejected data has no income)
+# - Interest rate: 22% (near upper NBFC bound — higher risk assumption for rejected)
+REJECTED_DEFAULT_LOAN_AMOUNT_INR = 10000
+REJECTED_DEFAULT_MONTHLY_INCOME_INR = 50000
+REJECTED_DEFAULT_INT_RATE = 22.0
+
 df_rej_features = pd.DataFrame({
-    'loan_amount_inr': (df_rej_sample['Amount Requested'].fillna(10000) * PPP_FACTOR).clip(10000, 5000000),
-    'monthly_income_inr': 50000,  # Unknown — use median assumption
+    'loan_amount_inr': (df_rej_sample['Amount Requested'].fillna(REJECTED_DEFAULT_LOAN_AMOUNT_INR) * PPP_FACTOR).clip(10000, 5000000),
+    'monthly_income_inr': REJECTED_DEFAULT_MONTHLY_INCOME_INR,
     'cibil_score': (df_rej_sample['Risk_Score'].fillna(600)
                     .clip(300, 850)
                     .apply(lambda x: int(300 + (x - 300) * 600 / 550))),
-    'int_rate_india': 22.0,      # High rate assumed for rejected
+    'int_rate_india': REJECTED_DEFAULT_INT_RATE,
     'dti_india': (df_rej_sample.get('dti', pd.Series([0.6] * len(df_rej_sample)))
                   .fillna(0.6).clip(0, 100) / 100),
     'employment_type': 0,

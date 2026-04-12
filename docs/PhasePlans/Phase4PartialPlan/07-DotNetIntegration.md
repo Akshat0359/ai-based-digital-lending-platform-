@@ -187,7 +187,8 @@ public sealed class OpenAiOptions
 {
     /// <summary>API key — must come from user-secrets (dev) or secret store (prod). Never appsettings.json.</summary>
     [Required]
-    public string ApiKey { get; set; } = string.Empty;
+    [MinLength(1, ErrorMessage = "OpenAI API key must be provided via user-secrets or environment variable.")]
+    public string ApiKey { get; set; } = null!;
 
     /// <summary>Model name (default: gpt-5.4-nano).</summary>
     public string Model { get; set; } = "gpt-5.4-nano";

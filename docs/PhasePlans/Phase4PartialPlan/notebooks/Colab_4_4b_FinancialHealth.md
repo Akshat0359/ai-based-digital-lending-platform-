@@ -191,6 +191,9 @@ customers.head()
 
 # Derived features
 # Estimate monthly income from average balance + spending (heuristic)
+# The 0.3 factor assumes average savings account balance represents ~30%
+# of monthly income (typical Indian middle-class savings rate of 20-35%).
+# This is a rough proxy — in production, actual income comes from Borrower.MonthlyIncome.
 customers['est_monthly_income'] = (customers['avg_balance'] * 0.3 + customers['total_spend'] / 12).clip(15000, 500000)
 
 # Savings rate proxy: (avg_balance - avg_monthly_spend) / est_income
