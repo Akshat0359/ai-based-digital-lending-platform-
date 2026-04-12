@@ -482,7 +482,8 @@ MarkAsOverdue() → void
     Sets Status = Overdue
     Calculates LateFee (delegated to parent loan's product penalty rate)
 
-CalculateLateFee(dailyPenaltyRate, gracePeriodDays) → decimal
+CalculateLateFee(annualPenaltyRatePercent, gracePeriodDays) → decimal
+    dailyPenaltyRate = (annualPenaltyRatePercent / 100) / 365
     overdueDays = max(0, (today - DueDate).Days - gracePeriodDays)
     fee = TotalAmount × dailyPenaltyRate × overdueDays
     Sets LateFee, LateFeeCalculatedAt
@@ -793,9 +794,17 @@ Schedule Generation:
 ### 4.4 Late Fee Calculation
 
 ```
-DailyPenaltyRate = AnnualPenaltyRate / 365
+DailyPenaltyRate = (AnnualPenaltyRate / 100) / 365
 OverdueDays = max(0, (CurrentDate - DueDate).Days - GracePeriodDays)
 LateFee = EmiTotalAmount × DailyPenaltyRate × OverdueDays
+
+Note: AnnualPenaltyRate is stored as a percentage value (e.g., 2.0 means 2%).
+The division by 100 converts it to a decimal fraction before dividing by 365.
+Without this, penalties would be 100× too high.
+
+Example: ₹8,885 EMI, 2% p.a. penalty, 10 days overdue, 0 grace days
+  DailyPenaltyRate = (2.0 / 100) / 365 = 0.00005479
+  LateFee = 8885 × 0.00005479 × 10 = ₹4.87
 ```
 
 Late fees are recalculated each time the EMI is accessed (not stored incrementally). The `LateFee` field on the EMI entity is the latest calculated value.
@@ -824,10 +833,19 @@ Thresholds:
 ### 4.7 Age Calculation
 
 ```
-AgeYears = (Today - DateOfBirth).Years
-    Correct implementation: handle leap years
-    Use: Today.Year - DOB.Year - (Today.DayOfYear < DOB.DayOfYear ? 1 : 0)
-    Or simply: DateOnly.FromDateTime(DateTime.UtcNow).Year - DOB.Year adjusted
+Leap-safe age calculation using month/day comparison (NOT DayOfYear):
+
+    var today = DateOnly.FromDateTime(DateTime.UtcNow);
+    int age = today.Year - dob.Year;
+    if (today.Month < dob.Month || (today.Month == dob.Month && today.Day < dob.Day))
+        age--;
+
+⚠ Do NOT use DayOfYear for the birthday-has-passed check.
+  DayOfYear differs between leap years and non-leap years for dates
+  after Feb 28, causing off-by-one errors at age boundaries.
+  E.g., DOB 2000-03-01 (leap year, DayOfYear=61) evaluated on
+  2021-03-01 (non-leap, DayOfYear=60): DayOfYear comparison
+  incorrectly subtracts 1, computing age as 20 instead of 21.
 
 Must be >= product.MinAgeYears at application time
 Must be <= product.MaxAgeYears at loan maturity (age + tenureMonths/12)
