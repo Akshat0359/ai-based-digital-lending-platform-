@@ -143,8 +143,9 @@ public sealed class LocalFileDocumentStorageService : IDocumentStorageService
     /// </summary>
     private string ResolveSafePath(string storagePath)
     {
-        // Normalize separators and strip leading slashes
-        var normalized = storagePath.Replace('/', Path.DirectorySeparatorChar)
+        // Normalize both forward slashes and backslashes so traversal checks work cross-platform
+        var normalized = storagePath.Replace('\\', Path.DirectorySeparatorChar)
+                                    .Replace('/', Path.DirectorySeparatorChar)
                                     .TrimStart(Path.DirectorySeparatorChar);
 
         var fullPath = Path.GetFullPath(Path.Combine(_basePath, normalized));
