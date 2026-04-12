@@ -1,10 +1,12 @@
-# Quick Start Guide - Archu Application with Aspire
+# Quick Start Guide — Velocity Credit
+
+> **Note**: The codebase uses `Archu.*` namespaces (inherited from the foundational Clean Architecture). These will be refactored to `VelocityCredit.*` in a future update.
 
 ## Prerequisites
 
-- .NET 8 SDK or later
+- .NET 9 SDK (and .NET 8 SDK for Aspire AppHost)
 - Docker Desktop (for SQL Server container)
-- Visual Studio 2022 or VS Code
+- Visual Studio 2022 / JetBrains Rider / VS Code
 
 ## Running the Application
 
@@ -18,26 +20,23 @@ dotnet run --project src\Archu.AppHost
 
 **What happens:**
 1. 🐳 SQL Server container starts with persistent storage
-2. 🔧 Archu.Api backend starts on dynamic port
-3. 👨‍💼 Archu.AdminApi starts on dynamic port
-4. 🌐 Archu.Web frontend starts on dynamic port
+2. 🔧 Main API (`Archu.Api`) starts on a dynamic port
+3. 👨‍💼 Admin API (`Archu.AdminApi`) starts on a dynamic port
+4. 🌐 Blazor frontend (`Archu.Web`) starts on a dynamic port
 5. 📊 Aspire Dashboard opens in browser
 
 **Access:**
 - **Aspire Dashboard**: http://localhost:15001
-  - View all services status
+  - View all service statuses
   - Monitor logs in real-time
-  - See request traces
+  - Inspect request traces
   - Check resource usage
+- **Web Application**: Click the "web" endpoint in the Aspire Dashboard
+- **API Documentation (Scalar)**: Click the "api" endpoint, then navigate to `/scalar/v1`
 
-- **Web Application**: Click "web" endpoint in Aspire Dashboard
-- **API Documentation**: Click "api" endpoint, then navigate to `/scalar/v1`
+### Option 2: Using a Local SQL Server
 
-### Option 2: Using Local SQL Server
-
-If you prefer to use your local SQL Server instance:
-
-**Set environment variable:**
+If you prefer your own SQL Server instance:
 
 ```powershell
 # PowerShell
@@ -45,14 +44,8 @@ $env:ARCHU_USE_LOCAL_DB="true"
 dotnet run --project src\Archu.AppHost
 ```
 
-```cmd
-# Command Prompt
-set ARCHU_USE_LOCAL_DB=true
-dotnet run --project src\Archu.AppHost
-```
-
 ```bash
-# Linux/macOS
+# Linux / macOS
 export ARCHU_USE_LOCAL_DB=true
 dotnet run --project src/Archu.AppHost
 ```
@@ -62,7 +55,9 @@ dotnet run --project src/Archu.AppHost
 - Update connection string in `src\Archu.Api\appsettings.Development.json`
 - Run migrations: `dotnet ef database update --project src\Archu.Infrastructure`
 
-## First Time Setup
+---
+
+## First-Time Setup
 
 ### 1. Run Database Migrations
 
@@ -80,118 +75,119 @@ dotnet run --project src\Archu.AppHost
 
 ### 3. Register a User
 
-1. Open the Web app from Aspire Dashboard
-2. Click "Sign Up" or navigate to `/register`
+1. Open the web app from the Aspire Dashboard
+2. Click **Sign Up** or navigate to `/register`
 3. Fill in:
-   - **Username**: yourname (3-50 characters)
+   - **Username**: yourname (3–50 characters)
    - **Email**: your@email.com
    - **Password**: YourPassword123! (min 8 characters)
-4. Click "Create Account"
-5. You'll be automatically logged in
+4. Click **Create Account** — you'll be automatically logged in
 
 ### 4. Explore the Application
 
-**Try these features:**
+**Available now:**
 
-1. **View Products** (`/products`)
-   - Browse the product catalog
-   - Search for products
-   - Protected route - requires login
+1. **Home Page** (`/`)
+   - Landing page for the application
 
-2. **Create Product** (`/products/create`)
-   - Add new products
-   - Form validation
-   - Protected route - requires login
+2. **Authentication** (`/login`, `/register`)
+   - Register a new account
+   - Log in with email/password
+   - JWT-secured sessions
 
-3. **User Profile** (User dropdown menu)
-   - View profile information
-   - Access settings
-   - Logout
+3. **Products** (`/products`) — *requires login*
+   - Browse product catalogue (foundation CRUD — will evolve into Loan Products)
+   - Create new products
+
+4. **Sample Pages** (`/counter`, `/fetchdata`)
+   - Blazor demonstration pages from the foundation scaffold
+
+**Planned features (not yet implemented):**
+
+- 📋 **Dashboard** (`/dashboard`) — Credit Score, Active Loans, EMI Due cards
+- 📋 **Loan Application** (`/loans`) — Multi-step wizard for loan applications
+- 📋 **My Loans** (`/my-loans`) — Loan tracking and repayment schedule
+- 📋 **Payments** (`/payments`) — Pay EMIs via Razorpay Checkout
+- 📋 **Log Analyzer** (`/analytics`) — Upload bank statements, view smart financial statements
+- 🔮 **AI Features** (`/ai`) — Credit assessment, chatbot, financial insights
+
+---
 
 ## Application URLs
 
-When running with Aspire, all URLs are dynamic. Find them in the **Aspire Dashboard**:
+When running with Aspire, all service ports are dynamic. Find them in the **Aspire Dashboard** (http://localhost:15001):
 
-**Typical URLs** (ports may vary):
-- Aspire Dashboard: http://localhost:15001
-- Web App: https://localhost:50xx
-- API: https://localhost:51xx
-- Admin API: https://localhost:52xx
+| Service | Typical URL |
+|---------|-------------|
+| Aspire Dashboard | http://localhost:15001 |
+| Web App | https://localhost:50xx |
+| API | https://localhost:51xx |
+| Admin API | https://localhost:52xx |
+
+---
 
 ## Development Workflow
 
 ### Make Changes to Code
 
-1. **Stop the application** (Ctrl+C in terminal)
-2. **Make your changes**
-3. **Restart**: `dotnet run --project src\Archu.AppHost`
-4. **Aspire hot reloads** most changes automatically
+1. Stop the application (`Ctrl+C`)
+2. Make your changes
+3. Restart: `dotnet run --project src\Archu.AppHost`
+4. Aspire hot-reloads most changes automatically
 
 ### View Logs
 
 **In Aspire Dashboard:**
 1. Click on a service (api, web, admin-api)
-2. Click "Logs" tab
+2. Click the **Logs** tab
 3. See real-time logs with filtering
 
 ### Debug in Visual Studio
 
-1. Open `Archu.sln`
-2. Set `Archu.AppHost` as startup project
-3. Press F5 to start debugging
-4. Set breakpoints in any project
-5. Debug across all services simultaneously
+1. Open `Archana.sln`
+2. Set `Archu.AppHost` as the startup project
+3. Press **F5** to start debugging
+4. Set breakpoints in any project — Aspire supports multi-project debugging
 
 ### Debug in VS Code
 
-1. Open workspace folder
-2. Install "C# Dev Kit" extension
+1. Open the workspace folder
+2. Install the **C# Dev Kit** extension
 3. Open `src\Archu.AppHost\Program.cs`
-4. Press F5 to start debugging
-5. Select ".NET Core Launch (web)" configuration
+4. Press **F5** and select ".NET Core Launch"
+
+---
 
 ## Testing Authentication
 
 ### Login Flow
 
 1. Navigate to `/login`
-2. Enter credentials:
-   ```
-   Email: your@email.com
-   Password: YourPassword123!
-   ```
-3. Click "Sign In"
-4. Redirected to home page
-5. User menu appears in top-right
+2. Enter credentials and click **Sign In**
+3. Redirected to home — user menu appears in top-right
 
 ### Protected Routes
 
-Try accessing `/products` without logging in:
-1. Navigate to `/products`
-2. Redirected to `/login?returnUrl=/products`
-3. After login, redirected back to `/products`
+Try accessing a protected route (e.g., `/products`) without logging in:
+1. You'll be redirected to `/login?returnUrl=/products`
+2. After login, you'll be redirected back
 
 ### Logout
 
-1. Click user icon (top-right)
-2. Click "Logout"
-3. Token cleared from browser
-4. Redirected to home page
-5. User menu changes to "Login" and "Sign Up"
+1. Click the user icon (top-right)
+2. Click **Logout**
+3. Token cleared, redirected to home
 
-## API Testing
+---
 
-### Using Scalar API Documentation
+## API Testing (Scalar)
 
-1. Open Aspire Dashboard
-2. Click "api" endpoint
+1. Open the Aspire Dashboard
+2. Click the "api" endpoint
 3. Navigate to `/scalar/v1`
-4. Interactive API documentation with:
-   - All endpoints documented
-   - Try-it-out functionality
-   - Authentication support
+4. Use interactive docs with authentication support
 
-### Test Authentication Endpoint
+### Sample Requests
 
 **Register:**
 ```http
@@ -216,135 +212,104 @@ Content-Type: application/json
 }
 ```
 
-**Get Products (with authentication):**
-```http
-GET https://localhost:51xx/api/v1/products
-Authorization: Bearer <your-access-token>
-```
+---
 
 ## Troubleshooting
 
 ### "Docker Desktop is not running"
-
-**Solution:**
 ```sh
-# Start Docker Desktop
-# Then restart Aspire
+# Start Docker Desktop, then:
 dotnet run --project src\Archu.AppHost
 ```
-
-Or use local SQL Server:
-```sh
-$env:ARCHU_USE_LOCAL_DB="true"
-dotnet run --project src\Archu.AppHost
-```
+Or use local SQL Server with `ARCHU_USE_LOCAL_DB=true`.
 
 ### "Port already in use"
-
-**Solution:**
 ```sh
-# Stop all services
 Ctrl+C
-
-# Kill dotnet processes
-taskkill /F /IM dotnet.exe
-
-# Restart
+taskkill /F /IM dotnet.exe  # Windows
 dotnet run --project src\Archu.AppHost
 ```
 
 ### "Database connection failed"
-
-**Using Docker:**
 ```sh
 # Check Docker container
-docker ps | findstr sql
+docker ps --filter "name=sql"
 
-# Restart Aspire (will recreate container)
+# Restart Aspire (recreates container)
 dotnet run --project src\Archu.AppHost
 ```
 
-**Using Local SQL:**
-```sh
-# Verify SQL Server is running
-# Check connection string in appsettings.Development.json
-# Run migrations
-cd src\Archu.Infrastructure
-dotnet ef database update
-```
-
-### "API not responding"
-
-1. Check Aspire Dashboard for API status
-2. View API logs in Aspire Dashboard
-3. Verify SQL Server is connected (check API logs)
-4. Restart: `dotnet run --project src\Archu.AppHost`
-
 ### "Login not working"
+1. Check API is running in Aspire Dashboard
+2. Open browser console (F12) for errors
+3. Clear browser storage: F12 → Application → Local Storage → Delete all → Refresh
 
-1. **Check API is running** (Aspire Dashboard)
-2. **Check browser console** (F12) for errors
-3. **Verify API URL** in Web app logs
-4. **Check CORS** in API logs
-5. **Clear browser storage**:
-   - F12 → Application → Local Storage
-   - Delete all items
-   - Refresh page
+---
 
 ## Project Structure
 
 ```
-Archu/
+velocity_credit/
 ├── src/
-│   ├── Archu.AppHost/          # Aspire orchestration & hosting
-│   ├── Archu.Api/              # Public REST API
+│   ├── Archu.AppHost/          # .NET Aspire orchestration & hosting
+│   ├── Archu.Api/              # Main REST API (loan, auth, analytics)
 │   ├── Archu.AdminApi/         # Administrative REST API
 │   ├── Archu.Web/              # Blazor WebAssembly frontend
 │   ├── Archu.ApiClient/        # Typed HTTP client library
-│   ├── Archu.Application/      # CQRS handlers & business logic
+│   ├── Archu.Application/      # CQRS handlers & business logic (MediatR)
 │   ├── Archu.Contracts/        # Shared request/response DTOs
-│   ├── Archu.Domain/           # Domain entities and value objects
-│   ├── Archu.Infrastructure/   # Persistence and external integrations
+│   ├── Archu.Domain/           # Domain entities & value objects
+│   ├── Archu.Infrastructure/   # Persistence, EF Core, Razorpay (Planned)
 │   ├── Archu.ServiceDefaults/  # Shared Aspire configuration
-│   └── Archu.Ui/               # Shared UI components
+│   └── Archu.Ui/               # Shared MudBlazor UI components
 ├── tests/
 │   ├── Archu.IntegrationTests/ # API integration test suite
 │   ├── Archu.ApiClient.Tests/  # API client unit tests
 │   ├── Archu.Ui.Tests/         # UI accessibility tests
 │   └── Archu.UnitTests/        # Domain & application unit tests
 ├── docs/                       # Comprehensive documentation hub
-└── README.md                   # Solution overview and quick links
+├── README.md                   # Project overview
+└── QUICKSTART.md               # This file
 ```
+
+---
 
 ## Next Steps
 
-1. **Explore the Code**
-   - Check out Clean Architecture layers
-   - Review authentication implementation
-   - Study API client patterns
+1. **Explore the Codebase**
+   - Review Clean Architecture layers in `src/`
+   - Study authentication implementation in `Archu.Api` and `Archu.Application`
+   - Check API client patterns in `Archu.ApiClient`
 
-2. **Add Features**
-   - Create new pages in Archu.Web
-   - Add new API endpoints
-   - Extend the domain model
+2. **Plan Lending Features** (see [docs/PROJECT_ROADMAP.md](docs/PROJECT_ROADMAP.md))
+   - Add `Loan`, `LoanApplication`, `Borrower`, `EMI`, `Payment` domain entities
+   - Implement CQRS handlers for the loan lifecycle
+   - Build multi-step Loan Application wizard in Blazor
 
-3. **Deploy**
-   - See [Archu.AppHost README](src/Archu.AppHost/README.md) for deployment and orchestration guidance
-   - Azure Container Apps ready
-   - Docker compose support
+3. **Integrate Razorpay** (see [docs/SYSTEM_ARCHITECTURE_OVERVIEW.md](docs/SYSTEM_ARCHITECTURE_OVERVIEW.md))
+   - Add Razorpay SDK to `Archu.Infrastructure`
+   - Implement webhook handler for payment verification
+
+4. **Add Log Analyzer**
+   - Upload endpoint for CSV/XLS/PDF files
+   - Transaction categorisation (rule-based initially, AI-enhanced later)
+
+5. **Deploy**
+   - See [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md) for full deployment options
+   - Azure Container Apps ready via Aspire
+
+---
 
 ## Documentation
 
-- **AppHost Orchestration**: [src/Archu.AppHost/README.md](src/Archu.AppHost/README.md)
-- **Authentication**: [docs/AUTHENTICATION_GUIDE.md](docs/AUTHENTICATION_GUIDE.md)
-- **API Client**: [src/Archu.ApiClient/README.md](src/Archu.ApiClient/README.md)
-
-## Getting Help
-
-- **Aspire Dashboard**: Real-time service monitoring
-- **Logs**: Check Aspire Dashboard for all service logs
-- **GitHub Issues**: Report bugs or request features
-- **Documentation**: See individual project README files
+| Document | Purpose |
+|----------|---------|
+| [docs/SYSTEM_ARCHITECTURE_OVERVIEW.md](docs/SYSTEM_ARCHITECTURE_OVERVIEW.md) | High-level architecture for Velocity Credit |
+| [docs/PROJECT_ROADMAP.md](docs/PROJECT_ROADMAP.md) | 6-phase delivery roadmap |
+| [docs/FRONTEND_SCREENS_MAP.md](docs/FRONTEND_SCREENS_MAP.md) | All 48 planned UI screens |
+| [docs/AUTHENTICATION_GUIDE.md](docs/AUTHENTICATION_GUIDE.md) | JWT setup and security |
+| [docs/API_GUIDE.md](docs/API_GUIDE.md) | API endpoints reference |
+| [tests/TESTING_GUIDE.md](tests/TESTING_GUIDE.md) | Testing strategy |
 
 ---
 
@@ -365,9 +330,13 @@ dotnet ef database update
 # Build solution
 dotnet build
 
-# Clean and rebuild
-dotnet clean
-dotnet build
+# Run all tests
+dotnet test
 ```
 
 **Happy Coding! 🚀**
+
+---
+
+**Last Updated**: 2026-04-12  
+**Maintained by**: Velocity Credit Development Team

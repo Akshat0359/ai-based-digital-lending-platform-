@@ -1,75 +1,99 @@
-# Archu - Modern .NET Platform
+# Velocity Credit — Digital Lending Platform
 
-A modern, cloud-native application built with Clean Architecture and .NET Aspire.
+Velocity Credit is a digital lending platform built on .NET Clean Architecture. The foundation layer (authentication, admin API, Blazor UI, .NET Aspire orchestration) is **available now**. Upcoming modules — loan application & management, Razorpay payment integration, a log analyzer for smart financial statements, and AI-powered credit assessment (🔮 Future) — are being built on this foundation.
+
+> **Note**: The codebase uses `Archu.*` namespaces (inherited from the foundational architecture). These will be refactored to `VelocityCredit.*` in a future update.
 
 ## 🚀 Quick Start
 
 ```bash
 # Clone the repository
-git clone https://github.com/chethandvg/archu.git
-cd archu
+git clone https://github.com/chethandvg/velocity_credit.git
+cd velocity_credit
 
-# Run the application with Aspire orchestration
+# Run the entire stack with .NET Aspire
 cd src/Archu.AppHost
 dotnet run
 ```
 
 The Aspire Dashboard will open automatically, showing all running services.
 
-- **API**: http://localhost:5000
-- **Scalar API Docs**: http://localhost:5000/scalar/v1
-- **Aspire Dashboard**: http://localhost:15XXX (check console output)
+All service ports are **dynamic** when running via Aspire. Find the actual URLs in the **Aspire Dashboard**:
+
+- **Aspire Dashboard**: http://localhost:15001 (check console output for actual port)
+- **API / Admin API / Web App**: Click the service endpoint links in the Aspire Dashboard
+- **Scalar API Docs**: Open the "api" endpoint from the Dashboard, then navigate to `/scalar/v1`
+
+See **[QUICKSTART.md](QUICKSTART.md)** for detailed setup, troubleshooting, and first-time configuration.
+
+---
 
 ## 📚 Documentation
 
 ### 🎯 Quick Navigation
 
-| For... | Start Here | Then Read |
-|--------|------------|-----------|
+| For… | Start Here | Then Read |
+|------|------------|-----------|
 | **New Developers** | [QUICKSTART.md](QUICKSTART.md) | [Getting Started](docs/GETTING_STARTED.md) → [Architecture](docs/ARCHITECTURE.md) |
-| **Understanding the System** | [Architecture Guide](docs/ARCHITECTURE.md) | [Development Guide](docs/DEVELOPMENT_GUIDE.md) |
-| **Adding Features** | [Adding New Entity](docs/getting-started/ADDING_NEW_ENTITY.md) | [Development Guide](docs/DEVELOPMENT_GUIDE.md) |
+| **Understanding the System** | [System Architecture](docs/SYSTEM_ARCHITECTURE_OVERVIEW.md) | [Architecture Guide](docs/ARCHITECTURE.md) |
+| **Project Roadmap & Phases** | [Project Roadmap](docs/PROJECT_ROADMAP.md) | [Frontend Screens Map](docs/FRONTEND_SCREENS_MAP.md) |
+| **Loan / Lending Features** | [Project Roadmap](docs/PROJECT_ROADMAP.md) | [System Architecture](docs/SYSTEM_ARCHITECTURE_OVERVIEW.md) |
 | **API Development** | [API Guide](docs/API_GUIDE.md) | [Database Guide](docs/DATABASE_GUIDE.md) |
-| **Authentication/Security** | [Authentication Guide](docs/AUTHENTICATION_GUIDE.md) | [Authorization Guide](docs/AUTHORIZATION_GUIDE.md) → [Security Architecture](docs/security.md) |
+| **Authentication / Security** | [Authentication Guide](docs/AUTHENTICATION_GUIDE.md) | [Authorization Guide](docs/AUTHORIZATION_GUIDE.md) |
 | **Testing** | [Testing Guide](tests/TESTING_GUIDE.md) | [Integration Tests](tests/INTEGRATION_TESTING_GUIDE.md) |
 | **All Documentation** | [📖 Documentation Hub](docs/README.md) | Browse all guides |
 
 ### 📁 Essential Documents
 
-- **[QUICKSTART.md](QUICKSTART.md)** - Get running in 5 minutes
-- **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** - System design & patterns
-- **[docs/DEVELOPMENT_GUIDE.md](docs/DEVELOPMENT_GUIDE.md)** - Development workflow
-- **[docs/getting-started/ADDING_NEW_ENTITY.md](docs/getting-started/ADDING_NEW_ENTITY.md)** - Step-by-step feature development
-- **[docs/database/CONCURRENCY_GUIDE.md](docs/database/CONCURRENCY_GUIDE.md)** - Data integrity & concurrency
-- **[tests/TESTING_GUIDE.md](tests/TESTING_GUIDE.md)** - Testing strategy
+| Document | Purpose |
+|----------|---------|
+| **[QUICKSTART.md](QUICKSTART.md)** | Get running in 5 minutes |
+| **[docs/SYSTEM_ARCHITECTURE_OVERVIEW.md](docs/SYSTEM_ARCHITECTURE_OVERVIEW.md)** | High-level architecture for Velocity Credit |
+| **[docs/PROJECT_ROADMAP.md](docs/PROJECT_ROADMAP.md)** | Full 6-phase delivery plan |
+| **[docs/FRONTEND_SCREENS_MAP.md](docs/FRONTEND_SCREENS_MAP.md)** | All 48 screens across 9 modules |
+| **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** | Clean Architecture patterns & layers |
+| **[docs/DEVELOPMENT_GUIDE.md](docs/DEVELOPMENT_GUIDE.md)** | Development workflow |
+| **[tests/TESTING_GUIDE.md](tests/TESTING_GUIDE.md)** | Testing strategy |
 
-### Quick Links
-| Topic | Document |
-|-------|----------|
-| 🏗️ Architecture & Design | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
-| 🔒 Concurrency & Data | [docs/database/CONCURRENCY_GUIDE.md](docs/database/CONCURRENCY_GUIDE.md) |
-| ➕ Adding Features | [docs/getting-started/ADDING_NEW_ENTITY.md](docs/getting-started/ADDING_NEW_ENTITY.md) |
-| 📖 API Reference | [src/Archu.Api/README.md](src/Archu.Api/README.md) |
+---
 
 ## 🏗️ Architecture
 
-Archu follows **Clean Architecture** principles with clear separation of concerns:
+Velocity Credit follows **Clean Architecture** with orchestration-based design connecting all modules:
 
 ```
-┌─────────────────────────┐
-│   Archu.AppHost    │  .NET Aspire orchestration
-└────────┬────────────────┘
-  │
-    ┌────▼─────┐
-    │ Archu.Api│  ASP.NET Core Web API
-    └────┬─────┘
-   │
-         ├─ Archu.Infrastructure  (EF Core, Repositories)
-         │     └─ Archu.Application  (CQRS, Use Cases)
-     │      └─ Archu.Domain  (Entities, Business Logic)
-       │
-         ├─ Archu.Contracts  (DTOs)
-    └─ Archu.ServiceDefaults  (Aspire defaults)
+┌─────────────────────────────────────────────┐
+│         Archu.AppHost (.NET Aspire)          │  Orchestration layer
+└──────────────────┬──────────────────────────┘
+                   │
+     ┌─────────────┼──────────────┐
+     ▼             ▼              ▼
+┌─────────┐  ┌──────────┐  ┌──────────┐
+│Archu.Api│  │AdminApi  │  │Archu.Web │  Presentation layer
+└────┬────┘  └────┬─────┘  └──────────┘
+     │             │
+     └──────┬──────┘
+            ▼
+┌──────────────────────┐
+│  Archu.Application   │  CQRS / MediatR use cases
+│  ┌────────────────┐  │
+│  │ Lending Engine │  │  (Planned)
+│  │ Log Analyzer   │  │  (Planned)
+│  │ AI Services    │  │  🔮 Future
+│  └────────────────┘  │
+└──────────┬───────────┘
+           ▼
+┌──────────────────────┐
+│    Archu.Domain      │  Entities, business logic (zero dependencies)
+└──────────┬───────────┘
+           ▼
+┌──────────────────────┐
+│  Archu.Infrastructure│  EF Core, SQL Server, repositories
+│  ┌────────────────┐  │
+│  │ Razorpay       │  │  (Planned)
+│  │ Payment GW     │  │
+│  └────────────────┘  │
+└──────────────────────┘
 ```
 
 **Key Principles:**
@@ -78,52 +102,83 @@ Archu follows **Clean Architecture** principles with clear separation of concern
 - ✅ Optimistic concurrency control
 - ✅ Soft delete for data preservation
 - ✅ Automatic audit tracking
-- ✅ .NET Aspire for cloud-native development
+- ✅ .NET Aspire for orchestration and cloud-native development
 
-**Layer Documentation:**
-- **[Domain Layer](src/Archu.Domain/README.md)** - Business entities and logic (zero dependencies)
-- **[Application Layer](src/Archu.Application/README.md)** - Use cases and CQRS handlers
-- **[Infrastructure Layer](src/Archu.Infrastructure/README.md)** - Data access and repositories
-- **[Contracts Layer](src/Archu.Contracts/README.md)** - API DTOs and request/response models
-- **[AppHost](src/Archu.AppHost/README.md)** - .NET Aspire orchestration and service management ⭐ NEW
-- **[ServiceDefaults](src/Archu.ServiceDefaults/README.md)** - Shared observability and resilience configuration ⭐ NEW
+---
 
 ## 🛠️ Tech Stack
 
-| Category | Technologies |
-|----------|-------------|
-| **Framework** | .NET 9, ASP.NET Core |
-| **Database** | Entity Framework Core 9, SQL Server |
-| **Architecture** | Clean Architecture, CQRS |
-| **Cloud-Native** | .NET Aspire, OpenTelemetry |
-| **API Docs** | Scalar (OpenAPI) |
-| **UI** | Blazor with MudBlazor |
+| Category | Technologies | Status |
+|----------|-------------|--------|
+| **Framework** | .NET 9, ASP.NET Core | ✅ Active |
+| **Database** | Entity Framework Core 9, SQL Server | ✅ Active |
+| **Architecture** | Clean Architecture, CQRS, MediatR | ✅ Active |
+| **Cloud-Native** | .NET Aspire, OpenTelemetry | ✅ Active |
+| **API Docs** | Scalar (OpenAPI) | ✅ Active |
+| **UI** | Blazor WebAssembly + MudBlazor | ✅ Active |
+| **Payments** | Razorpay (Checkout, Subscriptions, Routes) | 📋 Planned |
+| **AI / ML** | ML.NET / Azure AI / OpenAI | 🔮 Future |
+| **Chatbot** | OpenAI API / Semantic Kernel SDK | 🔮 Future |
+| **File Parsing** | CsvHelper, EPPlus, PdfPig | 📋 Planned |
+| **Charts** | MudBlazor Charts / Chart.js | 📋 Planned |
+
+---
 
 ## 📋 Prerequisites
 
 - [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0)
-- [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) (for Aspire AppHost)
-- SQL Server or Docker
-- Visual Studio 2022 / Rider / VS Code
+- [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) (required by Aspire AppHost)
+- SQL Server **or** Docker Desktop (for containerised SQL Server)
+- Visual Studio 2022 / JetBrains Rider / VS Code
+
+---
 
 ## 🎯 Key Features
 
-### Data Integrity
-- **Optimistic Concurrency**: Prevents lost updates using SQL Server `rowversion`
-- **Soft Delete**: Preserves data history instead of physical deletion
-- **Audit Tracking**: Automatic tracking of who changed what and when
+### ✅ Foundation (Available Now)
+- **Authentication & Authorisation** — JWT-based login/register, role-based access control
+- **Admin API** — Separate administrative REST API
+- **Clean Architecture** — CQRS, MediatR, repository pattern, result pattern
+- **Aspire Orchestration** — One-command startup, real-time dashboard, OpenTelemetry
 
-### Developer Experience
-- **Aspire Dashboard**: Real-time monitoring of all services
-- **Hot Reload**: Fast development iteration
-- **Scalar API Docs**: Interactive API documentation
-- **Structured Logging**: Built-in OpenTelemetry integration
+### 📋 Core Lending (Planned — Phase 2)
+- **Loan Application & Management** — Multi-step wizard, document upload, status tracking
+- **Loan Products Catalogue** — Personal, Business, Education, Emergency loan types
+- **Repayment Schedule** — EMI breakdown, application timeline
 
-### Code Quality
-- **Clean Architecture**: Testable, maintainable, framework-independent
-- **CQRS Pattern**: Clear separation of reads and writes
-- **Repository Pattern**: Abstracted data access
-- **Result Pattern**: Explicit success/failure handling
+### 📋 Payments & Analytics (Planned — Phase 3)
+- **Razorpay Payment Integration** — EMI payments, auto-debit mandates, disbursement tracking
+- **Log Analyzer & Smart Financial Statements** — Upload CSV/XLS/PDF bank statements, auto-categorise transactions, generate income/expense/savings dashboards
+
+### 🔮 AI Features (Future — Phase 4)
+- **AI-Powered Credit Assessment** — Creditworthiness scoring with risk factors and improvement suggestions
+- **AI Loan Recommendations** — Personalised loan suggestions based on financial analysis
+- **AI Chatbot** — Conversational assistant (requires API key — OpenAI / Azure OpenAI)
+- **AI Financial Insights** — Proactive spending pattern detection and rate optimisation tips
+
+### 📋 Administration (Planned — Phase 5)
+- **Admin Panel for Loan Officers** — Application queue, approval/rejection workflow, Razorpay reconciliation
+
+---
+
+## 🗺️ Module Overview
+
+| Module | Screens | Status | Priority |
+|--------|---------|--------|----------|
+| Authentication & Onboarding | 6 | 🔨 Building on existing | 🔴 Critical |
+| Dashboard | 2 | 📋 Planned | 🔴 Critical |
+| Loan Application Journey | 7 | 📋 Planned | 🔴 Critical |
+| Loan Management | 4 | 📋 Planned | 🔴 Critical |
+| Razorpay Payments | 7 | 📋 Planned | 🔴 Critical |
+| Log Analyzer & Smart Statement | 6 | 📋 Planned | 🟡 High |
+| AI Features | 5 | 🔮 Future | 🟡 High |
+| Profile & Settings | 4 | 📋 Planned | 🟢 Medium |
+| Admin Panel | 7 | 🔨 Building on existing | 🟡 High |
+| **Total** | **48 screens** | | |
+
+See **[docs/FRONTEND_SCREENS_MAP.md](docs/FRONTEND_SCREENS_MAP.md)** for the full screen-by-screen breakdown and **[docs/PROJECT_ROADMAP.md](docs/PROJECT_ROADMAP.md)** for the phased delivery plan.
+
+---
 
 ## 🧪 Testing
 
@@ -132,22 +187,21 @@ Archu follows **Clean Architecture** principles with clear separation of concern
 dotnet test
 
 # Run specific test projects
-dotnet test tests/Archu.IntegrationTests  # API integration tests (17 tests)
-dotnet test tests/Archu.ApiClient.Tests   # HTTP client tests (11 tests)
-dotnet test tests/Archu.Ui.Tests       # Accessibility tests (2 tests)
-dotnet test tests/Archu.UnitTests      # Business logic tests (37 test classes)
+dotnet test tests/Archu.IntegrationTests   # API integration tests
+dotnet test tests/Archu.ApiClient.Tests    # HTTP client tests
+dotnet test tests/Archu.Ui.Tests           # Accessibility tests
+dotnet test tests/Archu.UnitTests          # Business logic tests
 
 # Run with coverage
 dotnet test /p:CollectCoverage=true
 ```
 
-**Test Documentation**:
-- 📖 **[Testing Guide](tests/TESTING_GUIDE.md)** - Comprehensive testing strategy
-- 📖 **[Integration Testing](tests/INTEGRATION_TESTING_GUIDE.md)** - API integration tests
-- 📖 **[Integration Tests](tests/Archu.IntegrationTests/README.md)** - API endpoint testing
-- 📖 **[API Client Tests](tests/Archu.ApiClient.Tests/README.md)** - HTTP client testing
-- 📖 **[UI Tests](tests/Archu.Ui.Tests/README.md)** - Accessibility testing
-- 📖 **[Unit Tests](tests/Archu.UnitTests/README.md)** - Domain & Application logic testing
+**Test Documentation:**
+- 📖 **[tests/README.md](tests/README.md)** — Testing overview
+- 📖 **[tests/TESTING_GUIDE.md](tests/TESTING_GUIDE.md)** — Comprehensive testing strategy
+- 📖 **[tests/INTEGRATION_TESTING_GUIDE.md](tests/INTEGRATION_TESTING_GUIDE.md)** — API integration tests
+
+---
 
 ## 🔧 Common Tasks
 
@@ -159,8 +213,7 @@ dotnet ef database update
 ```
 
 ### Add a New Entity
-Follow the guide: **[docs/getting-started/ADDING_NEW_ENTITY.md](docs/getting-started/ADDING_NEW_ENTITY.md)**
-
+Follow the guide in **[docs/DEVELOPMENT_GUIDE.md](docs/DEVELOPMENT_GUIDE.md)**:
 1. Create entity in `Archu.Domain`
 2. Create repository interface in `Archu.Application`
 3. Implement repository in `Archu.Infrastructure`
@@ -168,10 +221,12 @@ Follow the guide: **[docs/getting-started/ADDING_NEW_ENTITY.md](docs/getting-sta
 5. Add controller endpoints
 6. Create migration
 
+---
+
 ## 🚀 Deployment
 
 ### Local Development
-Already covered in Quick Start above.
+Already covered in Quick Start above. See **[QUICKSTART.md](QUICKSTART.md)** for full details.
 
 ### Azure (via Aspire)
 ```bash
@@ -184,69 +239,62 @@ azd up
 dotnet publish --os linux --arch x64 -p:PublishProfile=DefaultContainer
 ```
 
+---
+
 ## 🗂️ Project Structure
 
 ```
-Archu/
-├── docs/         # 📚 All documentation
-│   ├── README.md    # Documentation hub & navigation
-│   ├── ARCHITECTURE.md  # System architecture & design
-│   ├── DEVELOPMENT_GUIDE.md    # Development workflow
-│   ├── GETTING_STARTED.md# Detailed setup guide
-│   ├── API_GUIDE.md            # API documentation
-│   ├── DATABASE_GUIDE.md       # Database guide
-│   ├── AUTHENTICATION_GUIDE.md # Authentication & security
-│   ├── AUTHORIZATION_GUIDE.md  # Authorization & permissions
-│   ├── authentication/     # Detailed auth documentation
-│   ├── database/               # Database-specific guides
-│   │   └── CONCURRENCY_GUIDE.md # Data integrity & concurrency
-│   ├── getting-started/
-│   │   └── ADDING_NEW_ENTITY.md # Entity creation guide
-│   └── archu-ui/         # UI documentation
+velocity_credit/
+├── docs/                           # 📚 All documentation
+│   ├── README.md                   # Documentation hub & navigation
+│   ├── SYSTEM_ARCHITECTURE_OVERVIEW.md  # ⭐ Velocity Credit architecture
+│   ├── PROJECT_ROADMAP.md          # ⭐ 6-phase delivery roadmap
+│   ├── FRONTEND_SCREENS_MAP.md     # ⭐ All 48 screens across 9 modules
+│   ├── ARCHITECTURE.md             # Clean Architecture patterns
+│   ├── DEVELOPMENT_GUIDE.md        # Development workflow
+│   ├── GETTING_STARTED.md          # Detailed setup guide
+│   ├── API_GUIDE.md                # API documentation
+│   ├── DATABASE_GUIDE.md           # Database guide
+│   ├── AUTHENTICATION_GUIDE.md     # Authentication & security
+│   └── AUTHORIZATION_GUIDE.md      # Authorization & permissions
 ├── src/
-│   ├── Archu.Domain/       # Business logic (no dependencies)
-│ │   └── README.md      # ⭐ Domain layer documentation
-│   ├── Archu.Application/      # Use cases, CQRS handlers
-│   │   └── README.md    # Application layer documentation
-│   ├── Archu.Infrastructure/   # EF Core, repositories
-│   │   └── README.md         # Infrastructure layer documentation
-│   ├── Archu.Contracts/        # API DTOs
-│   │   └── README.md      # ⭐ Contracts layer documentation
-│   ├── Archu.Api/     # REST API
-│   │   └── README.md           # API project documentation
-│   ├── Archu.AdminApi/         # Admin API
-│   │   └── README.md           # Admin API documentation
-│   ├── Archu.ApiClient/        # HTTP client library
-│   │   └── README.md        # API client documentation
-│├── Archu.Ui/ # Blazor components
-│   │   └── README.md         # UI project documentation
-│   ├── Archu.Web/       # Web project
-│ │   └── README.md    # Web project documentation
-│   ├── Archu.ServiceDefaults/  # Aspire defaults
-│   │   └── README.md     # Service defaults documentation
-│   └── Archu.AppHost/          # Aspire orchestrator
-│└── README.md # App host documentation
-├── tests/          # 🧪 Test projects
-│   ├── README.md          # Testing overview
-│   ├── TESTING_GUIDE.md        # Comprehensive testing guide
-│   ├── INTEGRATION_TESTING_GUIDE.md # Integration testing guide
-│   ├── Archu.IntegrationTests/ # API integration tests (17 tests)
-│   ├── Archu.ApiClient.Tests/  # HTTP client tests (11 tests)
-│   ├── Archu.Ui.Tests/         # Accessibility tests (2 tests)
-│   └── Archu.UnitTests/# Business logic tests (37 test classes)
-├── README.md       # This file - project overview
-└── QUICKSTART.md               # Fast setup guide
+│   ├── Archu.Domain/               # Business entities (no dependencies)
+│   ├── Archu.Application/          # Use cases, CQRS handlers (MediatR)
+│   ├── Archu.Infrastructure/       # EF Core, repositories, SQL Server
+│   ├── Archu.Contracts/            # API DTOs
+│   ├── Archu.Api/                  # Main REST API
+│   ├── Archu.AdminApi/             # Admin REST API
+│   ├── Archu.ApiClient/            # HTTP client library
+│   ├── Archu.Ui/                   # Shared Blazor components (MudBlazor)
+│   ├── Archu.Web/                  # Blazor WebAssembly frontend
+│   ├── Archu.ServiceDefaults/      # Shared Aspire configuration
+│   └── Archu.AppHost/              # .NET Aspire orchestration
+├── tests/
+│   ├── README.md                   # Testing overview
+│   ├── TESTING_GUIDE.md            # Comprehensive testing guide
+│   ├── INTEGRATION_TESTING_GUIDE.md
+│   ├── Archu.IntegrationTests/     # API integration tests
+│   ├── Archu.ApiClient.Tests/      # HTTP client tests
+│   ├── Archu.Ui.Tests/             # Accessibility tests
+│   └── Archu.UnitTests/            # Business logic tests
+├── README.md                       # This file
+└── QUICKSTART.md                   # Fast setup guide
 ```
+
+---
 
 ## 🤝 Contributing
 
-1. Follow Clean Architecture principles
-2. Include concurrency control for updates
+1. Follow Clean Architecture principles — respect layer boundaries
+2. Include concurrency control for entity updates
 3. Write tests for new features
-4. Update documentation
+4. Update documentation alongside code changes
 5. Use consistent patterns from existing code
+6. Mark AI/unimplemented features with `🔮 Planned` or `⏳ Future`
 
-See **[docs/README.md](docs/README.md)** for detailed contribution guidelines and **[docs/DEVELOPMENT_GUIDE.md](docs/DEVELOPMENT_GUIDE.md)** for development workflow.
+See **[docs/README.md](docs/README.md)** for the full documentation hub and **[docs/DEVELOPMENT_GUIDE.md](docs/DEVELOPMENT_GUIDE.md)** for development workflow.
+
+---
 
 ## 📄 License
 
@@ -254,14 +302,15 @@ See **[docs/README.md](docs/README.md)** for detailed contribution guidelines an
 
 ## 🙋 Support
 
-- **📚 Documentation**: Start with **[docs/README.md](docs/README.md)** - your navigation hub
-- **🐛 Issues**: Report on [GitHub Issues](https://github.com/chethandvg/archu/issues)
-- **🗃️ Architecture**: See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+- **📚 Documentation**: Start with **[docs/README.md](docs/README.md)**
+- **🏗️ Architecture**: See **[docs/SYSTEM_ARCHITECTURE_OVERVIEW.md](docs/SYSTEM_ARCHITECTURE_OVERVIEW.md)**
+- **🗺️ Roadmap**: See **[docs/PROJECT_ROADMAP.md](docs/PROJECT_ROADMAP.md)**
+- **🐛 Issues**: Report on [GitHub Issues](https://github.com/chethandvg/velocity_credit/issues)
 - **🔐 Authentication**: See [docs/AUTHENTICATION_GUIDE.md](docs/AUTHENTICATION_GUIDE.md)
-- **🗄️ Database & Concurrency**: See [docs/database/CONCURRENCY_GUIDE.md](docs/database/CONCURRENCY_GUIDE.md)
+- **🗄️ Database**: See [docs/DATABASE_GUIDE.md](docs/DATABASE_GUIDE.md)
 - **🧪 Testing**: See [tests/TESTING_GUIDE.md](tests/TESTING_GUIDE.md)
 
 ---
 
-**Maintained by**: Archu Development Team  
-**Last Updated**: 2025-01-24
+**Maintained by**: Velocity Credit Development Team  
+**Last Updated**: 2026-04-12
