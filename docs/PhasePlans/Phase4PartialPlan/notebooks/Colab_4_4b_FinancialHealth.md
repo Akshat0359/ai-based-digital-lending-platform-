@@ -6,6 +6,28 @@
 
 ---
 
+## Cell 0: GPU Setup (Optional)
+
+```python
+# ============================================================================
+# GPU Configuration (Optional)
+# ============================================================================
+# Random Forest is CPU-based. GPU helps if you switch to LightGBM later.
+# Go to Runtime → Change runtime type → select GPU if desired.
+
+import subprocess
+try:
+    gpu_info = subprocess.check_output(['nvidia-smi'], text=True)
+    print(gpu_info)
+    USE_GPU = True
+    print("✅ GPU detected — available for LightGBM upgrade if needed")
+except Exception:
+    USE_GPU = False
+    print("ℹ️ No GPU detected — Random Forest uses CPU (fine for this dataset)")
+```
+
+---
+
 ## Cell 1: Environment Setup
 
 ```python
@@ -15,12 +37,20 @@
 # ============================================================================
 # Output: financial_health_v1.onnx
 # Model: Random Forest (3-class: Healthy, AtRisk, Critical)
-# Dataset: Personal Finance ML Dataset (Kaggle, India-remapped)
+# Dataset: belbino/indian-banking-transactions-20192024 (Kaggle)
+#          — Aggregated per customer to derive financial health features
+#
+# NOTE: bukolafatunde/personal-finance was originally considered but it only
+# contains basic transaction columns (Date, Amount, Account, Category,
+# Transaction Type) without credit scores, income, EMI, or loan data.
+# The belbino dataset has all required fields: credit_score, has_loan,
+# emi_amount, account_balance, merchant_category — ideal for deriving
+# per-borrower financial health metrics.
 # ============================================================================
 
 !pip install -q scikit-learn lightgbm
 !pip install -q skl2onnx onnxruntime
-!pip install -q matplotlib seaborn
+!pip install -q kaggle matplotlib seaborn
 
 import os
 import numpy as np
@@ -40,58 +70,114 @@ print("Environment ready ✅")
 
 ---
 
-## Cell 2: Dataset Download & India Preprocessing
+## Cell 2: Dataset Download & Customer Aggregation
 
 ```python
 # ============================================================================
-# Dataset: Personal Finance ML Dataset (with India remapping)
+# Load Indian Banking Transactions & Aggregate Per Customer
+# ============================================================================
+# We use the same belbino/indian-banking-transactions-20192024 dataset
+# as Phase 4.4a, but aggregate per customer_id to build per-borrower
+# financial health profiles.
+#
+# Key columns used:
+#   - customer_id       → Group by
+#   - transaction_amount → Spending patterns
+#   - merchant_category  → Spending diversity (entropy)
+#   - credit_score       → CIBIL equivalent
+#   - has_loan           → Existing debt indicator
+#   - emi_amount         → EMI burden
+#   - account_balance    → Savings proxy
+#   - transaction_type   → UPI adoption ratio
+#   - is_fraud           → Payment risk indicator
+#   - transaction_hour   → Transaction regularity
 # ============================================================================
 
-# !kaggle datasets download -d bukolafatunde/personal-finance
-# !unzip -q personal-finance.zip
+# !kaggle datasets download -d belbino/indian-banking-transactions-20192024
+# !unzip -q indian-banking-transactions-20192024.zip
 
-# For demo: generate synthetic Indian financial health data
-np.random.seed(42)
-n_borrowers = 10000
+import glob
+csv_files = glob.glob('*.csv')
+data_file = csv_files[0] if csv_files else 'indian_banking_transactions.csv'
 
-# Generate borrower financial profiles
-data = {
-    'monthly_income': np.random.lognormal(11, 0.6, n_borrowers).clip(15000, 500000),
-    'total_monthly_spend': None,  # computed below
-    'emi_amount': None,
-    'savings_amount': None,
-    'cibil_score': np.random.normal(700, 80, n_borrowers).clip(300, 900).astype(int),
-    'missed_payments': np.random.poisson(0.5, n_borrowers).clip(0, 12),
-    'total_payments': np.random.poisson(24, n_borrowers).clip(1, 60),
-}
+txns = pd.read_csv(data_file, low_memory=False)
+print(f"Raw transactions: {txns.shape}")
+print(f"Unique customers: {txns['customer_id'].nunique():,}")
+print(f"Columns: {txns.columns.tolist()}")
 
-df = pd.DataFrame(data)
+# ── Aggregate per customer ─────────────────────────────────────────
+customers = txns.groupby('customer_id').agg(
+    # Spending metrics
+    total_spend=('transaction_amount', 'sum'),
+    avg_txn_amount=('transaction_amount', 'mean'),
+    max_txn_amount=('transaction_amount', 'max'),
+    txn_count=('transaction_amount', 'count'),
 
-# Generate spending patterns (60-95% of income)
-spend_ratio = np.random.uniform(0.4, 1.1, n_borrowers)
-df['total_monthly_spend'] = (df['monthly_income'] * spend_ratio).clip(5000, 600000)
+    # Account balance (last known balance as proxy for savings)
+    last_balance=('account_balance', 'last'),
+    avg_balance=('account_balance', 'mean'),
 
-# EMI amounts (0-60% of income)
-emi_ratio = np.random.uniform(0, 0.6, n_borrowers)
-df['emi_amount'] = (df['monthly_income'] * emi_ratio).clip(0, 300000)
+    # Credit score (take the mode/most common value per customer)
+    credit_score=('credit_score', lambda x: x.mode().iloc[0] if len(x.mode()) > 0 else 650),
 
-# Category-wise spending (Indian context)
-df['grocery_spend'] = df['total_monthly_spend'] * np.random.uniform(0.15, 0.30, n_borrowers)
-df['utilities_spend'] = df['total_monthly_spend'] * np.random.uniform(0.05, 0.15, n_borrowers)
-df['rent_spend'] = df['total_monthly_spend'] * np.random.uniform(0.15, 0.35, n_borrowers)
-df['food_dining_spend'] = df['total_monthly_spend'] * np.random.uniform(0.05, 0.15, n_borrowers)
-df['entertainment_spend'] = df['total_monthly_spend'] * np.random.uniform(0.02, 0.10, n_borrowers)
-df['transport_spend'] = df['total_monthly_spend'] * np.random.uniform(0.03, 0.10, n_borrowers)
-df['health_spend'] = df['total_monthly_spend'] * np.random.uniform(0.02, 0.08, n_borrowers)
+    # Loan info
+    has_loan=('has_loan', 'max'),  # 1 if any transaction shows has_loan=1
+    avg_emi=('emi_amount', 'mean'),
 
-# UPI transaction ratio (higher = more digital)
-df['upi_ratio'] = np.random.beta(5, 3, n_borrowers)  # Skewed toward higher UPI usage
+    # Fraud/risk
+    fraud_count=('is_fraud', 'sum'),
+).reset_index()
 
-# Monthly transaction count
-df['monthly_txn_count'] = np.random.poisson(30, n_borrowers).clip(5, 200)
+print(f"\nAggregated customer profiles: {len(customers):,}")
 
-print(f"Generated {n_borrowers} borrower profiles")
-print(f"Income range: ₹{df['monthly_income'].min():,.0f} - ₹{df['monthly_income'].max():,.0f}")
+# ── Spending diversity per customer ────────────────────────────────
+# Calculate spending entropy (how diverse are their spending categories)
+def spending_entropy(group):
+    """Shannon entropy of spending across merchant categories."""
+    category_spend = group.groupby('merchant_category')['transaction_amount'].sum()
+    total = category_spend.sum()
+    if total == 0:
+        return 0.0
+    fractions = category_spend / total
+    fractions = fractions[fractions > 0]
+    return float(-(fractions * np.log2(fractions)).sum())
+
+entropy_df = txns.groupby('customer_id').apply(spending_entropy).reset_index()
+entropy_df.columns = ['customer_id', 'spending_entropy']
+customers = customers.merge(entropy_df, on='customer_id', how='left')
+
+# ── Essential spend ratio per customer ─────────────────────────────
+essential_categories = ['Food & Dining', 'Grocery', 'Utilities', 'Health',
+                        'Rent', 'EMI', 'Bills']  # Adjust based on actual categories
+
+def essential_ratio(group):
+    """Ratio of essential spending to total spending."""
+    total = group['transaction_amount'].sum()
+    if total == 0:
+        return 0.5
+    essential = group[group['merchant_category'].isin(essential_categories)]['transaction_amount'].sum()
+    return float(essential / total)
+
+essential_df = txns.groupby('customer_id').apply(essential_ratio).reset_index()
+essential_df.columns = ['customer_id', 'essential_ratio']
+customers = customers.merge(essential_df, on='customer_id', how='left')
+
+# ── UPI adoption ratio per customer ───────────────────────────────
+def upi_ratio(group):
+    """Ratio of UPI transactions to total transactions."""
+    total = len(group)
+    if total == 0:
+        return 0.0
+    upi_count = len(group[group['transaction_type'].str.contains('UPI', case=False, na=False)])
+    return float(upi_count / total)
+
+upi_df = txns.groupby('customer_id').apply(upi_ratio).reset_index()
+upi_df.columns = ['customer_id', 'upi_ratio']
+customers = customers.merge(upi_df, on='customer_id', how='left')
+
+print(f"\nFinal customer profiles shape: {customers.shape}")
+print(f"Sample:")
+customers.head()
 ```
 
 ---
@@ -104,35 +190,51 @@ print(f"Income range: ₹{df['monthly_income'].min():,.0f} - ₹{df['monthly_inc
 # ============================================================================
 
 # Derived features
-df['savings_rate'] = ((df['monthly_income'] - df['total_monthly_spend']) / df['monthly_income']).clip(-0.5, 0.8)
-df['spend_to_income'] = (df['total_monthly_spend'] / df['monthly_income']).clip(0, 2)
-df['emi_to_income'] = (df['emi_amount'] / df['monthly_income']).clip(0, 1)
-df['on_time_rate'] = (1 - df['missed_payments'] / df['total_payments']).clip(0, 1)
-df['cibil_normalized'] = df['cibil_score'] / 900.0
+# Estimate monthly income from average balance + spending (heuristic)
+customers['est_monthly_income'] = (customers['avg_balance'] * 0.3 + customers['total_spend'] / 12).clip(15000, 500000)
 
-# Essential spend ratio
-df['essential_ratio'] = (
-    (df['grocery_spend'] + df['utilities_spend'] + df['rent_spend'] + df['health_spend'])
-    / df['total_monthly_spend']
+# Savings rate proxy: (avg_balance - avg_monthly_spend) / est_income
+customers['monthly_spend'] = customers['total_spend'] / 12
+customers['savings_rate'] = (
+    (customers['est_monthly_income'] - customers['monthly_spend']) /
+    customers['est_monthly_income']
+).clip(-0.5, 0.8)
+
+# Spend to income ratio
+customers['spend_to_income'] = (
+    customers['monthly_spend'] / customers['est_monthly_income']
+).clip(0, 2)
+
+# EMI to income ratio
+customers['emi_to_income'] = (
+    customers['avg_emi'].fillna(0) / customers['est_monthly_income']
 ).clip(0, 1)
 
-# Spending entropy (diversity)
-categories = ['grocery_spend', 'utilities_spend', 'rent_spend', 'food_dining_spend',
-              'entertainment_spend', 'transport_spend', 'health_spend']
-cat_fractions = df[categories].div(df['total_monthly_spend'], axis=0).clip(1e-10, 1)
-df['spending_entropy'] = -(cat_fractions * np.log2(cat_fractions)).sum(axis=1)
+# On-time payment rate (inverse of fraud rate as proxy)
+customers['on_time_rate'] = (
+    1 - customers['fraud_count'] / customers['txn_count']
+).clip(0, 1)
+
+# CIBIL normalized
+customers['cibil_normalized'] = customers['credit_score'] / 900.0
+
+# Monthly transaction count (average)
+customers['monthly_txn_count'] = customers['txn_count'] / 12
 
 # ── Generate Health Labels ──
-# Healthy: savings_rate > 0.15 AND emi_to_income < 0.4 AND on_time_rate > 0.9
-# Critical: savings_rate < 0 OR emi_to_income > 0.6 OR on_time_rate < 0.7
+# Healthy: savings_rate > 0.15 AND emi_to_income < 0.4 AND on_time_rate > 0.9 AND cibil > 0.75
+# Critical: savings_rate < 0 OR emi_to_income > 0.6 OR on_time_rate < 0.7 OR cibil < 0.5
 # AtRisk: everything else
 
 conditions = [
-    (df['savings_rate'] < 0) | (df['emi_to_income'] > 0.6) | (df['on_time_rate'] < 0.7),
-    (df['savings_rate'] > 0.15) & (df['emi_to_income'] < 0.4) & (df['on_time_rate'] > 0.9),
+    (customers['savings_rate'] < 0) | (customers['emi_to_income'] > 0.6) |
+    (customers['on_time_rate'] < 0.7) | (customers['cibil_normalized'] < 0.55),
+
+    (customers['savings_rate'] > 0.15) & (customers['emi_to_income'] < 0.4) &
+    (customers['on_time_rate'] > 0.9) & (customers['cibil_normalized'] > 0.75),
 ]
 labels = [2, 0]  # 2=Critical, 0=Healthy
-df['health_label'] = np.select(conditions, labels, default=1)  # 1=AtRisk
+customers['health_label'] = np.select(conditions, labels, default=1)  # 1=AtRisk
 
 # Feature columns for model
 feature_columns = [
@@ -147,8 +249,8 @@ feature_columns = [
     'cibil_normalized',
 ]
 
-X = df[feature_columns].astype(np.float32)
-y = df['health_label'].values
+X = customers[feature_columns].fillna(0).astype(np.float32)
+y = customers['health_label'].values
 
 print(f"\nHealth distribution:")
 for i, name in enumerate(['Healthy', 'AtRisk', 'Critical']):
@@ -326,8 +428,14 @@ File:        financial_health_v1.onnx
 Size:        {file_size_kb:.1f} KB
 Classes:     3 (Healthy=0, AtRisk=1, Critical=2)
 Accuracy:    {accuracy:.4f}
+GPU Used:    {USE_GPU} (RF is CPU-only; GPU available for LightGBM upgrade)
+Dataset:     belbino/indian-banking-transactions-20192024 (aggregated per customer)
 Features:    {len(feature_columns)}
   {chr(10).join(f'  [{i}] {f}' for i, f in enumerate(feature_columns))}
 Destination: src/VelocityCredit.Infrastructure/AI/Models/
+
+NOTE: This model uses customer-level aggregated features derived from the
+      Indian Banking Transactions dataset. The same dataset powers Phase 4.4a
+      (anomaly detection) at the transaction level.
 """)
 ```

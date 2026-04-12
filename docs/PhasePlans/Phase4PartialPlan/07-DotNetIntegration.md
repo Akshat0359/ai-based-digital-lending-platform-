@@ -129,29 +129,37 @@ private static IServiceCollection AddAiServices(
     services.AddSingleton<ICreditScoringService>(sp =>
     {
         var env = sp.GetRequiredService<IWebHostEnvironment>();
-        return new OnnxCreditScoringService(env);
+        var config = sp.GetRequiredService<IConfiguration>();
+        return new OnnxCreditScoringService(env, config);
     });
 
     services.AddSingleton<ILoanRecommendationService>(sp =>
     {
         var env = sp.GetRequiredService<IWebHostEnvironment>();
-        return new OnnxLoanRecommendationService(env);
+        var config = sp.GetRequiredService<IConfiguration>();
+        return new OnnxLoanRecommendationService(env, config);
     });
 
     services.AddSingleton<IAnomalyDetectionService>(sp =>
     {
         var env = sp.GetRequiredService<IWebHostEnvironment>();
-        return new OnnxAnomalyDetectionService(env);
+        var config = sp.GetRequiredService<IConfiguration>();
+        return new OnnxAnomalyDetectionService(env, config);
     });
 
     services.AddSingleton<IFinancialHealthService>(sp =>
     {
         var env = sp.GetRequiredService<IWebHostEnvironment>();
-        return new OnnxFinancialHealthService(env);
+        var config = sp.GetRequiredService<IConfiguration>();
+        return new OnnxFinancialHealthService(env, config);
     });
 
     // Chatbot — register as SCOPED (per-request conversation state)
-    services.Configure<OpenAiOptions>(configuration.GetSection("OpenAI"));
+    services.AddOptions<OpenAiOptions>()
+        .BindConfiguration("OpenAI")
+        .ValidateDataAnnotations()
+        .ValidateOnStart();
+
     services.AddScoped<IChatbotService>(sp =>
     {
         var config = sp.GetRequiredService<IConfiguration>();
@@ -163,12 +171,60 @@ private static IServiceCollection AddAiServices(
 }
 ```
 
-### Configuration (appsettings.json)
+### OpenAiOptions Class
+
+```csharp
+// src/VelocityCredit.Infrastructure/AI/OpenAiOptions.cs
+using System.ComponentModel.DataAnnotations;
+
+namespace VelocityCredit.Infrastructure.AI;
+
+/// <summary>
+/// Configuration options for OpenAI integration (GPT-5.4-nano chatbot).
+/// Bind from "OpenAI" section in configuration.
+/// </summary>
+public sealed class OpenAiOptions
+{
+    /// <summary>API key — must come from user-secrets (dev) or secret store (prod). Never appsettings.json.</summary>
+    [Required]
+    public string ApiKey { get; set; } = string.Empty;
+
+    /// <summary>Model name (default: gpt-5.4-nano).</summary>
+    public string Model { get; set; } = "gpt-5.4-nano";
+
+    /// <summary>Maximum response tokens.</summary>
+    public int MaxTokens { get; set; } = 1024;
+
+    /// <summary>Temperature for response generation (0.0–1.0). Lower = more deterministic.</summary>
+    public double Temperature { get; set; } = 0.3;
+}
+```
+
+### Configuration
+
+**⚠️ Do NOT place the OpenAI API key in `appsettings.json`.** Use .NET user-secrets for development and a secret store (Azure Key Vault, AWS Secrets Manager, etc.) for production.
+
+**Development — .NET User Secrets:**
+```bash
+# Initialize user secrets for the API project (one-time)
+cd src/VelocityCredit.Api
+dotnet user-secrets init
+
+# Set the API key (stored in %APPDATA%/Microsoft/UserSecrets, NOT in source control)
+dotnet user-secrets set "OpenAI:ApiKey" "sk-your-api-key-here"
+```
+
+**Production — Environment Variable:**
+```bash
+# Set via environment variable (Docker, systemd, Azure App Settings, etc.)
+export OpenAI__ApiKey="sk-your-api-key-here"
+```
+
+**appsettings.json** (non-secret configuration only):
 
 ```json
 {
   "OpenAI": {
-    "ApiKey": "sk-...",
     "Model": "gpt-5.4-nano",
     "MaxTokens": 1024,
     "Temperature": 0.3
@@ -205,13 +261,29 @@ public sealed class OnnxCreditScoringService : ICreditScoringService, IDisposabl
     private readonly InferenceSession _session;
     private readonly string _inputName;
 
-    public OnnxCreditScoringService(IWebHostEnvironment env)
+    public OnnxCreditScoringService(
+        IWebHostEnvironment env,
+        IConfiguration configuration)
     {
-        var modelPath = Path.Combine(
-            env.ContentRootPath, "AI", "Models", "credit_scoring_v1.onnx");
+        // Read model path from configuration (AI:ModelsPath + AI:CreditScoringModel)
+        var modelsPath = configuration["AI:ModelsPath"] ?? Path.Combine("AI", "Models");
+        var modelFileName = configuration["AI:CreditScoringModel"] ?? "credit_scoring_v1.onnx";
+
+        // Prefer AppContext.BaseDirectory for runtime-loaded assets.
+        // When publishing, ensure ONNX files are copied to output directory.
+        var modelPath = Path.Combine(AppContext.BaseDirectory, modelsPath, modelFileName);
+
+        // Fallback to ContentRootPath for local development setups
+        if (!File.Exists(modelPath))
+        {
+            modelPath = Path.Combine(env.ContentRootPath, modelsPath, modelFileName);
+        }
 
         if (!File.Exists(modelPath))
-            throw new FileNotFoundException($"ONNX model not found: {modelPath}");
+            throw new FileNotFoundException(
+                $"ONNX model not found at '{modelPath}'. " +
+                $"Ensure the model file is copied to the output directory " +
+                $"or update AI:ModelsPath/AI:CreditScoringModel in configuration.");
 
         var sessionOptions = new SessionOptions
         {

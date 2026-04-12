@@ -6,6 +6,28 @@
 
 ---
 
+## Cell 0: GPU Setup (Optional)
+
+```python
+# ============================================================================
+# GPU Configuration (Optional — enable if you want faster Optuna trials)
+# ============================================================================
+# Go to Runtime → Change runtime type → select GPU (T4 free tier)
+# LightGBM can use GPU for faster training on large datasets.
+
+import subprocess
+try:
+    gpu_info = subprocess.check_output(['nvidia-smi'], text=True)
+    print(gpu_info)
+    USE_GPU = True
+    print("✅ GPU detected — LightGBM will use device='gpu'")
+except Exception:
+    USE_GPU = False
+    print("ℹ️ No GPU detected — using CPU (still fast for this dataset size)")
+```
+
+---
+
 ## Cell 1: Environment Setup
 
 ```python
@@ -15,19 +37,19 @@
 # ============================================================================
 # Output: credit_scoring_v1.onnx
 # Model: LightGBM Binary Classifier
-# Dataset: CreditRiskModelling CIBIL (Kaggle) + Home Credit supplement
+# Dataset: CreditRiskModelling CIBIL (Kaggle) — xlsx format
 # ============================================================================
 
 !pip install -q lightgbm xgboost optuna shap
 !pip install -q onnxmltools==1.16.0 skl2onnx onnxruntime
-!pip install -q kaggle matplotlib seaborn
+!pip install -q kaggle matplotlib seaborn openpyxl
 
 import os
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 import seaborn as sns
-from sklearn.model_selection import StratifiedKFold, cross_val_score
+from sklearn.model_selection import StratifiedKFold, cross_val_score, train_test_split
 from sklearn.metrics import (
     roc_auc_score, classification_report, confusion_matrix,
     precision_recall_curve, roc_curve
@@ -43,27 +65,65 @@ print("Environment ready ✅")
 
 ---
 
-## Cell 2: Dataset Download
+## Cell 2: Dataset Download & Load
 
 ```python
 # ============================================================================
 # Download CIBIL Credit Risk Dataset from Kaggle
 # ============================================================================
+# This dataset contains THREE .xlsx files:
+#   - case_study1.xlsx  — Primary dataset with CIBIL features + risk labels
+#   - case_study2.xlsx  — Supplementary borrower profiles
+#   - features_target_description.xlsx — Data dictionary
+# ============================================================================
 
-# Option A: Kaggle API (upload kaggle.json first)
+# Option A: Kaggle API (upload kaggle.json to Colab first)
+# from google.colab import files
+# files.upload()  # Upload your kaggle.json
+# !mkdir -p ~/.kaggle && mv kaggle.json ~/.kaggle/ && chmod 600 ~/.kaggle/kaggle.json
 # !kaggle datasets download -d heydido/creditriskmodelling-cibil-dataset
 # !unzip -q creditriskmodelling-cibil-dataset.zip
 
-# Option B: Direct upload from Google Drive
+# Option B: Upload xlsx files directly from Google Drive
 # from google.colab import drive
 # drive.mount('/content/drive')
-# df = pd.read_csv('/content/drive/MyDrive/datasets/cibil_credit_risk.csv')
+# data_dir = '/content/drive/MyDrive/datasets/'
 
-# Option C: Use sample data for testing
-# Replace with actual path after download
-df = pd.read_csv('cibil_credit_risk.csv')
-print(f"Dataset shape: {df.shape}")
-print(f"Columns: {df.columns.tolist()}")
+# ── Load the xlsx files ────────────────────────────────────────────
+# IMPORTANT: This dataset is in Excel (.xlsx) format, NOT CSV
+data_dir = '.'  # Update path if files are in a subdirectory
+
+# Load primary dataset
+df1 = pd.read_excel(os.path.join(data_dir, 'case_study1.xlsx'), engine='openpyxl')
+print(f"case_study1.xlsx shape: {df1.shape}")
+print(f"Columns: {df1.columns.tolist()}")
+
+# Load supplementary dataset
+df2 = pd.read_excel(os.path.join(data_dir, 'case_study2.xlsx'), engine='openpyxl')
+print(f"\ncase_study2.xlsx shape: {df2.shape}")
+print(f"Columns: {df2.columns.tolist()}")
+
+# Load feature descriptions (data dictionary)
+desc = pd.read_excel(os.path.join(data_dir, 'features_target_description.xlsx'), engine='openpyxl')
+print(f"\nFeature descriptions ({len(desc)} entries):")
+print(desc.to_string(index=False))
+
+# ── Merge datasets if they share a common key ──
+# Check for common columns to merge on
+common_cols = set(df1.columns) & set(df2.columns)
+print(f"\nCommon columns between case_study1 and case_study2: {common_cols}")
+
+# If there's a borrower/customer ID column, merge on it
+id_candidates = [c for c in common_cols if 'id' in c.lower() or 'customer' in c.lower() or 'uid' in c.lower()]
+if id_candidates:
+    merge_key = id_candidates[0]
+    df = df1.merge(df2, on=merge_key, how='left', suffixes=('', '_cs2'))
+    print(f"Merged on '{merge_key}': {df.shape}")
+else:
+    # If no ID column, just use case_study1 as primary
+    df = df1.copy()
+    print(f"Using case_study1 only: {df.shape}")
+
 df.head()
 ```
 
@@ -81,36 +141,67 @@ print("DATASET OVERVIEW")
 print("=" * 60)
 print(f"Records: {len(df):,}")
 print(f"Features: {df.shape[1]}")
-print(f"\nTarget distribution (Approved_Flag):")
-print(df['Approved_Flag'].value_counts())
+print(f"\nColumn types:\n{df.dtypes}")
 print(f"\nMissing values:")
-print(df.isnull().sum()[df.isnull().sum() > 0])
+missing = df.isnull().sum()
+print(missing[missing > 0] if missing.any() else "No missing values")
 
-# CIBIL score distribution
+# Identify target column
+target_col = None
+for candidate in ['Approved_Flag', 'approved_flag', 'Target', 'target', 'label']:
+    if candidate in df.columns:
+        target_col = candidate
+        break
+
+if target_col:
+    print(f"\nTarget column: '{target_col}'")
+    print(f"Target distribution:")
+    print(df[target_col].value_counts())
+else:
+    print("\n⚠️ Target column not auto-detected. Check the columns above and set target_col manually.")
+
+# Identify CIBIL score column
+cibil_col = None
+for candidate in ['Credit_Score', 'credit_score', 'CIBIL_Score', 'cibil_score']:
+    if candidate in df.columns:
+        cibil_col = candidate
+        break
+
+if cibil_col:
+    print(f"\nCIBIL score column: '{cibil_col}'")
+    print(f"Range: {df[cibil_col].min()} – {df[cibil_col].max()}")
+
+# Visualizations
 fig, axes = plt.subplots(1, 3, figsize=(18, 5))
 
-axes[0].hist(df['Credit_Score'].dropna(), bins=50, edgecolor='black')
-axes[0].set_title('CIBIL Score Distribution')
-axes[0].set_xlabel('CIBIL Score (300-900)')
-axes[0].axvline(x=650, color='r', linestyle='--', label='Min for Good')
-axes[0].legend()
+if cibil_col:
+    axes[0].hist(df[cibil_col].dropna(), bins=50, edgecolor='black')
+    axes[0].set_title('CIBIL Score Distribution')
+    axes[0].set_xlabel('CIBIL Score (300-900)')
+    axes[0].axvline(x=650, color='r', linestyle='--', label='Min for Good')
+    axes[0].legend()
 
-# Risk tier distribution
-df['Approved_Flag'].value_counts().plot(kind='bar', ax=axes[1], color=['green', 'blue', 'orange', 'red'])
-axes[1].set_title('Risk Tier Distribution (P1=Best → P4=Worst)')
-axes[1].set_xlabel('Approved_Flag')
+if target_col:
+    df[target_col].value_counts().plot(kind='bar', ax=axes[1],
+        color=['green', 'blue', 'orange', 'red'][:df[target_col].nunique()])
+    axes[1].set_title(f'Target Distribution ({target_col})')
+    axes[1].set_xlabel(target_col)
 
-# Class imbalance check
-binary_target = (df['Approved_Flag'].isin(['P3', 'P4'])).astype(int)
-axes[2].pie([binary_target.sum(), len(binary_target) - binary_target.sum()],
-            labels=['Default (P3-P4)', 'Non-Default (P1-P2)'],
-            autopct='%1.1f%%', colors=['red', 'green'])
-axes[2].set_title('Binary Classification Split')
+    # Binary split for class imbalance check
+    if df[target_col].dtype == object:
+        binary_target = (df[target_col].isin(['P3', 'P4'])).astype(int)
+    else:
+        binary_target = df[target_col].astype(int)
+
+    pos_count = binary_target.sum()
+    neg_count = len(binary_target) - pos_count
+    axes[2].pie([pos_count, neg_count],
+                labels=['Default/High-Risk', 'Non-Default/Low-Risk'],
+                autopct='%1.1f%%', colors=['red', 'green'])
+    axes[2].set_title('Binary Classification Split')
 
 plt.tight_layout()
 plt.show()
-
-print(f"\nDefault rate: {binary_target.mean():.2%}")
 ```
 
 ---
@@ -123,40 +214,40 @@ print(f"\nDefault rate: {binary_target.mean():.2%}")
 # ============================================================================
 
 # Create binary target: P1-P2 = 0 (non-default), P3-P4 = 1 (default)
-df['target'] = (df['Approved_Flag'].isin(['P3', 'P4'])).astype(int)
+if df[target_col].dtype == object:
+    df['target'] = (df[target_col].isin(['P3', 'P4'])).astype(int)
+else:
+    df['target'] = df[target_col].astype(int)
 
-# Feature engineering
-feature_columns = [
-    'Credit_Score',           # → Borrower.CibilScore
-    'Total_TL',               # Total trade lines
-    'Tot_Active_TL',          # Active credit accounts
-    'Tot_Closed_TL',          # Closed accounts
-    'Total_TL_opened_L6M',   # Recent credit activity
-    'pct_tl_open_L6M',       # % recent openings
-    'pct_active_tl',          # % active accounts
-    'CC_TL',                  # Credit card lines
-    'PL_TL',                  # Personal loan lines
-    'Home_TL',                # Home loan lines
-    'Gold_TL',                # Gold loan lines
-    'Secured_TL',             # Secured loans
-    'Unsecured_TL',           # Unsecured loans
-    'Age_Oldest_TL',          # Credit history maturity
-    'Age_Newest_TL',          # Most recent account age
-]
+# Auto-detect numeric feature columns (exclude target and ID columns)
+id_cols = [c for c in df.columns if 'id' in c.lower() or 'uid' in c.lower()]
+exclude_cols = set(id_cols + [target_col, 'target'])
+numeric_cols = [c for c in df.select_dtypes(include=[np.number]).columns if c not in exclude_cols]
 
-# Select available columns (dataset may vary)
-available_features = [col for col in feature_columns if col in df.columns]
-print(f"Using {len(available_features)} features: {available_features}")
+print(f"Auto-detected {len(numeric_cols)} numeric features:")
+for col in numeric_cols:
+    print(f"  {col}: range [{df[col].min()}, {df[col].max()}], "
+          f"missing={df[col].isnull().sum()}")
+
+# Expected features from this dataset:
+# Credit_Score, Total_TL, Tot_Active_TL, Tot_Closed_TL,
+# Total_TL_opened_L6M, pct_tl_open_L6M, pct_active_tl,
+# CC_TL, PL_TL, Home_TL, Gold_TL, Secured_TL, Unsecured_TL,
+# Age_Oldest_TL, Age_Newest_TL, etc.
+
+available_features = numeric_cols.copy()
 
 # Add engineered features
-if 'Credit_Score' in df.columns:
-    df['cibil_normalized'] = df['Credit_Score'] / 900.0
+if cibil_col and cibil_col in df.columns:
+    df['cibil_normalized'] = df[cibil_col] / 900.0
     available_features.append('cibil_normalized')
 
+# Active ratio (if available)
 if 'Tot_Active_TL' in df.columns and 'Total_TL' in df.columns:
     df['active_ratio'] = df['Tot_Active_TL'] / (df['Total_TL'] + 1)
     available_features.append('active_ratio')
 
+# Unsecured ratio
 if 'Unsecured_TL' in df.columns and 'Secured_TL' in df.columns:
     df['unsecured_ratio'] = df['Unsecured_TL'] / (df['Unsecured_TL'] + df['Secured_TL'] + 1)
     available_features.append('unsecured_ratio')
@@ -193,8 +284,14 @@ def objective(trial):
         'colsample_bytree': trial.suggest_float('colsample_bytree', 0.6, 1.0),
         'reg_alpha': trial.suggest_float('reg_alpha', 1e-8, 10.0, log=True),
         'reg_lambda': trial.suggest_float('reg_lambda', 1e-8, 10.0, log=True),
-        'scale_pos_weight': sum(y == 0) / sum(y == 1),
+        'scale_pos_weight': sum(y == 0) / max(sum(y == 1), 1),
     }
+
+    # Enable GPU if available
+    if USE_GPU:
+        params['device'] = 'gpu'
+        params['gpu_platform_id'] = 0
+        params['gpu_device_id'] = 0
 
     model = lgb.LGBMClassifier(**params, random_state=42)
 
@@ -217,7 +314,6 @@ print(f"Best params: {study.best_params}")
 # ============================================================================
 # Train Final Model with Best Parameters
 # ============================================================================
-from sklearn.model_selection import train_test_split
 
 X_train, X_test, y_train, y_test = train_test_split(
     X, y, test_size=0.2, random_state=42, stratify=y
@@ -227,8 +323,11 @@ best_params = study.best_params
 best_params['objective'] = 'binary'
 best_params['metric'] = 'auc'
 best_params['verbosity'] = -1
-best_params['scale_pos_weight'] = sum(y_train == 0) / sum(y_train == 1)
+best_params['scale_pos_weight'] = sum(y_train == 0) / max(sum(y_train == 1), 1)
 best_params['random_state'] = 42
+
+if USE_GPU:
+    best_params['device'] = 'gpu'
 
 final_model = lgb.LGBMClassifier(**best_params)
 final_model.fit(
@@ -268,7 +367,7 @@ plt.title('SHAP Feature Importance — Credit Scoring Model')
 plt.tight_layout()
 plt.show()
 
-# Top 5 features
+# Top features
 feature_importance = pd.DataFrame({
     'feature': available_features,
     'mean_shap': np.abs(shap_values[1]).mean(axis=0)
@@ -358,10 +457,12 @@ File:           credit_scoring_v1.onnx
 Size:           {file_size_kb:.1f} KB
 Features:       {num_features}
 AUC-ROC:        {auc:.4f}
+GPU Used:       {USE_GPU}
 Input name:     {input_name}
 Output names:   {output_names}
 Target opset:   13
 OnnxRuntime:    1.24.4 (.NET compatible)
+Dataset:        CreditRiskModelling CIBIL (xlsx)
 
 Feature order (MUST match .NET code):
 {chr(10).join(f'  [{i}] {f}' for i, f in enumerate(available_features))}

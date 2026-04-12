@@ -61,7 +61,7 @@ src/VelocityCredit.Application/Abstractions/
 └── AI/                 ← NEW: AI service interfaces
 
 src/VelocityCredit.Infrastructure/
-├── DependencyInjection.cs  ← Add AddAiServices() method
+├── DependencyInjection.cs  ← Add AddAiServices method
 ├── AI/                     ← NEW: ONNX + Semantic Kernel implementations
 │   ├── Models/             ← ONNX model files
 │   ├── CreditScoringService.cs

@@ -299,8 +299,8 @@ def validate_onnx_model(onnx_path: str, test_X: np.ndarray, python_model):
 
 | Dataset | Model | Metric | Target |
 |---------|-------|--------|--------|
-| Personal Finance (India-mapped) | Random Forest | Accuracy | ≥ 0.80 |
-| Personal Finance (India-mapped) | Random Forest | Per-class F1 | ≥ 0.70 |
+| Indian Banking Txns (customer-aggregated) | Random Forest | Accuracy | ≥ 0.80 |
+| Indian Banking Txns (customer-aggregated) | Random Forest | Per-class F1 | ≥ 0.70 |
 
 ---
 

@@ -45,14 +45,16 @@
 
 ### B. Financial Health Classification
 
-#### Primary Dataset: Personal Finance ML Dataset
+#### Primary Dataset: Indian Banking Transactions 2019–2024 (Same as Anomaly Detection)
 
 | Property | Value |
 |----------|-------|
-| **Source** | [kaggle.com/datasets/bukolafatunde/personal-finance](https://www.kaggle.com/datasets/bukolafatunde/personal-finance) |
-| **Records** | ~32,000 |
-| **Features** | Income, expenses by category, savings, investments, debt |
-| **Notes** | Requires India-specific expense category remapping (see Section 3) |
+| **Source** | [kaggle.com/datasets/belbino/indian-banking-transactions-20192024](https://www.kaggle.com/datasets/belbino/indian-banking-transactions-20192024) |
+| **Records** | ~550,000 transactions → aggregated per customer |
+| **Features** | `transaction_amount`, `merchant_category`, `credit_score`, `has_loan`, `emi_amount`, `account_balance`, `state`, `channel` |
+| **Notes** | Aggregate per `customer_id` to derive spending patterns, savings rate, EMI burden, and payment behaviour for health classification. Already India-native — no currency or CIBIL conversion needed. |
+
+> **Note:** The `bukolafatunde/personal-finance` dataset was originally considered but it contains only basic transaction-level columns (Date, Amount, Account, Category, Transaction Type) without credit scores, income, or EMI data needed for meaningful financial health classification. The belbino dataset provides all required fields natively.
 
 ---
 
@@ -187,15 +189,15 @@ def engineer_health_features(borrower, transactions_df, loans_df):
         ) / total_spend,
 
         # Payment behavior
-        'missed_payment_count': loans_df[loans_df['status'] == 'missed'].count(),
+        'missed_payment_count': len(loans_df[loans_df['status'] == 'missed']),
         'on_time_payment_rate': (
-            loans_df[loans_df['status'] == 'paid_on_time'].count() /
-            max(loans_df.count(), 1)
+            len(loans_df[loans_df['status'] == 'paid_on_time']) /
+            max(len(loans_df), 1)
         ),
 
         # Digital payment adoption
         'upi_transaction_ratio': (
-            transactions_df[transactions_df['channel'] == 'UPI'].count() /
+            len(transactions_df[transactions_df['channel'] == 'UPI']) /
             max(len(transactions_df), 1)
         ),
 

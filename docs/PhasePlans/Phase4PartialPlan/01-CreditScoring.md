@@ -17,6 +17,14 @@
 | **Origin** | India-native (CIBIL bureau data) |
 | **Target** | `Approved_Flag` — P1 (best) to P4 (worst risk tier) |
 | **License** | CC0: Public Domain |
+| **Format** | `.xlsx` (Excel) — requires `openpyxl` to read in Python |
+
+**Dataset Files (after download and unzip):**
+- `case_study1.xlsx` — Primary dataset with CIBIL credit features and risk labels
+- `case_study2.xlsx` — Supplementary dataset (additional borrower profiles)
+- `features_target_description.xlsx` — Data dictionary with feature descriptions and target variable explanation
+
+> **Important:** This dataset is in **Excel (.xlsx) format**, not CSV. Use `pd.read_excel('case_study1.xlsx', engine='openpyxl')` to load it. Install `openpyxl` via `pip install openpyxl`.
 
 **Key Features:**
 - `Credit_Score` — CIBIL score (300–900) → maps directly to `Borrower.CibilScore`

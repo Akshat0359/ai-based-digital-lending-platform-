@@ -13,9 +13,34 @@
 | Property | Value |
 |----------|-------|
 | **Source** | [kaggle.com/datasets/wordsforthewise/lending-club](https://www.kaggle.com/datasets/wordsforthewise/lending-club) |
-| **Records** | 2.26 million |
+| **Records** | 2.26 million (accepted) + 27.6 million (rejected) |
 | **Origin** | US (requires India preprocessing — see `05-DatasetPreprocessing.md`) |
 | **Key Features** | `purpose`, `loan_amnt`, `int_rate`, `annual_inc`, `dti`, `grade`, `emp_length` |
+
+**Dataset Files (after download and unzip):**
+- `accepted_2007_to_2018Q4.csv` — Loans that were accepted (2.26M records)
+- `rejected_2007_to_2018Q4.csv` — Loan applications that were rejected (27.6M records)
+
+**Why Use Both Accepted AND Rejected Data:**
+- Accepted data provides loan outcome features (paid/defaulted, grade, interest rate)
+- Rejected data provides negative signal: rejection patterns by `Amount Requested`, `Risk_Score`, `Debt-To-Income Ratio`, `Employment Length`
+- Together they form a complete picture: the model learns what profiles lead to each product type AND what profiles get rejected (informs risk-aware recommendations)
+- Training strategy: use accepted data for primary multi-class training, then use rejected data as a negative label ("not recommended") or as a risk scoring supplement
+
+> **Important:** The `int_rate` column in accepted data is stored as a **string** (e.g., `"13.56%"`). You must strip the `%` and convert to float before any numeric operations. See Cell 2 in the notebook for the parsing code.
+
+**Rejected Data Columns:**
+| Column | Type | Description |
+|--------|------|-------------|
+| `Amount Requested` | float | Loan amount requested (USD) |
+| `Application Date` | string | Date of application |
+| `Loan Title` | string | Purpose/title provided by applicant |
+| `Risk_Score` | float/NaN | Lending Club internal risk score |
+| `Debt-To-Income Ratio` | string | DTI as percentage string (e.g., "15.2%") |
+| `Zip Code` | string | First 3 digits of zip |
+| `State` | string | US state abbreviation |
+| `Employment Length` | string | e.g., "10+ years", "< 1 year" |
+| `Policy Code` | int | Policy code at time of application |
 
 **Why This Dataset:**
 - Massive scale (2.2M records) for robust multi-class training

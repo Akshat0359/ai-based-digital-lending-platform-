@@ -147,6 +147,11 @@ def scale_loan_amount(usd_amount: float, product_type: str) -> float:
 - **US rates:** 5–36% (Lending Club)
 - **India NBFC rates:** 10–24% for personal loans (typical)
 
+> **Important:** In the Lending Club dataset, `int_rate` is stored as a **string** (e.g., `"13.56%"`). You must strip the `%` and convert to float before any numeric operations:
+> ```python
+> df['int_rate'] = df['int_rate'].astype(str).str.strip().str.rstrip('%').astype(float)
+> ```
+
 ```python
 def adjust_interest_rate(us_rate: float, product_type: str = 'Personal') -> float:
     """
@@ -370,12 +375,86 @@ def generate_pincode(state: str) -> str:
 
 ## 9. Complete Preprocessing Pipeline
 
+### Helper Functions
+
+The complete pipeline below relies on several helper functions. They are defined here for reference:
+
+```python
+# ── Helper: Map Lending Club purpose to product type string ──
+def map_purpose(purpose: str) -> str:
+    """Map Lending Club purpose to VelocityCredit product type name for amount clamping."""
+    purpose_to_product = {
+        'debt_consolidation': 'Personal',
+        'credit_card': 'Personal',
+        'home_improvement': 'Personal',
+        'major_purchase': 'Personal',
+        'car': 'Personal',
+        'vacation': 'Personal',
+        'wedding': 'Personal',
+        'moving': 'Personal',
+        'other': 'Personal',
+        'small_business': 'Business',
+        'renewable_energy': 'Business',
+        'educational': 'Education',
+        'medical': 'Emergency',
+    }
+    return purpose_to_product.get(str(purpose).lower().strip(), 'Personal')
+
+
+# ── Helper: Map Lending Club grade to CIBIL score ──
+def grade_to_cibil(grade: str) -> int:
+    """
+    Map Lending Club letter grade (A-G) to approximate CIBIL score.
+    Used as fallback when fico_range_low is not available.
+    """
+    grade_cibil_map = {
+        'A': 830,  # Excellent
+        'B': 770,  # Very Good
+        'C': 710,  # Good
+        'D': 650,  # Below Average
+        'E': 590,  # Poor
+        'F': 500,  # Very Poor
+        'G': 400,  # Extremely Poor
+    }
+    return grade_cibil_map.get(str(grade).upper().strip(), 650)
+
+
+# ── Helper: Map Lending Club purpose to LoanProductType enum value ──
+def map_purpose_to_enum(purpose: str) -> int:
+    """Map Lending Club purpose to LoanProductType enum integer value."""
+    purpose_enum_map = {
+        'debt_consolidation': 0,  # Personal
+        'credit_card': 0,
+        'home_improvement': 0,
+        'major_purchase': 0,
+        'car': 0,
+        'vacation': 0,
+        'wedding': 0,
+        'moving': 0,
+        'other': 0,
+        'small_business': 1,      # Business
+        'renewable_energy': 1,
+        'educational': 2,          # Education
+        'medical': 3,              # Emergency
+    }
+    return purpose_enum_map.get(str(purpose).lower().strip(), 0)
+```
+
+### Pipeline Function
+
 ```python
 def preprocess_lending_club_for_india(df: pd.DataFrame) -> pd.DataFrame:
     """
     Complete pipeline to transform Lending Club data for Indian context.
     """
     result = df.copy()
+
+    # 0. Parse string-formatted columns (Lending Club stores int_rate as "13.56%")
+    if 'int_rate' in result.columns and result['int_rate'].dtype == object:
+        result['int_rate'] = (
+            result['int_rate'].astype(str).str.strip().str.rstrip('%')
+            .replace('', np.nan).astype(float)
+        )
 
     # 1. Currency scaling
     result['monthly_income_inr'] = result['annual_inc'].apply(
