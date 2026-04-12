@@ -1,6 +1,8 @@
-# Archu - Getting Started Guide
+# Velocity Credit — Getting Started Guide
 
-Complete guide to set up and start using Archu from scratch.
+> **Note**: The codebase uses `Archu.*` namespaces (inherited from the foundational architecture). These will be refactored to `VelocityCredit.*` in a future update.
+
+Complete guide to set up and start using Velocity Credit from scratch.
 
 ---
 
@@ -18,14 +20,16 @@ Complete guide to set up and start using Archu from scratch.
 ### Step 1: Clone and Run
 
 ```bash
-git clone https://github.com/chethandvg/archu.git
-cd archu/src/Archu.AppHost
+git clone https://github.com/chethandvg/velocity_credit.git
+cd velocity_credit/src/Archu.AppHost
 dotnet run
 ```
 
 The Aspire Dashboard will open automatically with all services.
 
 ### Step 2: Configure JWT Authentication
+
+> **Note**: The `Jwt:Issuer` and `Jwt:Audience` values should match the URL your API listens on when running **without** Aspire. The default HTTPS profile uses port `7123` (see `launchSettings.json`). When running via Aspire, ports are dynamic and JWT validation uses these values as identity strings — they do not need to match the dynamic port.
 
 **Windows:**
 ```powershell
@@ -61,11 +65,11 @@ dotnet user-secrets set "DatabaseSeeding:AdminPassword" "Admin@123"
 
 ### Step 4: Access the Application
 
-- **Main API**: https://localhost:7123
-- **Admin API**: https://localhost:7290
-- **Main API Docs**: https://localhost:7123/scalar/v1
-- **Admin API Docs**: https://localhost:7290/scalar/v1
-- **Aspire Dashboard**: Check console output for URL
+All service ports are **dynamic** when running via Aspire. Find actual URLs in the **Aspire Dashboard**:
+
+- **Aspire Dashboard**: Check console output for the actual dashboard URL
+- **API / Admin API**: Click the service endpoint links in the Aspire Dashboard
+- **API Documentation (Scalar)**: Open the "api" endpoint, then navigate to `/scalar/v1`
 
 ---
 
@@ -243,7 +247,7 @@ curl -X POST https://localhost:7290/api/v1/admin/initialization/initialize \
 
 ### Test Authentication
 
-1. **Navigate to API Documentation**: https://localhost:7123/scalar/v1
+1. **Navigate to API Documentation**: Open the API endpoint from the Aspire Dashboard, then go to `/scalar/v1`
 
 2. **Login**:
 ```http
@@ -296,7 +300,7 @@ curl -X POST https://localhost:7290/api/v1/admin/users \
 
 ## 📝 Using HTTP Request Files
 
-Archu includes ready-to-use HTTP request files for testing:
+Velocity Credit includes ready-to-use HTTP request files for testing:
 
 ### Main API Requests
 
@@ -477,6 +481,6 @@ After completing this guide:
 
 ---
 
-**Last Updated**: 2025-01-22  
-**Version**: 1.0  
-**Maintainer**: Archu Development Team
+**Last Updated**: 2026-04-12  
+**Version**: 2.0  
+**Maintained by**: Velocity Credit Development Team

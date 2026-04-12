@@ -1,6 +1,8 @@
-# Archu Authorization Guide
+# Velocity Credit Authorization Guide
 
-Complete guide to role-based authorization, permission-based policies, security restrictions, and access control in Archu.
+> **Note**: The codebase uses `Archu.*` namespaces (inherited from the foundational architecture). These will be refactored to `VelocityCredit.*` in a future update.
+
+Complete guide to role-based authorization, permission-based policies, security restrictions, and access control in Velocity Credit.
 
 ---
 
@@ -28,7 +30,7 @@ Complete guide to role-based authorization, permission-based policies, security 
 
 ### Authorization System
 
-Archu uses a **two-tier authorization system**:
+Velocity Credit uses a **two-tier authorization system**:
 - ✅ **Role-Based Access Control (RBAC)** - Coarse-grained access based on user roles
 - ✅ **Permission-Based Policies** - Fine-grained access based on specific permissions
 - ✅ **Custom Requirements** - Email verification, 2FA, resource ownership
@@ -1081,8 +1083,8 @@ _logger.LogInformation("User ID: {UserId}, Owner ID: {OwnerId}", userId, product
 
 ---
 
-**Last Updated**: 2025-01-24  
-**Version**: 2.0 ✅ **VERIFIED**  
-**Maintainer**: Archu Development Team
+**Last Updated**: 2026-04-12  
+**Version**: 2.0  
+**Maintained by**: Velocity Credit Development Team
 
-**Questions?** See [docs/README.md](README.md) or open an [issue](https://github.com/chethandvg/archu/issues)
+**Questions?** See [docs/README.md](README.md) or open an [issue](https://github.com/chethandvg/velocity_credit/issues)

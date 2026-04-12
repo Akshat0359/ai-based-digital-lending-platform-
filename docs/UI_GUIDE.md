@@ -1,6 +1,8 @@
-# Archu UI Development Guide
+# Velocity Credit UI Development Guide
 
-Complete guide for building user interfaces with Archu's Blazor components, authorization, and loading patterns.
+> **Note**: The codebase uses `Archu.*` namespaces (inherited from the foundational architecture). These will be refactored to `VelocityCredit.*` in a future update.
+
+Complete guide for building user interfaces with Velocity Credit's Blazor components, authorization, and loading patterns.
 
 ---
 
@@ -561,6 +563,6 @@ public partial class BusyBoundary : ComponentBase
 
 ---
 
-**Last Updated**: 2025-01-24  
-**Version**: 1.0  
-**Maintainer**: Archu Development Team
+**Last Updated**: 2026-04-12  
+**Version**: 2.0  
+**Maintained by**: Velocity Credit Development Team

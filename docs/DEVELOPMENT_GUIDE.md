@@ -1,6 +1,8 @@
-# Archu Development Guide
+# Velocity Credit Development Guide
 
-Complete guide for developing features, following patterns, and maintaining code quality in Archu.
+> **Note**: The codebase uses `Archu.*` namespaces (inherited from the foundational architecture). These will be refactored to `VelocityCredit.*` in a future update.
+
+Complete guide for developing features, following patterns, and maintaining code quality in Velocity Credit.
 
 ---
 
@@ -509,9 +511,9 @@ public class ProductsControllerTests : IClassFixture<WebApplicationFactory<Progr
 
 ---
 
-**Last Updated**: 2025-01-22  
-**Version**: 1.0  
-**Maintainer**: Archu Development Team
+**Last Updated**: 2026-04-12  
+**Version**: 2.0  
+**Maintained by**: Velocity Credit Development Team
 
 ---
 
