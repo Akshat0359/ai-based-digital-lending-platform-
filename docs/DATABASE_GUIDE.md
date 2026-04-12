@@ -1,4 +1,6 @@
-# Archu Database Guide
+# Velocity Credit Database Guide
+
+> **Note**: The codebase uses `Archu.*` namespaces (inherited from the foundational architecture). These will be refactored to `VelocityCredit.*` in a future update.
 
 Complete guide to database setup, migrations, seeding, and best practices.
 
@@ -278,7 +280,7 @@ dotnet ef migrations remove --startup-project ../Archu.Api
 
 ### Configuration
 
-Archu implements automatic retry for transient SQL Server failures:
+Velocity Credit implements automatic retry for transient SQL Server failures:
 
 ```csharp
 services.AddDbContext<ApplicationDbContext>(options =>
@@ -331,7 +333,7 @@ Attempt 5 → Success ✅
 
 ### Overview
 
-Archu implements **optimistic concurrency control** to prevent lost updates when multiple users modify the same data simultaneously.
+Velocity Credit implements **optimistic concurrency control** to prevent lost updates when multiple users modify the same data simultaneously.
 
 | Feature | Implementation | Benefit |
 |---------|----------------|---------|
@@ -442,7 +444,7 @@ catch (DbUpdateConcurrencyException)
 
 ### Overview
 
-Instead of physically deleting records, Archu marks them as deleted while preserving the data for audit history.
+Instead of physically deleting records, Velocity Credit marks them as deleted while preserving the data for audit history.
 
 ### Implementation
 
@@ -636,6 +638,6 @@ private void ApplyAuditing()
 
 ---
 
-**Last Updated**: 2025-01-22  
-**Version**: 1.0  
-**Maintainer**: Archu Development Team
+**Last Updated**: 2026-04-12  
+**Version**: 2.0  
+**Maintained by**: Velocity Credit Development Team

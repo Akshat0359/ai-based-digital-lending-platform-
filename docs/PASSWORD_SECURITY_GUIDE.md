@@ -1,6 +1,8 @@
-# Archu Password Security Guide
+# Velocity Credit Password Security Guide
 
-Complete guide to password policies, complexity validation, and security configuration in Archu.
+> **Note**: The codebase uses `Archu.*` namespaces (inherited from the foundational architecture). These will be refactored to `VelocityCredit.*` in a future update.
+
+Complete guide to password policies, complexity validation, and security configuration.
 
 ---
 
@@ -19,7 +21,7 @@ Complete guide to password policies, complexity validation, and security configu
 
 ### Password Security Features
 
-Archu implements comprehensive password security:
+Velocity Credit implements comprehensive password security:
 - ✅ Configurable complexity requirements
 - ✅ Minimum length enforcement
 - ✅ Character type requirements (uppercase, lowercase, digits, symbols)
@@ -434,6 +436,6 @@ Response 200 OK:
 
 ---
 
-**Last Updated**: 2025-01-22  
-**Version**: 1.0  
-**Maintainer**: Archu Development Team
+**Last Updated**: 2026-04-12  
+**Version**: 2.0  
+**Maintained by**: Velocity Credit Development Team
