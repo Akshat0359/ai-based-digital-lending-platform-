@@ -1,0 +1,52 @@
+@page "/products"
+@attribute [Authorize]
+@using VelocityCredit.SharedKernel.Constants
+
+<PageTitle>Products</PageTitle>
+
+<MudText Typo="Typo.h3" GutterBottom="true">Products</MudText>
+
+<Authorized Permission="@PermissionNames.Products.Create">
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" Class="mb-4">
+        Create Product
+    </MudButton>
+</Authorized>
+
+<BusyBoundary Retry="LoadProductsAsync">
+    @if (products == null || !products.Any())
+    {
+        <MudAlert Severity="Severity.Info">No products found.</MudAlert>
+    }
+    else
+    {
+        <MudGrid>
+            @foreach (var product in products)
+            {
+                <MudItem xs="12" sm="6" md="4">
+                    <MudCard>
+                        <MudCardContent>
+                            <MudText Typo="Typo.h6">@product.Name</MudText>
+                            <MudText Typo="Typo.body2">Price: @product.Price.ToString("C")</MudText>
+                        </MudCardContent>
+                        <MudCardActions>
+                            <MudButton Variant="Variant.Text" Color="Color.Primary">View</MudButton>
+                            <Authorized Permission="@PermissionNames.Products.Update">
+                                <MudButton Variant="Variant.Text" Color="Color.Secondary">Edit</MudButton>
+                            </Authorized>
+                            <Authorized Permission="@PermissionNames.Products.Delete">
+                                <ChildContent>
+                                    <MudButton Variant="Variant.Text" Color="Color.Error">Delete</MudButton>
+                                </ChildContent>
+                                <NotAuthorized>
+                                    <MudTooltip Text="You don't have permission to delete products">
+                                        <MudButton Variant="Variant.Text" Color="Color.Error" Disabled="true">Delete</MudButton>
+                                    </MudTooltip>
+                                </NotAuthorized>
+                            </Authorized>
+                        </MudCardActions>
+                    </MudCard>
+                </MudItem>
+            }
+        </MudGrid>
+    }
+</BusyBoundary>
