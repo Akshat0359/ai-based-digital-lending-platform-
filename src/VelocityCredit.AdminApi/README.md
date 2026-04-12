@@ -19,7 +19,7 @@ The Admin API provides secure endpoints for system administration tasks:
 
 ### Prerequisites
 
-- .NET 9 SDK
+- .NET 10 SDK
 - SQL Server (local or Docker)
 - Completed database migrations
 - JWT secret configured (shared with VelocityCredit.Api)
@@ -388,5 +388,5 @@ Standard response wrapper:
 
 **Version**: 1.2  
 **Last Updated**: 2025-01-23  
-**Target Framework**: .NET 9.0  
+**Target Framework**: .NET 10.0  
 **License**: MIT

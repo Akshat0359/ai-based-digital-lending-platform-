@@ -6,7 +6,7 @@ The Application layer contains the business use cases and application logic for 
 
 ## 📋 Overview
 
-**Target Framework**: .NET 9  
+**Target Framework**: .NET 10  
 **Layer**: Application (Clean Architecture)  
 **Dependencies**: `VelocityCredit.Domain`, `VelocityCredit.Contracts`
 
@@ -463,7 +463,7 @@ Controller maps to ApiResponse<T>
 | MediatR | 13.0.0 | CQRS pattern implementation |
 | FluentValidation | 12.0.0 | Validation rules |
 | FluentValidation.DependencyInjectionExtensions | 12.0.0 | DI integration |
-| Microsoft.Extensions.Logging.Abstractions | 9.0.10 | Logging |
+| Microsoft.Extensions.Logging.Abstractions | 10.0.5 | Logging |
 
 ## 🔧 Usage Examples
 

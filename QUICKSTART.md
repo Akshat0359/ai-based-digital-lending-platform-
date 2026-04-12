@@ -3,7 +3,7 @@
 
 ## Prerequisites
 
-- .NET 9 SDK (and .NET 8 SDK for Aspire AppHost)
+- .NET 10 SDK
 - Docker Desktop (for SQL Server container)
 - Visual Studio 2022 / JetBrains Rider / VS Code
 

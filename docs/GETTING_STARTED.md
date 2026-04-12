@@ -7,8 +7,7 @@ Complete guide to set up and start using Velocity Credit from scratch.
 
 ## 📋 Prerequisites
 
-- [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0)
-- [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) (for Aspire AppHost)
+- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
 - SQL Server or Docker
 - Visual Studio 2022 / Rider / VS Code
 
@@ -444,7 +443,7 @@ dotnet user-secrets list | grep Jwt:Secret
 
 ## ✅ Setup Checklist
 
-- [ ] .NET 9 SDK installed
+- [ ] .NET 10 SDK installed
 - [ ] Repository cloned
 - [ ] JWT secrets configured (Main API)
 - [ ] JWT secrets configured (Admin API, same as Main)

@@ -20,11 +20,11 @@ Complete guide for developing features, following patterns, and maintaining code
 
 ### Development Stack
 
-- **.NET 9** - Latest .NET version
+- **.NET 10** - Latest .NET version
 - **Clean Architecture** - Separation of concerns
 - **CQRS** - Command Query Responsibility Segregation
 - **MediatR** - Request/response pipeline
-- **Entity Framework Core 9** - ORM
+- **Entity Framework Core 10** - ORM
 - **FluentValidation** - Input validation
 - **.NET Aspire** - Cloud-native development
 

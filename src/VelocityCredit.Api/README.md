@@ -6,7 +6,7 @@ Main API for the Velocity Credit application providing authentication, product m
 
 ## Overview
 
-The Velocity Credit API is built using ASP.NET Core 9.0 and follows Clean Architecture principles with CQRS pattern. It provides:
+The Velocity Credit API is built using ASP.NET Core 10.0 and follows Clean Architecture principles with CQRS pattern. It provides:
 
 - **🔐 Authentication & Authorization** - JWT-based authentication with refresh tokens
 - **👤 User Account Management** - Registration, login, password management, email verification
@@ -18,7 +18,7 @@ The Velocity Credit API is built using ASP.NET Core 9.0 and follows Clean Archit
 
 ### Prerequisites
 
-- .NET 9 SDK
+- .NET 10 SDK
 - SQL Server (local or Docker)
 - Visual Studio 2022 or VS Code with C# DevKit
 
@@ -426,5 +426,5 @@ dotnet ef database update --startup-project src/VelocityCredit.Api
 
 **Version**: 1.0  
 **Last Updated**: 2025-01-23  
-**Target Framework**: .NET 9.0  
+**Target Framework**: .NET 10.0  
 **License**: MIT

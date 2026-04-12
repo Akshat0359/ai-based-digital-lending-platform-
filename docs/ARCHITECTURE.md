@@ -41,7 +41,7 @@ Velocity Credit is built using **Clean Architecture** principles with **.NET Asp
 ## 📦 Project Structure
 
 ### **VelocityCredit.Domain** (Core Layer)
-**Target Framework**: .NET 9
+**Target Framework**: .NET 10
 
 **Purpose**: Core business logic and entities - the heart of your application.
 
@@ -74,7 +74,7 @@ public abstract class BaseEntity
 ---
 
 ### **VelocityCredit.Application** (Application Layer)
-**Target Framework**: .NET 9
+**Target Framework**: .NET 10
 
 **Purpose**: Use cases, application services, CQRS handlers, and abstractions.
 
@@ -115,14 +115,14 @@ public class UpdateProductCommandHandler : IRequestHandler<UpdateProductCommand,
 ---
 
 ### **VelocityCredit.Infrastructure** (Infrastructure Layer)
-**Target Framework**: .NET 9
+**Target Framework**: .NET 10
 
 **Purpose**: External concerns (database, time, caching, external APIs).
 
 **Dependencies**:
 - `VelocityCredit.Domain`
 - `VelocityCredit.Application`
-- Entity Framework Core 9
+- Entity Framework Core 10
 - SQL Server provider
 
 **Contents**:
@@ -151,7 +151,7 @@ public class ProductRepository : BaseRepository<Product>, IProductRepository
 ---
 
 ### **VelocityCredit.Contracts** (API Contracts)
-**Target Framework**: .NET 9
+**Target Framework**: .NET 10
 
 **Purpose**: Data Transfer Objects (DTOs) for API requests/responses.
 
@@ -185,7 +185,7 @@ public sealed class UpdateProductRequest
 ---
 
 ### **VelocityCredit.Api** (Presentation Layer)
-**Target Framework**: .NET 9
+**Target Framework**: .NET 10
 
 **Purpose**: ASP.NET Core Web API.
 
@@ -232,7 +232,7 @@ public class ProductsController : ControllerBase
 ---
 
 ### **VelocityCredit.Ui** (Component Library)
-**Target Framework**: .NET 9
+**Target Framework**: .NET 10
 
 **Purpose**: Reusable Blazor component library with MudBlazor.
 
@@ -250,7 +250,7 @@ public class ProductsController : ControllerBase
 ---
 
 ### **VelocityCredit.ServiceDefaults** (.NET Aspire Shared Defaults)
-**Target Framework**: .NET 9
+**Target Framework**: .NET 10
 
 **Purpose**: Shared Aspire service configurations.
 
@@ -268,7 +268,7 @@ public class ProductsController : ControllerBase
 ---
 
 ### **VelocityCredit.AppHost** (.NET Aspire Orchestrator)
-**Target Framework**: .NET 8 (Aspire requirement)
+**Target Framework**: .NET 10
 
 **Purpose**: Local development orchestration and deployment.
 
@@ -371,7 +371,7 @@ When running `VelocityCredit.AppHost`, you get:
 ## 🗄️ Database Strategy
 
 ### **Entity Framework Core**
-- **Version**: 9.0.10
+- **Version**: 10.0.5
 - **Provider**: SQL Server
 - **Migrations**: Code-first migrations managed in `VelocityCredit.Infrastructure`
 
