@@ -626,7 +626,7 @@ Response 200 OK:
 ### Interactive Documentation (Scalar UI)
 
 **Main API**:
-- **Main API**: Open the "api" endpoint from the Aspire Dashboard, then navigate to `/scalar/v1`
+- Open the "api" endpoint from the Aspire Dashboard, then navigate to `/scalar/v1`
 - Theme: DeepSpace
 - Features:
   - Try-it-out functionality
@@ -636,7 +636,7 @@ Response 200 OK:
   - Code generation
 
 **Admin API**:
-- **Admin API**: Open the "adminapi" endpoint from the Aspire Dashboard, then navigate to `/scalar/v1`
+- Open the "adminapi" endpoint from the Aspire Dashboard, then navigate to `/scalar/v1`
 - Theme: DeepSpace
 - Features: Same as Main API
 
