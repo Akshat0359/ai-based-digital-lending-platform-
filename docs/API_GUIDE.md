@@ -1,6 +1,8 @@
-# Archu API Guide
+# Velocity Credit API Guide
 
-Complete reference for Archu's two complementary APIs: **Main API** (Archu.Api) and **Admin API** (Archu.AdminApi).
+> **Note**: The codebase uses `Archu.*` namespaces (inherited from the foundational architecture). These will be refactored to `VelocityCredit.*` in a future update.
+
+Complete reference for Velocity Credit's two complementary APIs: **Main API** (Archu.Api) and **Admin API** (Archu.AdminApi).
 
 ---
 
@@ -21,12 +23,12 @@ Complete reference for Archu's two complementary APIs: **Main API** (Archu.Api) 
 
 ### Two APIs, One System
 
-Archu provides **two complementary APIs** that work together:
+Velocity Credit provides **two complementary APIs** that work together:
 
 | Aspect | Main API (Archu.Api) | Admin API (Archu.AdminApi) |
 |--------|---------------------|---------------------------|
 | **Purpose** | Public-facing API | Administrative operations |
-| **Port** | 7123 (HTTPS) | 7290 (HTTPS) |
+| **Port** | Dynamic (via Aspire) | Dynamic (via Aspire) |
 | **Authentication** | Self-registration + Login | Requires pre-existing account |
 | **Primary Users** | End users, frontend apps | Administrators, system managers |
 | **Endpoints** | 16 endpoints | 12 endpoints |
@@ -44,8 +46,8 @@ Both APIs share:
 
 ## 🌐 Main API (Archu.Api)
 
-**Base URL**: `https://localhost:7123`  
-**API Docs**: `https://localhost:7123/scalar/v1`
+**Base URL**: Dynamic — find in the Aspire Dashboard  
+**API Docs**: Navigate to `/scalar/v1` from the service URL
 
 ### Purpose
 
@@ -187,8 +189,8 @@ Response 200 OK:
 
 ## 🛡️ Admin API (Archu.AdminApi)
 
-**Base URL**: `https://localhost:7290`  
-**API Docs**: `https://localhost:7290/scalar/v1`
+**Base URL**: Dynamic — find in the Aspire Dashboard  
+**API Docs**: Navigate to `/scalar/v1` from the service URL
 
 ### Purpose
 
@@ -431,6 +433,8 @@ Response 200 OK
 
 ## 🔐 Authentication
 
+> **Tip**: When running via Aspire, all ports are dynamically assigned. Find the actual service URLs in the [Aspire Dashboard](http://localhost:15001). The examples below use placeholder ports.
+
 ### Obtaining a JWT Token
 
 **Option 1: Register (Main API)**
@@ -622,7 +626,7 @@ Response 200 OK:
 ### Interactive Documentation (Scalar UI)
 
 **Main API**:
-- URL: https://localhost:7123/scalar/v1
+- **Main API**: Open the "api" endpoint from the Aspire Dashboard, then navigate to `/scalar/v1`
 - Theme: DeepSpace
 - Features:
   - Try-it-out functionality
@@ -632,14 +636,14 @@ Response 200 OK:
   - Code generation
 
 **Admin API**:
-- URL: https://localhost:7290/scalar/v1
+- **Admin API**: Open the "adminapi" endpoint from the Aspire Dashboard, then navigate to `/scalar/v1`
 - Theme: DeepSpace
 - Features: Same as Main API
 
 ### OpenAPI Specifications
 
-**Main API JSON**: https://localhost:7123/openapi/v1.json  
-**Admin API JSON**: https://localhost:7290/openapi/v1.json
+**Main API JSON**: Navigate to `/openapi/v1.json` from the Main API service URL  
+**Admin API JSON**: Navigate to `/openapi/v1.json` from the Admin API service URL
 
 ### Features
 
@@ -783,11 +787,10 @@ All APIs return errors in a consistent format:
 - **[AUTHORIZATION_GUIDE.md](AUTHORIZATION_GUIDE.md)** - Role-based authorization
 - **[ARCHITECTURE.md](ARCHITECTURE.md)** - System architecture
 - **[Main API README](../src/Archu.Api/README.md)** - Main API project details
-- **[Admin API README](../Archu.AdminApi/README.md)** - Admin API project details
 
 ---
 
-**Last Updated**: 2025-01-22  
-**Version**: 1.0  
+**Last Updated**: 2026-04-12  
+**Version**: 2.0  
 **Total Endpoints**: 28 (16 Main + 12 Admin)  
-**Maintainer**: Archu Development Team
+**Maintained by**: Velocity Credit Development Team
