@@ -29,6 +29,8 @@ The Aspire Dashboard will open automatically with all services.
 
 ### Step 2: Configure JWT Authentication
 
+> **Note**: The `Jwt:Issuer` and `Jwt:Audience` values should match the URL your API listens on when running **without** Aspire. The default HTTPS profile uses port `7123` (see `launchSettings.json`). When running via Aspire, ports are dynamic and JWT validation uses these values as identity strings — they do not need to match the dynamic port.
+
 **Windows:**
 ```powershell
 cd ../Archu.Api
@@ -65,7 +67,7 @@ dotnet user-secrets set "DatabaseSeeding:AdminPassword" "Admin@123"
 
 All service ports are **dynamic** when running via Aspire. Find actual URLs in the **Aspire Dashboard**:
 
-- **Aspire Dashboard**: http://localhost:15001 (check console output for actual port)
+- **Aspire Dashboard**: Check console output for the actual dashboard URL
 - **API / Admin API**: Click the service endpoint links in the Aspire Dashboard
 - **API Documentation (Scalar)**: Open the "api" endpoint, then navigate to `/scalar/v1`
 

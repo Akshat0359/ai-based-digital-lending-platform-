@@ -433,7 +433,7 @@ Response 200 OK
 
 ## 🔐 Authentication
 
-> **Tip**: When running via Aspire, all ports are dynamically assigned. Find the actual service URLs in the [Aspire Dashboard](http://localhost:15001). The examples below use placeholder ports.
+> **Tip**: When running via Aspire, all ports are dynamically assigned. Find the actual service URLs in the Aspire Dashboard using the dashboard URL shown in the console output when the app starts. The examples below use placeholder ports.
 
 ### Obtaining a JWT Token
 
@@ -636,7 +636,7 @@ Response 200 OK:
   - Code generation
 
 **Admin API**:
-- Open the "adminapi" endpoint from the Aspire Dashboard, then navigate to `/scalar/v1`
+- Open the "admin-api" endpoint from the Aspire Dashboard, then navigate to `/scalar/v1`
 - Theme: DeepSpace
 - Features: Same as Main API
 
@@ -787,6 +787,7 @@ All APIs return errors in a consistent format:
 - **[AUTHORIZATION_GUIDE.md](AUTHORIZATION_GUIDE.md)** - Role-based authorization
 - **[ARCHITECTURE.md](ARCHITECTURE.md)** - System architecture
 - **[Main API README](../src/Archu.Api/README.md)** - Main API project details
+- **[Admin API README](../src/Archu.AdminApi/README.md)** - Admin API project details
 
 ---
 
