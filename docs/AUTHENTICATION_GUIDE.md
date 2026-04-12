@@ -1333,7 +1333,7 @@ A network-related or instance-specific error occurred
 **Version**: 2.0  
 **Maintained by**: Velocity Credit Development Team
 
-**Questions?** See [docs/README.md](README.md) or open an [issue](https://github.com/chethandvg/archu/issues)
+**Questions?** See [docs/README.md](README.md) or open an [issue](https://github.com/chethandvg/velocity_credit/issues)
 
 ---
 

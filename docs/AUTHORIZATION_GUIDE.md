@@ -1087,4 +1087,4 @@ _logger.LogInformation("User ID: {UserId}, Owner ID: {OwnerId}", userId, product
 **Version**: 2.0  
 **Maintained by**: Velocity Credit Development Team
 
-**Questions?** See [docs/README.md](README.md) or open an [issue](https://github.com/chethandvg/archu/issues)
+**Questions?** See [docs/README.md](README.md) or open an [issue](https://github.com/chethandvg/velocity_credit/issues)
