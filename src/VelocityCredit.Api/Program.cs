@@ -7,7 +7,7 @@ using Asp.Versioning;
 using FluentValidation;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
-using Microsoft.OpenApi.Models;
+using Microsoft.OpenApi;
 using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -209,9 +209,9 @@ builder.Services.AddOpenApi(options =>
 
         // Add security scheme for JWT Bearer token
         document.Components ??= new();
-        document.Components.SecuritySchemes = new Dictionary<string, OpenApiSecurityScheme>
+        document.Components.SecuritySchemes = new Dictionary<string, IOpenApiSecurityScheme>
         {
-            ["Bearer"] = new()
+            ["Bearer"] = new OpenApiSecurityScheme
             {
                 Type = SecuritySchemeType.Http,
                 Scheme = "bearer",
@@ -242,18 +242,11 @@ builder.Services.AddOpenApi(options =>
         };
 
         // Apply security requirement globally (endpoints can override with [AllowAnonymous])
-        document.SecurityRequirements = new List<OpenApiSecurityRequirement>
+        document.Security = new List<OpenApiSecurityRequirement>
         {
             new()
             {
-                [new OpenApiSecurityScheme
-                {
-                    Reference = new()
-                    {
-                        Type = ReferenceType.SecurityScheme,
-                        Id = "Bearer"
-                    }
-                }] = Array.Empty<string>()
+                [new OpenApiSecuritySchemeReference("Bearer")] = new List<string>()
             }
         };
 
@@ -265,7 +258,7 @@ builder.Services.AddOpenApi(options =>
         };
 
         // Add tags with descriptions for better organization
-        document.Tags = new List<OpenApiTag>
+        document.Tags = new HashSet<OpenApiTag>
         {
             new()
             {
