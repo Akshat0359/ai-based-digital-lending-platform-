@@ -192,8 +192,8 @@ Guarantor
   Total Interest = (EMI × n) - P = (8884.88 × 12) - 100000 = ₹6,618.56
 ```
 
-The `CalculateEmiQuery` handler implements this formula in `VelocityCredit.Application`.
-The EMI schedule generation in `DisburseLoanCommandHandler` uses the same formula to generate each `EMI` entity, computing `PrincipalComponent`, `InterestComponent`, and `RemainingBalance` per installment.
+The planned `CalculateEmiQuery` handler will implement this formula in `VelocityCredit.Application`.
+EMI schedule generation (planned in `DisburseLoanCommandHandler`) will use the same formula to produce each `EMI` entity, computing `PrincipalComponent`, `InterestComponent`, and `RemainingBalance` per installment.
 
 #### Late Fee Calculation
 
@@ -208,20 +208,21 @@ The EMI schedule generation in `DisburseLoanCommandHandler` uses the same formul
     DailyPenaltyRate = 0.02 / 365 = 0.00005479
     LateFee          = 8885 × 0.00005479 × 10 = ₹4.87
 
-  Late fees are calculated in the RecordEmiPaymentCommand and
-  ForeCloseLoanCommand handlers. They appear as a line item on the
-  payment receipt and are tracked in the EMI.LateFee column.
+  Planned implementation: late fees will be calculated in the
+  RecordEmiPaymentCommand and ForeCloseLoanCommand handlers once
+  those are introduced. They will appear as a line item on the
+  payment receipt and be tracked in the EMI.LateFee column.
 ```
 
 ### 2.1b Concurrency & Data Integrity
 
 | Concern | Mechanism | Where Applied |
 |---------|-----------|--------------|
-| **Optimistic Concurrency** | SQL Server `rowversion` column (`RowVersion byte[]`) on every entity | `BaseEntity` → all lending entities inherit it; EF throws `DbUpdateConcurrencyException` on stale updates, which the Application layer converts to a `Result.Conflict` response |
-| **Idempotency Keys** | `RazorpayPaymentId` unique constraint on `Payment` table; `receipt` field (order-id) on Razorpay orders | Prevents double-payment from UI retries or webhook retries |
-| **EMI Uniqueness** | Composite unique index on `EMI(LoanId, InstallmentNumber)` | Prevents duplicate EMI rows from concurrent disbursement calls |
-| **Serialisable Transactions** | `TransactionBehaviour` (MediatR pipeline) wraps state-mutating commands in a DB transaction | Prevents partial updates in multi-step commands like `DisburseLoanCommand` |
-| **Soft Delete** | `IsDeleted` flag + EF global query filter | Deleted records are never permanently removed; audit trail preserved |
+| **Optimistic Concurrency** | SQL Server `rowversion` column (`RowVersion byte[]`) on every entity | `BaseEntity` → all lending entities will inherit it; EF throws `DbUpdateConcurrencyException` on stale updates, mapped to HTTP 409 in middleware |
+| **Idempotency Keys** | `RazorpayPaymentId` unique constraint on `Payment` table; `receipt` field (order-id) on Razorpay orders | Planned for repayment entities; prevents double-payment from UI retries or webhook retries |
+| **EMI Uniqueness** | Composite unique index on `EMI(LoanId, InstallmentNumber)` | Planned for EMI schedule persistence; prevents duplicate EMI rows from concurrent disbursement calls |
+| **Transactional Command Handling** | DB transactions around state-mutating commands | Currently handled per-operation; a dedicated MediatR `TransactionBehavior` is planned for multi-step commands like `DisburseLoanCommand` |
+| **Soft Delete** | `IsDeleted` flag + EF global query filter | Implemented in `ApplicationDbContext.SaveChangesAsync()`; deleted records preserved for audit |
 
 ### 2.2 Application Layer (CQRS Handlers)
 
@@ -254,9 +255,9 @@ The EMI schedule generation in `DisburseLoanCommandHandler` uses the same formul
 | `GetAdminApplicationQueueQuery` | Paginated pending applications for review | Admin only |
 
 **MediatR Pipeline Behaviours:**
-- `ValidationBehaviour` — FluentValidation on all commands
-- `LoggingBehaviour` — log command name, execution time
-- `TransactionBehaviour` — wrap multi-step commands in DB transactions
+- `ValidationBehavior` — FluentValidation on all commands ✅ (active)
+- `PerformanceBehavior` — execution-time monitoring for requests ✅ (active)
+- `TransactionBehavior` — wrap multi-step commands in DB transactions 📋 (planned for Phase 2)
 
 ### 2.3 API Endpoints (Planned)
 
@@ -496,13 +497,13 @@ public sealed record PaymentOrchestrationContext
         => Attributes[key] = value;
 
     public T? GetAttribute<T>(string key)
-        => Attributes.TryGetValue(key, out var val) ? (T)val : default;
+        => Attributes.TryGetValue(key, out var val) && val is T typedValue ? typedValue : default;
 }
 
 public record AuditEntry(string Step, DateTimeOffset Timestamp);
 ```
 
-The `RecordEmiPaymentCommandHandler` creates a `PaymentOrchestrationContext` at the start and calls `AdvanceTo(step)` as it progresses. The completed audit trail is serialised to JSON and stored in the `Payment.OrchestrationAudit` column for compliance and debugging.
+In the planned implementation, a `RecordEmiPaymentCommandHandler` would create a `PaymentOrchestrationContext` at the start and call `AdvanceTo(step)` as it progresses through the pipeline. The completed audit trail would be serialised to JSON and stored in a `Payment.OrchestrationAudit` column for compliance and debugging once that entity and column exist.
 
 ### 3.1c Compensation & Rollback Strategy
 
@@ -516,7 +517,7 @@ When a step fails mid-payment, the following compensation actions apply:
 | Webhook received but EMI update fails | Razorpay shows "captured", DB shows EMI still Due | Webhook retried by Razorpay (up to 5 times); admin alert raised; Payment record in "Processing" state pending retry |
 | EMI marked Paid but notification fails | EMI correctly updated, user not notified | Non-critical: log error, retry async via background job |
 | Disbursement transfer fails (Razorpay Routes) | Loan Approved, no money moved | Mark Loan.Status = PendingDisbursement; admin manually retriggers |
-| Loan closure (Foreclosure) fails mid-update | Partial state possible | Wrapped in `TransactionBehaviour` DB transaction — full rollback on exception |
+| Loan closure (Foreclosure) fails mid-update | Partial state possible | Wrapped in a DB transaction (via planned `TransactionBehavior`) — full rollback on exception |
 
 > **Implementation note:** Compensation logic lives in `VelocityCredit.Application.Payments` as an `ICompensationHandler` interface, with a concrete `RazorpayCompensationHandler` implementation registered via DI.
 
@@ -529,14 +530,14 @@ The reference repo's `PaymentOrchestrator.orchestrateSimple()` runs a sequential
 ```
 Reference Repo (Java):                  Velocity Credit (.NET):
 ──────────────────────────────          ────────────────────────────────────────────────
-PaymentOrchestrator                     MediatR Pipeline
-  .orchestrateSimple()                    → ValidationBehaviour
+PaymentOrchestrator                     MediatR Pipeline (current + planned)
+  .orchestrateSimple()                    → ValidationBehavior      ✅ (active)
      → validate()                              (FluentValidation: amount, loan status)
-     → enrich()                          → LoggingBehaviour
-     → transform()                             (structured log: command name, user, timing)
-     → fraudCheck()                      → TransactionBehaviour
+     → enrich()                          → PerformanceBehavior      ✅ (active)
+     → transform()                             (execution-time monitoring)
+     → fraudCheck()                      → TransactionBehavior      📋 (planned)
      → route()                                 (DB transaction wraps entire handler)
-     → postToLedger()                    → RecordEmiPaymentCommandHandler
+     → postToLedger()                    → RecordEmiPaymentCommandHandler 📋 (planned)
      → notify()                                (validate → create order → enrich →
      → complete()                               post to ledger → notify → complete)
 ```
@@ -547,7 +548,7 @@ PaymentOrchestrator                     MediatR Pipeline
 - MediatR handles the pipeline wiring via DI — no manual orchestrator class needed
 - `IRequest`/`IRequestHandler` contracts enforce strong typing
 
-The reference repo's `SagaCoordinator`, `CompensationHandler`, `WorkflowDefinition`, and `WorkflowRegistry` classes are all **stubs** (identical `Map<String, Object>` metadata bags with no implementation). Our `TransactionBehaviour` provides actual saga-like atomicity, and our `ICompensationHandler` provides actual rollback logic.
+The reference repo's `SagaCoordinator`, `CompensationHandler`, `WorkflowDefinition`, and `WorkflowRegistry` classes are all **stubs** (identical `Map<String, Object>` metadata bags with no implementation). The planned `TransactionBehavior` will provide actual saga-like atomicity, and the planned `ICompensationHandler` will provide actual rollback logic.
 
 ### 3.1e Idempotency
 

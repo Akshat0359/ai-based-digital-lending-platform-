@@ -69,13 +69,13 @@ Complete Blazor WebAssembly frontend across 9 modules — all screens planned an
 
 ## 🔥 Current Focus — Phase 2: Core Lending
 
-> **What we're building right now:**
+> **What's planned next in Phase 2:**
 
-- 🔨 **Domain Model** — `LoanApplication`, `Loan`, `EMI`, `Borrower`, `Document`, `Guarantor` entities with full state machine transitions
-- 🔨 **EMI Calculation** — Reducing-balance formula: `EMI = P × r × (1+r)^n / ((1+r)^n - 1)`
-- 🔨 **CQRS Handlers** — 9 commands + 9 queries for the complete lending workflow
-- 🔨 **Application Wizard** — 4-step MudStepper UI (Personal → Financial → Documents → Review)
-- 🔨 **Admin Review Queue** — Approve / Reject / Request More Info workflows
+- 📋 **Domain Model** — Introduce entities: `LoanApplication`, `Loan`, `EMI`, `Borrower`, `Document`, `Guarantor` with full state machine transitions
+- 📋 **EMI Calculation** — Implement reducing-balance schedule generation: `EMI = P × r × (1+r)^n / ((1+r)^n - 1)`
+- 📋 **CQRS Layer** — 9 commands + 9 queries for the complete lending workflow
+- 📋 **Application Wizard** — 4-step MudStepper UI (Personal → Financial → Documents → Review)
+- 📋 **Admin Review Queue** — Approve / Reject / Request More Info workflows
 
 See **[docs/PROJECT_ROADMAP.md](docs/PROJECT_ROADMAP.md)** for the full 6-phase delivery plan.
 
@@ -103,9 +103,9 @@ Velocity Credit follows **Clean Architecture** with .NET Aspire orchestrating al
 ┌──────────────────────────────┐
 │   VelocityCredit.Application  │  ← CQRS / MediatR use cases
 │  ┌────────────────────────┐  │
-│  │ ValidationBehaviour     │  │  FluentValidation on every command
-│  │ LoggingBehaviour        │  │  Structured logging + execution time
-│  │ TransactionBehaviour    │  │  DB transaction wraps state mutations
+│  │ ValidationBehavior      │  │  FluentValidation on every command
+│  │ PerformanceBehavior     │  │  Execution-time monitoring for requests
+│  │ TransactionBehavior     │  │  DB transaction (📋 planned)
 │  ├────────────────────────┤  │
 │  │ Lending Engine (Phase 2)│  │
 │  │ Payment Pipeline (Ph. 3)│  │  PaymentOrchestrationContext
@@ -132,11 +132,11 @@ Velocity Credit follows **Clean Architecture** with .NET Aspire orchestrating al
 **Key Principles:**
 - ✅ **Clean Architecture** — strict dependency inversion (Domain has zero dependencies)
 - ✅ **CQRS** — separate Command and Query handlers via MediatR
-- ✅ **Repository Pattern** — `IRepository<T>` abstraction over EF Core
+- ✅ **Persistence Abstraction** — `IUnitOfWork` with aggregate-specific repositories (e.g., `IProductRepository`) over EF Core
 - ✅ **Result Pattern** — explicit `Result<T>` — no exceptions for business failures
 - ✅ **Optimistic Concurrency** — SQL Server `rowversion` on all entities
-- ✅ **Soft Delete** — `IsDeleted` flag with EF query filters
-- ✅ **Audit Tracking** — automatic `CreatedBy`/`ModifiedAt` via EF interceptors
+- ✅ **Soft Delete** — `IsDeleted` flag with EF query filters; handled in `ApplicationDbContext.SaveChangesAsync()`
+- ✅ **Audit Tracking** — automatic `CreatedBy`/`ModifiedAt` via `ApplicationDbContext.SaveChangesAsync()` override
 
 ---
 
@@ -220,6 +220,7 @@ Foundation     Lending        Payments       AI Features    Admin           Prof
 ## 📋 Prerequisites
 
 - [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0)
+- [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) (required by `VelocityCredit.AppHost`, which targets `net8.0`)
 - SQL Server **or** Docker Desktop (for containerised SQL Server via Aspire)
 - Visual Studio 2022 / JetBrains Rider / VS Code
 
