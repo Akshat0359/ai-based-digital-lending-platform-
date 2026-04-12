@@ -145,7 +145,7 @@ CanApplyForLoan() → bool
 **Corner Cases:**
 - A user who registers but never starts KYC should NOT have a Borrower record. Create the Borrower entity only when the user begins onboarding (first time they navigate to `/onboarding/kyc`).
 - Aadhaar number must NEVER be stored in plaintext per UIDAI regulations. Store SHA-256 hash for deduplication and last 4 digits for display.
-- PAN validation regex: `^[A-Z]{3}[PCHABGJLFT][A-Z][0-9]{4}[A-Z]$` (the 4th character indicates entity type).
+- PAN validation regex: `^[A-Z]{3}[PCHABGJLFT][A-Z][0-9]{4}[A-Z]$` (the 4th character indicates entity type). This is the single canonical regex — use it consistently across domain validation and FluentValidation rules (see Section 6, Validators).
 - A rejected borrower may re-submit KYC; the transition `Rejected → Pending` is allowed when they update their profile.
 - `MonthlyIncome` should be validated against `EmploymentType`: Students and Unemployed may have ₹0 income but cannot apply for most loan products.
 
@@ -599,7 +599,8 @@ ApplicationStatus
     Approved = 3
     Rejected = 4
     Cancelled = 5
-    Expired = 6          // Virtual status (calculated, not stored)
+    Expired = 6          // Virtual status — see Section 4.1 for details. NEVER stored in DB.
+                         // Calculated at query time when Status == Approved && ExpiresAt < now.
 
 LoanStatus
     PendingDisbursement = 0
@@ -726,6 +727,14 @@ Allowed Transitions:
     UnderReview → Approved      (admin approves)
     UnderReview → Rejected      (admin rejects with reason)
     Approved    → Cancelled     (borrower withdraws before disbursement)
+
+Virtual Status (NOT stored in DB):
+    Expired — An application with Status == Approved whose ExpiresAt < DateTime.UtcNow
+              is treated as "Expired" at query time. No stored status transition occurs.
+              The Expired value in the ApplicationStatus enum (value 6) exists only for
+              DTO/display purposes. It is NEVER persisted to the Status column. Instead,
+              queries and the IsExpired() domain method compute this dynamically. This
+              avoids needing a background job to update expired applications.
 
 Disallowed Transitions (throw InvalidOperationException):
     Rejected    → Approved      (must create new application)
@@ -1062,7 +1071,7 @@ Every command handler must have a corresponding `AbstractValidator<TCommand>`. V
 
 | Command | Rule | Error Message |
 |---|---|---|
-| `CreateBorrowerProfileCommand` | PAN matches `^[A-Z]{3}[PCHABGJLFT][A-Z][0-9]{4}[A-Z]$` | "PAN number format is invalid" |
+| `CreateBorrowerProfileCommand` | PAN matches `^[A-Z]{3}[PCHABGJLFT][A-Z][0-9]{4}[A-Z]$` (see Section 2.1 Borrower Corner Cases for details on the 4th character) | "PAN number format is invalid" |
 | `CreateBorrowerProfileCommand` | AadhaarLastFourDigits is exactly 4 digits | "Aadhaar last 4 digits must be numeric" |
 | `CreateBorrowerProfileCommand` | DateOfBirth makes user ≥ 18 years old | "Applicant must be at least 18 years old" |
 | `CreateBorrowerProfileCommand` | PinCode matches `^[1-9][0-9]{5}$` | "PIN code must be a valid 6-digit Indian PIN" |
