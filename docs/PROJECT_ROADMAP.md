@@ -144,6 +144,86 @@ Guarantor
 - Late fee calculated as: `overdueDays × dailyPenaltyRate × outstandingAmount`
 - Only `Approved` applications can be disbursed
 
+### 2.1a Domain Rules & Business Logic
+
+#### Loan/Application Status State Machine
+
+```
+                        ┌──────────────────────────────────────────────────┐
+                        │             APPLICATION LIFECYCLE                 │
+                        └──────────────────────────────────────────────────┘
+
+   Draft ──→ Submitted ──→ UnderReview ──→ Approved ──→ Disbursed ──→ Active ──→ Closed
+                                    │                │                       │
+                                    └──→ Rejected    └──→ Cancelled          ├──→ DefaultedNPA
+                                                                             └──→ WrittenOff
+
+   Rules:
+   • Draft      → Submitted    : All required fields filled, documents uploaded
+   • Submitted  → UnderReview  : Admin picks up the application for review
+   • UnderReview→ Approved     : Admin approves; triggers Loan creation + EMI generation
+   • UnderReview→ Rejected     : Admin rejects; rejection reason stored
+   • Approved   → Disbursed    : Razorpay Routes transfer initiated
+   • Disbursed  → Active       : Funds confirmed received by borrower
+   • Approved   → Cancelled    : Borrower withdraws before disbursement
+   • Active     → Closed       : All EMIs paid (FullPayment or Foreclosure)
+   • Active     → DefaultedNPA : 90+ days past due, NPA classification
+   • DefaultedNPA → WrittenOff : Legal process exhausted, write-off approved
+```
+
+#### EMI Calculation Formula (Reducing Balance Method)
+
+```
+           P × r × (1 + r)^n
+  EMI =  ─────────────────────
+              (1 + r)^n - 1
+
+  where:
+    P = Principal amount (loan disbursed amount)
+    r = Monthly interest rate = Annual rate / 12 / 100
+    n = Tenure in months
+
+  Example: ₹1,00,000 at 12% p.a. for 12 months
+    r = 12 / 12 / 100 = 0.01
+    EMI = 100000 × 0.01 × (1.01)^12 / ((1.01)^12 - 1)
+        = 100000 × 0.01 × 1.126825 / 0.126825
+        = ₹8,884.88 per month
+
+  Total Interest = (EMI × n) - P = (8884.88 × 12) - 100000 = ₹6,618.56
+```
+
+The planned `CalculateEmiQuery` handler will implement this formula in `VelocityCredit.Application`.
+EMI schedule generation (planned in `DisburseLoanCommandHandler`) will use the same formula to produce each `EMI` entity, computing `PrincipalComponent`, `InterestComponent`, and `RemainingBalance` per installment.
+
+#### Late Fee Calculation
+
+```
+  LateFee = OutstandingEmiAmount × DailyPenaltyRate × OverdueDays
+
+  where:
+    DailyPenaltyRate = AnnualPenaltyRate / 365
+    OverdueDays      = Current date − EMI due date (only if status = Overdue)
+
+  Example: ₹8,885 EMI, 2% p.a. penalty, 10 days overdue
+    DailyPenaltyRate = 0.02 / 365 = 0.00005479
+    LateFee          = 8885 × 0.00005479 × 10 = ₹4.87
+
+  Planned implementation: late fees will be calculated in the
+  RecordEmiPaymentCommand and ForeCloseLoanCommand handlers once
+  those are introduced. They will appear as a line item on the
+  payment receipt and be tracked in the EMI.LateFee column.
+```
+
+### 2.1b Concurrency & Data Integrity
+
+| Concern | Mechanism | Where Applied |
+|---------|-----------|--------------|
+| **Optimistic Concurrency** | SQL Server `rowversion` column (`RowVersion byte[]`) on every entity | `BaseEntity` → all lending entities will inherit it; EF throws `DbUpdateConcurrencyException` on stale updates, mapped to HTTP 409 in middleware |
+| **Idempotency Keys** | `RazorpayPaymentId` unique constraint on `Payment` table; `receipt` field (order-id) on Razorpay orders | Planned for repayment entities; prevents double-payment from UI retries or webhook retries |
+| **EMI Uniqueness** | Composite unique index on `EMI(LoanId, InstallmentNumber)` | Planned for EMI schedule persistence; prevents duplicate EMI rows from concurrent disbursement calls |
+| **Transactional Command Handling** | DB transactions around state-mutating commands | Currently handled per-operation; a dedicated MediatR `TransactionBehavior` is planned for multi-step commands like `DisburseLoanCommand` |
+| **Soft Delete** | `IsDeleted` flag + EF global query filter | Implemented in `ApplicationDbContext.SaveChangesAsync()`; deleted records preserved for audit |
+
 ### 2.2 Application Layer (CQRS Handlers)
 
 **Commands (write operations):**
@@ -175,9 +255,9 @@ Guarantor
 | `GetAdminApplicationQueueQuery` | Paginated pending applications for review | Admin only |
 
 **MediatR Pipeline Behaviours:**
-- `ValidationBehaviour` — FluentValidation on all commands
-- `LoggingBehaviour` — log command name, execution time
-- `TransactionBehaviour` — wrap multi-step commands in DB transactions
+- `ValidationBehavior` — FluentValidation on all commands ✅ (active)
+- `PerformanceBehavior` — execution-time monitoring for requests ✅ (active)
+- `TransactionBehavior` — wrap multi-step commands in DB transactions 📋 (planned for Phase 2)
 
 ### 2.3 API Endpoints (Planned)
 
@@ -345,6 +425,143 @@ GET  /api/v1/payments/disbursement/{loanId} → Disbursement transfer status
 - Auto-Debit Setup — e-mandate authorization via Razorpay Subscriptions
 - Disbursement Status — transfer status with UTR tracking
 
+### 3.1a Payment Orchestration Pipeline
+
+Inspired by the payment orchestration analysis of the [RahulAutade2288/real-time-payment-architecture-orchestration](https://github.com/RahulAutade2288/real-time-payment-architecture-orchestration) reference repo (see [Reference Analysis](#payment-orchestration-patterns--reference-analysis) at the end of this document), the following step-based pipeline describes how a payment flows through Velocity Credit:
+
+```
+Receive Payment Request (API: POST /payments/create-order)
+  │
+  ├─→ Step 1: Validate
+  │     • Verify loan is Active, EMI is Due/Overdue
+  │     • Confirm amount matches EMI TotalAmount + LateFee
+  │     • Check Razorpay PaymentId not already recorded (idempotency)
+  │
+  ├─→ Step 2: Create Razorpay Order (via IRazorpayService)
+  │     • Generate order_id with receipt = "vc-emi-{loanId}-{emiId}"
+  │     • Store order_id + amount in pending PaymentAttempt record
+  │
+  ├─→ Step 3: Await User Checkout (Client-side)
+  │     • Blazor UI displays Razorpay Checkout JS popup
+  │     • User selects payment method (card/UPI/netbanking)
+  │     • Razorpay returns razorpay_payment_id + signature
+  │
+  ├─→ Step 4: Receive Webhook (POST /payments/webhook)
+  │     • Razorpay sends payment.captured event
+  │     • Validate HMAC-SHA256 signature with WebhookSecret
+  │     • Deduplicate: skip if RazorpayPaymentId already exists in DB
+  │
+  ├─→ Step 5: Enrich
+  │     • Correlate RazorpayPaymentId to EMI via receipt field
+  │     • Add metadata: gateway, method, bank, payment timestamp
+  │
+  ├─→ Step 6: Post to Ledger
+  │     • Update EMI.Status = Paid, EMI.PaidAt = now, EMI.PaidAmount
+  │     • Update Loan.RemainingPrincipal (recalculate after payment)
+  │     • If all EMIs paid → update Loan.Status = Closed
+  │
+  ├─→ Step 7: Notify
+  │     • Send payment confirmation email (SendGrid)
+  │     • Send in-app notification
+  │
+  └─→ Step 8: Complete
+        • Write audit log entry with CorrelationId, all step timestamps
+        • Return 200 OK to webhook caller
+```
+
+### 3.1b PaymentOrchestrationContext
+
+A lightweight C# value object (in `VelocityCredit.Domain.Payments`) that tracks the full payment lifecycle. Adapted from the Java `PaymentOrchestrationContext` in the reference repo but idiomatic for .NET:
+
+```csharp
+namespace VelocityCredit.Domain.Payments;
+
+/// <summary>
+/// Tracks correlation, current step, and audit trail for a payment flow.
+/// Passed through the RecordEmiPaymentCommandHandler pipeline.
+/// </summary>
+public sealed record PaymentOrchestrationContext
+{
+    public Guid CorrelationId { get; init; } = Guid.NewGuid();
+    public string CurrentStep { get; private set; } = "Initialised";
+    public Dictionary<string, object> Attributes { get; } = new();
+    public List<AuditEntry> AuditTrail { get; } = new();
+
+    public void AdvanceTo(string step)
+    {
+        CurrentStep = step;
+        AuditTrail.Add(new AuditEntry(step, DateTimeOffset.UtcNow));
+    }
+
+    public void SetAttribute(string key, object value)
+        => Attributes[key] = value;
+
+    public T? GetAttribute<T>(string key)
+        => Attributes.TryGetValue(key, out var val) && val is T typedValue ? typedValue : default;
+}
+
+public record AuditEntry(string Step, DateTimeOffset Timestamp);
+```
+
+In the planned implementation, a `RecordEmiPaymentCommandHandler` would create a `PaymentOrchestrationContext` at the start and call `AdvanceTo(step)` as it progresses through the pipeline. The completed audit trail would be serialised to JSON and stored in a `Payment.OrchestrationAudit` column for compliance and debugging once that entity and column exist.
+
+### 3.1c Compensation & Rollback Strategy
+
+When a step fails mid-payment, the following compensation actions apply:
+
+| Failure Point | System State | Compensation Action |
+|---|---|---|
+| Razorpay order creation fails | No order in Razorpay, no DB record | Return error to user — no cleanup needed; user retries |
+| Checkout abandoned by user | Razorpay order exists, no payment | Razorpay order expires after 15 min automatically |
+| Webhook signature invalid | DB unchanged | Log security alert, reject request with 400 |
+| Webhook received but EMI update fails | Razorpay shows "captured", DB shows EMI still Due | Webhook retried by Razorpay (up to 5 times); admin alert raised; Payment record in "Processing" state pending retry |
+| EMI marked Paid but notification fails | EMI correctly updated, user not notified | Non-critical: log error, retry async via background job |
+| Disbursement transfer fails (Razorpay Routes) | Loan Approved, no money moved | Mark Loan.Status = PendingDisbursement; admin manually retriggers |
+| Loan closure (Foreclosure) fails mid-update | Partial state possible | Wrapped in a DB transaction (via planned `TransactionBehavior`) — full rollback on exception |
+
+> **Implementation note:** Compensation logic lives in `VelocityCredit.Application.Payments` as an `ICompensationHandler` interface, with a concrete `RazorpayCompensationHandler` implementation registered via DI.
+
+### 3.1d Why MediatR IS Our Orchestration
+
+> 💡 **Key Insight from Reference Analysis**
+
+The reference repo's `PaymentOrchestrator.orchestrateSimple()` runs a sequential list of steps inside a single method. Our **MediatR pipeline behaviours** implement the exact same pattern — but in a more testable, extensible, .NET-native way:
+
+```
+Reference Repo (Java):                  Velocity Credit (.NET):
+──────────────────────────────          ────────────────────────────────────────────────
+PaymentOrchestrator                     MediatR Pipeline (current + planned)
+  .orchestrateSimple()                    → ValidationBehavior      ✅ (active)
+     → validate()                              (FluentValidation: amount, loan status)
+     → enrich()                          → PerformanceBehavior      ✅ (active)
+     → transform()                             (execution-time monitoring)
+     → fraudCheck()                      → TransactionBehavior      📋 (planned)
+     → route()                                 (DB transaction wraps entire handler)
+     → postToLedger()                    → RecordEmiPaymentCommandHandler 📋 (planned)
+     → notify()                                (validate → create order → enrich →
+     → complete()                               post to ledger → notify → complete)
+```
+
+**Advantages of our approach:**
+- Each behaviour is independently unit-testable without touching the handler
+- New cross-cutting concerns (e.g., rate limiting, idempotency checking) added as new behaviours without modifying existing code
+- MediatR handles the pipeline wiring via DI — no manual orchestrator class needed
+- `IRequest`/`IRequestHandler` contracts enforce strong typing
+
+The reference repo's `SagaCoordinator`, `CompensationHandler`, `WorkflowDefinition`, and `WorkflowRegistry` classes are all **stubs** (identical `Map<String, Object>` metadata bags with no implementation). The planned `TransactionBehavior` will provide actual saga-like atomicity, and the planned `ICompensationHandler` will provide actual rollback logic.
+
+### 3.1e Idempotency
+
+Preventing double payments is critical. Three layers of protection:
+
+| Layer | Mechanism | Where |
+|-------|-----------|-------|
+| **Razorpay `receipt` field** | Set to `"vc-emi-{loanId}-{installmentNumber}"` when creating order; Razorpay rejects duplicate receipts | `IRazorpayService.CreateOrderAsync()` |
+| **DB unique constraint** | `UNIQUE INDEX IX_Payment_RazorpayPaymentId` on `Payment.RazorpayPaymentId` | EF migration |
+| **Webhook deduplication** | Before processing webhook, check if `RazorpayPaymentId` already exists in Payment table; if yes, return 200 immediately | `RazorpayWebhookHandler` |
+
+The combination ensures that even if Razorpay retries a webhook 5 times, only one EMI payment record is ever created.
+
 ### 3.2 Log Analyzer & Smart Financial Statement
 
 **Purpose:** Parse uploaded bank statements (CSV, XLS, PDF) into structured transaction data, then generate financial insights (income sources, expense categories, savings rate) used for credit assessment.
@@ -427,6 +644,88 @@ FinancialStatement
 - Expense Analysis — categories, month-over-month comparison
 - Savings Analysis — rate, trend, actionable recommendations
 
+### 3.2a Parser Strategy Pattern
+
+The file parsers follow the **Strategy Pattern**, making it easy to add new formats:
+
+```csharp
+namespace VelocityCredit.Application.Analytics;
+
+/// <summary>
+/// Strategy interface for parsing bank statements into normalised transactions.
+/// Implementations registered in DI by file type.
+/// </summary>
+public interface ITransactionParser
+{
+    bool CanParse(string contentType, string fileExtension);
+    Task<IReadOnlyList<RawTransactionRow>> ParseAsync(Stream fileStream, CancellationToken ct);
+}
+
+// Implementations:
+public class CsvTransactionParser : ITransactionParser
+{
+    // Uses CsvHelper with dynamic column mapping (header detection)
+    // Handles: HDFC, SBI, ICICI, Axis CSV export formats
+}
+
+public class ExcelTransactionParser : ITransactionParser
+{
+    // Uses EPPlus (or ClosedXML) to read .xls / .xlsx
+    // Detects header row, maps Date/Description/Debit/Credit columns
+}
+
+public class PdfTransactionParser : ITransactionParser
+{
+    // Uses PdfPig to extract text, then regex-based table detection
+    // Handles: e-statement PDFs from major Indian banks
+}
+```
+
+**Resolution (in `TransactionParserResolver`):**
+```csharp
+public ITransactionParser Resolve(string contentType, string extension)
+    => _parsers.FirstOrDefault(p => p.CanParse(contentType, extension))
+       ?? throw new UnsupportedFileFormatException(extension);
+```
+
+Adding a new bank format or file type requires only a new `ITransactionParser` implementation — no changes to existing parsers or the pipeline.
+
+### 3.2b Transaction Categorisation Rules Engine
+
+Transactions are categorised by a rules engine that evaluates description keywords in priority order:
+
+```csharp
+public sealed class TransactionCategorizationEngine
+{
+    private static readonly IReadOnlyList<CategoryRule> Rules = new[]
+    {
+        // Priority rules (checked first):
+        new CategoryRule("Salary Income",  new[] { "salary", "payroll", "ctc", "stipend" },    CategoryType.Income),
+        new CategoryRule("Freelance",      new[] { "freelance", "consulting", "invoice" },      CategoryType.Income),
+        new CategoryRule("EMI / Loan",     new[] { "emi", "loan repay", "instalment" },        CategoryType.Expense),
+        new CategoryRule("Rent",           new[] { "rent", "housing", "pg", "hostel" },        CategoryType.Expense),
+        new CategoryRule("Groceries",      new[] { "swiggy", "zomato", "bigbasket", "blinkit","grocer" }, CategoryType.Expense),
+        new CategoryRule("Utilities",      new[] { "electricity", "water", "broadband", "gas" }, CategoryType.Expense),
+        new CategoryRule("Insurance",      new[] { "insurance", "lic", "premium" },            CategoryType.Expense),
+        new CategoryRule("Fuel",           new[] { "petrol", "diesel", "fuel", "bp", "hpcl" },CategoryType.Expense),
+        new CategoryRule("ATM / Cash",     new[] { "atm", "cash withdrawal" },                 CategoryType.Expense),
+        new CategoryRule("Transfer",       new[] { "neft", "imps", "rtgs", "upi", "transfer" },CategoryType.Transfer),
+        // Fallback:
+        new CategoryRule("Other",          Array.Empty<string>(),                              CategoryType.Other),
+    };
+
+    public string Categorise(string description)
+    {
+        var lower = description.ToLowerInvariant();
+        return Rules.First(r => r.Matches(lower)).Name;
+    }
+}
+```
+
+**Extensibility:** New rules are added to the `Rules` list. The engine is registered as a singleton and is fully unit-testable with keyword-accuracy assertions.
+
+**Future enhancement:** Replace keyword matching with a trained text classification model (ML.NET `TextClassification`) once sufficient labelled data is available from user feedback.
+
 ### 3.3 Testing Plan for Phase 3
 
 | Test Type | What to Test |
@@ -471,6 +770,56 @@ FinancialStatement
 4. **Hybrid** — Use external bureau score as one feature, combine with proprietary scoring model.
 
 **Integration point:** `CreditAssessment` entity linked to `LoanApplication`, displayed in admin review screen alongside applicant data.
+
+### 4.1a Credit Scoring Pipeline
+
+```
+┌──────────────────────┐    ┌──────────────────────┐
+│  Financial Statement  │    │   Borrower Profile    │
+│  (Log Analyzer output)│    │   (Income, KYC, CIBIL)│
+└──────────┬───────────┘    └──────────┬────────────┘
+           │                           │
+           └─────────┬─────────────────┘
+                     ▼
+           ┌──────────────────────────────┐
+           │     Feature Extraction        │
+           │  • Debt-to-Income Ratio       │
+           │  • Income Stability Score     │
+           │  • Savings Rate               │
+           │  • Expense Consistency        │
+           │  • EMI Obligations (existing) │
+           │  • CIBIL Score (if available) │
+           └──────────┬───────────────────┘
+                      ▼
+           ┌──────────────────────────────┐
+           │     Model Inference           │
+           │  (ML.NET / Azure AI / API)    │
+           └──────────┬───────────────────┘
+                      ▼
+           ┌──────────────────────────────┐
+           │     CreditAssessment Entity   │
+           │  • VelocityScore (0–1000)     │
+           │  • RiskLevel (Low/Med/High)   │
+           │  • RiskFactors (list)         │
+           │  • Suggestions (list)         │
+           │  • ApprovalProbability (%)    │
+           └──────────────────────────────┘
+```
+
+### 4.1b Model Selection Decision Matrix
+
+| Dimension | **ML.NET (in-process)** | **Azure Machine Learning** | **External Bureau API** |
+|-----------|------------------------|---------------------------|------------------------|
+| **Cost** | Free (open-source) | Azure compute + storage cost | Per-query fee (₹5–₹50) |
+| **Accuracy** | Depends on training data quality | High (AutoML, feature engineering) | Industry-standard (CIBIL) |
+| **Latency** | Very low (< 10ms, in-process) | 50–200ms (REST call) | 500ms–2s (network) |
+| **Maintenance** | Model retraining required | Managed service handles scaling | None (vendor managed) |
+| **Offline Capability** | ✅ Yes | ❌ No | ❌ No |
+| **Training Data Required** | ✅ Yes (historical loans) | ✅ Yes | ❌ No |
+| **GDPR / Data Privacy** | ✅ Data stays in your infra | ⚠️ Data sent to Azure | ⚠️ Data sent to bureau |
+| **Recommended Phase** | Phase 4 (once data available) | Phase 4b (scale-up) | Phase 4a (MVP, immediate) |
+
+**Recommended approach:** Start with External Bureau API (CIBIL via CRIF/Experian) for immediate credit scores, combine with a simple rule-based in-house scoring for income/expense signals. Migrate to ML.NET model once sufficient historical loan outcome data exists.
 
 ### 4.2 AI Loan Recommendations
 
@@ -517,6 +866,36 @@ Blazor UI (chat component)
       → Tool: GetPaymentHistory → MediatR → DB
       → Tool: SearchFAQ → vector search
 ```
+
+**Concrete Semantic Kernel + MediatR integration pattern:**
+
+```csharp
+// In VelocityCredit.Application.AI:
+public class LoanStatusTool
+{
+    private readonly IMediator _mediator;
+
+    [KernelFunction("get_loan_status")]
+    [Description("Get the current status and next EMI details for the user's loan")]
+    public async Task<string> GetLoanStatusAsync(
+        [Description("The loan ID")] string loanId,
+        KernelArguments args)
+    {
+        var query = new GetLoanByIdQuery(Guid.Parse(loanId));
+        var result = await _mediator.Send(query);
+        return result.IsSuccess
+            ? $"Loan {loanId}: Status={result.Value.Status}, NextEmi={result.Value.NextEmiDueDate:d}, Amount=₹{result.Value.NextEmiAmount}"
+            : "Loan not found or access denied.";
+    }
+}
+
+// Registration:
+builder.Services.AddKernel()
+    .AddOpenAIChatCompletion("gpt-4o", builder.Configuration["OpenAI:ApiKey"])
+    .AddFromType<LoanStatusTool>();
+```
+
+This pattern means **each chatbot tool is a thin adapter** over an existing MediatR query — no business logic is duplicated. The chatbot reuses the same authorisation and data access as the REST API.
 
 ### 4.4 AI Financial Insights
 
@@ -579,6 +958,50 @@ Building on the existing `VelocityCredit.AdminApi` to create a comprehensive bac
 | Razorpay Reconciliation | Match Razorpay payments to EMIs, flag mismatches, initiate refunds |
 | Log Analyzer Admin | Aggregate financial insights, fraud detection flags, anomaly alerts |
 
+### 5.4a Reconciliation Algorithm
+
+The reconciliation screen matches Razorpay settlement payouts to EMI payment records:
+
+```
+1. Fetch Razorpay Settlement Report (CSV export or Settlements API)
+   → Each row: settlement_id, payment_id, amount, fees, settled_at
+
+2. For each Razorpay payment_id in settlement:
+   a. Look up Payment record by RazorpayPaymentId
+   b. If found → mark Payment.ReconciliationStatus = Matched
+      If NOT found → flag as Unmatched (possible ghost payment)
+
+3. For each Payment record with Status = Paid in date range:
+   a. Check if RazorpayPaymentId appears in settlement report
+   b. If NOT present → flag as Missing (payment in DB but not in settlement)
+
+4. Generate reconciliation summary:
+   ├── Matched:   N payments, ₹X total
+   ├── Unmatched: N payments (in Razorpay, not in DB) → alert admin
+   └── Missing:   N payments (in DB, not in settlement) → investigate
+
+5. Admin actions:
+   ├── "Mark as Manually Verified" → sets ReconciliationStatus = ManuallyVerified
+   ├── "Initiate Refund" → calls IRazorpayService.CreateRefundAsync()
+   └── "Export Report" → downloads CSV for finance team
+```
+
+**Query to detect mismatches:** `GetReconciliationReportQuery` in `VelocityCredit.Application.Admin` — runs daily via a scheduled background job (or on-demand from admin UI).
+
+### 5.4b Admin Audit Trail Requirements
+
+All admin actions must be logged to an immutable audit trail:
+
+| Action | Fields Logged |
+|--------|--------------|
+| Application Approve/Reject | AdminUserId, ApplicationId, Decision, Reason, Timestamp |
+| Loan Disburse | AdminUserId, LoanId, Amount, RazorpayRouteTransferId, Timestamp |
+| User Account Disable | AdminUserId, TargetUserId, Reason, Timestamp |
+| Refund Initiated | AdminUserId, PaymentId, RefundAmount, Reason, Timestamp |
+| Reconciliation Override | AdminUserId, PaymentId, OldStatus, NewStatus, Notes, Timestamp |
+
+Implementation: `AdminAuditLog` entity in `VelocityCredit.Domain`, written by `AdminAuditBehaviour` (MediatR pipeline behaviour registered only for admin commands). Stored in append-only fashion — no updates, no soft-deletes on audit records.
+
 ### 5.5 Admin API Endpoints
 
 ```
@@ -615,6 +1038,33 @@ GET   /api/v1/admin/analytics/aggregate
 - Active sessions list with "Revoke" per session
 - Login history (IP, device, timestamp)
 
+#### 6.2a 2FA Implementation Detail (TOTP)
+
+```
+Enrolment flow:
+  1. User clicks "Enable 2FA" in Security Settings
+  2. Server generates a random 20-byte TOTP secret (Base32 encoded)
+  3. Server returns:
+     - QR code image (otpauth:// URI encoded as PNG via QRCoder library)
+     - Manual entry code (Base32 secret for fallback)
+  4. User scans QR with Google Authenticator / Authy / MS Authenticator
+  5. User enters 6-digit TOTP to confirm setup
+  6. Server verifies token using OTP.NET library (30-second window ± 1 step)
+  7. On success: encrypt + store TotpSecret in User record; IsTotp2faEnabled = true
+  8. Display 10 single-use backup codes (store hashed)
+
+Login flow (when 2FA enabled):
+  1. Standard email/password login succeeds → return partial JWT (2FA pending claim)
+  2. Frontend redirects to /login/verify-2fa
+  3. User enters 6-digit TOTP
+  4. Server validates TOTP → return full JWT with standard claims
+  5. Replay prevention: track last-used TOTP counter
+
+Libraries:
+  • OTP.NET (NuGet) — TOTP generation and verification, RFC 6238 compliant
+  • QRCoder (NuGet) — QR code image generation for otpauth:// URI
+```
+
 ### 6.3 Notification Preferences
 
 Toggle matrix:
@@ -632,6 +1082,17 @@ Toggle matrix:
 - Categorised grid: ID Proofs, Financial Docs, Loan Agreements
 - Preview (image/PDF), download, re-upload, expiry alerts
 - Documents shared across applications automatically
+
+#### 6.4a Document Vault Security
+
+| Concern | Implementation |
+|---------|---------------|
+| **Access control** | Signed URLs with expiry (15 min for preview, 5 min for download). Generated by `IDocumentStorageService.GetSignedUrlAsync()`. Direct blob URL never exposed to client. |
+| **Content-type validation** | Server-side MIME type sniffing (reads file header bytes, not just extension). Allowed types: `image/jpeg`, `image/png`, `application/pdf`. Rejected files return 415 Unsupported Media Type. |
+| **File size limit** | Hard limit of 5 MB per file enforced at API level before streaming to storage. |
+| **Virus scanning** | Integration with Azure Defender for Storage (blob scan on upload trigger) or ClamAV sidecar in Docker. File remains in quarantine status until scan completes. |
+| **Encryption at rest** | Azure Blob Storage with Microsoft-managed keys (SSE). Upgrade to Customer-Managed Keys (CMK) for compliance requirements. |
+| **Audit trail** | Every download and preview logged to `DocumentAccessLog` with UserId, DocumentId, Action (Preview/Download), IP, Timestamp. |
 
 ---
 
@@ -731,6 +1192,79 @@ Toggle matrix:
 | OpenAI API cost | Budget overrun for chatbot | Implement response caching, rate limiting, consider smaller models |
 | Bank statement format variations | Parser failures | Build format-agnostic parser, add format detection, user feedback loop |
 | Concurrent EMI payments | Double-payment risk | Idempotency keys on Razorpay orders, database-level uniqueness constraint |
+| Webhook delivery failure (Razorpay retry) | EMI not marked paid | Idempotent webhook handler + Razorpay retry up to 5 times; admin alert if all retries fail |
+| Mid-payment DB failure (captured but not recorded) | Payment lost in limbo | `PaymentOrchestrationContext` audit trail; reconciliation job detects within 24h; compensation via `ICompensationHandler` |
+| TOTP secret storage breach | Account takeover risk | Encrypt TOTP secrets in DB using data protection API (`IDataProtector`), never log raw secrets |
+| Document virus in vault | Malicious file upload | Quarantine-first upload flow; scan before making file accessible |
+| NPA rate exceeds projections | Portfolio impairment | Early warning system (30/60/90 DPD buckets), proactive customer outreach, write-off provisioning |
+
+---
+
+## Non-Functional Requirements
+
+### Performance Targets
+
+| Operation | Target | Measurement Point |
+|-----------|--------|-------------------|
+| Read API responses (GET) | < 200ms (p95) | API gateway |
+| Write API responses (POST/PUT) | < 500ms (p95) | API gateway |
+| Razorpay webhook processing | < 5 seconds end-to-end | Webhook receipt to EMI updated |
+| Log Analyzer file parse (CSV, ≤ 1000 rows) | < 3 seconds | Upload endpoint |
+| AI credit score generation | < 10 seconds | Credit assessment request |
+| Blazor page initial load | < 2 seconds | First Contentful Paint |
+
+### Availability
+
+| Target | Notes |
+|--------|-------|
+| **99.9% uptime** | ≈ 8.7 hours downtime/year |
+| Planned maintenance window | Sundays 02:00–04:00 IST |
+| RTO (Recovery Time Objective) | < 1 hour |
+| RPO (Recovery Point Objective) | < 15 minutes (SQL Server backups every 15 min) |
+
+### Scalability
+
+- **.NET Aspire** enables horizontal scaling: each service (Api, AdminApi, Web) scales independently
+- **Stateless API design** — JWT auth, no server-side session state, enables scale-out without sticky sessions
+- **Database**: SQL Server elastic pools for dev/staging; Azure SQL Hyperscale for production scale
+- **Background jobs**: Hangfire or .NET Aspire job orchestration for scheduled tasks (reconciliation, EMI reminders, AI scoring batch)
+
+---
+
+## Payment Orchestration Patterns — Reference Analysis
+
+This section documents our analysis of the [RahulAutade2288/real-time-payment-architecture-orchestration](https://github.com/RahulAutade2288/real-time-payment-architecture-orchestration) Java reference repo and what we adopted, already had, or chose not to include.
+
+### What We Adopted (Concepts)
+
+| Reference Repo Concept | Adopted As | Location in Velocity Credit |
+|------------------------|------------|----------------------------|
+| `PaymentOrchestrationContext.java` — mutable state bag with audit trail | `PaymentOrchestrationContext` C# record | `VelocityCredit.Domain.Payments` (Phase 3) |
+| `CompensationHandler.java` — rollback concept | `ICompensationHandler` interface + `RazorpayCompensationHandler` | `VelocityCredit.Application.Payments` (Phase 3) |
+| `OrchestrationStep.java` — step enum for real-time visibility | `PaymentStep` enum + `AuditEntry` list in context | `VelocityCredit.Domain.Payments` (Phase 3) |
+
+### What We Already Had (No Action Needed)
+
+| Reference Repo Concept | Our Existing Coverage | Status |
+|------------------------|----------------------|--------|
+| **Sequential orchestration pipeline** | MediatR pipeline behaviours (`ValidationBehaviour` → `LoggingBehaviour` → `TransactionBehaviour` → Handler) | ✅ Built |
+| **Validation** | FluentValidation in `ValidationBehaviour` | ✅ Built |
+| **Retry policy** | Polly resilience via `.NET Aspire ServiceDefaults` | ✅ Built |
+| **Observability (correlation IDs, traces)** | OpenTelemetry via Aspire (traces, metrics, logs) | ✅ Built |
+| **Repository pattern** | `IRepository<T>` with EF Core implementation | ✅ Built |
+| **Result pattern** | `Result<T>` across all handlers | ✅ Built |
+| **Audit tracking** | EF Core interceptors (`CreatedBy`, `ModifiedAt`, etc.) | ✅ Built |
+
+### What Didn't Apply
+
+| Reference Repo Aspect | Reason Not Applicable |
+|-----------------------|----------------------|
+| Java / Spring source code | Language mismatch (C# / .NET 9) — no code portability |
+| Swing desktop UI | Velocity Credit is a Blazor WebAssembly web application |
+| JDBC direct database access (`Conn.java`) | We use EF Core with repository pattern + Testcontainers |
+| ATM operations (deposit, withdraw, fast cash) | Velocity Credit is a lending platform, not an ATM simulator |
+| ISO 20022 message formats (pacs.008, pain.001) | Not required for Razorpay integration; relevant only for NPCI/bank direct integration (deferred) |
+| `SagaCoordinator`, `WorkflowRegistry`, `AsyncTaskExecutor` | All are empty stubs in the reference repo — no actual implementation to adopt |
 
 ---
 
