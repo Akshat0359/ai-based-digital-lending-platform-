@@ -1,6 +1,8 @@
-# Archu Authentication Guide
+# Velocity Credit Authentication Guide
 
-Complete guide to authentication in Archu, including JWT configuration, token management, security best practices, and troubleshooting.
+> **Note**: The codebase uses `Archu.*` namespaces (inherited from the foundational architecture). These will be refactored to `VelocityCredit.*` in a future update.
+
+Complete guide to authentication in Velocity Credit, including JWT configuration, token management, security best practices, and troubleshooting.
 
 ---
 
@@ -22,7 +24,7 @@ Complete guide to authentication in Archu, including JWT configuration, token ma
 
 ### Authentication System
 
-Archu uses **JWT (JSON Web Token)** authentication with:
+Velocity Credit uses **JWT (JSON Web Token)** authentication with:
 - ✅ Secure token-based authentication
 - ✅ JWT Bearer tokens for API authentication
 - ✅ Refresh tokens for seamless re-authentication
@@ -1327,9 +1329,9 @@ A network-related or instance-specific error occurred
 
 ---
 
-**Last Updated**: 2025-01-24  
-**Version**: 2.0 ✅ **VERIFIED**  
-**Maintainer**: Archu Development Team
+**Last Updated**: 2026-04-12  
+**Version**: 2.0  
+**Maintained by**: Velocity Credit Development Team
 
 **Questions?** See [docs/README.md](README.md) or open an [issue](https://github.com/chethandvg/archu/issues)
 
