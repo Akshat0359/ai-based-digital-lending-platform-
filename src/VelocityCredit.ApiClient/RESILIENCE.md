@@ -1,9 +1,8 @@
 # API Client Resilience & Error Handling
 
 
-> **Note**: The codebase uses `Archu.*` namespaces (inherited from the foundational architecture). These will be refactored to `VelocityCredit.*` in a future update.
 
-This document describes the comprehensive error handling, logging, and automatic retry policies implemented in the Archu.ApiClient library.
+This document describes the comprehensive error handling, logging, and automatic retry policies implemented in the VelocityCredit.ApiClient library.
 
 ## 🛡️ Features
 
@@ -244,7 +243,7 @@ catch (ApiClientException ex)
 ### Using Exception Helper
 
 ```csharp
-using Archu.ApiClient.Helpers;
+using VelocityCredit.ApiClient.Helpers;
 
 try
 {
@@ -422,7 +421,7 @@ Or configure logging level:
 {
   "Logging": {
     "LogLevel": {
-      "Archu.ApiClient": "Debug"
+      "VelocityCredit.ApiClient": "Debug"
     }
   }
 }
@@ -442,4 +441,4 @@ Or configure logging level:
 ---
 
 **Last Updated**: 2025-01-22  
-**Maintainer**: Archu Development Team
+**Maintainer**: Velocity Credit Development Team

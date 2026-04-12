@@ -1,7 +1,6 @@
 # Velocity Credit Admin API
 
 
-> **Note**: The codebase uses `Archu.*` namespaces (inherited from the foundational architecture). These will be refactored to `VelocityCredit.*` in a future update.
 
 Administrative API for managing users, roles, and system configuration in the Velocity Credit application.
 
@@ -23,15 +22,15 @@ The Admin API provides secure endpoints for system administration tasks:
 - .NET 9 SDK
 - SQL Server (local or Docker)
 - Completed database migrations
-- JWT secret configured (shared with Archu.Api)
+- JWT secret configured (shared with VelocityCredit.Api)
 
 ### Quick Start
 
 1. **Run Database Migrations**
 
    ```bash
-   cd src/Archu.Infrastructure
-   dotnet ef database update --startup-project ../Archu.AdminApi
+   cd src/VelocityCredit.Infrastructure
+   dotnet ef database update --startup-project ../VelocityCredit.AdminApi
    ```
 
 2. **Verify JWT Configuration**
@@ -40,7 +39,7 @@ The Admin API provides secure endpoints for system administration tasks:
    ```json
    {
      "Jwt": {
-       "Secret": "ArchuDevelopmentSecretKeyForJwtTokensThisIsAtLeast32CharactersLong!",
+       "Secret": "VelocityCreditDevelopmentSecretKeyForJwtTokensThisIsAtLeast32CharactersLong!",
        "Issuer": "https://localhost:7001",
        "Audience": "https://localhost:7001",
        "AccessTokenExpirationMinutes": 15,
@@ -52,7 +51,7 @@ The Admin API provides secure endpoints for system administration tasks:
 3. **Start the Admin API**
 
    ```bash
-   cd src/Archu.AdminApi
+   cd src/VelocityCredit.AdminApi
    dotnet run
    ```
 
@@ -78,7 +77,7 @@ The Admin API provides secure endpoints for system administration tasks:
 
 5. **Get JWT Token**
 
-   Login via Archu.Api to get access token:
+   Login via VelocityCredit.Api to get access token:
 
    ```bash
    POST https://localhost:7123/api/v1/authentication/login
@@ -172,7 +171,7 @@ Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
 ### Creating Additional Administrators
 
 ```bash
-# 1. Login as SuperAdmin (get token from Archu.Api)
+# 1. Login as SuperAdmin (get token from VelocityCredit.Api)
 POST https://localhost:7123/api/v1/authentication/login
 
 # 2. Create user
@@ -209,19 +208,19 @@ Same workflow as above, but assign "User" role instead of "Administrator".
 Follows Clean Architecture with CQRS pattern:
 
 ```
-Archu.AdminApi (Presentation)
+VelocityCredit.AdminApi (Presentation)
     ↓ Controllers
-Archu.Application (Business Logic)
+VelocityCredit.Application (Business Logic)
     ↓ CQRS Commands/Queries
-Archu.Infrastructure (Data Access)
+VelocityCredit.Infrastructure (Data Access)
     ↓ Repositories, DbContext
-Archu.Domain (Core Entities)
+VelocityCredit.Domain (Core Entities)
 ```
 
 ### Project Structure
 
 ```
-Archu.AdminApi/
+VelocityCredit.AdminApi/
 ├── Controllers/
 │   ├── InitializationController.cs    # System setup
 │   ├── UsersController.cs       # User CRUD
@@ -239,7 +238,7 @@ Archu.AdminApi/
 │   └── GlobalExceptionHandlerMiddleware.cs
 ├── Program.cs
 ├── appsettings.json
-├── Archu.AdminApi.http         # HTTP request examples
+├── VelocityCredit.AdminApi.http         # HTTP request examples
 └── README.md    # This file
 ```
 
@@ -253,11 +252,11 @@ Archu.AdminApi/
 
 ### Using HTTP Files
 
-The repository includes `Archu.AdminApi.http` with example requests:
+The repository includes `VelocityCredit.AdminApi.http` with example requests:
 
 ```bash
 # Open in Visual Studio
-# File location: src/Archu.AdminApi/Archu.AdminApi.http
+# File location: src/VelocityCredit.AdminApi/VelocityCredit.AdminApi.http
 # Execute requests using "Send Request"
 ```
 
@@ -265,7 +264,7 @@ The repository includes `Archu.AdminApi.http` with example requests:
 
 ### JWT Settings
 
-Located in `appsettings.json` (shared with Archu.Api):
+Located in `appsettings.json` (shared with VelocityCredit.Api):
 
 ```json
 {
@@ -280,7 +279,7 @@ Located in `appsettings.json` (shared with Archu.Api):
 **Production:** Use Azure Key Vault or environment variables:
 ```bash
 export Jwt__Secret="production-secret-here"
-export ConnectionStrings__archudb="production-connection-string"
+export ConnectionStrings__velocitycreditdb="production-connection-string"
 ```
 
 ## Security Best Practices
@@ -334,7 +333,7 @@ if (app.Environment.IsProduction())
 **Solutions:**
 1. Include JWT token in Authorization header
 2. Verify token hasn't expired (15 minutes default)
-3. Get new token via Archu.Api login endpoint
+3. Get new token via VelocityCredit.Api login endpoint
 
 ### "403 Forbidden"
 
@@ -372,17 +371,17 @@ Standard response wrapper:
 
 ## Related Projects
 
-- **Archu.Api** - Main API with authentication endpoints
-- **Archu.Application** - Business logic and CQRS handlers
-- **Archu.Infrastructure** - Data access and repository implementations
-- **Archu.Domain** - Core entities (User, Role, UserRole)
-- **Archu.Contracts** - DTOs and request/response models
+- **VelocityCredit.Api** - Main API with authentication endpoints
+- **VelocityCredit.Application** - Business logic and CQRS handlers
+- **VelocityCredit.Infrastructure** - Data access and repository implementations
+- **VelocityCredit.Domain** - Core entities (User, Role, UserRole)
+- **VelocityCredit.Contracts** - DTOs and request/response models
 
 ## Additional Resources
 
 - **Scalar UI**: `https://localhost:7290/scalar/v1` (when running)
 - **OpenAPI Spec**: `https://localhost:7290/openapi/v1.json`
-- **HTTP Examples**: `Archu.AdminApi.http` (30+ requests)
+- **HTTP Examples**: `VelocityCredit.AdminApi.http` (30+ requests)
 - **GitHub**: [https://github.com/chethandvg/velocity_credit](https://github.com/chethandvg/velocity_credit)
 
 ---

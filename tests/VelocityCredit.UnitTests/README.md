@@ -1,7 +1,6 @@
 # Velocity Credit Unit Tests
 
 
-> **Note**: The codebase uses `Archu.*` namespaces (inherited from the foundational architecture). These will be refactored to `VelocityCredit.*` in a future update.
 
 Comprehensive unit tests for Velocity Credit's Domain, Application, and business logic layers using xUnit, Moq, AutoFixture, and FluentAssertions.
 
@@ -28,7 +27,7 @@ This project contains **37 unit test classes** covering the core business logic,
 ## Test Structure
 
 ```
-Archu.UnitTests/
+VelocityCredit.UnitTests/
 ├── Application/
 │ ├── Admin/
 │   │   └── Commands/  # Admin command handler tests (6 test classes)
@@ -251,10 +250,10 @@ public async Task Handle_ShouldCreateProduct(
 
 ```bash
 # From repository root
-dotnet test tests/Archu.UnitTests
+dotnet test tests/VelocityCredit.UnitTests
 
 # From test project directory
-cd tests/Archu.UnitTests
+cd tests/VelocityCredit.UnitTests
 dotnet test
 ```
 
@@ -464,10 +463,10 @@ None currently identified. All 37 test classes are passing. ✅
 
 ## Related Documentation
 
-- 📖 **[Archu.Domain README](../../src/Archu.Domain/README.md)** - Domain layer documentation
-- 📖 **[Archu.Application README](../../src/Archu.Application/README.md)** - Application layer documentation
-- 📖 **[Integration Tests](../Archu.IntegrationTests/README.md)** - API integration tests
-- 📖 **[API Client Tests](../Archu.ApiClient.Tests/README.md)** - API client unit tests
+- 📖 **[VelocityCredit.Domain README](../../src/VelocityCredit.Domain/README.md)** - Domain layer documentation
+- 📖 **[VelocityCredit.Application README](../../src/VelocityCredit.Application/README.md)** - Application layer documentation
+- 📖 **[Integration Tests](../VelocityCredit.IntegrationTests/README.md)** - API integration tests
+- 📖 **[API Client Tests](../VelocityCredit.ApiClient.Tests/README.md)** - API client unit tests
 - 📖 **[Development Guide](../../docs/DEVELOPMENT_GUIDE.md)** - Development workflow
 - 📖 **[Architecture Guide](../../docs/ARCHITECTURE.md)** - System architecture
 
@@ -508,7 +507,7 @@ Domain Tests (7):
 ---
 
 **Last Updated**: 2025-01-24
-**Maintainer**: Archu Development Team  
+**Maintainer**: Velocity Credit Development Team  
 **Status**: Active Development  
 **Test Classes**: 37 (all passing)  
 **Coverage**: Domain + Application layers fully tested

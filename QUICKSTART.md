@@ -1,6 +1,5 @@
 # Quick Start Guide — Velocity Credit
 
-> **Note**: The codebase uses `Archu.*` namespaces (inherited from the foundational Clean Architecture). These will be refactored to `VelocityCredit.*` in a future update.
 
 ## Prerequisites
 
@@ -15,14 +14,14 @@
 **Start the entire application stack with one command:**
 
 ```sh
-dotnet run --project src\Archu.AppHost
+dotnet run --project src\VelocityCredit.AppHost
 ```
 
 **What happens:**
 1. 🐳 SQL Server container starts with persistent storage
-2. 🔧 Main API (`Archu.Api`) starts on a dynamic port
-3. 👨‍💼 Admin API (`Archu.AdminApi`) starts on a dynamic port
-4. 🌐 Blazor frontend (`Archu.Web`) starts on a dynamic port
+2. 🔧 Main API (`VelocityCredit.Api`) starts on a dynamic port
+3. 👨‍💼 Admin API (`VelocityCredit.AdminApi`) starts on a dynamic port
+4. 🌐 Blazor frontend (`VelocityCredit.Web`) starts on a dynamic port
 5. 📊 Aspire Dashboard opens in browser
 
 **Access:**
@@ -40,20 +39,20 @@ If you prefer your own SQL Server instance:
 
 ```powershell
 # PowerShell
-$env:ARCHU_USE_LOCAL_DB="true"
-dotnet run --project src\Archu.AppHost
+$env:VELOCITYCREDIT_USE_LOCAL_DB="true"
+dotnet run --project src\VelocityCredit.AppHost
 ```
 
 ```bash
 # Linux / macOS
-export ARCHU_USE_LOCAL_DB=true
-dotnet run --project src/Archu.AppHost
+export VELOCITYCREDIT_USE_LOCAL_DB=true
+dotnet run --project src/VelocityCredit.AppHost
 ```
 
 **Requirements:**
 - SQL Server running locally
-- Update connection string in `src\Archu.Api\appsettings.Development.json`
-- Run migrations: `dotnet ef database update --project src\Archu.Infrastructure`
+- Update connection string in `src\VelocityCredit.Api\appsettings.Development.json`
+- Run migrations: `dotnet ef database update --project src\VelocityCredit.Infrastructure`
 
 ---
 
@@ -62,7 +61,7 @@ dotnet run --project src/Archu.AppHost
 ### 1. Run Database Migrations
 
 ```sh
-cd src\Archu.Infrastructure
+cd src\VelocityCredit.Infrastructure
 dotnet ef database update
 ```
 
@@ -70,7 +69,7 @@ dotnet ef database update
 
 ```sh
 # From repository root
-dotnet run --project src\Archu.AppHost
+dotnet run --project src\VelocityCredit.AppHost
 ```
 
 ### 3. Register a User
@@ -132,7 +131,7 @@ When running with Aspire, all service ports are dynamic. Find them in the **Aspi
 
 1. Stop the application (`Ctrl+C`)
 2. Make your changes
-3. Restart: `dotnet run --project src\Archu.AppHost`
+3. Restart: `dotnet run --project src\VelocityCredit.AppHost`
 4. Aspire hot-reloads most changes automatically
 
 ### View Logs
@@ -144,8 +143,8 @@ When running with Aspire, all service ports are dynamic. Find them in the **Aspi
 
 ### Debug in Visual Studio
 
-1. Open `Archana.sln`
-2. Set `Archu.AppHost` as the startup project
+1. Open `VelocityCredit.sln`
+2. Set `VelocityCredit.AppHost` as the startup project
 3. Press **F5** to start debugging
 4. Set breakpoints in any project — Aspire supports multi-project debugging
 
@@ -153,7 +152,7 @@ When running with Aspire, all service ports are dynamic. Find them in the **Aspi
 
 1. Open the workspace folder
 2. Install the **C# Dev Kit** extension
-3. Open `src\Archu.AppHost\Program.cs`
+3. Open `src\VelocityCredit.AppHost\Program.cs`
 4. Press **F5** and select ".NET Core Launch"
 
 ---
@@ -219,15 +218,15 @@ Content-Type: application/json
 ### "Docker Desktop is not running"
 ```sh
 # Start Docker Desktop, then:
-dotnet run --project src\Archu.AppHost
+dotnet run --project src\VelocityCredit.AppHost
 ```
-Or use local SQL Server with `ARCHU_USE_LOCAL_DB=true`.
+Or use local SQL Server with `VELOCITYCREDIT_USE_LOCAL_DB=true`.
 
 ### "Port already in use"
 ```sh
 Ctrl+C
 taskkill /F /IM dotnet.exe  # Windows
-dotnet run --project src\Archu.AppHost
+dotnet run --project src\VelocityCredit.AppHost
 ```
 
 ### "Database connection failed"
@@ -236,7 +235,7 @@ dotnet run --project src\Archu.AppHost
 docker ps --filter "name=sql"
 
 # Restart Aspire (recreates container)
-dotnet run --project src\Archu.AppHost
+dotnet run --project src\VelocityCredit.AppHost
 ```
 
 ### "Login not working"
@@ -251,22 +250,22 @@ dotnet run --project src\Archu.AppHost
 ```
 velocity_credit/
 ├── src/
-│   ├── Archu.AppHost/          # .NET Aspire orchestration & hosting
-│   ├── Archu.Api/              # Main REST API (loan, auth, analytics)
-│   ├── Archu.AdminApi/         # Administrative REST API
-│   ├── Archu.Web/              # Blazor WebAssembly frontend
-│   ├── Archu.ApiClient/        # Typed HTTP client library
-│   ├── Archu.Application/      # CQRS handlers & business logic (MediatR)
-│   ├── Archu.Contracts/        # Shared request/response DTOs
-│   ├── Archu.Domain/           # Domain entities & value objects
-│   ├── Archu.Infrastructure/   # Persistence, EF Core, Razorpay (Planned)
-│   ├── Archu.ServiceDefaults/  # Shared Aspire configuration
-│   └── Archu.Ui/               # Shared MudBlazor UI components
+│   ├── VelocityCredit.AppHost/          # .NET Aspire orchestration & hosting
+│   ├── VelocityCredit.Api/              # Main REST API (loan, auth, analytics)
+│   ├── VelocityCredit.AdminApi/         # Administrative REST API
+│   ├── VelocityCredit.Web/              # Blazor WebAssembly frontend
+│   ├── VelocityCredit.ApiClient/        # Typed HTTP client library
+│   ├── VelocityCredit.Application/      # CQRS handlers & business logic (MediatR)
+│   ├── VelocityCredit.Contracts/        # Shared request/response DTOs
+│   ├── VelocityCredit.Domain/           # Domain entities & value objects
+│   ├── VelocityCredit.Infrastructure/   # Persistence, EF Core, Razorpay (Planned)
+│   ├── VelocityCredit.ServiceDefaults/  # Shared Aspire configuration
+│   └── VelocityCredit.Ui/               # Shared MudBlazor UI components
 ├── tests/
-│   ├── Archu.IntegrationTests/ # API integration test suite
-│   ├── Archu.ApiClient.Tests/  # API client unit tests
-│   ├── Archu.Ui.Tests/         # UI accessibility tests
-│   └── Archu.UnitTests/        # Domain & application unit tests
+│   ├── VelocityCredit.IntegrationTests/ # API integration test suite
+│   ├── VelocityCredit.ApiClient.Tests/  # API client unit tests
+│   ├── VelocityCredit.Ui.Tests/         # UI accessibility tests
+│   └── VelocityCredit.UnitTests/        # Domain & application unit tests
 ├── docs/                       # Comprehensive documentation hub
 ├── README.md                   # Project overview
 └── QUICKSTART.md               # This file
@@ -278,8 +277,8 @@ velocity_credit/
 
 1. **Explore the Codebase**
    - Review Clean Architecture layers in `src/`
-   - Study authentication implementation in `Archu.Api` and `Archu.Application`
-   - Check API client patterns in `Archu.ApiClient`
+   - Study authentication implementation in `VelocityCredit.Api` and `VelocityCredit.Application`
+   - Check API client patterns in `VelocityCredit.ApiClient`
 
 2. **Plan Lending Features** (see [docs/PROJECT_ROADMAP.md](docs/PROJECT_ROADMAP.md))
    - Add `Loan`, `LoanApplication`, `Borrower`, `EMI`, `Payment` domain entities
@@ -287,7 +286,7 @@ velocity_credit/
    - Build multi-step Loan Application wizard in Blazor
 
 3. **Integrate Razorpay** (see [docs/SYSTEM_ARCHITECTURE_OVERVIEW.md](docs/SYSTEM_ARCHITECTURE_OVERVIEW.md))
-   - Add Razorpay SDK to `Archu.Infrastructure`
+   - Add Razorpay SDK to `VelocityCredit.Infrastructure`
    - Implement webhook handler for payment verification
 
 4. **Add Log Analyzer**
@@ -317,14 +316,14 @@ velocity_credit/
 
 ```sh
 # Start everything
-dotnet run --project src\Archu.AppHost
+dotnet run --project src\VelocityCredit.AppHost
 
 # Use local database
-$env:ARCHU_USE_LOCAL_DB="true"
-dotnet run --project src\Archu.AppHost
+$env:VELOCITYCREDIT_USE_LOCAL_DB="true"
+dotnet run --project src\VelocityCredit.AppHost
 
 # Run migrations
-cd src\Archu.Infrastructure
+cd src\VelocityCredit.Infrastructure
 dotnet ef database update
 
 # Build solution

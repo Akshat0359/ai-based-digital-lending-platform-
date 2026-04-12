@@ -1,7 +1,6 @@
 # Velocity Credit Authentication Infrastructure
 
 
-> **Note**: The codebase uses `Archu.*` namespaces (inherited from the foundational architecture). These will be refactored to `VelocityCredit.*` in a future update.
 
 This directory contains the complete authentication infrastructure for the Velocity Credit application, including JWT token generation, password hashing, and refresh token management.
 
@@ -41,8 +40,8 @@ Configuration class for JWT token settings. Validates settings on startup.
 {
   "Jwt": {
     "Secret": "YourSecure32CharacterOrLongerSecretKey!",
-    "Issuer": "https://api.archu.com",
-    "Audience": "https://api.archu.com",
+    "Issuer": "https://api.velocitycredit.com",
+    "Audience": "https://api.velocitycredit.com",
     "AccessTokenExpirationMinutes": 60,
     "RefreshTokenExpirationDays": 7
   }
@@ -175,7 +174,7 @@ Implements `ICurrentUser` for design-time scenarios (EF migrations).
 **Option A: User Secrets (Development)**
 
 ```bash
-cd src/Archu.Api
+cd src/VelocityCredit.Api
 dotnet user-secrets init
 dotnet user-secrets set "Jwt:Secret" "YourSecure32CharacterOrLongerSecretKey!"
 dotnet user-secrets set "Jwt:Issuer" "https://localhost:7001"
@@ -186,8 +185,8 @@ dotnet user-secrets set "Jwt:Audience" "https://localhost:7001"
 
 ```bash
 export Jwt__Secret="YourSecure32CharacterOrLongerSecretKey!"
-export Jwt__Issuer="https://api.archu.com"
-export Jwt__Audience="https://api.archu.com"
+export Jwt__Issuer="https://api.velocitycredit.com"
+export Jwt__Audience="https://api.velocitycredit.com"
 ```
 
 **Option C: Azure Key Vault (Production)**
@@ -200,7 +199,7 @@ The Infrastructure layer provides a clean DependencyInjection extension:
 
 ```csharp
 // In Program.cs
-using Archu.Infrastructure;
+using VelocityCredit.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -257,8 +256,8 @@ public class ProductsController : ControllerBase
   "role": ["Admin", "User"],
   "nbf": 1234567890,
   "exp": 1234571490,
-  "iss": "https://api.archu.com",
-  "aud": "https://api.archu.com"
+  "iss": "https://api.velocitycredit.com",
+  "aud": "https://api.velocitycredit.com"
 }
 ```
 
@@ -466,7 +465,7 @@ Content-Type: application/json
 
 - 📖 [JWT Configuration Guide](../../../docs/JWT_CONFIGURATION_GUIDE.md)
 - 📖 [Architecture Guide](../../../docs/ARCHITECTURE.md)
-- 📖 [API Authentication Controller](../../Archu.Api/Controllers/AuthenticationController.cs)
+- 📖 [API Authentication Controller](../../VelocityCredit.Api/Controllers/AuthenticationController.cs)
 - 📖 [.NET Authentication](https://learn.microsoft.com/en-us/aspnet/core/security/authentication/)
 - 📖 [JWT Best Practices](https://datatracker.ietf.org/doc/html/rfc8725)
 
@@ -474,4 +473,4 @@ Content-Type: application/json
 
 **Last Updated**: 2025-01-22  
 **Version**: 1.0  
-**Maintainer**: Archu Development Team
+**Maintainer**: Velocity Credit Development Team

@@ -1,7 +1,6 @@
 # Velocity Credit API Client
 
 
-> **Note**: The codebase uses `Archu.*` namespaces (inherited from the foundational architecture). These will be refactored to `VelocityCredit.*` in a future update.
 
 A .NET 9 HTTP client library for interacting with the Velocity Credit API using the HttpClientFactory pattern and Polly for resilience.
 
@@ -24,7 +23,7 @@ A .NET 9 HTTP client library for interacting with the Velocity Credit API using 
 Add a project reference to your application:
 
 ```xml
-<ProjectReference Include="..\Archu.ApiClient\Archu.ApiClient.csproj" />
+<ProjectReference Include="..\VelocityCredit.ApiClient\VelocityCredit.ApiClient.csproj" />
 ```
 
 ## Configuration
@@ -94,7 +93,7 @@ builder.Services.AddApiClientForWasm(options =>
 **For Blazor WebAssembly:**
 
 ```csharp
-using Archu.ApiClient.Extensions;
+using VelocityCredit.ApiClient.Extensions;
 
 // Using configuration (recommended)
 builder.Services.AddApiClientForWasm(builder.Configuration, authOptions =>
@@ -110,7 +109,7 @@ builder.Services.AddAuthorizationCore();
 **For Blazor Server:**
 
 ```csharp
-using Archu.ApiClient.Extensions;
+using VelocityCredit.ApiClient.Extensions;
 
 // Using configuration (recommended)
 builder.Services.AddApiClientForServer(builder.Configuration, authOptions =>
@@ -298,9 +297,9 @@ var app = builder.Build();
 ### Get Products
 
 ```csharp
-using Archu.ApiClient.Services;
-using Archu.ApiClient.Exceptions;
-using Archu.Contracts.Products;
+using VelocityCredit.ApiClient.Services;
+using VelocityCredit.ApiClient.Exceptions;
+using VelocityCredit.Contracts.Products;
 
 public class ProductService
 {
@@ -445,7 +444,7 @@ catch (ApiClientException ex)
 ### Using the Exception Handler Helper
 
 ```csharp
-using Archu.ApiClient.Helpers;
+using VelocityCredit.ApiClient.Helpers;
 
 try
 {
@@ -472,7 +471,7 @@ catch (Exception ex)
 ### Project Structure
 
 ```
-Archu.ApiClient/
+VelocityCredit.ApiClient/
 ├── Authentication/             # 🔐 Authentication Framework
 │   ├── Configuration/
 │   │   └── AuthenticationOptions.cs     # Authentication configuration
@@ -635,15 +634,15 @@ The API client expects error responses in the following format:
 - Microsoft.JSInterop (9.0.0)
 - System.IdentityModel.Tokens.Jwt (8.14.0)
 - Microsoft.AspNetCore.Components.Authorization (9.0.10)
-- Archu.Contracts (Project Reference)
+- VelocityCredit.Contracts (Project Reference)
 
 ## Related Documentation
 
 - 📖 **[Resilience & Error Handling](RESILIENCE.md)** - Comprehensive resilience documentation
 - 📖 **[Authentication Framework](Authentication/README.md)** - Complete authentication documentation
 - 📖 **[Examples](Examples/)** - Code examples for common scenarios
-- 📖 **[Archu.Web](../Archu.Web/README.md)** - Blazor WebAssembly application
-- 📖 **[Archu.Api](../Archu.Api/README.md)** - Backend API
+- 📖 **[VelocityCredit.Web](../VelocityCredit.Web/README.md)** - Blazor WebAssembly application
+- 📖 **[VelocityCredit.Api](../VelocityCredit.Api/README.md)** - Backend API
 
 ## Contributing
 
@@ -653,4 +652,4 @@ Follow clean code architecture principles and modern C# best practices when cont
 
 **Last Updated**: 2025-01-23  
 **Version**: 2.0  
-**Maintainer**: Archu Development Team
+**Maintainer**: Velocity Credit Development Team

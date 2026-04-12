@@ -1,6 +1,5 @@
 # Authentication Implementation Guide
 
-> **Note**: The codebase uses `Archu.*` namespaces (inherited from the foundational architecture). These will be refactored to `VelocityCredit.*` in a future update.
 
 Complete technical implementation guide for authentication infrastructure in Velocity Credit, including JWT tokens, CurrentUser service, and database setup.
 
@@ -117,8 +116,8 @@ public class ApplicationUserConfiguration : IEntityTypeConfiguration<Application
 ### Apply Migration
 
 ```bash
-cd src/Archu.Infrastructure
-dotnet ef database update --startup-project ../Archu.Api
+cd src/VelocityCredit.Infrastructure
+dotnet ef database update --startup-project ../VelocityCredit.Api
 ```
 
 ---

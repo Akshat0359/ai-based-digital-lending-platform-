@@ -1,17 +1,16 @@
 # Velocity Credit Web - Blazor WebAssembly Application
 
 
-> **Note**: The codebase uses `Archu.*` namespaces (inherited from the foundational architecture). These will be refactored to `VelocityCredit.*` in a future update.
 
 Blazor WebAssembly frontend application for the Velocity Credit platform, providing a modern, interactive user interface with authentication, product management, and feature toggles.
 
 ## 🌟 Overview
 
-Archu.Web is the primary client application built with **Blazor WebAssembly** that connects to the Velocity Credit API. It leverages:
+VelocityCredit.Web is the primary client application built with **Blazor WebAssembly** that connects to the Velocity Credit API. It leverages:
 
 - ✅ **Blazor WebAssembly** - Client-side SPA running entirely in the browser
-- ✅ **Archu.ApiClient** - Strongly-typed API client with automatic JWT authentication
-- ✅ **Archu.Ui** - Shared Blazor component library with MudBlazor
+- ✅ **VelocityCredit.ApiClient** - Strongly-typed API client with automatic JWT authentication
+- ✅ **VelocityCredit.Ui** - Shared Blazor component library with MudBlazor
 - ✅ **Feature Management** - Runtime feature toggles via Microsoft.FeatureManagement
 - ✅ **JWT Authentication** - Secure API access with token management
 - ✅ **Service Discovery** - .NET Aspire integration for dynamic API endpoint resolution
@@ -28,7 +27,7 @@ Archu.Web is the primary client application built with **Blazor WebAssembly** th
 
 **Option 1: Using .NET Aspire (Recommended)**
 ```bash
-cd src/Archu.AppHost
+cd src/VelocityCredit.AppHost
 dotnet run
 ```
 This will orchestrate both the API and Web app automatically.
@@ -36,11 +35,11 @@ This will orchestrate both the API and Web app automatically.
 **Option 2: Standalone**
 ```bash
 # Terminal 1 - Start API
-cd src/Archu.Api
+cd src/VelocityCredit.Api
 dotnet run
 
 # Terminal 2 - Start Web App
-cd src/Archu.Web
+cd src/VelocityCredit.Web
 dotnet run
 ```
 
@@ -57,7 +56,7 @@ Use the default seeded account:
 ## 📦 Project Structure
 
 ```
-Archu.Web/
+VelocityCredit.Web/
 ├── Configuration/
 │   └── ApiClientOptionsPostConfigure.cs   # Aspire service discovery integration
 ├── Services/
@@ -70,7 +69,7 @@ Archu.Web/
 ├── Program.cs      # Application startup
 ├── App.razor      # Root component
 ├── _Imports.razor        # Global using statements
-└── Archu.Web.csproj     # Project file
+└── VelocityCredit.Web.csproj     # Project file
 ```
 
 ## ⚙️ Configuration
@@ -144,7 +143,7 @@ builder.Services.AddTransient<IPostConfigureOptions<ApiClientOptions>,
 
 ### JWT Token Management
 
-The app uses `Archu.ApiClient` for authentication:
+The app uses `VelocityCredit.ApiClient` for authentication:
 
 **Platform Configuration:**
 ```csharp
@@ -249,7 +248,7 @@ builder.Services.AddScoped<IClientFeatureService, ClientFeatureService>();
 
 ## 🎨 UI Components
 
-The app uses **Archu.Ui** component library, which includes:
+The app uses **VelocityCredit.Ui** component library, which includes:
 
 - ✅ `MainLayout` - Application shell with navigation
 - ✅ `NavMenu` - Authentication-aware navigation
@@ -258,13 +257,13 @@ The app uses **Archu.Ui** component library, which includes:
 - ✅ `BusyBoundary` - Loading states and error handling
 - ✅ `RedirectToLogin` - Automatic login redirection
 
-See **[Archu.Ui README](../Archu.Ui/README.md)** for complete component documentation.
+See **[VelocityCredit.Ui README](../VelocityCredit.Ui/README.md)** for complete component documentation.
 
 ## 🛠️ Development
 
 ### Adding New Pages
 
-1. **Create Razor component** in `Archu.Ui/Pages/`:
+1. **Create Razor component** in `VelocityCredit.Ui/Pages/`:
 ```razor
 @page "/my-page"
 @attribute [Authorize]
@@ -315,7 +314,7 @@ private async Task LoadProductsAsync()
 
 ### State Management
 
-Use the `UiState` service from Archu.Ui:
+Use the `UiState` service from VelocityCredit.Ui:
 
 ```csharp
 @inject UiState State
@@ -341,7 +340,7 @@ private async Task SaveProductAsync()
 ### Running Tests
 
 ```bash
-cd tests/Archu.Ui.Tests
+cd tests/VelocityCredit.Ui.Tests
 dotnet test
 ```
 
@@ -357,7 +356,7 @@ dotnet test
 ### Building for Production
 
 ```bash
-cd src/Archu.Web
+cd src/VelocityCredit.Web
 dotnet publish -c Release -o ./publish
 ```
 
@@ -382,13 +381,13 @@ swa deploy ./publish/wwwroot --env production
 # Build stage
 FROM mcr.microsoft.com/dotnet/sdk:9.0 AS build
 WORKDIR /src
-COPY ["src/Archu.Web/Archu.Web.csproj", "Archu.Web/"]
-COPY ["src/Archu.ApiClient/Archu.ApiClient.csproj", "Archu.ApiClient/"]
-COPY ["src/Archu.Ui/Archu.Ui.csproj", "Archu.Ui/"]
-COPY ["src/Archu.Contracts/Archu.Contracts.csproj", "Archu.Contracts/"]
-RUN dotnet restore "Archu.Web/Archu.Web.csproj"
+COPY ["src/VelocityCredit.Web/VelocityCredit.Web.csproj", "VelocityCredit.Web/"]
+COPY ["src/VelocityCredit.ApiClient/VelocityCredit.ApiClient.csproj", "VelocityCredit.ApiClient/"]
+COPY ["src/VelocityCredit.Ui/VelocityCredit.Ui.csproj", "VelocityCredit.Ui/"]
+COPY ["src/VelocityCredit.Contracts/VelocityCredit.Contracts.csproj", "VelocityCredit.Contracts/"]
+RUN dotnet restore "VelocityCredit.Web/VelocityCredit.Web.csproj"
 COPY src/ .
-RUN dotnet publish "Archu.Web/Archu.Web.csproj" -c Release -o /app/publish
+RUN dotnet publish "VelocityCredit.Web/VelocityCredit.Web.csproj" -c Release -o /app/publish
 
 # Runtime stage (nginx)
 FROM nginx:alpine
@@ -403,7 +402,7 @@ EXPOSE 80
 ```json
 {
   "ApiClient": {
-    "BaseUrl": "https://api.archu.com",
+    "BaseUrl": "https://api.velocitycredit.com",
     "EnableDetailedLogging": false
   }
 }
@@ -413,7 +412,7 @@ EXPOSE 80
 ```json
 {
   "ApiClient": {
-    "BaseUrl": "https://api-staging.archu.com",
+    "BaseUrl": "https://api-staging.velocitycredit.com",
     "EnableDetailedLogging": true
   }
 }
@@ -452,7 +451,7 @@ Consider implementing lazy loading for large features:
 @code {
     protected override async Task OnInitializedAsync()
     {
-      await AssemblyLoader.LoadAssembliesAsync(new[] { "Archu.Admin.dll" });
+      await AssemblyLoader.LoadAssembliesAsync(new[] { "VelocityCredit.Admin.dll" });
     }
 }
 ```
@@ -491,7 +490,7 @@ Consider implementing lazy loading for large features:
 
 **Solutions:**
 1. Ensure `ApiClientOptionsPostConfigure` is registered
-2. Verify Aspire orchestration is running (`Archu.AppHost`)
+2. Verify Aspire orchestration is running (`VelocityCredit.AppHost`)
 3. Check Aspire dashboard for service endpoints
 
 ### Issue: Feature flags not working
@@ -511,15 +510,15 @@ Consider implementing lazy loading for large features:
 | `Microsoft.AspNetCore.Components.Authorization` | 9.0.10 | Authentication/authorization |
 | `Microsoft.FeatureManagement` | 3.2.0 | Feature toggles |
 | `MudBlazor` | 8.0.0 | UI component library |
-| `Archu.ApiClient` | - | API client with authentication |
-| `Archu.Ui` | - | Shared UI components |
+| `VelocityCredit.ApiClient` | - | API client with authentication |
+| `VelocityCredit.Ui` | - | Shared UI components |
 
 ## 🔗 Related Projects
 
-- **[Archu.Api](../Archu.Api/README.md)** - Backend API
-- **[Archu.ApiClient](../Archu.ApiClient/README.md)** - HTTP client library
-- **[Archu.Ui](../Archu.Ui/README.md)** - Shared component library
-- **[Archu.AppHost](../Archu.AppHost/)** - .NET Aspire orchestration
+- **[VelocityCredit.Api](../VelocityCredit.Api/README.md)** - Backend API
+- **[VelocityCredit.ApiClient](../VelocityCredit.ApiClient/README.md)** - HTTP client library
+- **[VelocityCredit.Ui](../VelocityCredit.Ui/README.md)** - Shared component library
+- **[VelocityCredit.AppHost](../VelocityCredit.AppHost/)** - .NET Aspire orchestration
 
 ## 📖 Additional Resources
 
@@ -534,4 +533,4 @@ Consider implementing lazy loading for large features:
 **Target Framework**: .NET 9.0  
 **Version**: 1.0  
 **Last Updated**: 2025-01-23  
-**Maintainer**: Archu Development Team
+**Maintainer**: Velocity Credit Development Team

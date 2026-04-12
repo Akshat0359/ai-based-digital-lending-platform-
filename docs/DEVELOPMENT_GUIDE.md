@@ -1,6 +1,5 @@
 # Velocity Credit Development Guide
 
-> **Note**: The codebase uses `Archu.*` namespaces (inherited from the foundational architecture). These will be refactored to `VelocityCredit.*` in a future update.
 
 Complete guide for developing features, following patterns, and maintaining code quality in Velocity Credit.
 
@@ -38,23 +37,23 @@ Complete guide for developing features, following patterns, and maintaining code
 **See**: [Adding New Entities Tutorial](#adding-new-entities---step-by-step-tutorial) below for complete step-by-step guide
 
 **Quick Summary**:
-1. Create entity in `Archu.Domain`
-2. Create repository interface in `Archu.Application`
-3. Implement repository in `Archu.Infrastructure`
-4. Create DTOs in `Archu.Contracts`
-5. Create commands/queries in `Archu.Application`
-6. Create controller in `Archu.Api`
+1. Create entity in `VelocityCredit.Domain`
+2. Create repository interface in `VelocityCredit.Application`
+3. Implement repository in `VelocityCredit.Infrastructure`
+4. Create DTOs in `VelocityCredit.Contracts`
+5. Create commands/queries in `VelocityCredit.Application`
+6. Create controller in `VelocityCredit.Api`
 7. Create migration
 8. Test
 
 ### Project Structure
 
 ```
-Archu.Domain/              # Business entities
+VelocityCredit.Domain/              # Business entities
   └─ Entities/
       └─ Product.cs
 
-Archu.Application/         # Use cases
+VelocityCredit.Application/         # Use cases
   └─ Products/
       ├─ Commands/
       │   ├─ CreateProduct/
@@ -62,16 +61,16 @@ Archu.Application/         # Use cases
       └─ Queries/
           └─ GetProducts/
 
-Archu.Infrastructure/      # Data access
+VelocityCredit.Infrastructure/      # Data access
   └─ Repositories/
       └─ ProductRepository.cs
 
-Archu.Contracts/           # DTOs
+VelocityCredit.Contracts/           # DTOs
   └─ Products/
       ├─ ProductDto.cs
       └─ CreateProductRequest.cs
 
-Archu.Api/                 # REST API
+VelocityCredit.Api/                 # REST API
   └─ Controllers/
       └─ ProductsController.cs
 ```
@@ -208,7 +207,7 @@ builder.Services.AddInfrastructure(builder.Configuration, builder.Environment);
 builder.Services.AddApplication();
 ```
 
-**Implementation** (Archu.Infrastructure/DependencyInjection.cs):
+**Implementation** (VelocityCredit.Infrastructure/DependencyInjection.cs):
 ```csharp
 public static class DependencyInjection
 {
@@ -519,7 +518,7 @@ public class ProductsControllerTests : IClassFixture<WebApplicationFactory<Progr
 
 ## 📝 Adding New Entities - Step-by-Step Tutorial
 
-This comprehensive tutorial shows you how to add a new entity to Archu with full CRUD operations, concurrency control, soft delete, and audit tracking.
+This comprehensive tutorial shows you how to add a new entity to Velocity Credit with full CRUD operations, concurrency control, soft delete, and audit tracking.
 
 ### Example: Adding an Order Entity
 
@@ -531,12 +530,12 @@ This comprehensive tutorial shows you how to add a new entity to Archu with full
 
 #### Step 1: Create the Domain Entity
 
-**Location**: `src/Archu.Domain/Entities/Order.cs`
+**Location**: `src/VelocityCredit.Domain/Entities/Order.cs`
 
 ```csharp
-using Archu.Domain.Common;
+using VelocityCredit.Domain.Common;
 
-namespace Archu.Domain.Entities;
+namespace VelocityCredit.Domain.Entities;
 
 /// <summary>
 /// Represents a customer order.
@@ -567,14 +566,14 @@ public enum OrderStatus
 
 #### Step 2: Create Entity Configuration
 
-**Location**: `src/Archu.Infrastructure/Persistence/Configurations/OrderConfiguration.cs`
+**Location**: `src/VelocityCredit.Infrastructure/Persistence/Configurations/OrderConfiguration.cs`
 
 ```csharp
-using Archu.Domain.Entities;
+using VelocityCredit.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace Archu.Infrastructure.Persistence.Configurations;
+namespace VelocityCredit.Infrastructure.Persistence.Configurations;
 
 public class OrderConfiguration : IEntityTypeConfiguration<Order>
 {
@@ -604,7 +603,7 @@ public class OrderConfiguration : IEntityTypeConfiguration<Order>
 
 #### Step 3: Add DbSet to ApplicationDbContext
 
-**Location**: `src/Archu.Infrastructure/Persistence/ApplicationDbContext.cs`
+**Location**: `src/VelocityCredit.Infrastructure/Persistence/ApplicationDbContext.cs`
 
 ```csharp
 public DbSet<Order> Orders => Set<Order>();
@@ -613,19 +612,19 @@ public DbSet<Order> Orders => Set<Order>();
 #### Step 4: Create and Apply Migration
 
 ```bash
-cd src/Archu.Infrastructure
-dotnet ef migrations add AddOrderEntity --startup-project ../Archu.Api
-dotnet ef database update --startup-project ../Archu.Api
+cd src/VelocityCredit.Infrastructure
+dotnet ef migrations add AddOrderEntity --startup-project ../VelocityCredit.Api
+dotnet ef database update --startup-project ../VelocityCredit.Api
 ```
 
 #### Step 5: Create Repository Interface
 
-**Location**: `src/Archu.Application/Abstractions/Repositories/IOrderRepository.cs`
+**Location**: `src/VelocityCredit.Application/Abstractions/Repositories/IOrderRepository.cs`
 
 ```csharp
-using Archu.Domain.Entities;
+using VelocityCredit.Domain.Entities;
 
-namespace Archu.Application.Abstractions.Repositories;
+namespace VelocityCredit.Application.Abstractions.Repositories;
 
 public interface IOrderRepository
 {
@@ -641,15 +640,15 @@ public interface IOrderRepository
 
 #### Step 6: Implement Repository
 
-**Location**: `src/Archu.Infrastructure/Repositories/OrderRepository.cs`
+**Location**: `src/VelocityCredit.Infrastructure/Repositories/OrderRepository.cs`
 
 ```csharp
-using Archu.Application.Abstractions.Repositories;
-using Archu.Domain.Entities;
-using Archu.Infrastructure.Persistence;
+using VelocityCredit.Application.Abstractions.Repositories;
+using VelocityCredit.Domain.Entities;
+using VelocityCredit.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
-namespace Archu.Infrastructure.Repositories;
+namespace VelocityCredit.Infrastructure.Repositories;
 
 public class OrderRepository : BaseRepository<Order>, IOrderRepository
 {
@@ -700,7 +699,7 @@ public class OrderRepository : BaseRepository<Order>, IOrderRepository
 
 #### Step 7: Register Repository in DI
 
-**Location**: `src/Archu.Infrastructure/DependencyInjection.cs`
+**Location**: `src/VelocityCredit.Infrastructure/DependencyInjection.cs`
 
 ```csharp
 services.AddScoped<IOrderRepository, OrderRepository>();
@@ -708,10 +707,10 @@ services.AddScoped<IOrderRepository, OrderRepository>();
 
 #### Step 8: Create DTOs
 
-**Location**: `src/Archu.Contracts/Orders/OrderDto.cs`
+**Location**: `src/VelocityCredit.Contracts/Orders/OrderDto.cs`
 
 ```csharp
-namespace Archu.Contracts.Orders;
+namespace VelocityCredit.Contracts.Orders;
 
 public sealed class OrderDto
 {
@@ -728,14 +727,14 @@ public sealed class OrderDto
 
 **Create Order Command:**
 
-**Location**: `src/Archu.Application/Orders/Commands/CreateOrder/CreateOrderCommand.cs`
+**Location**: `src/VelocityCredit.Application/Orders/Commands/CreateOrder/CreateOrderCommand.cs`
 
 ```csharp
-using Archu.Application.Abstractions;
-using Archu.Contracts.Orders;
+using VelocityCredit.Application.Abstractions;
+using VelocityCredit.Contracts.Orders;
 using MediatR;
 
-namespace Archu.Application.Orders.Commands.CreateOrder;
+namespace VelocityCredit.Application.Orders.Commands.CreateOrder;
 
 public sealed record CreateOrderCommand(
     string OrderNumber,
@@ -791,7 +790,7 @@ public class CreateOrderCommandHandler : IRequestHandler<CreateOrderCommand, Res
 
 **Update Order Command:**
 
-**Location**: `src/Archu.Application/Orders/Commands/UpdateOrder/UpdateOrderCommand.cs`
+**Location**: `src/VelocityCredit.Application/Orders/Commands/UpdateOrder/UpdateOrderCommand.cs`
 
 ```csharp
 public sealed record UpdateOrderCommand(
@@ -859,7 +858,7 @@ public class UpdateOrderCommandHandler : IRequestHandler<UpdateOrderCommand, Res
 
 #### Step 10: Create API Controller
 
-**Location**: `src/Archu.Api/Controllers/OrdersController.cs`
+**Location**: `src/VelocityCredit.Api/Controllers/OrdersController.cs`
 
 ```csharp
 [Authorize]
@@ -966,7 +965,7 @@ public class OrdersController : ControllerBase
 
 #### Step 11: Test with HTTP Requests
 
-**Location**: `src/Archu.Api/Archu.Api.http` (or create `Orders.http`)
+**Location**: `src/VelocityCredit.Api/VelocityCredit.Api.http` (or create `Orders.http`)
 
 ```http
 ### Create Order

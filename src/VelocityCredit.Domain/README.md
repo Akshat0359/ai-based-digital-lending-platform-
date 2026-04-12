@@ -1,7 +1,6 @@
 # Velocity Credit Domain
 
 
-> **Note**: The codebase uses `Archu.*` namespaces (inherited from the foundational architecture). These will be refactored to `VelocityCredit.*` in a future update.
 
 The Domain layer is the core of the Velocity Credit application, containing all business logic, entities, and domain rules. This layer has zero external dependencies and represents the heart of Clean Architecture.
 
@@ -27,7 +26,7 @@ The Domain layer is responsible for:
 
 ```
 ┌─────────────────────────────┐
-│     Archu.Domain            │
+│     VelocityCredit.Domain            │
 │  (No Dependencies)          │
 │  - Pure business logic      │
 │  - Framework-independent    │
@@ -35,13 +34,13 @@ The Domain layer is responsible for:
         ↑ depends on
         │
 ┌───────┴─────────────────────┐
-│   Archu.Application         │
+│   VelocityCredit.Application         │
 │   (Uses domain entities)    │
 └─────────────────────────────┘
     ↑ depends on
         │
 ┌───────┴─────────────────────┐
-│   Archu.Infrastructure    │
+│   VelocityCredit.Infrastructure    │
 │   (Persists domain entities)│
 └─────────────────────────────┘
 ```
@@ -49,7 +48,7 @@ The Domain layer is responsible for:
 ## 📦 Project Structure
 
 ```
-Archu.Domain/
+VelocityCredit.Domain/
 ├── Abstractions/      # Domain interfaces
 │   ├── Identity/
 │   │   ├── IHasOwner.cs
@@ -772,8 +771,8 @@ public class ApplicationUserTests
 ## 🔗 Related Documentation
 
 - [Architecture Guide](../../docs/ARCHITECTURE.md) - Clean Architecture overview
-- [Application Layer](../Archu.Application/README.md) - Use cases and CQRS
-- [Infrastructure Layer](../Archu.Infrastructure/README.md) - Persistence
+- [Application Layer](../VelocityCredit.Application/README.md) - Use cases and CQRS
+- [Infrastructure Layer](../VelocityCredit.Infrastructure/README.md) - Persistence
 - [Concurrency Guide](../../docs/CONCURRENCY_GUIDE.md) - Optimistic concurrency
 
 ## 🤝 Contributing
@@ -807,5 +806,5 @@ When adding new domain entities:
 
 ---
 
-**Maintained by**: Archu Development Team  
+**Maintained by**: Velocity Credit Development Team  
 **Last Updated**: 2025-01-24

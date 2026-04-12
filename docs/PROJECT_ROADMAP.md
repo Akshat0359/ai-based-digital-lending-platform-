@@ -1,6 +1,5 @@
 # Velocity Credit — Project Roadmap
 
-> **Note**: The codebase uses `Archu.*` namespaces (inherited from the foundational architecture). These will be refactored to `VelocityCredit.*` in a future update.
 
 ---
 
@@ -26,18 +25,18 @@ The existing codebase provides a production-grade architectural foundation that 
 
 | Layer | Project | What It Does |
 |-------|---------|-------------|
-| Orchestration | `Archu.AppHost` | .NET Aspire host — one-command startup, SQL Server container, OpenTelemetry, health checks |
-| Shared Config | `Archu.ServiceDefaults` | Aspire defaults — resilience, service discovery, telemetry configuration |
-| Domain | `Archu.Domain` | Base entity, audit fields (`CreatedBy`, `ModifiedAt`), `RowVersion` for concurrency, soft delete (`IsDeleted`) |
-| Application | `Archu.Application` | MediatR pipeline, CQRS handlers (Commands + Queries), validation behaviours |
-| Infrastructure | `Archu.Infrastructure` | EF Core 9 DbContext, generic repository, SQL Server migrations, interceptors for audit/soft-delete |
-| API | `Archu.Api` | ASP.NET Core REST API — auth endpoints, product CRUD, Scalar (OpenAPI) docs |
-| Admin API | `Archu.AdminApi` | Separate API for administrative operations |
-| Contracts | `Archu.Contracts` | Shared DTOs, request/response models, `ApiResponse<T>` wrapper |
-| HTTP Client | `Archu.ApiClient` | Typed HttpClient with authentication, pagination, error handling |
-| UI Components | `Archu.Ui` | Shared Blazor components (MudBlazor): Login, Register, Products pages |
-| Frontend | `Archu.Web` | Blazor WebAssembly host — routes, auth state provider, layout |
-| Shared Kernel | `Archu.SharedKernel` | Cross-cutting concerns |
+| Orchestration | `VelocityCredit.AppHost` | .NET Aspire host — one-command startup, SQL Server container, OpenTelemetry, health checks |
+| Shared Config | `VelocityCredit.ServiceDefaults` | Aspire defaults — resilience, service discovery, telemetry configuration |
+| Domain | `VelocityCredit.Domain` | Base entity, audit fields (`CreatedBy`, `ModifiedAt`), `RowVersion` for concurrency, soft delete (`IsDeleted`) |
+| Application | `VelocityCredit.Application` | MediatR pipeline, CQRS handlers (Commands + Queries), validation behaviours |
+| Infrastructure | `VelocityCredit.Infrastructure` | EF Core 9 DbContext, generic repository, SQL Server migrations, interceptors for audit/soft-delete |
+| API | `VelocityCredit.Api` | ASP.NET Core REST API — auth endpoints, product CRUD, Scalar (OpenAPI) docs |
+| Admin API | `VelocityCredit.AdminApi` | Separate API for administrative operations |
+| Contracts | `VelocityCredit.Contracts` | Shared DTOs, request/response models, `ApiResponse<T>` wrapper |
+| HTTP Client | `VelocityCredit.ApiClient` | Typed HttpClient with authentication, pagination, error handling |
+| UI Components | `VelocityCredit.Ui` | Shared Blazor components (MudBlazor): Login, Register, Products pages |
+| Frontend | `VelocityCredit.Web` | Blazor WebAssembly host — routes, auth state provider, layout |
+| Shared Kernel | `VelocityCredit.SharedKernel` | Cross-cutting concerns |
 
 ### Existing UI Pages
 
@@ -64,10 +63,10 @@ The existing codebase provides a production-grade architectural foundation that 
 
 | Project | Coverage |
 |---------|----------|
-| `Archu.UnitTests` | Domain logic, Application handlers (Moq, FluentAssertions, AutoFixture) |
-| `Archu.IntegrationTests` | Full API request/response cycle (WebApplicationFactory, Testcontainers SQL Server, Respawn) |
-| `Archu.ApiClient.Tests` | Typed HTTP client behaviour (MockHttp) |
-| `Archu.Ui.Tests` | Blazor component accessibility (bUnit, WCAG 2.1) |
+| `VelocityCredit.UnitTests` | Domain logic, Application handlers (Moq, FluentAssertions, AutoFixture) |
+| `VelocityCredit.IntegrationTests` | Full API request/response cycle (WebApplicationFactory, Testcontainers SQL Server, Respawn) |
+| `VelocityCredit.ApiClient.Tests` | Typed HTTP client behaviour (MockHttp) |
+| `VelocityCredit.Ui.Tests` | Blazor component accessibility (bUnit, WCAG 2.1) |
 
 > Run `dotnet test` from the solution root to execute all tests.
 
@@ -79,7 +78,7 @@ This phase transforms the generic CRUD foundation into a purpose-built lending p
 
 ### 2.1 Domain Model
 
-New entities to add to `Archu.Domain`:
+New entities to add to `VelocityCredit.Domain`:
 
 ```
 Borrower (1:1 with User)
@@ -217,7 +216,7 @@ Documents:
   GET   /api/v1/documents/{id}/download    (signed URL)
   GET   /api/v1/documents/my
 
-Admin (via Archu.AdminApi):
+Admin (via VelocityCredit.AdminApi):
   GET   /api/v1/admin/applications         (queue with filters)
   GET   /api/v1/admin/applications/{id}    (full review view)
   POST  /api/v1/admin/applications/{id}/approve
@@ -257,7 +256,7 @@ Admin (via Archu.AdminApi):
 
 ```bash
 # After adding domain entities and EF configurations:
-cd src/Archu.Infrastructure
+cd src/VelocityCredit.Infrastructure
 dotnet ef migrations add AddLendingEntities
 dotnet ef migrations add SeedLoanProducts    # seed Personal, Business, Education, Emergency products
 dotnet ef database update
@@ -292,7 +291,7 @@ dotnet ef database update
 
 ```
 ┌─────────────────┐     ┌────────────────────┐     ┌──────────────────┐
-│  Blazor Client   │     │  Razorpay Checkout  │     │  Archu.Api       │
+│  Blazor Client   │     │  Razorpay Checkout  │     │  VelocityCredit.Api       │
 │  (Pay EMI page)  │────▶│  JS SDK (popup)     │────▶│  /payments/      │
 └─────────────────┘     └────────────────────┘     │  webhook         │
                                                     └────────┬─────────┘
@@ -304,7 +303,7 @@ dotnet ef database update
                                                     └──────────────────┘
 ```
 
-**Backend Implementation (`Archu.Infrastructure`):**
+**Backend Implementation (`VelocityCredit.Infrastructure`):**
 
 | Service | Responsibility |
 |---------|---------------|
@@ -511,7 +510,7 @@ THEN eligible = true, probability = f(score, ratio, income_stability)
 **Architecture sketch:**
 ```
 Blazor UI (chat component)
-  → SignalR / REST → Archu.Api /ai/chat
+  → SignalR / REST → VelocityCredit.Api /ai/chat
     → Semantic Kernel orchestrator
       → LLM API (OpenAI / Azure OpenAI)
       → Tool: GetLoanStatus → MediatR → DB
@@ -538,7 +537,7 @@ Blazor UI (chat component)
 
 ## Phase 5: Admin Panel Enhancement 🟡 (Planned)
 
-Building on the existing `Archu.AdminApi` to create a comprehensive back-office for loan officers.
+Building on the existing `VelocityCredit.AdminApi` to create a comprehensive back-office for loan officers.
 
 ### 5.1 Admin Dashboard
 

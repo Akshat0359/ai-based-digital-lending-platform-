@@ -1,13 +1,12 @@
 # Velocity Credit Service Defaults - .NET Aspire Shared Configuration
 
 
-> **Note**: The codebase uses `Archu.*` namespaces (inherited from the foundational architecture). These will be refactored to `VelocityCredit.*` in a future update.
 
 **Shared service defaults for observability, resilience, and service discovery**
 
 ## Overview
 
-`Archu.ServiceDefaults` is a .NET Aspire project that provides common configuration for all services in the Velocity Credit application. It centralizes:
+`VelocityCredit.ServiceDefaults` is a .NET Aspire project that provides common configuration for all services in the Velocity Credit application. It centralizes:
 
 - 🔭 **OpenTelemetry Integration** - Distributed tracing, metrics, and structured logging
 - 💪 **Resilience Patterns** - HTTP retry, circuit breakers, and timeout policies
@@ -24,7 +23,7 @@
 ```xml
 <!-- In your API/Web project -->
 <ItemGroup>
-  <ProjectReference Include="..\Archu.ServiceDefaults\Archu.ServiceDefaults.csproj" />
+  <ProjectReference Include="..\VelocityCredit.ServiceDefaults\VelocityCredit.ServiceDefaults.csproj" />
 </ItemGroup>
 ```
 
@@ -78,7 +77,7 @@ That's it! Your service now has full observability, resilience, and service disc
 
 **Example:**
 ```csharp
-// In Archu.Web, find the API automatically
+// In VelocityCredit.Web, find the API automatically
 var apiClient = httpClientFactory.CreateClient("api");
 // No hardcoded URLs needed!
 ```
@@ -253,8 +252,8 @@ if (app.Environment.IsDevelopment())
 ## Project Structure
 
 ```
-src/Archu.ServiceDefaults/
-├── Archu.ServiceDefaults.csproj  # Project file
+src/VelocityCredit.ServiceDefaults/
+├── VelocityCredit.ServiceDefaults.csproj  # Project file
 ├── Extensions.cs  # Extension methods
 └── README.md   # This file
 ```
@@ -316,7 +315,7 @@ export APPLICATIONINSIGHTS_CONNECTION_STRING="InstrumentationKey=...;IngestionEn
 ### Example Flow
 
 ```
-Archu.Web needs to call Archu.Api:
+VelocityCredit.Web needs to call VelocityCredit.Api:
 
 1. Web creates HTTP client with base address: "https://api"
 2. Service discovery intercepts the request
@@ -414,7 +413,7 @@ _logger.LogInformation($"User {userId} created order {orderId}");
 ### 2. Add Custom Metrics
 
 ```csharp
-var meter = new Meter("Archu.Api");
+var meter = new Meter("VelocityCredit.Api");
 var orderCounter = meter.CreateCounter<int>("orders.created");
 
 // Increment when order is created
@@ -603,7 +602,7 @@ builder.Services.AddHttpClient<ICriticalApiClient, CriticalApiClient>(client =>
 - **[OpenTelemetry .NET](https://opentelemetry.io/docs/languages/net/)** - OpenTelemetry documentation
 - **[Resilience in .NET](https://learn.microsoft.com/en-us/dotnet/core/resilience/)** - HTTP resilience patterns
 - **[Health Checks in ASP.NET Core](https://learn.microsoft.com/en-us/aspnet/core/host-and-deploy/health-checks)** - Health check docs
-- **[Archu.AppHost](../Archu.AppHost/README.md)** - Orchestration documentation
+- **[VelocityCredit.AppHost](../VelocityCredit.AppHost/README.md)** - Orchestration documentation
 - **[Architecture Guide](../../docs/ARCHITECTURE.md)** - Solution architecture
 
 ## Version Information
@@ -651,5 +650,5 @@ builder.Services.AddServiceDiscovery();
 
 **Last Updated**: 2025-01-23  
 **Version**: 1.0  
-**Maintainer**: Archu Development Team  
+**Maintainer**: Velocity Credit Development Team  
 **Questions?** See [docs/README.md](../../docs/README.md) for help resources

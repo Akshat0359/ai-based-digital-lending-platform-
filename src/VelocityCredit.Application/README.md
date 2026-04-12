@@ -1,7 +1,6 @@
 # Velocity Credit Application Layer
 
 
-> **Note**: The codebase uses `Archu.*` namespaces (inherited from the foundational architecture). These will be refactored to `VelocityCredit.*` in a future update.
 
 The Application layer contains the business use cases and application logic for the Velocity Credit system. This layer orchestrates the flow of data and implements CQRS patterns using MediatR.
 
@@ -9,7 +8,7 @@ The Application layer contains the business use cases and application logic for 
 
 **Target Framework**: .NET 9  
 **Layer**: Application (Clean Architecture)  
-**Dependencies**: `Archu.Domain`, `Archu.Contracts`
+**Dependencies**: `VelocityCredit.Domain`, `VelocityCredit.Contracts`
 
 ## 🎯 Purpose
 
@@ -25,18 +24,18 @@ The Application layer is responsible for:
 > **Dependency Inversion**: This layer defines **what** the application needs (interfaces) without caring **how** it's implemented. The Infrastructure layer provides the concrete implementations.
 
 ```
-Archu.Application (defines IProductRepository)
+VelocityCredit.Application (defines IProductRepository)
   ↓ depends on
-Archu.Domain (entities: Product, User, etc.)
+VelocityCredit.Domain (entities: Product, User, etc.)
 
   ↑ implements
-Archu.Infrastructure (provides ProductRepository)
+VelocityCredit.Infrastructure (provides ProductRepository)
 ```
 
 ## 📦 Project Structure
 
 ```
-Archu.Application/
+VelocityCredit.Application/
 ├── Abstractions/          # Interfaces for infrastructure
 │   ├── Authentication/
 │   │   ├── IAuthenticationService.cs
@@ -687,9 +686,9 @@ Handled in Infrastructure layer, returned as concurrency conflict.
 ## 🔗 Related Documentation
 
 - [Architecture Guide](../../docs/ARCHITECTURE.md) - Clean Architecture overview
-- [Infrastructure Layer](../Archu.Infrastructure/README.md) - Repository implementations
-- [Domain Layer](../Archu.Domain/README.md) - Business entities
-- [API Documentation](../Archu.Api/README.md) - REST endpoints
+- [Infrastructure Layer](../VelocityCredit.Infrastructure/README.md) - Repository implementations
+- [Domain Layer](../VelocityCredit.Domain/README.md) - Business entities
+- [API Documentation](../VelocityCredit.Api/README.md) - REST endpoints
 
 ## 🤝 Contributing
 
@@ -710,5 +709,5 @@ When adding new use cases:
 
 ---
 
-**Maintained by**: Archu Development Team  
+**Maintained by**: Velocity Credit Development Team  
 **Last Updated**: 2025-01-24

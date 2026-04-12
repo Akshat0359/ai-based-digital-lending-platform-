@@ -1,7 +1,6 @@
 # Velocity Credit Contracts
 
 
-> **Note**: The codebase uses `Archu.*` namespaces (inherited from the foundational architecture). These will be refactored to `VelocityCredit.*` in a future update.
 
 The Contracts layer defines Data Transfer Objects (DTOs) and API request/response models for the Velocity Credit system. This layer provides a stable API surface that decouples external communication from internal domain models.
 
@@ -27,17 +26,17 @@ The Contracts layer is responsible for:
 ```
 External Clients (Frontend, Mobile, etc.)
   ↓ uses
-Archu.Contracts (API shape)
+VelocityCredit.Contracts (API shape)
   ↓ mapped by
-Archu.Application (DTOs ↔ Domain Entities)
+VelocityCredit.Application (DTOs ↔ Domain Entities)
   ↓ contains
-Archu.Domain (Business entities)
+VelocityCredit.Domain (Business entities)
 ```
 
 ## 📦 Project Structure
 
 ```
-Archu.Contracts/
+VelocityCredit.Contracts/
 ├── Admin/         # Admin API contracts
 │   ├── AssignRoleRequest.cs
 │   ├── CreateRoleRequest.cs
@@ -605,9 +604,9 @@ public record UpdateProductRequest(Guid Id, string Name, decimal Price, byte[] R
 
 ## 🔗 Related Documentation
 
-- [Application Layer](../Archu.Application/README.md) - CQRS handlers and mapping
-- [Domain Layer](../Archu.Domain/README.md) - Business entities
-- [API Documentation](../Archu.Api/README.md) - REST endpoints
+- [Application Layer](../VelocityCredit.Application/README.md) - CQRS handlers and mapping
+- [Domain Layer](../VelocityCredit.Domain/README.md) - Business entities
+- [API Documentation](../VelocityCredit.Api/README.md) - REST endpoints
 - [Architecture Guide](../../docs/ARCHITECTURE.md) - Clean Architecture overview
 
 ## 🤝 Contributing
@@ -667,5 +666,5 @@ public sealed class ProductDto
 
 ---
 
-**Maintained by**: Archu Development Team  
+**Maintained by**: Velocity Credit Development Team  
 **Last Updated**: 2025-01-24

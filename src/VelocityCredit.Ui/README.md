@@ -1,9 +1,8 @@
 # Velocity Credit UI – Blazor Component Library
 
 
-> **Note**: The codebase uses `Archu.*` namespaces (inherited from the foundational architecture). These will be refactored to `VelocityCredit.*` in a future update.
 
-Archu.Ui is a Razor Class Library that provides reusable Blazor components, layouts, and pages for the Velocity Credit platform. Built with **MudBlazor**, it delivers a consistent, modern UI experience across Blazor Server, WebAssembly, and Hybrid applications.
+VelocityCredit.Ui is a Razor Class Library that provides reusable Blazor components, layouts, and pages for the Velocity Credit platform. Built with **MudBlazor**, it delivers a consistent, modern UI experience across Blazor Server, WebAssembly, and Hybrid applications.
 
 ## ✨ Features
 
@@ -59,7 +58,7 @@ Archu.Ui is a Razor Class Library that provides reusable Blazor components, layo
 ### 1. Add Project Reference
 
 ```bash
-dotnet add reference ..\Archu.Ui\Archu.Ui.csproj
+dotnet add reference ..\VelocityCredit.Ui\VelocityCredit.Ui.csproj
 ```
 
 ### 2. Register Services
@@ -67,10 +66,10 @@ dotnet add reference ..\Archu.Ui\Archu.Ui.csproj
 In your `Program.cs` (Blazor Server, WebAssembly, or Hybrid):
 
 ```csharp
-using Archu.Ui;
-using Archu.Ui.Theming;
+using VelocityCredit.Ui;
+using VelocityCredit.Ui.Theming;
 
-builder.Services.AddArchuUi(options =>
+builder.Services.AddVelocityCreditUi(options =>
 {
     // Optional: Customize theme tokens
  options.Tokens.Colors.Primary = "#1D4ED8";
@@ -81,12 +80,12 @@ builder.Services.AddArchuUi(options =>
 ### 3. Update `_Imports.razor`
 
 ```razor
-@using Archu.Ui
-@using Archu.Ui.Components.Navigation
-@using Archu.Ui.Components.Routing
-@using Archu.Ui.Components.State
-@using Archu.Ui.Layouts
-@using Archu.Ui.Pages
+@using VelocityCredit.Ui
+@using VelocityCredit.Ui.Components.Navigation
+@using VelocityCredit.Ui.Components.Routing
+@using VelocityCredit.Ui.Components.State
+@using VelocityCredit.Ui.Layouts
+@using VelocityCredit.Ui.Pages
 @using MudBlazor
 ```
 
@@ -134,7 +133,7 @@ MainLayout automatically configures MudBlazor theme with:
 Override design tokens at startup:
 
 ```csharp
-builder.Services.AddArchuUi(options =>
+builder.Services.AddVelocityCreditUi(options =>
 {
     options.Tokens.Colors.Primary = "#1D4ED8";
     options.Tokens.Colors.Background = "#F9FAFB";
@@ -318,7 +317,7 @@ The library follows accessibility best practices:
 
 **Automated Testing:**
 ```bash
-cd tests/Archu.Ui.Tests
+cd tests/VelocityCredit.Ui.Tests
 dotnet test --filter "Category=Accessibility"
 ```
 
@@ -329,7 +328,7 @@ dotnet test --filter "Category=Accessibility"
 The library includes bUnit tests for all components:
 
 ```bash
-cd tests/Archu.Ui.Tests
+cd tests/VelocityCredit.Ui.Tests
 dotnet test
 ```
 
@@ -347,8 +346,8 @@ dotnet test
 | `Microsoft.AspNetCore.Components.Web` | 9.0.10 | Blazor component model |
 | `Microsoft.AspNetCore.Components.Authorization` | 9.0.10 | Authentication/authorization |
 | `MudBlazor` | 8.0.0 | Material Design components |
-| `Archu.ApiClient` | - | API client with authentication |
-| `Archu.Contracts` | - | Shared DTOs |
+| `VelocityCredit.ApiClient` | - | API client with authentication |
+| `VelocityCredit.Contracts` | - | Shared DTOs |
 
 ## 🤝 Contributing
 
@@ -376,14 +375,14 @@ When adding new components:
    - Include description and usage example
 
 5. **Write tests:**
-   - Add bUnit test in `Archu.Ui.Tests`
+   - Add bUnit test in `VelocityCredit.Ui.Tests`
    - Test component rendering and interactions
 
 ## 🔗 Related Projects
 
-- **[Archu.Web](../Archu.Web/README.md)** - Blazor WebAssembly application
-- **[Archu.ApiClient](../Archu.ApiClient/README.md)** - HTTP client library
-- **[Archu.Api](../Archu.Api/README.md)** - Backend API
+- **[VelocityCredit.Web](../VelocityCredit.Web/README.md)** - Blazor WebAssembly application
+- **[VelocityCredit.ApiClient](../VelocityCredit.ApiClient/README.md)** - HTTP client library
+- **[VelocityCredit.Api](../VelocityCredit.Api/README.md)** - Backend API
 
 ## 📚 Additional Resources
 
@@ -398,5 +397,5 @@ When adding new components:
 **Target Framework**: .NET 9.0  
 **Version**: 1.0  
 **Last Updated**: 2025-01-23  
-**Maintainer**: Archu Development Team
+**Maintainer**: Velocity Credit Development Team
 

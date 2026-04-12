@@ -2,7 +2,6 @@
 
 Velocity Credit is a digital lending platform built on .NET Clean Architecture. The foundation layer (authentication, admin API, Blazor UI, .NET Aspire orchestration) is **available now**. Upcoming modules — loan application & management, Razorpay payment integration, a log analyzer for smart financial statements, and AI-powered credit assessment (🔮 Future) — are being built on this foundation.
 
-> **Note**: The codebase uses `Archu.*` namespaces (inherited from the foundational architecture). These will be refactored to `VelocityCredit.*` in a future update.
 
 ## 🚀 Quick Start
 
@@ -12,7 +11,7 @@ git clone https://github.com/chethandvg/velocity_credit.git
 cd velocity_credit
 
 # Run the entire stack with .NET Aspire
-cd src/Archu.AppHost
+cd src/VelocityCredit.AppHost
 dotnet run
 ```
 
@@ -63,19 +62,19 @@ Velocity Credit follows **Clean Architecture** with orchestration-based design c
 
 ```
 ┌─────────────────────────────────────────────┐
-│         Archu.AppHost (.NET Aspire)          │  Orchestration layer
+│         VelocityCredit.AppHost (.NET Aspire)          │  Orchestration layer
 └──────────────────┬──────────────────────────┘
                    │
      ┌─────────────┼──────────────┐
      ▼             ▼              ▼
 ┌─────────┐  ┌──────────┐  ┌──────────┐
-│Archu.Api│  │AdminApi  │  │Archu.Web │  Presentation layer
+│VelocityCredit.Api│  │AdminApi  │  │VelocityCredit.Web │  Presentation layer
 └────┬────┘  └────┬─────┘  └──────────┘
      │             │
      └──────┬──────┘
             ▼
 ┌──────────────────────┐
-│  Archu.Application   │  CQRS / MediatR use cases
+│  VelocityCredit.Application   │  CQRS / MediatR use cases
 │  ┌────────────────┐  │
 │  │ Lending Engine │  │  (Planned)
 │  │ Log Analyzer   │  │  (Planned)
@@ -84,11 +83,11 @@ Velocity Credit follows **Clean Architecture** with orchestration-based design c
 └──────────┬───────────┘
            ▼
 ┌──────────────────────┐
-│    Archu.Domain      │  Entities, business logic (zero dependencies)
+│    VelocityCredit.Domain      │  Entities, business logic (zero dependencies)
 └──────────┬───────────┘
            ▼
 ┌──────────────────────┐
-│  Archu.Infrastructure│  EF Core, SQL Server, repositories
+│  VelocityCredit.Infrastructure│  EF Core, SQL Server, repositories
 │  ┌────────────────┐  │
 │  │ Razorpay       │  │  (Planned)
 │  │ Payment GW     │  │
@@ -187,10 +186,10 @@ See **[docs/FRONTEND_SCREENS_MAP.md](docs/FRONTEND_SCREENS_MAP.md)** for the ful
 dotnet test
 
 # Run specific test projects
-dotnet test tests/Archu.IntegrationTests   # API integration tests
-dotnet test tests/Archu.ApiClient.Tests    # HTTP client tests
-dotnet test tests/Archu.Ui.Tests           # Accessibility tests
-dotnet test tests/Archu.UnitTests          # Business logic tests
+dotnet test tests/VelocityCredit.IntegrationTests   # API integration tests
+dotnet test tests/VelocityCredit.ApiClient.Tests    # HTTP client tests
+dotnet test tests/VelocityCredit.Ui.Tests           # Accessibility tests
+dotnet test tests/VelocityCredit.UnitTests          # Business logic tests
 
 # Run with coverage
 dotnet test /p:CollectCoverage=true
@@ -207,16 +206,16 @@ dotnet test /p:CollectCoverage=true
 
 ### Create a Migration
 ```bash
-cd src/Archu.Infrastructure
+cd src/VelocityCredit.Infrastructure
 dotnet ef migrations add YourMigrationName
 dotnet ef database update
 ```
 
 ### Add a New Entity
 Follow the guide in **[docs/DEVELOPMENT_GUIDE.md](docs/DEVELOPMENT_GUIDE.md)**:
-1. Create entity in `Archu.Domain`
-2. Create repository interface in `Archu.Application`
-3. Implement repository in `Archu.Infrastructure`
+1. Create entity in `VelocityCredit.Domain`
+2. Create repository interface in `VelocityCredit.Application`
+3. Implement repository in `VelocityCredit.Infrastructure`
 4. Create DTOs and commands/queries
 5. Add controller endpoints
 6. Create migration
@@ -258,25 +257,25 @@ velocity_credit/
 │   ├── AUTHENTICATION_GUIDE.md     # Authentication & security
 │   └── AUTHORIZATION_GUIDE.md      # Authorization & permissions
 ├── src/
-│   ├── Archu.Domain/               # Business entities (no dependencies)
-│   ├── Archu.Application/          # Use cases, CQRS handlers (MediatR)
-│   ├── Archu.Infrastructure/       # EF Core, repositories, SQL Server
-│   ├── Archu.Contracts/            # API DTOs
-│   ├── Archu.Api/                  # Main REST API
-│   ├── Archu.AdminApi/             # Admin REST API
-│   ├── Archu.ApiClient/            # HTTP client library
-│   ├── Archu.Ui/                   # Shared Blazor components (MudBlazor)
-│   ├── Archu.Web/                  # Blazor WebAssembly frontend
-│   ├── Archu.ServiceDefaults/      # Shared Aspire configuration
-│   └── Archu.AppHost/              # .NET Aspire orchestration
+│   ├── VelocityCredit.Domain/               # Business entities (no dependencies)
+│   ├── VelocityCredit.Application/          # Use cases, CQRS handlers (MediatR)
+│   ├── VelocityCredit.Infrastructure/       # EF Core, repositories, SQL Server
+│   ├── VelocityCredit.Contracts/            # API DTOs
+│   ├── VelocityCredit.Api/                  # Main REST API
+│   ├── VelocityCredit.AdminApi/             # Admin REST API
+│   ├── VelocityCredit.ApiClient/            # HTTP client library
+│   ├── VelocityCredit.Ui/                   # Shared Blazor components (MudBlazor)
+│   ├── VelocityCredit.Web/                  # Blazor WebAssembly frontend
+│   ├── VelocityCredit.ServiceDefaults/      # Shared Aspire configuration
+│   └── VelocityCredit.AppHost/              # .NET Aspire orchestration
 ├── tests/
 │   ├── README.md                   # Testing overview
 │   ├── TESTING_GUIDE.md            # Comprehensive testing guide
 │   ├── INTEGRATION_TESTING_GUIDE.md
-│   ├── Archu.IntegrationTests/     # API integration tests
-│   ├── Archu.ApiClient.Tests/      # HTTP client tests
-│   ├── Archu.Ui.Tests/             # Accessibility tests
-│   └── Archu.UnitTests/            # Business logic tests
+│   ├── VelocityCredit.IntegrationTests/     # API integration tests
+│   ├── VelocityCredit.ApiClient.Tests/      # HTTP client tests
+│   ├── VelocityCredit.Ui.Tests/             # Accessibility tests
+│   └── VelocityCredit.UnitTests/            # Business logic tests
 ├── README.md                       # This file
 └── QUICKSTART.md                   # Fast setup guide
 ```

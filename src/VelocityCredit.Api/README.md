@@ -1,7 +1,6 @@
 # Velocity Credit API
 
 
-> **Note**: The codebase uses `Archu.*` namespaces (inherited from the foundational architecture). These will be refactored to `VelocityCredit.*` in a future update.
 
 Main API for the Velocity Credit application providing authentication, product management, and core business services.
 
@@ -31,7 +30,7 @@ The Velocity Credit API is built using ASP.NET Core 9.0 and follows Clean Archit
    ```json
    {
      "ConnectionStrings": {
-       "archudb": "Server=localhost;Database=ArchuDb;Trusted_Connection=True;TrustServerCertificate=True;"
+       "velocitycreditdb": "Server=localhost;Database=VelocityCreditDb;Trusted_Connection=True;TrustServerCertificate=True;"
      }
    }
    ```
@@ -39,14 +38,14 @@ The Velocity Credit API is built using ASP.NET Core 9.0 and follows Clean Archit
 2. **Run Database Migrations**
 
    ```bash
-   cd src/Archu.Infrastructure
-   dotnet ef database update --startup-project ../Archu.Api
+   cd src/VelocityCredit.Infrastructure
+   dotnet ef database update --startup-project ../VelocityCredit.Api
    ```
 
 3. **Start the API**
 
    ```bash
- cd src/Archu.Api
+ cd src/VelocityCredit.Api
    dotnet run
    ```
 
@@ -222,11 +221,11 @@ builder.Services.AddCors(options =>
 
 ### Using HTTP Files
 
-The repository includes `Archu.Api.http` with 40+ example requests:
+The repository includes `VelocityCredit.Api.http` with 40+ example requests:
 
 ```bash
 # Open in Visual Studio
-# File location: src/Archu.Api/Archu.Api.http
+# File location: src/VelocityCredit.Api/VelocityCredit.Api.http
 # Click "Send Request" next to any request
 ```
 
@@ -253,19 +252,19 @@ curl -X GET https://localhost:7123/api/v1/products \
 The API follows Clean Architecture principles:
 
 ```
-Archu.Api (Presentation Layer)
+VelocityCredit.Api (Presentation Layer)
     ↓ Controllers
-Archu.Application (Business Logic)
+VelocityCredit.Application (Business Logic)
     ↓ CQRS (Commands/Queries)
-Archu.Infrastructure (Data Access)
+VelocityCredit.Infrastructure (Data Access)
     ↓ Repositories, DbContext
-Archu.Domain (Core Business Entities)
+VelocityCredit.Domain (Core Business Entities)
 ```
 
 ### Project Structure
 
 ```
-Archu.Api/
+VelocityCredit.Api/
 ├── Controllers/
 │   ├── AuthenticationController.cs    # User authentication & account management
 │   └── ProductsController.cs          # Product catalog CRUD operations
@@ -286,7 +285,7 @@ Archu.Api/
 ├── Program.cs                 # Application startup & configuration
 ├── appsettings.json            # Configuration
 ├── appsettings.Development.json
-├── Archu.Api.http    # HTTP request examples
+├── VelocityCredit.Api.http    # HTTP request examples
 └── README.md  # This file
 ```
 
@@ -357,7 +356,7 @@ All endpoints return a standardized response wrapper:
 **Solution:** Verify connection string and ensure SQL Server is running:
 ```bash
 # Test connection
-dotnet ef database update --startup-project src/Archu.Api
+dotnet ef database update --startup-project src/VelocityCredit.Api
 ```
 
 ### "JWT Secret is not configured"
@@ -387,39 +386,39 @@ dotnet ef database update --startup-project src/Archu.Api
 
 ### Adding New Endpoints
 
-1. Create request/response DTOs in `Archu.Contracts`
-2. Create command/query in `Archu.Application`
-3. Add controller endpoint in `Archu.Api/Controllers`
+1. Create request/response DTOs in `VelocityCredit.Contracts`
+2. Create command/query in `VelocityCredit.Application`
+3. Add controller endpoint in `VelocityCredit.Api/Controllers`
 4. Add authorization policy if needed
 5. Test with HTTP file or Scalar UI
 
 ### Database Changes
 
-1. Modify entities in `Archu.Domain`
-2. Update DbContext in `Archu.Infrastructure`
+1. Modify entities in `VelocityCredit.Domain`
+2. Update DbContext in `VelocityCredit.Infrastructure`
 3. Create migration:
    ```bash
-   cd src/Archu.Infrastructure
-   dotnet ef migrations add MigrationName --startup-project ../Archu.Api
+   cd src/VelocityCredit.Infrastructure
+   dotnet ef migrations add MigrationName --startup-project ../VelocityCredit.Api
    ```
 4. Apply migration:
    ```bash
-   dotnet ef database update --startup-project ../Archu.Api
+   dotnet ef database update --startup-project ../VelocityCredit.Api
    ```
 
 ## Related Projects
 
-- **Archu.AdminApi** - Administrative API for user/role management
-- **Archu.Ui** - Blazor WebAssembly frontend
-- **Archu.ApiClient** - Typed HTTP client for API consumption
-- **Archu.Application** - Business logic and CQRS handlers
-- **Archu.Infrastructure** - Data access and infrastructure services
-- **Archu.Domain** - Core business entities and interfaces
+- **VelocityCredit.AdminApi** - Administrative API for user/role management
+- **VelocityCredit.Ui** - Blazor WebAssembly frontend
+- **VelocityCredit.ApiClient** - Typed HTTP client for API consumption
+- **VelocityCredit.Application** - Business logic and CQRS handlers
+- **VelocityCredit.Infrastructure** - Data access and infrastructure services
+- **VelocityCredit.Domain** - Core business entities and interfaces
 
 ## Additional Resources
 
 - **OpenAPI Documentation**: Available at `/scalar/v1` when running
-- **HTTP Request Examples**: `Archu.Api.http` (40+ examples)
+- **HTTP Request Examples**: `VelocityCredit.Api.http` (40+ examples)
 - **GitHub Repository**: [https://github.com/chethandvg/velocity_credit](https://github.com/chethandvg/velocity_credit)
 - **Clean Architecture**: [Microsoft Docs](https://docs.microsoft.com/en-us/dotnet/architecture/modern-web-apps-azure/common-web-application-architectures)
 

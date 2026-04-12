@@ -1,13 +1,12 @@
 # Velocity Credit AppHost - .NET Aspire Orchestrator
 
 
-> **Note**: The codebase uses `Archu.*` namespaces (inherited from the foundational architecture). These will be refactored to `VelocityCredit.*` in a future update.
 
 **Aspire-powered orchestration for the Velocity Credit application stack**
 
 ## Overview
 
-`Archu.AppHost` is the .NET Aspire orchestrator that manages local development and cloud deployment of the Velocity Credit application. It provides:
+`VelocityCredit.AppHost` is the .NET Aspire orchestrator that manages local development and cloud deployment of the Velocity Credit application. It provides:
 
 - 🚀 **One-Command Startup** - Run the entire application stack with a single command
 - 🐳 **Automatic Service Provisioning** - SQL Server, APIs, and web apps with service discovery
@@ -21,15 +20,15 @@
 ### Start the Application
 
 ```bash
-cd src/Archu.AppHost
+cd src/VelocityCredit.AppHost
 dotnet run
 ```
 
 This single command:
 - ✅ Starts SQL Server container (or connects to local database)
-- ✅ Launches Archu.Api (Main API) on a dynamic port
-- ✅ Launches Archu.AdminApi (Admin API) on a dynamic port
-- ✅ Launches Archu.Web (Blazor WebAssembly) on a dynamic port
+- ✅ Launches VelocityCredit.Api (Main API) on a dynamic port
+- ✅ Launches VelocityCredit.AdminApi (Admin API) on a dynamic port
+- ✅ Launches VelocityCredit.Web (Blazor WebAssembly) on a dynamic port
 - ✅ Configures automatic service discovery
 - ✅ Opens the Aspire Dashboard in your browser
 
@@ -40,9 +39,9 @@ After startup, the Aspire Dashboard will display URLs for:
 | Service | Description | Typical URL |
 |---------|-------------|-------------|
 | **Aspire Dashboard** | Application monitoring & logs | `http://localhost:15001` |
-| **Archu.Api** | Main REST API | `https://localhost:<dynamic>` |
-| **Archu.AdminApi** | Admin REST API | `https://localhost:<dynamic>` |
-| **Archu.Web** | Blazor WebAssembly UI | `https://localhost:<dynamic>` |
+| **VelocityCredit.Api** | Main REST API | `https://localhost:<dynamic>` |
+| **VelocityCredit.AdminApi** | Admin REST API | `https://localhost:<dynamic>` |
+| **VelocityCredit.Web** | Blazor WebAssembly UI | `https://localhost:<dynamic>` |
 | **SQL Server** | Database (Docker) | `localhost:<dynamic>` |
 
 > 💡 **Tip:** Check the Aspire Dashboard for exact URLs as ports are allocated dynamically.
@@ -53,10 +52,10 @@ After startup, the Aspire Dashboard will display URLs for:
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
-│      Archu.AppHost (Orchestrator)        │
+│      VelocityCredit.AppHost (Orchestrator)        │
 │       │
 │  ┌──────────────┐  ┌─────────────┐  ┌─────────────┐         │
-│  │ SQL Server   │  │ Archu.Api   │  │ Archu.Web   │         │
+│  │ SQL Server   │  │ VelocityCredit.Api   │  │ VelocityCredit.Web   │         │
 │  │ (Docker)     │◄─┤ (Backend)   │◄─┤ (Frontend)  │         │
 │  │        │  │        │  │    │       │
 │  └──────────────┘  └─────────────┘  └─────────────┘         │
@@ -76,7 +75,7 @@ After startup, the Aspire Dashboard will display URLs for:
 
 | Resource | Type | Purpose | Configuration |
 |----------|------|---------|---------------|
-| **archudb** | SQL Server | Application database | Docker container with persistent volume |
+| **velocitycreditdb** | SQL Server | Application database | Docker container with persistent volume |
 | **api** | ASP.NET Core | Main REST API | HTTPS endpoint, OpenAPI/Scalar docs |
 | **admin-api** | ASP.NET Core | Admin REST API | HTTPS endpoint, user/role management |
 | **web** | Blazor WASM | Frontend UI | Consumes API via service discovery |
@@ -96,7 +95,7 @@ Automatically provisions a SQL Server container with:
 
 **Usage:**
 ```bash
-dotnet run --project src/Archu.AppHost
+dotnet run --project src/VelocityCredit.AppHost
 ```
 
 #### 2. Local SQL Server
@@ -105,20 +104,20 @@ Use an existing SQL Server installation:
 
 **Windows PowerShell:**
 ```powershell
-$env:ARCHU_USE_LOCAL_DB="true"
-dotnet run --project src/Archu.AppHost
+$env:VELOCITYCREDIT_USE_LOCAL_DB="true"
+dotnet run --project src/VelocityCredit.AppHost
 ```
 
 **Command Prompt:**
 ```cmd
-set ARCHU_USE_LOCAL_DB=true
-dotnet run --project src/Archu.AppHost
+set VELOCITYCREDIT_USE_LOCAL_DB=true
+dotnet run --project src/VelocityCredit.AppHost
 ```
 
 **Linux/macOS:**
 ```bash
-export ARCHU_USE_LOCAL_DB=true
-dotnet run --project src/Archu.AppHost
+export VELOCITYCREDIT_USE_LOCAL_DB=true
+dotnet run --project src/VelocityCredit.AppHost
 ```
 
 **What happens:**
@@ -130,7 +129,7 @@ dotnet run --project src/Archu.AppHost
 
 | Variable | Values | Default | Description |
 |----------|--------|---------|-------------|
-| `ARCHU_USE_LOCAL_DB` | `true`/`false` | `false` | Use local SQL Server instead of Docker |
+| `VELOCITYCREDIT_USE_LOCAL_DB` | `true`/`false` | `false` | Use local SQL Server instead of Docker |
 | `ASPNETCORE_ENVIRONMENT` | Any | `Development` | ASP.NET Core environment name |
 
 ## Service Discovery
@@ -147,13 +146,13 @@ Aspire automatically:
 
 **In AppHost (`Program.cs`):**
 ```csharp
-var api = builder.AddProject<Projects.Archu_Api>("api");
+var api = builder.AddProject<Projects.VelocityCredit_Api>("api");
 
-var web = builder.AddProject<Projects.Archu_Web>("web")
+var web = builder.AddProject<Projects.VelocityCredit_Web>("web")
     .WithReference(api);  // 👈 Creates service discovery link
 ```
 
-**In Archu.Web (`Program.cs`):**
+**In VelocityCredit.Web (`Program.cs`):**
 ```csharp
 // Aspire injects the API URL via configuration
 var apiUrl = builder.Configuration["services:api:https:0"] 
@@ -181,7 +180,7 @@ var apiUrl = builder.Configuration["services:api:https:0"]
     }
   },
   "ConnectionStrings": {
-    "archudb": "Server=localhost,<port>;Database=archudb;..."
+    "velocitycreditdb": "Server=localhost,<port>;Database=velocitycreditdb;..."
   }
 }
 ```
@@ -195,7 +194,7 @@ Each API includes a custom Scalar UI command for easy access to OpenAPI docs.
 **Implementation:** `ResourceBuilderExtensions.cs`
 
 ```csharp
-var api = builder.AddProject<Projects.Archu_Api>("api")
+var api = builder.AddProject<Projects.VelocityCredit_Api>("api")
     .WithScalar();  // 👈 Adds "Scalar API Documentation" command
 ```
 
@@ -224,7 +223,7 @@ var sql = builder.AddSqlServer("sql")
 Services are accessible from external clients (browsers, Postman):
 
 ```csharp
-var web = builder.AddProject<Projects.Archu_Web>("web")
+var web = builder.AddProject<Projects.VelocityCredit_Web>("web")
     .WithExternalHttpEndpoints();  // 👈 Exposes HTTP/HTTPS endpoints
 ```
 
@@ -238,20 +237,20 @@ var web = builder.AddProject<Projects.Archu_Web>("web")
 Multiple APIs share the same SQL Server database:
 
 ```csharp
-var sql = builder.AddSqlServer("sql").AddDatabase("archudb");
+var sql = builder.AddSqlServer("sql").AddDatabase("velocitycreditdb");
 
-var api = builder.AddProject<Projects.Archu_Api>("api")
+var api = builder.AddProject<Projects.VelocityCredit_Api>("api")
     .WithReference(sql);
 
-var adminApi = builder.AddProject<Projects.Archu_AdminApi>("admin-api")
+var adminApi = builder.AddProject<Projects.VelocityCredit_AdminApi>("admin-api")
     .WithReference(sql);  // 👈 Same database, different API
 ```
 
 ## Project Structure
 
 ```
-src/Archu.AppHost/
-├── Archu.AppHost.csproj    # Project file (.NET 8 for Aspire compatibility)
+src/VelocityCredit.AppHost/
+├── VelocityCredit.AppHost.csproj    # Project file (.NET 8 for Aspire compatibility)
 ├── Program.cs # Orchestration configuration
 ├── ResourceBuilderExtensions.cs  # Custom Aspire extensions (Scalar UI)
 └── README.md          # This file
@@ -309,12 +308,12 @@ The Aspire Dashboard (`http://localhost:15001`) provides:
 
 **Start the stack:**
 ```bash
-cd src/Archu.AppHost
+cd src/VelocityCredit.AppHost
 dotnet run
 ```
 
 **Make changes to any project** (hot reload supported):
-- Edit code in `Archu.Api`, `Archu.Web`, etc.
+- Edit code in `VelocityCredit.Api`, `VelocityCredit.Web`, etc.
 - Save changes
 - Services automatically reload
 - Check Aspire Dashboard for updates
@@ -327,13 +326,13 @@ dotnet run
 
 **Create a migration:**
 ```bash
-cd src/Archu.Infrastructure
-dotnet ef migrations add MigrationName --startup-project ../Archu.Api
+cd src/VelocityCredit.Infrastructure
+dotnet ef migrations add MigrationName --startup-project ../VelocityCredit.Api
 ```
 
 **Apply migration:**
 ```bash
-dotnet ef database update --startup-project ../Archu.Api
+dotnet ef database update --startup-project ../VelocityCredit.Api
 ```
 
 **Or:** Migrations run automatically on API startup (Development mode).
@@ -347,7 +346,7 @@ dotnet ef database update --startup-project ../Archu.Api
 4. Test endpoints interactively
 
 **Option 2: HTTP Files**
-1. Open `src/Archu.Api/Archu.Api.http` in Visual Studio
+1. Open `src/VelocityCredit.Api/VelocityCredit.Api.http` in Visual Studio
 2. Click "Send Request" next to any request
 3. View responses inline
 
@@ -359,7 +358,7 @@ dotnet ef database update --startup-project ../Archu.Api
 
 ### Local Development
 
-Already covered - just run `dotnet run` in `Archu.AppHost`.
+Already covered - just run `dotnet run` in `VelocityCredit.AppHost`.
 
 ### Azure Container Apps
 
@@ -444,11 +443,11 @@ docker-compose up
 
 2. **Check connection strings** in Aspire Dashboard:
    - Go to "api" resource → Environment
-   - Look for `ConnectionStrings__archudb`
+   - Look for `ConnectionStrings__velocitycreditdb`
 
 3. **Switch to local database:**
    ```bash
-   $env:ARCHU_USE_LOCAL_DB="true"
+   $env:VELOCITYCREDIT_USE_LOCAL_DB="true"
    dotnet run
    ```
 
@@ -471,7 +470,7 @@ docker-compose up
 
 2. **Verify project builds:**
    ```bash
-   cd src/Archu.Api  # or other project
+   cd src/VelocityCredit.Api  # or other project
    dotnet build
    ```
 
@@ -506,7 +505,7 @@ docker-compose up
 // Program.cs
 var redis = builder.AddRedis("cache");
 
-var api = builder.AddProject<Projects.Archu_Api>("api")
+var api = builder.AddProject<Projects.VelocityCredit_Api>("api")
     .WithReference(sql)
     .WithReference(redis);  // 👈 API can now use Redis
 ```
@@ -516,7 +515,7 @@ var api = builder.AddProject<Projects.Archu_Api>("api")
 Services can add health checks that appear in Aspire Dashboard:
 
 ```csharp
-// In Archu.Api Program.cs
+// In VelocityCredit.Api Program.cs
 builder.Services.AddHealthChecks()
     .AddCheck<DatabaseHealthCheck>("database")
     .AddCheck<ExternalApiHealthCheck>("external-api");
@@ -581,9 +580,9 @@ else
 
 - **[.NET Aspire Documentation](https://learn.microsoft.com/en-us/dotnet/aspire/)** - Official Microsoft docs
 - **[Service Discovery](https://learn.microsoft.com/en-us/dotnet/aspire/service-discovery/overview)** - How service discovery works
-- **[Archu.ServiceDefaults](../Archu.ServiceDefaults/README.md)** - Shared service configuration
-- **[Archu.Api](../Archu.Api/README.md)** - Main API documentation
-- **[Archu.Web](../Archu.Web/README.md)** - Blazor WebAssembly documentation
+- **[VelocityCredit.ServiceDefaults](../VelocityCredit.ServiceDefaults/README.md)** - Shared service configuration
+- **[VelocityCredit.Api](../VelocityCredit.Api/README.md)** - Main API documentation
+- **[VelocityCredit.Web](../VelocityCredit.Web/README.md)** - Blazor WebAssembly documentation
 - **[Getting Started Guide](../../docs/GETTING_STARTED.md)** - Complete setup walkthrough
 - **[Architecture Guide](../../docs/ARCHITECTURE.md)** - Solution architecture
 
@@ -602,13 +601,13 @@ else
 
 ```bash
 # Standard startup
-dotnet run --project src/Archu.AppHost
+dotnet run --project src/VelocityCredit.AppHost
 
 # With local database
-$env:ARCHU_USE_LOCAL_DB="true"; dotnet run --project src/Archu.AppHost
+$env:VELOCITYCREDIT_USE_LOCAL_DB="true"; dotnet run --project src/VelocityCredit.AppHost
 
 # Generate deployment manifest
-dotnet run --project src/Archu.AppHost --publisher manifest --output-path manifest.json
+dotnet run --project src/VelocityCredit.AppHost --publisher manifest --output-path manifest.json
 ```
 
 ### Docker Commands
@@ -640,5 +639,5 @@ docker volume prune
 
 **Last Updated**: 2025-01-23  
 **Version**: 1.0  
-**Maintainer**: Archu Development Team  
+**Maintainer**: Velocity Credit Development Team  
 **Questions?** See [docs/README.md](../../docs/README.md) for help resources

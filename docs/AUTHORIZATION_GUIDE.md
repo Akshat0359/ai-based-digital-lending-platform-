@@ -1,6 +1,5 @@
 # Velocity Credit Authorization Guide
 
-> **Note**: The codebase uses `Archu.*` namespaces (inherited from the foundational architecture). These will be refactored to `VelocityCredit.*` in a future update.
 
 Complete guide to role-based authorization, permission-based policies, security restrictions, and access control in Velocity Credit.
 
@@ -41,12 +40,12 @@ Velocity Credit uses a **two-tier authorization system**:
 
 | Component | Purpose | Location |
 |-----------|---------|----------|
-| **PolicyNames** | Authorization policy constants | `Archu.Api/Authorization/PolicyNames.cs` |
-| **AuthorizationPolicyExtensions** | Policy configuration | `Archu.Api/Authorization/AuthorizationPolicyExtensions.cs` |
-| **AuthorizationRequirements** | Custom authorization requirements | `Archu.Api/Authorization/Requirements/` |
-| **AuthorizationHandlers** | Requirement validation logic | `Archu.Api/Authorization/Handlers/` |
-| **RoleNames** | Role constants | `Archu.Domain/Constants/RoleNames.cs` |
-| **PermissionNames** | Permission constants | `Archu.Domain/Constants/PermissionNames.cs` |
+| **PolicyNames** | Authorization policy constants | `VelocityCredit.Api/Authorization/PolicyNames.cs` |
+| **AuthorizationPolicyExtensions** | Policy configuration | `VelocityCredit.Api/Authorization/AuthorizationPolicyExtensions.cs` |
+| **AuthorizationRequirements** | Custom authorization requirements | `VelocityCredit.Api/Authorization/Requirements/` |
+| **AuthorizationHandlers** | Requirement validation logic | `VelocityCredit.Api/Authorization/Handlers/` |
+| **RoleNames** | Role constants | `VelocityCredit.Domain/Constants/RoleNames.cs` |
+| **PermissionNames** | Permission constants | `VelocityCredit.Domain/Constants/PermissionNames.cs` |
 
 ---
 
@@ -102,7 +101,7 @@ Guest (Level 0)
 
 ### Role Constants
 
-**Location:** `src/Archu.Domain/Constants/RoleNames.cs`
+**Location:** `src/VelocityCredit.Domain/Constants/RoleNames.cs`
 
 ```csharp
 public static class RoleNames
@@ -200,7 +199,7 @@ Permissions follow the pattern: `{resource}:{action}`
 
 ### Permission Constants
 
-**Location:** `src/Archu.Domain/Constants/PermissionNames.cs`
+**Location:** `src/VelocityCredit.Domain/Constants/PermissionNames.cs`
 
 ```csharp
 public static class PermissionNames
@@ -255,7 +254,7 @@ public static class PermissionNames
 
 ### Policy Overview
 
-**Location:** `src/Archu.Api/Authorization/PolicyNames.cs`
+**Location:** `src/VelocityCredit.Api/Authorization/PolicyNames.cs`
 
 Velocity Credit defines **11 authorization policies**:
 
@@ -275,7 +274,7 @@ Velocity Credit defines **11 authorization policies**:
 
 ### Policy Constants
 
-**Location:** `src/Archu.Api/Authorization/PolicyNames.cs`
+**Location:** `src/VelocityCredit.Api/Authorization/PolicyNames.cs`
 
 ```csharp
 public static class PolicyNames
@@ -306,10 +305,10 @@ public static class PolicyNames
 
 ### Policy Configuration
 
-**Location:** `src/Archu.Api/Authorization/AuthorizationPolicyExtensions.cs`
+**Location:** `src/VelocityCredit.Api/Authorization/AuthorizationPolicyExtensions.cs`
 
 ```csharp
-public static void ConfigureArchuPolicies(this AuthorizationOptions options)
+public static void ConfigureVelocityCreditPolicies(this AuthorizationOptions options)
 {
     // Email verification policy
     options.AddPolicy(PolicyNames.EmailVerified, policy =>
@@ -541,7 +540,7 @@ public class ResourceOwnerRequirementHandler
 
 ### 1. Service Registration
 
-**Location:** `src/Archu.Api/Program.cs`
+**Location:** `src/VelocityCredit.Api/Program.cs`
 
 ```csharp
 // Register authorization handlers
@@ -550,13 +549,13 @@ builder.Services.AddAuthorizationHandlers();
 // Configure authorization policies
 builder.Services.AddAuthorization(options =>
 {
-    options.ConfigureArchuPolicies();
+    options.ConfigureVelocityCreditPolicies();
 });
 ```
 
 ### 2. Handler Registration
 
-**Location:** `src/Archu.Api/Authorization/AuthorizationHandlerExtensions.cs`
+**Location:** `src/VelocityCredit.Api/Authorization/AuthorizationHandlerExtensions.cs`
 
 ```csharp
 public static class AuthorizationHandlerExtensions
@@ -580,7 +579,7 @@ public static class AuthorizationHandlerExtensions
 **Order matters!**
 
 ```csharp
-// src/Archu.Api/Program.cs
+// src/VelocityCredit.Api/Program.cs
 app.UseAuthentication(); // 1. FIRST - Validates JWT, populates User claims
 app.UseAuthorization();  // 2. SECOND - Checks policies and roles
 ```
@@ -899,16 +898,16 @@ _logger.LogInformation("User roles: {Roles}", string.Join(", ", roles));
 2. **Check Policy Configuration:**
 ```csharp
 // Verify policy exists
-// src/Archu.Api/Program.cs
+// src/VelocityCredit.Api/Program.cs
 builder.Services.AddAuthorization(options =>
 {
-    options.ConfigureArchuPolicies(); // Must be called
+    options.ConfigureVelocityCreditPolicies(); // Must be called
 });
 ```
 
 3. **Verify Authorization Handler Registration:**
 ```csharp
-// src/Archu.Api/Program.cs
+// src/VelocityCredit.Api/Program.cs
 builder.Services.AddAuthorizationHandlers(); // Must be registered
 ```
 

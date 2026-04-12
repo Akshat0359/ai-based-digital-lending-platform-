@@ -1,13 +1,12 @@
 # Velocity Credit UI Tests
 
 
-> **Note**: The codebase uses `Archu.*` namespaces (inherited from the foundational architecture). These will be refactored to `VelocityCredit.*` in a future update.
 
-Accessibility-focused tests for the Archu.Ui Blazor component library using bUnit and Playwright.Axe.
+Accessibility-focused tests for the VelocityCredit.Ui Blazor component library using bUnit and Playwright.Axe.
 
 ## Overview
 
-This project validates that Blazor components in `Archu.Ui` are accessible, follow WCAG 2.1 guidelines, and expose proper ARIA landmarks. All tests use automated accessibility scanning with Playwright.Axe integration.
+This project validates that Blazor components in `VelocityCredit.Ui` are accessible, follow WCAG 2.1 guidelines, and expose proper ARIA landmarks. All tests use automated accessibility scanning with Playwright.Axe integration.
 
 ---
 
@@ -48,7 +47,7 @@ All component tests follow this pattern:
 ## Test Structure
 
 ```
-Archu.Ui.Tests/
+VelocityCredit.Ui.Tests/
 ├── Components/
 │   └── Navigation/
 │       └── NavMenuAccessibilityTests.cs    # NavMenu accessibility tests (1 test)
@@ -86,10 +85,10 @@ Archu.Ui.Tests/
 
 ```bash
 # From repository root
-dotnet test tests/Archu.Ui.Tests
+dotnet test tests/VelocityCredit.Ui.Tests
 
 # From test project directory
-cd tests/Archu.Ui.Tests
+cd tests/VelocityCredit.Ui.Tests
 dotnet test
 ```
 
@@ -186,7 +185,7 @@ public async Task MainLayout_ShouldExposeLandmarks_AndPassAxeScanAsync()
     });
 
     // Verify skip link
-    var skipLink = cut.Find("a.archu-skip-link");
+    var skipLink = cut.Find("a.vc-skip-link");
     Assert.Equal("#main-content", skipLink.GetAttribute("href"));
 
     // Verify header landmark
@@ -382,9 +381,9 @@ All tested components pass automated accessibility checks for:
 
 ## Related Documentation
 
-- 📖 **[Archu.Ui README](../../src/Archu.Ui/README.md)** - Component library documentation
-- 📖 **[Archu.Ui CHANGELOG](../../src/Archu.Ui/CHANGELOG.md)** - Version history
-- 📖 **[Archu.Ui INTEGRATION](../../src/Archu.Ui/INTEGRATION.md)** - Platform integration guide
+- 📖 **[VelocityCredit.Ui README](../../src/VelocityCredit.Ui/README.md)** - Component library documentation
+- 📖 **[VelocityCredit.Ui CHANGELOG](../../src/VelocityCredit.Ui/CHANGELOG.md)** - Version history
+- 📖 **[VelocityCredit.Ui INTEGRATION](../../src/VelocityCredit.Ui/INTEGRATION.md)** - Platform integration guide
 - 📖 **[bUnit Documentation](https://bunit.dev/)** - bUnit testing library
 - 📖 **[Playwright.Axe](https://github.com/IsaacWalker/PlaywrightAxe)** - Accessibility testing
 - 📖 **[WCAG 2.1 Guidelines](https://www.w3.org/WAI/WCAG21/quickref/)** - WCAG 2.1 quick reference
@@ -417,7 +416,7 @@ All tested components pass automated accessibility checks for:
 ---
 
 **Last Updated**: 2025-01-24  
-**Maintainer**: Archu Development Team  
+**Maintainer**: Velocity Credit Development Team  
 **Status**: Active Development  
 **Test Count**: 2 accessibility tests (all passing)  
 **Focus**: WCAG 2.1 Level AA Compliance

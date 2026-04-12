@@ -1,7 +1,6 @@
 # Velocity Credit Integration Tests
 
 
-> **Note**: The codebase uses `Archu.*` namespaces (inherited from the foundational architecture). These will be refactored to `VelocityCredit.*` in a future update.
 
 Integration tests for the Velocity Credit API using xUnit, WebApplicationFactory, and Testcontainers.
 
@@ -29,7 +28,7 @@ This project contains comprehensive integration tests for the Velocity Credit AP
 ## Test Structure
 
 ```
-Archu.IntegrationTests/
+VelocityCredit.IntegrationTests/
 ├── Api/
 │   └── Products/
 │       └── GetProductsEndpointTests.cs  # GET /api/v1/products tests (17 tests)
@@ -122,10 +121,10 @@ The `GetJwtTokenAsync` method automatically includes the correct permission clai
 
 ```bash
 # From repository root
-dotnet test tests/Archu.IntegrationTests
+dotnet test tests/VelocityCredit.IntegrationTests
 
 # From test project directory
-cd tests/Archu.IntegrationTests
+cd tests/VelocityCredit.IntegrationTests
 dotnet test
 ```
 
@@ -385,12 +384,12 @@ public async Task InitializeAsync()
 
 ## Related Documentation
 
-- 📖 **[Archu.Api README](../../src/Archu.Api/README.md)** - API project documentation
-- 📖 **[Archu.AdminApi README](../../src/Archu.AdminApi/README.md)** - Admin API documentation
+- 📖 **[VelocityCredit.Api README](../../src/VelocityCredit.Api/README.md)** - API project documentation
+- 📖 **[VelocityCredit.AdminApi README](../../src/VelocityCredit.AdminApi/README.md)** - Admin API documentation
 - 📖 **[API Guide](../../docs/API_GUIDE.md)** - Complete API reference
 - 📖 **[Authentication Guide](../../docs/AUTHENTICATION_GUIDE.md)** - JWT authentication
 - 📖 **[Authorization Guide](../../docs/AUTHORIZATION_GUIDE.md)** - Role-based access control
-- 📖 **[Unit Tests](../Archu.UnitTests/README.md)** - Unit test documentation
+- 📖 **[Unit Tests](../VelocityCredit.UnitTests/README.md)** - Unit test documentation
 
 ---
 
@@ -409,7 +408,7 @@ public async Task InitializeAsync()
 ---
 
 **Last Updated**: 2025-01-24  
-**Maintainer**: Archu Development Team  
+**Maintainer**: Velocity Credit Development Team  
 **Status**: Active Development  
 **Test Count**: 17 tests (all passing)  
 **Coverage**: Product GET endpoint fully tested

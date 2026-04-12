@@ -3,7 +3,6 @@
 **Welcome to the complete documentation for the Velocity Credit digital lending platform!**
 This hub contains all essential guides, API references, architecture overviews, and testing information.
 
-> **Note**: The codebase uses `Archu.*` namespaces (inherited from the foundational architecture). These will be refactored to `VelocityCredit.*` in a future update.
 
 ---
 
@@ -102,21 +101,21 @@ This hub contains all essential guides, API references, architecture overviews, 
 
 ### I want to use the API…
 1. ✅ **[API Guide](API_GUIDE.md)** — Complete API reference
-2. ✅ **HTTP Request Files** — `src/Archu.Api/Archu.Api.http` (40+ examples)
+2. ✅ **HTTP Request Files** — `src/VelocityCredit.Api/VelocityCredit.Api.http` (40+ examples)
 3. ✅ **Scalar UI** — Open the "api" endpoint from the Aspire Dashboard, then navigate to `/scalar/v1`
 
 ### I want to build a frontend…
 1. ✅ **[Frontend Screens Map](FRONTEND_SCREENS_MAP.md)** — All 48 planned screens
-2. ✅ **[Velocity Credit Web README](../src/Archu.Web/README.md)** — Blazor WebAssembly application
-3. ✅ **[Velocity Credit API Client README](../src/Archu.ApiClient/README.md)** — HTTP client library
-4. ✅ **[Velocity Credit UI README](../src/Archu.Ui/README.md)** — Shared component library
+2. ✅ **[Velocity Credit Web README](../src/VelocityCredit.Web/README.md)** — Blazor WebAssembly application
+3. ✅ **[Velocity Credit API Client README](../src/VelocityCredit.ApiClient/README.md)** — HTTP client library
+4. ✅ **[Velocity Credit UI README](../src/VelocityCredit.Ui/README.md)** — Shared component library
 5. 📋 **[Frontend Screens Guide](FRONTEND_SCREENS_MAP.md)** — Screen routes and UX notes
 
 ### I want to develop features…
 1. ✅ **[Development Guide](DEVELOPMENT_GUIDE.md)** — Development workflow + Adding new entities tutorial
 2. ✅ **[Architecture Guide](ARCHITECTURE.md)** — Design patterns & layer responsibilities
-3. ✅ **[Application Layer](../src/Archu.Application/README.md)** — CQRS & use cases
-4. ✅ **[Infrastructure Layer](../src/Archu.Infrastructure/README.md)** — Data access & repositories
+3. ✅ **[Application Layer](../src/VelocityCredit.Application/README.md)** — CQRS & use cases
+4. ✅ **[Infrastructure Layer](../src/VelocityCredit.Infrastructure/README.md)** — Data access & repositories
 
 ### I want to manage security…
 1. ✅ **[Authentication Guide](AUTHENTICATION_GUIDE.md)** — JWT setup + Security architecture
@@ -130,8 +129,8 @@ This hub contains all essential guides, API references, architecture overviews, 
 
 ### I want to build UI components…
 1. ✅ **[UI Guide](UI_GUIDE.md)** — UI authorization, loading boundaries, error handling
-2. ✅ **[Velocity Credit Web README](../src/Archu.Web/README.md)** — Blazor WebAssembly application
-3. ✅ **[Velocity Credit UI README](../src/Archu.Ui/README.md)** — Shared component library
+2. ✅ **[Velocity Credit Web README](../src/VelocityCredit.Web/README.md)** — Blazor WebAssembly application
+3. ✅ **[Velocity Credit UI README](../src/VelocityCredit.Ui/README.md)** — Shared component library
 
 ### I want to test the application…
 1. ✅ **[Testing Guide](../tests/TESTING_GUIDE.md)** — Comprehensive testing strategy
@@ -159,22 +158,22 @@ The following guides are planned as lending features are built:
 ```
 velocity_credit/
 ├── src/
-│   ├── Archu.Api/              # Main REST API (auth, loans, analytics endpoints)
-│   ├── Archu.AdminApi/         # Administrative REST API
-│   ├── Archu.Web/              # Blazor WebAssembly frontend
-│   ├── Archu.ApiClient/        # Typed HTTP client library
-│   ├── Archu.Ui/               # Shared MudBlazor components
-│   ├── Archu.Application/      # CQRS handlers & business logic
-│   ├── Archu.Contracts/        # Shared request/response DTOs
-│   ├── Archu.Domain/           # Domain entities and value objects
-│   ├── Archu.Infrastructure/   # EF Core, repositories, SQL Server
-│   ├── Archu.ServiceDefaults/  # Shared Aspire configuration
-│   └── Archu.AppHost/          # .NET Aspire orchestration
+│   ├── VelocityCredit.Api/              # Main REST API (auth, loans, analytics endpoints)
+│   ├── VelocityCredit.AdminApi/         # Administrative REST API
+│   ├── VelocityCredit.Web/              # Blazor WebAssembly frontend
+│   ├── VelocityCredit.ApiClient/        # Typed HTTP client library
+│   ├── VelocityCredit.Ui/               # Shared MudBlazor components
+│   ├── VelocityCredit.Application/      # CQRS handlers & business logic
+│   ├── VelocityCredit.Contracts/        # Shared request/response DTOs
+│   ├── VelocityCredit.Domain/           # Domain entities and value objects
+│   ├── VelocityCredit.Infrastructure/   # EF Core, repositories, SQL Server
+│   ├── VelocityCredit.ServiceDefaults/  # Shared Aspire configuration
+│   └── VelocityCredit.AppHost/          # .NET Aspire orchestration
 ├── tests/
-│   ├── Archu.IntegrationTests/ # API integration tests
-│   ├── Archu.ApiClient.Tests/  # HTTP client unit tests
-│   ├── Archu.Ui.Tests/         # Accessibility tests
-│   └── Archu.UnitTests/        # Business logic unit tests
+│   ├── VelocityCredit.IntegrationTests/ # API integration tests
+│   ├── VelocityCredit.ApiClient.Tests/  # HTTP client unit tests
+│   ├── VelocityCredit.Ui.Tests/         # Accessibility tests
+│   └── VelocityCredit.UnitTests/        # Business logic unit tests
 ├── docs/                       # This directory — all documentation
 └── README.md                   # Root project overview
 ```
@@ -188,10 +187,10 @@ velocity_credit/
 dotnet test
 
 # Run specific test project
-dotnet test tests/Archu.IntegrationTests
-dotnet test tests/Archu.ApiClient.Tests
-dotnet test tests/Archu.Ui.Tests
-dotnet test tests/Archu.UnitTests
+dotnet test tests/VelocityCredit.IntegrationTests
+dotnet test tests/VelocityCredit.ApiClient.Tests
+dotnet test tests/VelocityCredit.Ui.Tests
+dotnet test tests/VelocityCredit.UnitTests
 
 # Run with code coverage
 dotnet test /p:CollectCoverage=true

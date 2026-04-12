@@ -1,7 +1,6 @@
 # Velocity Credit API Client Authentication Framework
 
 
-> **Note**: The codebase uses `Archu.*` namespaces (inherited from the foundational architecture). These will be refactored to `VelocityCredit.*` in a future update.
 
 Complete JWT-based authentication framework for Blazor applications with automatic token management, state synchronization, and platform-specific optimizations.
 
@@ -70,7 +69,7 @@ Authentication/
 
 **Blazor WebAssembly:**
 ```csharp
-using Archu.ApiClient.Extensions;
+using VelocityCredit.ApiClient.Extensions;
 
 // With configuration (recommended)
 builder.Services.AddApiClientForWasm(builder.Configuration);
@@ -94,7 +93,7 @@ builder.Services.AddAuthorizationCore();
 
 **Blazor Server:**
 ```csharp
-using Archu.ApiClient.Extensions;
+using VelocityCredit.ApiClient.Extensions;
 
 // With configuration (recommended)
 builder.Services.AddApiClientForServer(builder.Configuration);
@@ -530,7 +529,7 @@ See the [Examples](Examples/) folder for complete working examples:
 
 - **[Main README](../README.md)** - Complete API client documentation
 - **[Resilience Guide](../RESILIENCE.md)** - Error handling and retry policies
-- **[Archu.Api Authentication](../../Archu.Api/README.md#authentication)** - API authentication endpoints
+- **[VelocityCredit.Api Authentication](../../VelocityCredit.Api/README.md#authentication)** - API authentication endpoints
 
 ## 📋 API Requirements
 
@@ -564,4 +563,4 @@ Your backend API should provide:
 
 **Last Updated**: 2025-01-23  
 **Version**: 2.0  
-**Maintainer**: Archu Development Team
+**Maintainer**: Velocity Credit Development Team

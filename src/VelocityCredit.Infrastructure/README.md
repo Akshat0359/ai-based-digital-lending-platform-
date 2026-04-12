@@ -1,7 +1,6 @@
 # Velocity Credit Infrastructure
 
 
-> **Note**: The codebase uses `Archu.*` namespaces (inherited from the foundational architecture). These will be refactored to `VelocityCredit.*` in a future update.
 
 The Infrastructure layer implements external concerns and data persistence for the Velocity Credit application. This layer contains all framework-specific implementations and database access logic.
 
@@ -9,7 +8,7 @@ The Infrastructure layer implements external concerns and data persistence for t
 
 **Target Framework**: .NET 9  
 **Layer**: Infrastructure (Clean Architecture)  
-**Dependencies**: `Archu.Domain`, `Archu.Application`
+**Dependencies**: `VelocityCredit.Domain`, `VelocityCredit.Application`
 
 ## 🎯 Purpose
 
@@ -21,20 +20,20 @@ The Infrastructure layer is responsible for:
 
 ## 🏗️ Architecture Principle
 
-> **Dependency Inversion**: This layer **implements** abstractions defined in `Archu.Application`. The Application layer depends on interfaces, and Infrastructure provides the concrete implementations.
+> **Dependency Inversion**: This layer **implements** abstractions defined in `VelocityCredit.Application`. The Application layer depends on interfaces, and Infrastructure provides the concrete implementations.
 
 ```
-Archu.Application (defines IProductRepository)
+VelocityCredit.Application (defines IProductRepository)
   ↑
         │ (implements)
         │
-Archu.Infrastructure (provides ProductRepository)
+VelocityCredit.Infrastructure (provides ProductRepository)
 ```
 
 ## 📦 Project Structure
 
 ```
-Archu.Infrastructure/
+VelocityCredit.Infrastructure/
 ├── Authentication/          # JWT, password hashing, validation
 │   ├── AuthenticationService.cs
 │   ├── JwtTokenService.cs
@@ -148,8 +147,8 @@ Archu.Infrastructure/
 {
     "Jwt": {
         "Secret": "your-secret-key-here",
-        "Issuer": "Archu.Api",
-"Audience": "Archu.Client",
+        "Issuer": "VelocityCredit.Api",
+"Audience": "VelocityCredit.Client",
     "AccessTokenExpirationMinutes": 60,
         "RefreshTokenExpirationDays": 7
     }
@@ -249,7 +248,7 @@ On `SaveChangesAsync()`, the context automatically updates:
 
 **Creating a Migration**:
 ```bash
-cd src/Archu.Infrastructure
+cd src/VelocityCredit.Infrastructure
 dotnet ef migrations add YourMigrationName
 ```
 
@@ -274,13 +273,13 @@ dotnet ef migrations remove
 
 The infrastructure layer supports multiple connection string names:
 1. `"Sql"` - Preferred for .NET Aspire integration
-2. `"archudb"` - Legacy/fallback name
+2. `"velocitycreditdb"` - Legacy/fallback name
 
 **Example** (`appsettings.json`):
 ```json
 {
   "ConnectionStrings": {
-    "Sql": "Server=localhost;Database=ArchuDb;Trusted_Connection=True;TrustServerCertificate=True"
+    "Sql": "Server=localhost;Database=VelocityCreditDb;Trusted_Connection=True;TrustServerCertificate=True"
   }
 }
 ```
@@ -368,7 +367,7 @@ public class MyService
 ### Program.cs Integration
 
 ```csharp
-using Archu.Infrastructure;
+using VelocityCredit.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -454,14 +453,14 @@ All infrastructure services use `ILogger<T>`:
 
 - [Architecture Guide](../../docs/ARCHITECTURE.md) - Clean Architecture overview
 - [Concurrency Guide](../../docs/CONCURRENCY_GUIDE.md) - Data integrity patterns
-- [Application Layer](../Archu.Application/README.md) - Application abstractions
-- [API Documentation](../Archu.Api/README.md) - REST API endpoints
+- [Application Layer](../VelocityCredit.Application/README.md) - Application abstractions
+- [API Documentation](../VelocityCredit.Api/README.md) - REST API endpoints
 
 ## 🤝 Contributing
 
 When adding infrastructure features:
 
-1. **Define abstractions first** in `Archu.Application/Abstractions/`
+1. **Define abstractions first** in `VelocityCredit.Application/Abstractions/`
 2. **Implement in Infrastructure** following existing patterns
 3. **Register services** in `DependencyInjection.cs`
 4. **Add configurations** to `Persistence/Configurations/` for new entities
@@ -493,5 +492,5 @@ When adding infrastructure features:
 
 ---
 
-**Maintained by**: Archu Development Team  
+**Maintained by**: Velocity Credit Development Team  
 **Last Updated**: 2025-01-24

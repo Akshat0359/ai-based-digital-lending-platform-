@@ -1,13 +1,12 @@
 # Velocity Credit API Client Tests
 
 
-> **Note**: The codebase uses `Archu.*` namespaces (inherited from the foundational architecture). These will be refactored to `VelocityCredit.*` in a future update.
 
-Unit tests for the Archu.ApiClient library using xUnit, Moq, and MockHttp.
+Unit tests for the VelocityCredit.ApiClient library using xUnit, Moq, and MockHttp.
 
 ## Overview
 
-This project contains comprehensive unit tests for the `Archu.ApiClient` HTTP client library. The tests verify the behavior of API clients, exception handling, resilience policies, and authentication framework.
+This project contains comprehensive unit tests for the `VelocityCredit.ApiClient` HTTP client library. The tests verify the behavior of API clients, exception handling, resilience policies, and authentication framework.
 
 ---
 
@@ -28,7 +27,7 @@ This project contains comprehensive unit tests for the `Archu.ApiClient` HTTP cl
 ## Test Structure
 
 ```
-Archu.ApiClient.Tests/
+VelocityCredit.ApiClient.Tests/
 ├── Services/
 │   └── ProductsApiClientTests.cs      # ProductsApiClient unit tests (11 tests)
 ├── TestHelpers/
@@ -66,10 +65,10 @@ Archu.ApiClient.Tests/
 
 ```bash
 # From repository root
-dotnet test tests/Archu.ApiClient.Tests
+dotnet test tests/VelocityCredit.ApiClient.Tests
 
 # From test project directory
-cd tests/Archu.ApiClient.Tests
+cd tests/VelocityCredit.ApiClient.Tests
 dotnet test
 ```
 
@@ -296,10 +295,10 @@ warning CA1063: Modify 'ProductsApiClientTests.Dispose' so that it calls Dispose
 
 ## Related Documentation
 
-- 📖 **[Archu.ApiClient README](../../src/Archu.ApiClient/README.md)** - Client library documentation
-- 📖 **[Resilience Guide](../../src/Archu.ApiClient/RESILIENCE.md)** - Resilience patterns
-- 📖 **[Authentication Framework](../../src/Archu.ApiClient/Authentication/README.md)** - Authentication guide
-- 📖 **[Integration Tests](../Archu.IntegrationTests/README.md)** - API integration tests
+- 📖 **[VelocityCredit.ApiClient README](../../src/VelocityCredit.ApiClient/README.md)** - Client library documentation
+- 📖 **[Resilience Guide](../../src/VelocityCredit.ApiClient/RESILIENCE.md)** - Resilience patterns
+- 📖 **[Authentication Framework](../../src/VelocityCredit.ApiClient/Authentication/README.md)** - Authentication guide
+- 📖 **[Integration Tests](../VelocityCredit.IntegrationTests/README.md)** - API integration tests
 
 ---
 
@@ -318,7 +317,7 @@ warning CA1063: Modify 'ProductsApiClientTests.Dispose' so that it calls Dispose
 ---
 
 **Last Updated**: 2025-01-24  
-**Maintainer**: Archu Development Team  
+**Maintainer**: Velocity Credit Development Team  
 **Status**: Active Development  
 **Test Count**: 11 tests (all passing)
 
