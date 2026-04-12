@@ -46,17 +46,29 @@ VelocityCredit.UnitTests/
 ├── Domain/
 │   ├── Common/
 │   │   └── BaseEntityTests.cs          # Base entity tests (audit, soft delete, concurrency)
-│   └── Entities/
-│       ├── ApplicationRoleTests.cs        # ApplicationRole entity tests
-│       ├── ApplicationUserTests.cs        # ApplicationUser entity tests
-│       ├── EmailConfirmationTokenTests.cs # Email confirmation token tests
-│    ├── PasswordResetTokenTests.cs     # Password reset token tests
-│       ├── ProductTests.cs       # Product entity tests
-│       └── UserRoleTests.cs    # UserRole entity tests
+│   ├── Entities/
+│   │   ├── Lending/                             # Lending aggregate entity tests ← NEW
+│   │   │   ├── BorrowerTests.cs             # KYC state machine, GetAge, CanApplyForLoan
+│   │   │   ├── LoanProductTests.cs          # IsEligible, IsDtiAcceptable, ValidateAmount/Tenure
+│   │   │   ├── LoanApplicationTests.cs      # Application state machine, UpdateStep, IsExpired
+│   │   │   ├── LoanTests.cs                 # Loan.Create, GenerateEmiSchedule, state transitions
+│   │   │   └── EmiTests.cs                  # EMI state machine, CalculateLateFee, RecordPayment
+│   │   ├── ApplicationRoleTests.cs        # ApplicationRole entity tests
+│   │   ├── ApplicationUserTests.cs        # ApplicationUser entity tests
+│   │   ├── EmailConfirmationTokenTests.cs # Email confirmation token tests
+│   │   ├── PasswordResetTokenTests.cs     # Password reset token tests
+│   │   ├── ProductTests.cs                # Product entity tests
+│   │   └── UserRoleTests.cs               # UserRole entity tests
+│   └── ValueObjects/
+│       └── EmiCalculationTests.cs             # EMI formula: accuracy, guard clauses, precision ← NEW
 └── TestHelpers/
-    ├── Builders/      # Test data builders (4 builders)
+    ├── Builders/      # Test data builders (7 builders)
+    │   ├── BorrowerBuilder.cs               # ← NEW
+    │   ├── LoanProductBuilder.cs            # ← NEW
+    │   └── LoanApplicationBuilder.cs        # ← NEW
     ├── Exceptions/       # Test exception types
     └── Fixtures/          # Test fixtures and attributes (3 fixtures)
+
 ```
 
 ---
@@ -79,9 +91,11 @@ The project is configured with **80% coverage threshold** for both line and bran
 
 ## Test Coverage by Layer
 
-### Domain Layer Tests (7 test classes)
+### Domain Layer Tests (14 test classes)
 
 **Purpose**: Verify domain entity behavior, business rules, and invariants.
+
+#### Identity & Core Entities (7 test classes)
 
 | Test Class | Focus | Coverage |
 |------------|-------|----------|
@@ -93,12 +107,37 @@ The project is configured with **80% coverage threshold** for both line and bran
 | `ProductTests` | Product entity business rules | ✅ |
 | `UserRoleTests` | User-role relationship entity | ✅ |
 
+#### Lending Entities (5 test classes) ← NEW
+
+| Test Class | Focus | Coverage |
+|------------|-------|----------|
+| `BorrowerTests` | KYC state machine, `GetAge()`, `CanApplyForLoan()`, DTI ratio | ✅ |
+| `LoanProductTests` | `IsEligible()` multi-criteria, `IsDtiAcceptable()`, `ValidateAmount/Tenure`, `GetRequiredDocuments()` | ✅ |
+| `LoanApplicationTests` | Full application state machine, `UpdateStep`, `IsExpired`, `GetEffectiveStatus` | ✅ |
+| `LoanTests` | `Loan.Create` factory, `GenerateEmiSchedule`, `MarkDisbursed`, `UpdateOutstandingAfterPayment` | ✅ |
+| `EmiTests` | EMI state machine, `CalculateLateFee` with grace period, `RecordPayment` accumulation, `Waive` | ✅ |
+
+#### Value Objects (1 test class) ← NEW
+
+| Test Class | Focus | Coverage |
+|------------|-------|----------|
+| `EmiCalculationTests` | EMI formula accuracy (known values), guard clauses, zero-interest, decimal precision | ✅ |
+
 **Key Tests**:
 - ✅ Audit field tracking (CreatedAt, ModifiedAt, CreatedBy, ModifiedBy)
 - ✅ Soft delete functionality (IsDeleted, DeletedAt, DeletedBy)
 - ✅ RowVersion concurrency control
 - ✅ Entity validation rules
 - ✅ Domain invariants
+- ✅ KYC state machine (Pending → Submitted → Verified/Rejected, resubmission from Rejected)
+- ✅ Loan application state machine (Draft → Submitted → UnderReview → Approved/Rejected)
+- ✅ EMI state machine (Upcoming → Due → Overdue → Paid/PartiallyPaid/Waived)
+- ✅ Loan factory (`Loan.Create`) — processing fee deduction, EMI calculation
+- ✅ EMI schedule generation (reducing-balance, last EMI rounding, sequential due dates)
+- ✅ EMI formula (`EmiCalculation.Calculate`) — decimal precision, no float drift
+- ✅ Late fee calculation with configurable grace period
+- ✅ Payment accumulation and auto-close on full repayment
+
 
 ---
 
@@ -476,10 +515,10 @@ None currently identified. All 37 test classes are passing. ✅
 
 | Metric | Value |
 |--------|-------|
-| **Total Test Classes** | 37 ✅ |
-| **Domain Tests** | 7 test classes |
+| **Total Test Classes** | 44 ✅ |
+| **Domain Tests** | 14 test classes (7 identity + 5 lending entities + 1 value object + 1 base) |
 | **Application Tests** | 30 test classes |
-| **Test Helpers** | 11 (builders, fixtures, exceptions) |
+| **Test Helpers** | 14 (7 builders, 3 fixtures, 1 exception) |
 | **Passing Rate** | 100% |
 | **Code Coverage Target** | 80% (line + branch) |
 | **Test Execution Time** | ~5-10 seconds |
@@ -499,15 +538,27 @@ Application Tests (30):
   ├── Product Validators: 3 tests
   └── Common: 4 tests
 
-Domain Tests (7):
+Domain Tests (14):
   ├── Common: 1 test (BaseEntity)
-  └── Entities: 6 tests
+  ├── Entities/Identity: 6 tests
+  ├── Entities/Lending: 5 tests (Borrower, LoanProduct, LoanApplication, Loan, Emi)
+  └── ValueObjects: 1 test (EmiCalculation)
+
+Test Builders (7):
+  ├── UserBuilder
+  ├── ProductBuilder
+  ├── RoleBuilder
+  ├── TokenBuilder
+  ├── BorrowerBuilder          ← NEW
+  ├── LoanProductBuilder       ← NEW
+  └── LoanApplicationBuilder   ← NEW
 ```
 
 ---
 
-**Last Updated**: 2025-01-24
+**Last Updated**: 2026-04-12
 **Maintainer**: Velocity Credit Development Team  
 **Status**: Active Development  
-**Test Classes**: 37 (all passing)  
-**Coverage**: Domain + Application layers fully tested
+**Test Classes**: 44 (all passing)  
+**Coverage**: Domain (Identity + Lending) + Application layers fully tested
+

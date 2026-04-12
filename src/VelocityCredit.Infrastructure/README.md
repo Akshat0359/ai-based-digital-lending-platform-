@@ -487,10 +487,77 @@ When adding infrastructure features:
 ## 🔄 Version History
 
 | Version | Date | Changes |
+
 |---------|------|---------|
 | 1.0.0 | 2025-01-24 | Initial release with EF Core 9 |
+| 1.1.0 | 2026-04-12 | Added Lending aggregate persistence (7 entities, 2 migrations, UoW, document storage) |
+
+---
+
+## 💳 Lending Persistence (Sub-Phase 2B)
+
+### New Entities Configured
+
+| Entity | Configuration File | Notes |
+|--------|-------------------|-------|
+| `Borrower` | `Configurations/Lending/BorrowerConfiguration.cs` | PAN index, KYC status, phone |
+| `LoanProduct` | `Configurations/Lending/LoanProductConfiguration.cs` | Rate/fee precision, optional DTI |
+| `LoanApplication` | `Configurations/Lending/LoanApplicationConfiguration.cs` | Sequence-generated application number |
+| `Loan` | `Configurations/Lending/LoanConfiguration.cs` | Sequence-generated loan number, 4dp amounts |
+| `Emi` | `Configurations/Lending/EmiConfiguration.cs` | Loan FK, composite indexes |
+| `ApplicationStatusHistory` | `Configurations/Lending/ApplicationStatusHistoryConfiguration.cs` | Immutable; no BaseRepository |
+| `LoanStatusHistory` | `Configurations/Lending/LoanStatusHistoryConfiguration.cs` | Immutable; no BaseRepository |
+
+### New Migrations
+
+| Migration | Purpose |
+|-----------|---------|
+| `20260412000001_AddLendingAggregate` | Creates all 7 lending tables + sequences (`dbo.ApplicationNumberSeq`, `dbo.LoanNumberSeq`) |
+| `20260412000002_SeedLoanProducts` | Seeds 3 loan products (Personal, Home, Business) with deterministic GUIDs |
+
+### Document Storage
+
+**`IDocumentStorageService`** (Application abstraction) → **`LocalFileDocumentStorageService`** (Infrastructure impl)
+
+```
+DocumentStorage:BasePath          # Required — base directory for uploads
+DocumentStorage:MaxFileSizeBytes  # Default 5,242,880 (5 MB)
+```
+
+**Security features:**
+- Magic bytes validation (PDF, JPEG, PNG, Word, Excel)
+- Extension allowlist (`.pdf`, `.jpg`, `.jpeg`, `.png`, `.docx`, `.xlsx`)
+- Path traversal guard (rejects `..` in filename)
+- `CombinedStream` — wraps non-seekable streams for magic byte inspection without consuming
+
+### Repository Additions
+
+| Repository | Interface | Pattern |
+|------------|-----------|---------|
+| `BorrowerRepository` | `IBorrowerRepository` | Extends `BaseRepository<Borrower>` |
+| `LoanProductRepository` | `ILoanProductRepository` | Extends `BaseRepository<LoanProduct>` |
+| `LoanApplicationRepository` | `ILoanApplicationRepository` | Extends `BaseRepository<LoanApplication>` |
+| `LoanRepository` | `ILoanRepository` | Extends `BaseRepository<Loan>` |
+| `EmiRepository` | `IEmiRepository` | Extends `BaseRepository<Emi>` |
+| `ApplicationStatusHistoryRepository` | `IApplicationStatusHistoryRepository` | Direct `DbContext` injection (no base class) |
+| `LoanStatusHistoryRepository` | `ILoanStatusHistoryRepository` | Direct `DbContext` injection (no base class) |
+
+> ⚠️ **`ApplicationStatusHistoryRepository` and `LoanStatusHistoryRepository`** do NOT extend `BaseRepository` — they are append-only audit repositories with no update/delete operations.
+
+### Unit of Work
+
+`UnitOfWork` exposes all lending repositories via lazy-initialized properties. They are **not registered individually in DI** — always access them through `IUnitOfWork`.
+
+```csharp
+// ✅ Correct — via UoW
+await _unitOfWork.Borrowers.GetByIdAsync(borrowerId);
+
+// ❌ Wrong — direct DI injection of individual repo
+public MyHandler(IBorrowerRepository repo) { ... }
+```
 
 ---
 
 **Maintained by**: Velocity Credit Development Team  
-**Last Updated**: 2025-01-24
+**Last Updated**: 2026-04-12
+

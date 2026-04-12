@@ -797,14 +797,148 @@ When adding new domain entities:
 | **Constants** | 5 | RoleNames, PermissionNames, etc. |
 | **Value Objects** | 1 | PasswordPolicyOptions |
 | **Extensions** | 1 | PermissionExtensions |
+| **Entities** | 5 | Product, User, Role, UserRole, UserTokens |
+| **Abstractions** | 6 | IAuditable, ISoftDeletable, IHasOwner, etc. |
+| **Enums** | 2 | SystemRole, Permission |
+| **Constants** | 5 | RoleNames, PermissionNames, etc. |
+| **Value Objects** | 1 | PasswordPolicyOptions |
+| **Extensions** | 1 | PermissionExtensions |
+
+> ⚠️ The table above covers the **Identity/Product** domain only. See the Lending section below for the full lending aggregate.
+
+---
+
+## 💳 Lending Domain (Sub-Phase 2B)
+
+The lending aggregate models the full lifecycle of a loan — from borrower onboarding through KYC, loan application, approval, disbursement, EMI repayment, and closure.
+
+### Lending Entities
+
+| Entity | File | Role |
+|--------|------|------|
+| `Borrower` | `Entities/Lending/Borrower.cs` | Borrower profile + KYC state machine |
+| `LoanProduct` | `Entities/Lending/LoanProduct.cs` | Product catalogue with eligibility rules |
+| `LoanApplication` | `Entities/Lending/LoanApplication.cs` | Application state machine (Draft → Approved/Rejected) |
+| `Loan` | `Entities/Lending/Loan.cs` | Active loan with EMI schedule |
+| `Emi` | `Entities/Lending/Emi.cs` | Individual EMI installment state machine |
+| `LoanStatusHistory` | `Entities/Lending/LoanStatusHistory.cs` | Immutable audit trail for loan status changes |
+| `ApplicationStatusHistory` | `Entities/Lending/ApplicationStatusHistory.cs` | Immutable audit trail for application status changes |
+
+### Lending Enumerations
+
+| Enum | Values | Purpose |
+|------|--------|---------|
+| `KycStatus` | `Pending, Submitted, Verified, Rejected` | Borrower KYC workflow |
+| `ApplicationStatus` | `Draft, Submitted, UnderReview, Approved, Rejected, Cancelled, Expired` | Loan application lifecycle |
+| `LoanStatus` | `PendingDisbursement, Active, Closed, DefaultedNPA, WrittenOff` | Active loan lifecycle |
+| `EmiStatus` | `Upcoming, Due, Overdue, Paid, PartiallyPaid, Waived` | EMI installment states |
+| `LoanProductType` | `Personal, Home, Business, Education, Gold, Vehicle` | Loan categories |
+| `LoanClosureType` | `FullPayment, Foreclosure, WriteOff` | How a loan was closed |
+| `DocumentType` | `PanCard, Aadhaar, Photo, SalarySlip, BankStatement, ITR, AddressProof, OfferLetter` | KYC document types |
+| `EmploymentType` | `Salaried, SelfEmployed, Business, Retired, Student, Unemployed, Other` | Borrower employment categories |
+| `Gender` | `Male, Female, Other` | Borrower gender |
+
+### Value Objects
+
+| Value Object | File | Purpose |
+|--------------|------|---------|
+| `EmiCalculation` | `ValueObjects/EmiCalculation.cs` | Pure decimal EMI formula — `P × r × (1+r)^n / ((1+r)^n - 1)` |
+
+### KYC State Machine (`Borrower`)
+
+```
+Pending ──SubmitKyc()──► Submitted ──VerifyKyc(admin)──► Verified
+   ▲                         │
+   │                    RejectKyc(admin)
+   │                         ▼
+   └──SubmitKyc()────── Rejected
+```
+
+**Key rules:**
+- `SubmitKyc()` — allowed from `Pending` OR `Rejected` (resubmission)
+- `VerifyKyc(adminUserId)` — only from `Submitted`
+- `RejectKyc(adminUserId, reason)` — only from `Submitted`; blank reason throws `ArgumentException`
+- `CanApplyForLoan()` — returns `true` only when `KycStatus == Verified`
+- `GetAge()` — uses `DateOnly.FromDateTime(DateTime.UtcNow)` internally (no parameter)
+
+### Application State Machine (`LoanApplication`)
+
+```
+Draft ──Submit()──► Submitted ──PickUpForReview()──► UnderReview
+  │                    │                                  │
+Cancel()            Cancel()                    Approve()/Reject()
+  │                    │                                  │
+  ▼                    ▼                          Approved/Rejected
+Cancelled          Cancelled
+                                               Approved ──Cancel()──► Cancelled
+```
+
+**Key rules:**
+- `UpdateStep(stepNumber, json)` — only in `Draft`; step 1 = `PersonalInfoJson`, step 2 = `FinancialInfoJson`
+- `Approve(admin, notes, conditions, amount?, tenure?)` — `null` amount/tenure uses requested values; sets `ExpiresAt = UtcNow + 30 days`
+- `GetEffectiveStatus()` — returns `Expired` if `Approved` and `ExpiresAt < UtcNow`
+- `IsExpired()` — `true` only when `Approved && ExpiresAt < UtcNow`
+
+### Loan Lifecycle (`Loan`)
+
+```
+PendingDisbursement ──MarkDisbursed()──► Active ──UpdateOutstandingAfterPayment()──► Closed (auto)
+                                           │
+                                    ClassifyAsNpa()
+                                           │
+                                      DefaultedNPA ──WriteOff()──► WrittenOff
+```
+
+**Factory method:**
+```csharp
+var loan = Loan.Create(approvedApplication, loanProduct, "VCL-20260412-00001");
+// Calculates EMI, sets DisbursedAmount = principal - processingFee
+// Requires application.Status == Approved
+```
+
+**EMI schedule:**
+```csharp
+var emis = loan.GenerateEmiSchedule();
+// Reducing-balance; last EMI adjusted for rounding; all start as Upcoming
+// Throws if loan already disbursed
+```
+
+### EMI State Machine (`Emi`)
+
+```
+Upcoming ──MarkAsDue()──► Due ──MarkAsOverdue()──► Overdue
+                           │                          │
+                      RecordPayment()           RecordPayment()
+                           │                          │
+                    Paid / PartiallyPaid       Paid / PartiallyPaid
+
+Any (except Paid) ──Waive()──► Waived
+```
+
+**Late fee formula:**
+```
+LateFee = TotalAmount × (annualRate/100/365) × max(0, daysLate - gracePeriod)
+```
+
+### Eligibility Check (`LoanProduct.IsEligible`)
+
+```csharp
+var (isEligible, reasons) = product.IsEligible(borrower);
+// Checks: KYC verified, age range, CIBIL score (if required), monthly income
+// Returns all failure reasons — not just the first
+```
+
+---
 
 ## 🔄 Version History
 
 | Version | Date | Changes |
 |---------|------|---------|
 | 1.0.0 | 2025-01-24 | Initial domain documentation |
+| 1.1.0 | 2026-04-12 | Added Lending aggregate (7 entities, 9 enums, 1 value object) |
 
 ---
 
 **Maintained by**: Velocity Credit Development Team  
-**Last Updated**: 2025-01-24
+**Last Updated**: 2026-04-12
+

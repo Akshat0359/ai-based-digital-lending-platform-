@@ -8,6 +8,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\VelocityCredit.SharedKernel\VelocityCredit.SharedKernel.csproj" />
+    <ProjectReference Include="..\VelocityCredit.Domain\VelocityCredit.Domain.csproj" />
   </ItemGroup>
 
 </Project>
