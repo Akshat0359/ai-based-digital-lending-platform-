@@ -16,7 +16,7 @@ Velocity Credit uses an **orchestration-based design** where `.NET Aspire` conne
     │                  │                │
     ▼                  ▼                ▼
 ┌────────┐       ┌──────────┐    ┌──────────┐
-│Velocity Credit.  │       │Velocity Credit.    │    │Velocity Credit.    │
+│Archu.  │       │Archu.    │    │Archu.    │
 │Api     │       │AdminApi  │    │Web       │
 │        │       │          │    │(Blazor)  │
 └───┬────┘       └────┬─────┘    └──────────┘

@@ -21,7 +21,7 @@ Archu.Web is the primary client application built with **Blazor WebAssembly** th
 ### Prerequisites
 
 - .NET 9 SDK
-- Running instance of Velocity Credit.Api (default: `https://localhost:7123`)
+- Running instance of Velocity Credit API (default: `https://localhost:7123`)
 - Modern web browser (Chrome, Edge, Firefox, Safari)
 
 ### Running the Application

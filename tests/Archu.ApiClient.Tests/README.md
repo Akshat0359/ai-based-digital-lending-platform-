@@ -3,7 +3,7 @@
 
 > **Note**: The codebase uses `Archu.*` namespaces (inherited from the foundational architecture). These will be refactored to `VelocityCredit.*` in a future update.
 
-Unit tests for the Velocity Credit.ApiClient library using xUnit, Moq, and MockHttp.
+Unit tests for the Archu.ApiClient library using xUnit, Moq, and MockHttp.
 
 ## Overview
 

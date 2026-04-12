@@ -228,10 +228,10 @@ dotnet test tests/Archu.Ui.Tests
 ```bash
 $ dotnet test
 
-Test run for Velocity Credit.UnitTests.dll (.NET 9.0)
-Test run for Velocity Credit.IntegrationTests.dll (.NET 9.0)
-Test run for Velocity Credit.ApiClient.Tests.dll (.NET 9.0)
-Test run for Velocity Credit.Ui.Tests.dll (.NET 9.0)
+Test run for Archu.UnitTests.dll (.NET 9.0)
+Test run for Archu.IntegrationTests.dll (.NET 9.0)
+Test run for Archu.ApiClient.Tests.dll (.NET 9.0)
+Test run for Archu.Ui.Tests.dll (.NET 9.0)
 
 Passed!  (exact counts depend on current suite)
 ```
