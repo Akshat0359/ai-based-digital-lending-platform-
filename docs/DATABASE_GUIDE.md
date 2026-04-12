@@ -106,7 +106,7 @@ Automatic initialization creates:
    - SuperAdmin
 
 2. **1 Admin User** (configurable):
-   - Email: admin@archu.com (default)
+   - Email: admin@velocitycredit.com (default)
    - Password: Admin@123 (default)
    - Roles: SuperAdmin, Administrator, User
 
@@ -118,7 +118,7 @@ cd src/Archu.Api
 dotnet user-secrets set "DatabaseSeeding:Enabled" "true"
 dotnet user-secrets set "DatabaseSeeding:SeedRoles" "true"
 dotnet user-secrets set "DatabaseSeeding:SeedAdminUser" "true"
-dotnet user-secrets set "DatabaseSeeding:AdminEmail" "admin@archu.com"
+dotnet user-secrets set "DatabaseSeeding:AdminEmail" "admin@velocitycredit.com"
 dotnet user-secrets set "DatabaseSeeding:AdminPassword" "Admin@123"
 dotnet user-secrets set "DatabaseSeeding:AdminRoles" "SuperAdmin,Administrator,User"
 ```
@@ -202,14 +202,14 @@ info: Database seeding completed successfully
 SELECT * FROM AspNetRoles;
 
 -- Check admin user
-SELECT * FROM AspNetUsers WHERE Email = 'admin@archu.com';
+SELECT * FROM AspNetUsers WHERE Email = 'admin@velocitycredit.com';
 
 -- Check role assignments
 SELECT u.Email, r.Name
 FROM AspNetUsers u
 JOIN AspNetUserRoles ur ON u.Id = ur.UserId
 JOIN AspNetRoles r ON ur.RoleId = r.Id
-WHERE u.Email = 'admin@archu.com';
+WHERE u.Email = 'admin@velocitycredit.com';
 ```
 
 ---

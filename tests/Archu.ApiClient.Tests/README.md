@@ -1,4 +1,7 @@
-# Archu.ApiClient.Tests
+# Velocity Credit API Client Tests
+
+
+> **Note**: The codebase uses `Archu.*` namespaces (inherited from the foundational architecture). These will be refactored to `VelocityCredit.*` in a future update.
 
 Unit tests for the Archu.ApiClient library using xUnit, Moq, and MockHttp.
 

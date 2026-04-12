@@ -107,9 +107,9 @@ This hub contains all essential guides, API references, architecture overviews, 
 
 ### I want to build a frontend…
 1. ✅ **[Frontend Screens Map](FRONTEND_SCREENS_MAP.md)** — All 48 planned screens
-2. ✅ **[Archu.Web README](../src/Archu.Web/README.md)** — Blazor WebAssembly application
-3. ✅ **[Archu.ApiClient README](../src/Archu.ApiClient/README.md)** — HTTP client library
-4. ✅ **[Archu.Ui README](../src/Archu.Ui/README.md)** — Shared component library
+2. ✅ **[Velocity Credit Web README](../src/Archu.Web/README.md)** — Blazor WebAssembly application
+3. ✅ **[Velocity Credit API Client README](../src/Archu.ApiClient/README.md)** — HTTP client library
+4. ✅ **[Velocity Credit UI README](../src/Archu.Ui/README.md)** — Shared component library
 5. 📋 **[Frontend Screens Guide](FRONTEND_SCREENS_MAP.md)** — Screen routes and UX notes
 
 ### I want to develop features…
@@ -130,8 +130,8 @@ This hub contains all essential guides, API references, architecture overviews, 
 
 ### I want to build UI components…
 1. ✅ **[UI Guide](UI_GUIDE.md)** — UI authorization, loading boundaries, error handling
-2. ✅ **[Archu.Web README](../src/Archu.Web/README.md)** — Blazor WebAssembly application
-3. ✅ **[Archu.Ui README](../src/Archu.Ui/README.md)** — Shared component library
+2. ✅ **[Velocity Credit Web README](../src/Archu.Web/README.md)** — Blazor WebAssembly application
+3. ✅ **[Velocity Credit UI README](../src/Archu.Ui/README.md)** — Shared component library
 
 ### I want to test the application…
 1. ✅ **[Testing Guide](../tests/TESTING_GUIDE.md)** — Comprehensive testing strategy

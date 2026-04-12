@@ -1,10 +1,13 @@
-# Archu.IntegrationTests
+# Velocity Credit Integration Tests
 
-Integration tests for the Archu API using xUnit, WebApplicationFactory, and Testcontainers.
+
+> **Note**: The codebase uses `Archu.*` namespaces (inherited from the foundational architecture). These will be refactored to `VelocityCredit.*` in a future update.
+
+Integration tests for the Velocity Credit API using xUnit, WebApplicationFactory, and Testcontainers.
 
 ## Overview
 
-This project contains comprehensive integration tests for the Archu API endpoints. Tests use real SQL Server containers (via Testcontainers), actual HTTP requests, and JWT authentication to verify end-to-end functionality.
+This project contains comprehensive integration tests for the Velocity Credit API endpoints. Tests use real SQL Server containers (via Testcontainers), actual HTTP requests, and JWT authentication to verify end-to-end functionality.
 
 ---
 

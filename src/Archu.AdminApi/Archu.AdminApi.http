@@ -2,16 +2,16 @@
 @Archu.AdminApi_Http = http://localhost:5290
 
 # ============================================================================
-# Archu Admin API - HTTP Requests Collection
+# Velocity Credit Admin API - HTTP Requests Collection
 # ============================================================================
 # Version: 1.0
 # Last Updated: 2025-01-22
 # 
-# This file contains example HTTP requests for testing the Archu Admin API.
+# This file contains example HTTP requests for testing the Velocity Credit Admin API.
 # All endpoints (except initialization) require JWT Bearer authentication.
 #
 # Usage:
-# 1. Run the Archu.AppHost project to start all services
+# 1. Run the Velocity Credit AppHost (Archu.AppHost) project to start all services
 # 2. Initialize the system using the initialization endpoint
 # 3. Authenticate to get a JWT token (use Auth API - separate service)
 # 4. Replace {{jwt_token}} with your actual token

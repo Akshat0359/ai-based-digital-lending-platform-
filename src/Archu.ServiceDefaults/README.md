@@ -1,10 +1,13 @@
-# Archu.ServiceDefaults - .NET Aspire Shared Configuration
+# Velocity Credit Service Defaults - .NET Aspire Shared Configuration
+
+
+> **Note**: The codebase uses `Archu.*` namespaces (inherited from the foundational architecture). These will be refactored to `VelocityCredit.*` in a future update.
 
 **Shared service defaults for observability, resilience, and service discovery**
 
 ## Overview
 
-`Archu.ServiceDefaults` is a .NET Aspire project that provides common configuration for all services in the Archu application. It centralizes:
+`Archu.ServiceDefaults` is a .NET Aspire project that provides common configuration for all services in the Velocity Credit application. It centralizes:
 
 - 🔭 **OpenTelemetry Integration** - Distributed tracing, metrics, and structured logging
 - 💪 **Resilience Patterns** - HTTP retry, circuit breakers, and timeout policies

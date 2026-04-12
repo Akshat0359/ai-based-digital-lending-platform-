@@ -1,6 +1,9 @@
-# Archu.ApiClient
+# Velocity Credit API Client
 
-A .NET 9 HTTP client library for interacting with the Archu API using the HttpClientFactory pattern and Polly for resilience.
+
+> **Note**: The codebase uses `Archu.*` namespaces (inherited from the foundational architecture). These will be refactored to `VelocityCredit.*` in a future update.
+
+A .NET 9 HTTP client library for interacting with the Velocity Credit API using the HttpClientFactory pattern and Polly for resilience.
 
 ## Features
 

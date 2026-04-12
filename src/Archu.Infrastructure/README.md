@@ -1,6 +1,9 @@
-# Archu.Infrastructure
+# Velocity Credit Infrastructure
 
-The Infrastructure layer implements external concerns and data persistence for the Archu application. This layer contains all framework-specific implementations and database access logic.
+
+> **Note**: The codebase uses `Archu.*` namespaces (inherited from the foundational architecture). These will be refactored to `VelocityCredit.*` in a future update.
+
+The Infrastructure layer implements external concerns and data persistence for the Velocity Credit application. This layer contains all framework-specific implementations and database access logic.
 
 ## 📋 Overview
 

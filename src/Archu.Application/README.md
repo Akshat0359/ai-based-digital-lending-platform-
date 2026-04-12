@@ -1,6 +1,9 @@
-# Archu.Application
+# Velocity Credit Application Layer
 
-The Application layer contains the business use cases and application logic for the Archu system. This layer orchestrates the flow of data and implements CQRS patterns using MediatR.
+
+> **Note**: The codebase uses `Archu.*` namespaces (inherited from the foundational architecture). These will be refactored to `VelocityCredit.*` in a future update.
+
+The Application layer contains the business use cases and application logic for the Velocity Credit system. This layer orchestrates the flow of data and implements CQRS patterns using MediatR.
 
 ## 📋 Overview
 

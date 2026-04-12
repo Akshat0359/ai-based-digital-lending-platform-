@@ -1,6 +1,9 @@
-# Archu.Domain
+# Velocity Credit Domain
 
-The Domain layer is the core of the Archu application, containing all business logic, entities, and domain rules. This layer has zero external dependencies and represents the heart of Clean Architecture.
+
+> **Note**: The codebase uses `Archu.*` namespaces (inherited from the foundational architecture). These will be refactored to `VelocityCredit.*` in a future update.
+
+The Domain layer is the core of the Velocity Credit application, containing all business logic, entities, and domain rules. This layer has zero external dependencies and represents the heart of Clean Architecture.
 
 ## 📋 Overview
 

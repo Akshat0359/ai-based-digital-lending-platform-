@@ -1,4 +1,7 @@
-# Archu.Ui.Tests
+# Velocity Credit UI Tests
+
+
+> **Note**: The codebase uses `Archu.*` namespaces (inherited from the foundational architecture). These will be refactored to `VelocityCredit.*` in a future update.
 
 Accessibility-focused tests for the Archu.Ui Blazor component library using bUnit and Playwright.Axe.
 

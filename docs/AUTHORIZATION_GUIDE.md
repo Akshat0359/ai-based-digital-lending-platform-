@@ -54,7 +54,7 @@ Velocity Credit uses a **two-tier authorization system**:
 
 ### System Roles
 
-Archu defines **5 built-in roles** in a hierarchical structure:
+Velocity Credit defines **5 built-in roles** in a hierarchical structure:
 
 | Role | Level | Description | Typical Permissions |
 |------|-------|-------------|---------------------|
@@ -257,7 +257,7 @@ public static class PermissionNames
 
 **Location:** `src/Archu.Api/Authorization/PolicyNames.cs`
 
-Archu defines **11 authorization policies**:
+Velocity Credit defines **11 authorization policies**:
 
 | Policy Category | Policy Name | Description |
 |-----------------|-------------|-------------|

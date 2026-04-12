@@ -2,16 +2,16 @@
 @Archu.Api_Http = http://localhost:5268
 
 # ============================================================================
-# Archu API - HTTP Requests Collection
+# Velocity Credit API - HTTP Requests Collection
 # ============================================================================
 # Version: 1.0
 # Last Updated: 2025-01-22
 # 
-# This file contains example HTTP requests for testing the Archu API.
+# This file contains example HTTP requests for testing the Velocity Credit API.
 # Includes authentication endpoints and product management examples.
 #
 # Usage:
-# 1. Run the Archu.AppHost project to start all services
+# 1. Run the Velocity Credit AppHost (Archu.AppHost) project to start all services
 # 2. Register a new user or login with existing credentials
 # 3. Use the returned JWT token for authenticated endpoints
 # 4. Replace {{jwt_token}} and other variables with actual values

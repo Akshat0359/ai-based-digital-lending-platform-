@@ -1,6 +1,9 @@
-# Archu.Ui – Blazor Component Library
+# Velocity Credit UI – Blazor Component Library
 
-Archu.Ui is a Razor Class Library that provides reusable Blazor components, layouts, and pages for the Archu platform. Built with **MudBlazor**, it delivers a consistent, modern UI experience across Blazor Server, WebAssembly, and Hybrid applications.
+
+> **Note**: The codebase uses `Archu.*` namespaces (inherited from the foundational architecture). These will be refactored to `VelocityCredit.*` in a future update.
+
+Archu.Ui is a Razor Class Library that provides reusable Blazor components, layouts, and pages for the Velocity Credit platform. Built with **MudBlazor**, it delivers a consistent, modern UI experience across Blazor Server, WebAssembly, and Hybrid applications.
 
 ## ✨ Features
 

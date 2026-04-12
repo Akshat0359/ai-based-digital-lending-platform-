@@ -95,10 +95,10 @@ builder.Services.AddOpenApi(options =>
     {
         document.Info = new()
         {
-            Title = "Archu API",
+            Title = "Velocity Credit API",
             Version = "v1",
             Description = """
-                ## Archu API
+                ## Velocity Credit API
                 
                 Comprehensive API for authentication, product management, and application services.
                 
@@ -187,7 +187,7 @@ builder.Services.AddOpenApi(options =>
                 3. Retry original request with new access token
                 
                 ### Additional Resources
-                - **GitHub Repository**: [https://github.com/chethandvg/archu](https://github.com/chethandvg/archu)
+                - **GitHub Repository**: [https://github.com/chethandvg/velocity_credit](https://github.com/chethandvg/velocity_credit)
                 - **HTTP Test File**: `src/Archu.Api/Archu.Api.http` (40+ example requests)
                 - **Documentation**: `/docs` folder in repository
                 
@@ -196,9 +196,9 @@ builder.Services.AddOpenApi(options =>
                 """,
             Contact = new()
             {
-                Name = "Archu API Support",
-                Email = "support@archu.com",
-                Url = new Uri("https://github.com/chethandvg/archu")
+                Name = "Velocity Credit API Support",
+                Email = "support@velocitycredit.com",
+                Url = new Uri("https://github.com/chethandvg/velocity_credit")
             },
             License = new()
             {
@@ -338,7 +338,7 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
     app.MapScalarApiReference(options =>
     {
-        options.Title = "Archu API";
+        options.Title = "Velocity Credit API";
         options.WithDefaultHttpClient(ScalarTarget.CSharp, ScalarClient.HttpClient);
         options.Theme = ScalarTheme.DeepSpace;
         options.ShowSidebar = true;

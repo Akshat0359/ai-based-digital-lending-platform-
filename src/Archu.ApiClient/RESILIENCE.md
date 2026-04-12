@@ -1,5 +1,8 @@
 # API Client Resilience & Error Handling
 
+
+> **Note**: The codebase uses `Archu.*` namespaces (inherited from the foundational architecture). These will be refactored to `VelocityCredit.*` in a future update.
+
 This document describes the comprehensive error handling, logging, and automatic retry policies implemented in the Archu.ApiClient library.
 
 ## 🛡️ Features

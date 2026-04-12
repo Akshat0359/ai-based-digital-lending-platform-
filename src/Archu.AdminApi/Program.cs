@@ -75,10 +75,10 @@ builder.Services.AddOpenApi(options =>
     {
         document.Info = new()
         {
-            Title = "Archu Admin API",
+            Title = "Velocity Credit Admin API",
             Version = "v1",
             Description = """
-                ## Archu Admin API
+                ## Velocity Credit Admin API
                 
                 Administrative API for managing users, roles, and system configuration.
                 
@@ -114,13 +114,13 @@ builder.Services.AddOpenApi(options =>
                 2. Authenticate to get a JWT token
                 3. Use the token to access protected endpoints
                 
-                For detailed documentation, visit: [Admin API Documentation](https://github.com/chethandvg/archu/tree/main/docs)
+                For detailed documentation, visit: [Admin API Documentation](https://github.com/chethandvg/velocity_credit/tree/main/docs)
                 """,
             Contact = new()
             {
-                Name = "Archu API Support",
-                Email = "support@archu.com",
-                Url = new Uri("https://github.com/chethandvg/archu")
+                Name = "Velocity Credit API Support",
+                Email = "support@velocitycredit.com",
+                Url = new Uri("https://github.com/chethandvg/velocity_credit")
             },
             License = new()
             {
@@ -233,7 +233,7 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
     app.MapScalarApiReference(options =>
     {
-        options.Title = "Archu Admin API";
+        options.Title = "Velocity Credit Admin API";
         options.WithDefaultHttpClient(ScalarTarget.CSharp, ScalarClient.HttpClient);
         options.Theme = ScalarTheme.Purple;
         options.ShowSidebar = true;
