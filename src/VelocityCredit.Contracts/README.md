@@ -6,7 +6,7 @@ The Contracts layer defines Data Transfer Objects (DTOs) and API request/respons
 
 ## 📋 Overview
 
-**Target Framework**: .NET 9  
+**Target Framework**: .NET 10  
 **Layer**: Contracts (API Boundary)  
 **Dependencies**: None (zero external dependencies)
 

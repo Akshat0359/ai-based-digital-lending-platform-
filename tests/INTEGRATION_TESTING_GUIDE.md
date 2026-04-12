@@ -30,8 +30,8 @@ This guide explains how to write and run integration tests for the Velocity Cred
 All dependencies are already configured in `VelocityCredit.IntegrationTests.csproj`:
 - xUnit 2.9.3
 - FluentAssertions 7.0.0
-- Microsoft.AspNetCore.Mvc.Testing 9.0.0
-- Microsoft.EntityFrameworkCore.InMemory 9.0.0
+- Microsoft.AspNetCore.Mvc.Testing 10.0.5
+- Microsoft.EntityFrameworkCore.InMemory 10.0.5
 
 No Docker or SQL Server installation needed!
 

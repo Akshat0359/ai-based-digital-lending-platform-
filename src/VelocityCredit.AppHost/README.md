@@ -250,7 +250,7 @@ var adminApi = builder.AddProject<Projects.VelocityCredit_AdminApi>("admin-api")
 
 ```
 src/VelocityCredit.AppHost/
-├── VelocityCredit.AppHost.csproj    # Project file (.NET 8 for Aspire compatibility)
+├── VelocityCredit.AppHost.csproj    # Project file (.NET 10)
 ├── Program.cs # Orchestration configuration
 ├── ResourceBuilderExtensions.cs  # Custom Aspire extensions (Scalar UI)
 └── README.md          # This file
@@ -590,7 +590,7 @@ else
 
 | Property | Value |
 |----------|-------|
-| **Target Framework** | .NET 8.0 (Aspire requirement) |
+| **Target Framework** | .NET 10.0 |
 | **Aspire Version** | 9.5.1 |
 | **Language Version** | C# 12 |
 | **Nullable** | Enabled |

@@ -312,7 +312,7 @@ warning CA1063: Modify 'ProductsApiClientTests.Dispose' so that it calls Dispose
 | **Code Coverage** | Target: 80% (line + branch) |
 | **Test Execution Time** | ~7 seconds |
 | **Framework** | xUnit 2.9.3 |
-| **Target Framework** | .NET 9 |
+| **Target Framework** | .NET 10 |
 
 ---
 

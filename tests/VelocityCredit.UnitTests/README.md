@@ -484,7 +484,7 @@ None currently identified. All 37 test classes are passing. ✅
 | **Code Coverage Target** | 80% (line + branch) |
 | **Test Execution Time** | ~5-10 seconds |
 | **Framework** | xUnit 2.9.3 |
-| **Target Framework** | .NET 9 |
+| **Target Framework** | .NET 10 |
 
 ### Test Distribution
 

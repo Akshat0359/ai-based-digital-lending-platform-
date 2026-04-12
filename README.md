@@ -1,13 +1,13 @@
 <div align="center">
 
 # 🚀 Velocity Credit
-### Digital Lending Platform — Built on .NET 9 Clean Architecture
+### Digital Lending Platform — Built on .NET 10 Clean Architecture
 
-[![.NET 9](https://img.shields.io/badge/.NET-9.0-512BD4?style=flat-square&logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/download/dotnet/9.0)
+[![.NET 10](https://img.shields.io/badge/.NET-10.0-512BD4?style=flat-square&logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/download/dotnet/10.0)
 [![Clean Architecture](https://img.shields.io/badge/Architecture-Clean-00B4D8?style=flat-square)](docs/ARCHITECTURE.md)
 [![.NET Aspire](https://img.shields.io/badge/.NET_Aspire-Orchestration-7B2FBE?style=flat-square&logo=microsoft&logoColor=white)](src/VelocityCredit.AppHost)
 [![CQRS + MediatR](https://img.shields.io/badge/CQRS-MediatR-FF6B6B?style=flat-square)](docs/ARCHITECTURE.md)
-[![EF Core 9](https://img.shields.io/badge/EF_Core-9.0-00897B?style=flat-square)](docs/DATABASE_GUIDE.md)
+[![EF Core 10](https://img.shields.io/badge/EF_Core-10.0-00897B?style=flat-square)](docs/DATABASE_GUIDE.md)
 [![OpenTelemetry](https://img.shields.io/badge/OpenTelemetry-Enabled-F5A623?style=flat-square)](docs/SYSTEM_ARCHITECTURE_OVERVIEW.md)
 
 **Phase 1 ✅ Complete &nbsp;|&nbsp; Phase 2 🔨 In Progress &nbsp;|&nbsp; Phase 3 📋 Planned**
@@ -194,8 +194,8 @@ Foundation     Lending        Payments       AI Features    Admin           Prof
 
 | Category | Technology | Status |
 |----------|-----------|--------|
-| **Runtime** | .NET 9, ASP.NET Core | ✅ Active |
-| **Database** | Entity Framework Core 9, SQL Server | ✅ Active |
+| **Runtime** | .NET 10, ASP.NET Core | ✅ Active |
+| **Database** | Entity Framework Core 10, SQL Server | ✅ Active |
 | **Architecture** | Clean Architecture, CQRS, MediatR | ✅ Active |
 | **Cloud-Native** | .NET Aspire, OpenTelemetry | ✅ Active |
 | **Resilience** | Polly (via Aspire ServiceDefaults) | ✅ Active |
@@ -219,8 +219,7 @@ Foundation     Lending        Payments       AI Features    Admin           Prof
 
 ## 📋 Prerequisites
 
-- [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0)
-- [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) (required by `VelocityCredit.AppHost`, which targets `net8.0`)
+- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
 - SQL Server **or** Docker Desktop (for containerised SQL Server via Aspire)
 - Visual Studio 2022 / JetBrains Rider / VS Code
 

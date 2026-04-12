@@ -15,7 +15,7 @@ This project contains comprehensive integration tests for the Velocity Credit AP
 | Tool | Version | Purpose |
 |------|---------|---------|
 | **xUnit** | 2.9.3 | Test framework |
-| **WebApplicationFactory** | .NET 9 | In-memory API hosting |
+| **WebApplicationFactory** | .NET 10 | In-memory API hosting |
 | **Testcontainers** | Latest | Docker container management |
 | **FluentAssertions** | 7.0.0 | Fluent assertion library |
 | **AutoFixture** | 4.18.1 | Test data generation |
@@ -403,7 +403,7 @@ public async Task InitializeAsync()
 | **Test Execution Time** | ~9.2 seconds (includes container startup) |
 | **Framework** | xUnit 2.9.3 + WebApplicationFactory |
 | **Database** | SQL Server 2022 (via Testcontainers) |
-| **Target Framework** | .NET 9 |
+| **Target Framework** | .NET 10 |
 
 ---
 

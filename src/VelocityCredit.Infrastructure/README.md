@@ -6,7 +6,7 @@ The Infrastructure layer implements external concerns and data persistence for t
 
 ## 📋 Overview
 
-**Target Framework**: .NET 9  
+**Target Framework**: .NET 10  
 **Layer**: Infrastructure (Clean Architecture)  
 **Dependencies**: `VelocityCredit.Domain`, `VelocityCredit.Application`
 
@@ -355,11 +355,11 @@ public class MyService
 
 | Package | Version | Purpose |
 |---------|---------|---------|
-| Microsoft.EntityFrameworkCore | 9.0.10 | Core EF functionality |
-| Microsoft.EntityFrameworkCore.SqlServer | 9.0.10 | SQL Server provider |
-| Microsoft.EntityFrameworkCore.Design | 9.0.10 | Migration tooling |
-| Microsoft.AspNetCore.Authentication.JwtBearer | 9.0.10 | JWT authentication |
-| Microsoft.AspNetCore.Identity.EntityFrameworkCore | 9.0.0 | Identity integration |
+| Microsoft.EntityFrameworkCore | 10.0.5 | Core EF functionality |
+| Microsoft.EntityFrameworkCore.SqlServer | 10.0.5 | SQL Server provider |
+| Microsoft.EntityFrameworkCore.Design | 10.0.5 | Migration tooling |
+| Microsoft.AspNetCore.Authentication.JwtBearer | 10.0.5 | JWT authentication |
+| Microsoft.AspNetCore.Identity.EntityFrameworkCore | 10.0.5 | Identity integration |
 | System.IdentityModel.Tokens.Jwt | 8.2.1 | JWT token handling |
 
 ## 🔧 Configuration Examples

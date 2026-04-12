@@ -19,7 +19,7 @@ VelocityCredit.Web is the primary client application built with **Blazor WebAsse
 
 ### Prerequisites
 
-- .NET 9 SDK
+- .NET 10 SDK
 - Running instance of Velocity Credit API (default: `https://localhost:7123`)
 - Modern web browser (Chrome, Edge, Firefox, Safari)
 
@@ -379,7 +379,7 @@ swa deploy ./publish/wwwroot --env production
 
 ```dockerfile
 # Build stage
-FROM mcr.microsoft.com/dotnet/sdk:9.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 COPY ["src/VelocityCredit.Web/VelocityCredit.Web.csproj", "VelocityCredit.Web/"]
 COPY ["src/VelocityCredit.ApiClient/VelocityCredit.ApiClient.csproj", "VelocityCredit.ApiClient/"]
@@ -506,8 +506,8 @@ Consider implementing lazy loading for large features:
 
 | Package | Version | Purpose |
 |---------|---------|---------|
-| `Microsoft.AspNetCore.Components.WebAssembly` | 9.0.10 | Blazor WebAssembly runtime |
-| `Microsoft.AspNetCore.Components.Authorization` | 9.0.10 | Authentication/authorization |
+| `Microsoft.AspNetCore.Components.WebAssembly` | 10.0.5 | Blazor WebAssembly runtime |
+| `Microsoft.AspNetCore.Components.Authorization` | 10.0.5 | Authentication/authorization |
 | `Microsoft.FeatureManagement` | 3.2.0 | Feature toggles |
 | `MudBlazor` | 8.0.0 | UI component library |
 | `VelocityCredit.ApiClient` | - | API client with authentication |
@@ -530,7 +530,7 @@ Consider implementing lazy loading for large features:
 ---
 
 **Platform**: Blazor WebAssembly  
-**Target Framework**: .NET 9.0  
+**Target Framework**: .NET 10.0  
 **Version**: 1.0  
 **Last Updated**: 2025-01-23  
 **Maintainer**: Velocity Credit Development Team

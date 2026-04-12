@@ -2,7 +2,7 @@
 
 
 
-A .NET 9 HTTP client library for interacting with the Velocity Credit API using the HttpClientFactory pattern and Polly for resilience.
+A .NET 10 HTTP client library for interacting with the Velocity Credit API using the HttpClientFactory pattern and Polly for resilience.
 
 ## Features
 
@@ -628,12 +628,12 @@ The API client expects error responses in the following format:
 
 ## Dependencies
 
-- Microsoft.Extensions.Http (9.0.0)
-- Microsoft.Extensions.Http.Polly (9.0.0)
-- Microsoft.Extensions.Options.ConfigurationExtensions (9.0.0)
-- Microsoft.JSInterop (9.0.0)
+- Microsoft.Extensions.Http (10.0.5)
+- Microsoft.Extensions.Http.Polly (10.0.5)
+- Microsoft.Extensions.Options.ConfigurationExtensions (10.0.5)
+- Microsoft.JSInterop (10.0.5)
 - System.IdentityModel.Tokens.Jwt (8.14.0)
-- Microsoft.AspNetCore.Components.Authorization (9.0.10)
+- Microsoft.AspNetCore.Components.Authorization (10.0.5)
 - VelocityCredit.Contracts (Project Reference)
 
 ## Related Documentation

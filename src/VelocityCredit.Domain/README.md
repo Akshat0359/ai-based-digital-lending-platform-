@@ -6,7 +6,7 @@ The Domain layer is the core of the Velocity Credit application, containing all 
 
 ## 📋 Overview
 
-**Target Framework**: .NET 9  
+**Target Framework**: .NET 10  
 **Layer**: Domain (Core/Innermost Layer)  
 **Dependencies**: None (zero external dependencies)
 

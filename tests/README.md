@@ -20,7 +20,7 @@ Comprehensive testing suite for the Velocity Credit digital lending platform, co
 
 ### Prerequisites
 
-- .NET 9 SDK
+- .NET 10 SDK
 - Docker Desktop (for Testcontainers in integration tests)
 - Visual Studio 2022 / JetBrains Rider / VS Code with C# Dev Kit
 
@@ -227,10 +227,10 @@ dotnet test tests/VelocityCredit.Ui.Tests
 ```bash
 $ dotnet test
 
-Test run for VelocityCredit.UnitTests.dll (.NET 9.0)
-Test run for VelocityCredit.IntegrationTests.dll (.NET 9.0)
-Test run for VelocityCredit.ApiClient.Tests.dll (.NET 9.0)
-Test run for VelocityCredit.Ui.Tests.dll (.NET 9.0)
+Test run for VelocityCredit.UnitTests.dll (.NET 10.0)
+Test run for VelocityCredit.IntegrationTests.dll (.NET 10.0)
+Test run for VelocityCredit.ApiClient.Tests.dll (.NET 10.0)
+Test run for VelocityCredit.Ui.Tests.dll (.NET 10.0)
 
 Passed!  (exact counts depend on current suite)
 ```
@@ -320,7 +320,7 @@ jobs:
     - name: Setup .NET
       uses: actions/setup-dotnet@v4
       with:
-        dotnet-version: '9.0.x'
+        dotnet-version: '10.0.x'
 
     - name: Restore
       run: dotnet restore

@@ -343,8 +343,8 @@ dotnet test
 
 | Package | Version | Purpose |
 |---------|---------|---------|
-| `Microsoft.AspNetCore.Components.Web` | 9.0.10 | Blazor component model |
-| `Microsoft.AspNetCore.Components.Authorization` | 9.0.10 | Authentication/authorization |
+| `Microsoft.AspNetCore.Components.Web` | 10.0.5 | Blazor component model |
+| `Microsoft.AspNetCore.Components.Authorization` | 10.0.5 | Authentication/authorization |
 | `MudBlazor` | 8.0.0 | Material Design components |
 | `VelocityCredit.ApiClient` | - | API client with authentication |
 | `VelocityCredit.Contracts` | - | Shared DTOs |
@@ -394,7 +394,7 @@ When adding new components:
 ---
 
 **Platform Support**: Blazor Server, WebAssembly, Hybrid  
-**Target Framework**: .NET 9.0  
+**Target Framework**: .NET 10.0  
 **Version**: 1.0  
 **Last Updated**: 2025-01-23  
 **Maintainer**: Velocity Credit Development Team

@@ -588,8 +588,8 @@ builder.Services.AddHttpClient<ICriticalApiClient, CriticalApiClient>(client =>
 | Package | Version | Purpose |
 |---------|---------|---------|
 | `Aspire.Microsoft.Extensions.ServiceDiscovery` | 9.5.1 | Service discovery |
-| `Microsoft.Extensions.Http.Resilience` | 9.0.0 | HTTP resilience policies |
-| `Microsoft.Extensions.Diagnostics.HealthChecks` | 9.0.1 | Health checks |
+| `Microsoft.Extensions.Http.Resilience` | 10.4.0 | HTTP resilience policies |
+| `Microsoft.Extensions.Diagnostics.HealthChecks` | 10.4.0 | Health checks |
 | `OpenTelemetry.Exporter.OpenTelemetryProtocol` | 1.10.0 | OTLP exporter |
 | `OpenTelemetry.Extensions.Hosting` | 1.10.0 | OpenTelemetry integration |
 | `OpenTelemetry.Instrumentation.AspNetCore` | 1.10.0 | ASP.NET Core telemetry |
@@ -609,7 +609,7 @@ builder.Services.AddHttpClient<ICriticalApiClient, CriticalApiClient>(client =>
 
 | Property | Value |
 |----------|-------|
-| **Target Framework** | .NET 9.0 |
+| **Target Framework** | .NET 10.0 |
 | **Language Version** | C# 13 |
 | **Nullable** | Enabled |
 | **Implicit Usings** | Enabled |

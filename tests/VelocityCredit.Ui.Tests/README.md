@@ -410,7 +410,7 @@ All tested components pass automated accessibility checks for:
 | **Code Coverage** | Target: 80% (line + branch) |
 | **Test Execution Time** | ~7.4 seconds |
 | **Framework** | xUnit 2.9.3 + bUnit 1.40.0 |
-| **Target Framework** | .NET 9 |
+| **Target Framework** | .NET 10 |
 | **WCAG Compliance** | Level AA |
 
 ---
