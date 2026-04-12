@@ -18,7 +18,7 @@ public class TransactionRecord : BaseEntity
     public DateOnly TransactionDate { get; set; }
     /// <summary>Raw transaction description from bank.</summary>
     public string Description { get; set; } = string.Empty;
-    /// <summary>Absolute amount (always positive).</summary>
+    /// <summary>Transaction amount as parsed from the source data.</summary>
     public decimal Amount { get; set; }
     public TransactionType TransactionType { get; set; }
     public decimal? RunningBalance { get; set; }

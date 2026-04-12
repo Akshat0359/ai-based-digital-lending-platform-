@@ -66,11 +66,14 @@ public class Notification : BaseEntity
         Status = NotificationStatus.Sent;
         ExternalId = externalId;
         SentAt = sentAt;
+        FailureReason = null;
     }
 
     /// <summary>Transitions Sending → Failed. Can be retried if RetryCount &lt; MaxRetries.</summary>
     public void MarkAsFailed(string reason)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(reason);
+
         if (Status != NotificationStatus.Sending)
             throw new InvalidOperationException(
                 $"Cannot fail notification from status '{Status}'.");

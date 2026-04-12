@@ -57,6 +57,9 @@ public class TransactionLog : BaseEntity
             throw new InvalidOperationException(
                 $"Cannot complete parsing from status '{ParseStatus}'.");
 
+        ArgumentOutOfRangeException.ThrowIfNegative(recordCount);
+        ArgumentOutOfRangeException.ThrowIfNegative(durationMs);
+
         ParseStatus = ParseStatus.Parsed;
         RecordCount = recordCount;
         ParsedAt = parsedAt;
@@ -69,6 +72,10 @@ public class TransactionLog : BaseEntity
         if (ParseStatus != ParseStatus.Parsing)
             throw new InvalidOperationException(
                 $"Cannot complete parsing with errors from status '{ParseStatus}'.");
+
+        ArgumentOutOfRangeException.ThrowIfNegative(recordCount);
+        ArgumentException.ThrowIfNullOrWhiteSpace(errors);
+        ArgumentOutOfRangeException.ThrowIfNegative(durationMs);
 
         ParseStatus = ParseStatus.PartiallyParsed;
         RecordCount = recordCount;

@@ -91,6 +91,22 @@ public class PaymentOrchestrationContextTests
     }
 
     [Fact]
+    public void SetAttribute_WithNullKey_ThrowsArgumentException()
+    {
+        var context = new PaymentOrchestrationContext();
+        var act = () => context.SetAttribute(null!, "value");
+        act.Should().Throw<ArgumentException>();
+    }
+
+    [Fact]
+    public void SetAttribute_WithWhitespaceKey_ThrowsArgumentException()
+    {
+        var context = new PaymentOrchestrationContext();
+        var act = () => context.SetAttribute("  ", "value");
+        act.Should().Throw<ArgumentException>();
+    }
+
+    [Fact]
     public void GetAttribute_WhenExists_ReturnsTypedValue()
     {
         var context = new PaymentOrchestrationContext();
@@ -106,6 +122,22 @@ public class PaymentOrchestrationContextTests
         var context = new PaymentOrchestrationContext();
         var result = context.GetAttribute<string>("nonexistent");
         result.Should().BeNull();
+    }
+
+    [Fact]
+    public void GetAttribute_WithNullKey_ThrowsArgumentException()
+    {
+        var context = new PaymentOrchestrationContext();
+        var act = () => context.GetAttribute<string>(null!);
+        act.Should().Throw<ArgumentException>();
+    }
+
+    [Fact]
+    public void GetAttribute_WithWhitespaceKey_ThrowsArgumentException()
+    {
+        var context = new PaymentOrchestrationContext();
+        var act = () => context.GetAttribute<string>("  ");
+        act.Should().Throw<ArgumentException>();
     }
 
     [Fact]

@@ -21,11 +21,18 @@ public sealed record PaymentOrchestrationContext
     }
 
     /// <summary>Stores a named attribute in the context for cross-step data sharing.</summary>
-    public void SetAttribute(string key, object value) => Attributes[key] = value;
+    public void SetAttribute(string key, object value)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(key);
+        Attributes[key] = value;
+    }
 
     /// <summary>Retrieves a typed attribute, or default if missing or wrong type.</summary>
     public T? GetAttribute<T>(string key)
-        => Attributes.TryGetValue(key, out var val) && val is T typed ? typed : default;
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(key);
+        return Attributes.TryGetValue(key, out var val) && val is T typed ? typed : default;
+    }
 }
 
 /// <summary>Immutable audit entry recording a pipeline step and its timestamp.</summary>

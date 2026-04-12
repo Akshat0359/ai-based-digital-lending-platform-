@@ -1,7 +1,8 @@
 namespace VelocityCredit.Domain.ValueObjects;
 
 /// <summary>
-/// Immutable value object representing a validated request to pay an EMI.
+/// Immutable value object representing a request to pay an EMI.
+/// Populated by the command handler after validation.
 /// Passed between handler steps in the payment orchestration pipeline.
 /// </summary>
 public sealed record EmiPaymentRequest

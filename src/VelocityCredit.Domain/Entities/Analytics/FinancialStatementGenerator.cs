@@ -57,6 +57,8 @@ public static class FinancialStatementGenerator
 
         if (transactions.Count == 0)
         {
+            statement.PeriodStart = default;
+            statement.PeriodEnd = default;
             statement.TotalIncome = 0;
             statement.TotalExpenses = 0;
             statement.NetSavings = 0;
@@ -114,7 +116,8 @@ public static class FinancialStatementGenerator
             nonTransferTxns.Where(t => t.TransactionType == TransactionType.Debit && t.IsRecurring).Sum(t => t.Amount));
 
         // Income stability score (requires ≥ 3 months)
-        statement.IncomeStabilityScore = CalculateIncomeStabilityScore(nonTransferTxns, months);
+        statement.IncomeStabilityScore = CalculateIncomeStabilityScore(
+            nonTransferTxns, months, statement.PeriodStart, statement.PeriodEnd);
     }
 
     private static string BuildCategoryBreakdown(List<TransactionRecord> txns, TransactionType type)
@@ -153,16 +156,32 @@ public static class FinancialStatementGenerator
         return JsonSerializer.Serialize(top);
     }
 
-    private static decimal? CalculateIncomeStabilityScore(List<TransactionRecord> txns, int months)
+    private static decimal? CalculateIncomeStabilityScore(
+        List<TransactionRecord> txns,
+        int months,
+        DateOnly periodStart,
+        DateOnly periodEnd)
     {
         if (months < 3)
             return null;
 
-        var monthlyIncomes = txns
+        // Build the full month series across the statement period, including
+        // months with zero income, so that gaps are correctly reflected as
+        // income volatility for credit-risk decisions.
+        var incomeByMonth = txns
             .Where(t => t.TransactionType == TransactionType.Credit)
             .GroupBy(t => new { t.TransactionDate.Year, t.TransactionDate.Month })
-            .Select(g => g.Sum(t => t.Amount))
-            .ToList();
+            .ToDictionary(g => (g.Key.Year, g.Key.Month), g => g.Sum(t => t.Amount));
+
+        var monthlyIncomes = new List<decimal>(months);
+        var cursor = new DateOnly(periodStart.Year, periodStart.Month, 1);
+        var end = new DateOnly(periodEnd.Year, periodEnd.Month, 1);
+        while (cursor <= end)
+        {
+            monthlyIncomes.Add(
+                incomeByMonth.TryGetValue((cursor.Year, cursor.Month), out var income) ? income : 0m);
+            cursor = cursor.AddMonths(1);
+        }
 
         if (monthlyIncomes.Count < 3)
             return null;

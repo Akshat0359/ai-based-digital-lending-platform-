@@ -119,6 +119,48 @@ public class TransactionLogTests
         act.Should().Throw<InvalidOperationException>();
     }
 
+    // ── Input Validation ──────────────────────────────────────────────────────
+
+    [Fact]
+    public void CompleteParsing_WithNegativeRecordCount_ThrowsArgumentOutOfRange()
+    {
+        var log = CreateLog(ParseStatus.Parsing);
+        var act = () => log.CompleteParsing(-1, DateTime.UtcNow, 100);
+        act.Should().Throw<ArgumentOutOfRangeException>();
+    }
+
+    [Fact]
+    public void CompleteParsing_WithNegativeDurationMs_ThrowsArgumentOutOfRange()
+    {
+        var log = CreateLog(ParseStatus.Parsing);
+        var act = () => log.CompleteParsing(10, DateTime.UtcNow, -500);
+        act.Should().Throw<ArgumentOutOfRangeException>();
+    }
+
+    [Fact]
+    public void CompleteWithErrors_WithNegativeRecordCount_ThrowsArgumentOutOfRange()
+    {
+        var log = CreateLog(ParseStatus.Parsing);
+        var act = () => log.CompleteWithErrors(-1, "errors", DateTime.UtcNow, 100);
+        act.Should().Throw<ArgumentOutOfRangeException>();
+    }
+
+    [Fact]
+    public void CompleteWithErrors_WithNullErrors_ThrowsArgumentException()
+    {
+        var log = CreateLog(ParseStatus.Parsing);
+        var act = () => log.CompleteWithErrors(10, null!, DateTime.UtcNow, 100);
+        act.Should().Throw<ArgumentException>();
+    }
+
+    [Fact]
+    public void CompleteWithErrors_WithNegativeDurationMs_ThrowsArgumentOutOfRange()
+    {
+        var log = CreateLog(ParseStatus.Parsing);
+        var act = () => log.CompleteWithErrors(10, "errors", DateTime.UtcNow, -500);
+        act.Should().Throw<ArgumentOutOfRangeException>();
+    }
+
     // ── Constructor Defaults ──────────────────────────────────────────────────
 
     [Fact]

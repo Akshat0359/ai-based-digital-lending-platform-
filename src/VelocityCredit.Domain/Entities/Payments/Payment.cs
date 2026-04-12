@@ -144,7 +144,7 @@ public class Payment : BaseEntity
         if (refundAmount <= 0 || refundAmount > Amount)
             throw new ArgumentOutOfRangeException(
                 nameof(refundAmount),
-                $"Refund amount must be between 0 and {Amount}.");
+                $"Refund amount must be greater than 0 and less than or equal to {Amount}.");
 
         Status = PaymentStatus.Refunded;
         RefundId = refundId;

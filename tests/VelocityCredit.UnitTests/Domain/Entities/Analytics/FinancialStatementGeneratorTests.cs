@@ -230,6 +230,8 @@ public class FinancialStatementGeneratorTests
         statement.TotalExpenses.Should().Be(0);
         statement.TransactionCount.Should().Be(0);
         statement.IncomeStabilityScore.Should().BeNull();
+        statement.PeriodStart.Should().Be(default);
+        statement.PeriodEnd.Should().Be(default);
     }
 
     // ── Generate — Recurring Expenses ─────────────────────────────────────────
@@ -248,6 +250,52 @@ public class FinancialStatementGeneratorTests
         var statement = FinancialStatementGenerator.Generate(transactions, _userId, null, _logId);
 
         statement.RecurringExpenseTotal.Should().Be(15_000m);
+    }
+
+    // ── Generate — Zero-Income Month in Stability Score ───────────────────────
+
+    [Fact]
+    public void Generate_WithZeroIncomeMonth_IncludesItInStabilityScore()
+    {
+        // 4-month period (Jan-Apr), but Feb has zero income (only an expense)
+        var transactions = new List<TransactionRecord>
+        {
+            CreateRecord("SALARY", 50_000m, TransactionType.Credit, "Salary Income",
+                new DateOnly(2026, 1, 1)),
+            CreateRecord("EXPENSE", 5_000m, TransactionType.Debit, "Other",
+                new DateOnly(2026, 2, 15)),
+            CreateRecord("SALARY", 50_000m, TransactionType.Credit, "Salary Income",
+                new DateOnly(2026, 3, 1)),
+            CreateRecord("SALARY", 50_000m, TransactionType.Credit, "Salary Income",
+                new DateOnly(2026, 4, 1)),
+        };
+
+        var statement = FinancialStatementGenerator.Generate(transactions, _userId, null, _logId);
+
+        // 4 months: [50000, 0, 50000, 50000] — Feb = 0 must be included
+        // This gives a lower score than [50000, 50000, 50000] would
+        statement.IncomeStabilityScore.Should().NotBeNull();
+        statement.IncomeStabilityScore.Should().BeLessThan(100m);
+    }
+
+    [Fact]
+    public void Generate_WithAllZeroIncomeMonths_StabilityScoreIsZero()
+    {
+        // 3-month period of only expenses, no income at all
+        var transactions = new List<TransactionRecord>
+        {
+            CreateRecord("EXPENSE", 5_000m, TransactionType.Debit, "Other",
+                new DateOnly(2026, 1, 1)),
+            CreateRecord("EXPENSE", 3_000m, TransactionType.Debit, "Other",
+                new DateOnly(2026, 2, 1)),
+            CreateRecord("EXPENSE", 4_000m, TransactionType.Debit, "Other",
+                new DateOnly(2026, 3, 1)),
+        };
+
+        var statement = FinancialStatementGenerator.Generate(transactions, _userId, null, _logId);
+
+        // 3 months with [0, 0, 0] income → mean ≈ 0 → score = 0
+        statement.IncomeStabilityScore.Should().Be(0m);
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────

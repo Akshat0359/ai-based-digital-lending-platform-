@@ -71,6 +71,23 @@ public class NotificationTests
         notification.SentAt.Should().Be(sentAt);
     }
 
+    [Fact]
+    public void MarkAsSent_ClearsFailureReasonFromPriorRetry()
+    {
+        var notification = CreateNotification(NotificationStatus.Queued);
+
+        // Simulate: first attempt fails, retry succeeds
+        notification.MarkAsSending();
+        notification.MarkAsFailed("Timeout");
+        notification.FailureReason.Should().Be("Timeout");
+
+        notification.MarkAsSending();
+        notification.MarkAsSent("ext_id", DateTime.UtcNow);
+
+        notification.Status.Should().Be(NotificationStatus.Sent);
+        notification.FailureReason.Should().BeNull();
+    }
+
     [Theory]
     [InlineData(NotificationStatus.Queued)]
     [InlineData(NotificationStatus.Sent)]
@@ -92,6 +109,22 @@ public class NotificationTests
 
         notification.Status.Should().Be(NotificationStatus.Failed);
         notification.FailureReason.Should().Be("SMTP connection timeout");
+    }
+
+    [Fact]
+    public void MarkAsFailed_WithNullReason_ThrowsArgumentException()
+    {
+        var notification = CreateNotification(NotificationStatus.Sending);
+        var act = () => notification.MarkAsFailed(null!);
+        act.Should().Throw<ArgumentException>();
+    }
+
+    [Fact]
+    public void MarkAsFailed_WithWhitespaceReason_ThrowsArgumentException()
+    {
+        var notification = CreateNotification(NotificationStatus.Sending);
+        var act = () => notification.MarkAsFailed("  ");
+        act.Should().Throw<ArgumentException>();
     }
 
     [Theory]
