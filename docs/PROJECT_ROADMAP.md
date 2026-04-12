@@ -1259,7 +1259,7 @@ This section documents our analysis of the [RahulAutade2288/real-time-payment-ar
 
 | Reference Repo Aspect | Reason Not Applicable |
 |-----------------------|----------------------|
-| Java / Spring source code | Language mismatch (C# / .NET 9) — no code portability |
+| Java / Spring source code | Language mismatch (C# / .NET 10) — no code portability |
 | Swing desktop UI | Velocity Credit is a Blazor WebAssembly web application |
 | JDBC direct database access (`Conn.java`) | We use EF Core with repository pattern + Testcontainers |
 | ATM operations (deposit, withdraw, fast cash) | Velocity Credit is a lending platform, not an ATM simulator |
