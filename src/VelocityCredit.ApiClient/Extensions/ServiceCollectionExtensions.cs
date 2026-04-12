@@ -179,19 +179,28 @@ public static class ServiceCollectionExtensions
     }
 
     /// <summary>
-    /// Configures the HttpClients with policies and handlers.
+    /// Configures all HttpClients with policies and handlers.
     /// </summary>
     private static void ConfigureHttpClients(
         IServiceCollection services,
         ApiClientOptions options,
         AuthenticationOptions authOptions)
     {
-        // Configure Products API Client (requires authentication)
+        // Phase 1 — core clients
         ConfigureHttpClient<IProductsApiClient, ProductsApiClient>(services, options, authOptions, useAuthHandler: true);
 
-        // Configure Authentication API Client
-        // The implementation will handle token attachment internally based on endpoint
+        // Authentication client handles token attachment internally per-endpoint
         ConfigureHttpClient<IAuthenticationApiClient, AuthenticationApiClient>(services, options, authOptions, useAuthHandler: true);
+
+        // Phase 2 — lending clients
+        // Borrower, applications, loans and documents all require authentication
+        ConfigureHttpClient<IBorrowerApiClient, BorrowerApiClient>(services, options, authOptions, useAuthHandler: true);
+        ConfigureHttpClient<ILoanApplicationsApiClient, LoanApplicationsApiClient>(services, options, authOptions, useAuthHandler: true);
+        ConfigureHttpClient<ILoansApiClient, LoansApiClient>(services, options, authOptions, useAuthHandler: true);
+        ConfigureHttpClient<IDocumentsApiClient, DocumentsApiClient>(services, options, authOptions, useAuthHandler: true);
+
+        // Loan products catalogue is publicly accessible — no auth handler needed
+        ConfigureHttpClient<ILoanProductsApiClient, LoanProductsApiClient>(services, options, authOptions, useAuthHandler: false);
     }
 
     /// <summary>

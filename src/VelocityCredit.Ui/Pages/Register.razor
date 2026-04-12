@@ -43,6 +43,11 @@
                          Margin="Margin.Normal"
                          FullWidth="true" />
 
+            <MudCheckBox T="bool" @bind-Value="model.AcceptTerms"
+                        Label="I agree to the Terms & Conditions"
+                        Color="Color.Primary"
+                        Required="true" />
+
             @if (!string.IsNullOrEmpty(errorMessage))
             {
                 <MudAlert Severity="Severity.Error" Class="mt-4">

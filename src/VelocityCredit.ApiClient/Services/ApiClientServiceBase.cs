@@ -209,18 +209,58 @@ public abstract class ApiClientServiceBase
     }
 
     /// <summary>
+    /// Sends a multipart/form-data POST request for file uploads and returns the response data.
+    /// </summary>
+    /// <typeparam name="TResponse">The type of the response data.</typeparam>
+    /// <param name="endpoint">The endpoint path relative to the base path.</param>
+    /// <param name="content">The multipart form data content to send.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The API response containing the created resource.</returns>
+    /// <exception cref="ValidationException">Thrown when validation fails (400).</exception>
+    /// <exception cref="AuthorizationException">Thrown when authorization fails (401/403).</exception>
+    /// <exception cref="ServerException">Thrown when a server error occurs (5xx).</exception>
+    /// <exception cref="NetworkException">Thrown when a network error occurs.</exception>
+    /// <exception cref="ApiClientException">Thrown for other API errors.</exception>
+    protected async Task<ApiResponse<TResponse>> PostMultipartAsync<TResponse>(
+        string endpoint,
+        MultipartFormDataContent content,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        var uri = BuildUri(endpoint);
+        _logger.LogDebug("Sending multipart POST request to {Uri}", uri);
+
+        try
+        {
+            var response = await _httpClient.PostAsync(uri, content, cancellationToken);
+
+            _logger.LogDebug(
+                "Multipart POST request to {Uri} completed with status {StatusCode}",
+                uri,
+                (int)response.StatusCode);
+
+            return await ProcessResponseAsync<TResponse>(response, cancellationToken);
+        }
+        catch (Exception ex) when (ex is not ApiClientException)
+        {
+            _logger.LogError(ex, "Error during multipart POST request to {Uri}", uri);
+            return HandleException<TResponse>(ex);
+        }
+    }
+
+    /// <summary>
     /// Builds a complete URI from the base path and endpoint.
     /// </summary>
     private string BuildUri(string endpoint)
     {
         var trimmedEndpoint = endpoint.TrimStart('/');
-        
+
         // If endpoint starts with query string, don't add separator slash
         if (trimmedEndpoint.StartsWith('?'))
         {
             return $"{BasePath}{trimmedEndpoint}";
         }
-        
+
         return string.IsNullOrWhiteSpace(trimmedEndpoint)
             ? BasePath
             : $"{BasePath}/{trimmedEndpoint}";

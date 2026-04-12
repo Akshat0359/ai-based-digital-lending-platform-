@@ -47,6 +47,12 @@ public partial class Register : ComponentBase
             return;
         }
 
+        if (!model.AcceptTerms)
+        {
+            errorMessage = "You must accept the Terms & Conditions to register.";
+            return;
+        }
+
         isLoading = true;
         errorMessage = null;
 
@@ -83,5 +89,8 @@ public partial class Register : ComponentBase
         public string Password { get; set; } = string.Empty;
 
         public string ConfirmPassword { get; set; } = string.Empty;
+
+        public bool AcceptTerms { get; set; }
     }
 }
+

@@ -1,0 +1,59 @@
+@page "/verify-email"
+
+<MudContainer MaxWidth="MaxWidth.Small" Class="mt-8">
+    <MudPaper Elevation="3" Class="pa-8">
+        <MudText Typo="Typo.h4" Align="Align.Center" GutterBottom="true">
+            Email Verification
+        </MudText>
+
+        @if (isVerifying)
+        {
+            <MudStack AlignItems="AlignItems.Center" Class="py-8">
+                <MudProgressCircular Color="Color.Primary" Indeterminate="true" Size="Size.Large" />
+                <MudText Typo="Typo.body1" Class="mt-4">Verifying your email address...</MudText>
+            </MudStack>
+        }
+        else if (isSuccess)
+        {
+            <MudStack AlignItems="AlignItems.Center" Class="py-4">
+                <MudIcon Icon="@Icons.Material.Filled.CheckCircle"
+                        Color="Color.Success"
+                        Style="font-size: 4rem;" />
+                <MudText Typo="Typo.h6" Class="mt-4">Email Verified!</MudText>
+                <MudText Typo="Typo.body2" Align="Align.Center" Color="Color.Secondary" Class="mb-6">
+                    Your email address has been confirmed. You can now log in to your account.
+                </MudText>
+                <MudButton Variant="Variant.Filled"
+                          Color="Color.Primary"
+                          Size="Size.Large"
+                          Href="/login">
+                    Go to Login
+                </MudButton>
+            </MudStack>
+        }
+        else
+        {
+            <MudStack AlignItems="AlignItems.Center" Class="py-4">
+                <MudIcon Icon="@Icons.Material.Filled.Error"
+                        Color="Color.Error"
+                        Style="font-size: 4rem;" />
+                <MudText Typo="Typo.h6" Class="mt-4">Verification Failed</MudText>
+                @if (!string.IsNullOrEmpty(errorMessage))
+                {
+                    <MudAlert Severity="Severity.Error" Class="mt-2 mb-4" Style="width: 100%;">
+                        @errorMessage
+                    </MudAlert>
+                }
+                <MudText Typo="Typo.body2" Align="Align.Center" Color="Color.Secondary" Class="mb-6">
+                    The verification link may have expired or already been used.
+                    Please contact support if this issue persists.
+                </MudText>
+                <MudButton Variant="Variant.Outlined"
+                          Color="Color.Primary"
+                          Href="/login">
+                    Back to Login
+                </MudButton>
+            </MudStack>
+        }
+    </MudPaper>
+</MudContainer>

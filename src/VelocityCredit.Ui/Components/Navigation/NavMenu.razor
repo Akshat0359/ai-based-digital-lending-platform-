@@ -7,15 +7,26 @@
 
         <AuthorizeView>
             <Authorized>
+                <MudNavLink Href="/dashboard" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Dashboard" TabIndex="0">Dashboard</MudNavLink>
+
+                <MudNavGroup Title="Loans" Icon="@Icons.Material.Filled.AccountBalance" Expanded="true">
+                    <MudNavLink Href="/loans" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Storefront" TabIndex="0">Loan Products</MudNavLink>
+                    <MudNavLink Href="/loans/calculator" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Calculate" TabIndex="0">EMI Calculator</MudNavLink>
+                    <MudNavLink Href="/loans/apply" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.AddCircle" TabIndex="0">Apply for Loan</MudNavLink>
+                    <MudNavLink Href="/my-loans" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.CreditCard" TabIndex="0">My Loans</MudNavLink>
+                </MudNavGroup>
+
+                <MudNavLink Href="/onboarding/kyc" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.VerifiedUser" TabIndex="0">KYC Verification</MudNavLink>
+
                 <Authorized Permission="@PermissionNames.Products.Read">
                     <MudNavLink Href="/products" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.ShoppingCart" TabIndex="0">Products</MudNavLink>
                 </Authorized>
+
                 @if (isPreviewEnabled)
                 {
                     <MudNavLink Href="/counter" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Add" TabIndex="0">Counter</MudNavLink>
                 }
-                <MudNavLink Href="/fetchdata" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.List" TabIndex="0">Fetch data</MudNavLink>
-                
+
                 <Authorized AnyPermission="@adminPermissions">
                     <MudNavGroup Title="Admin" Icon="@Icons.Material.Filled.AdminPanelSettings" Expanded="false">
                         <Authorized Permission="@PermissionNames.Users.Read">

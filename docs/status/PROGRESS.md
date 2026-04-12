@@ -1,8 +1,8 @@
 # VelocityCredit — Implementation Progress
 
-> **Last updated:** Sub-Phase 2E complete  
+> **Last updated:** Sub-Phase 2H-1 complete (Auth Screens + NavMenu)
 > **Test count:** 888 / 888 passing  
-> **Build status:** ✅ 0 errors, 0 new warnings
+> **Build status:** ✅ 0 errors (VelocityCredit.Ui — 18 pre-existing warnings)
 
 ---
 
@@ -59,7 +59,7 @@ All auth, RBAC, admin user management, product management, and infrastructure pl
 
 ---
 
-## Sub-Phase 2F — Application Handler Tests (Lending) ✅ COMPLETE (pre-existing)
+### Sub-Phase 2F — Application Handler Tests (Lending) ✅ COMPLETE (pre-existing)
 - `CreateLoanApplicationCommandHandlerTests`
 - `ReviewApplicationCommandHandlerTests`
 - `UploadDocumentCommandHandlerTests`
@@ -68,15 +68,77 @@ All auth, RBAC, admin user management, product management, and infrastructure pl
 
 ---
 
+### Sub-Phase 2F-1 — Lending API Clients ✅ COMPLETE
+**New API clients in `VelocityCredit.ApiClient`:**
+
+| Client | Interface | Base Path |
+|---|---|---|
+| `BorrowerApiClient` | `IBorrowerApiClient` | `api/v1/borrower` |
+| `LoanProductsApiClient` | `ILoanProductsApiClient` | `api/v1/loan-products` |
+| `LoanApplicationsApiClient` | `ILoanApplicationsApiClient` | `api/v1/loan-applications` |
+| `LoansApiClient` | `ILoansApiClient` | `api/v1/loans` |
+| `DocumentsApiClient` | `IDocumentsApiClient` | `api/v1/documents` |
+
+- `ApiClientServiceBase.PostMultipartAsync<TResponse>` added for file upload support
+- All clients registered in `ServiceCollectionExtensions.ConfigureHttpClients`
+- `ILoanProductsApiClient` uses `useAuthHandler: false` (anonymous catalogue endpoints)
+
+---
+
+### Sub-Phase 2F-2 — UI Prep ✅ COMPLETE
+- `_Imports.razor` — added `VelocityCredit.Contracts.Lending`, `VelocityCredit.Domain.Enums`
+- `Register.razor` — added T&C checkbox (`MudCheckBox`)
+- `Register.razor.cs` — added `AcceptTerms` validation + `RegisterModel.AcceptTerms` property
+
+---
+
+### Sub-Phase 2H-1 — Auth Screens ✅ COMPLETE
+
+**New pages in `VelocityCredit.Ui/Pages`:**
+
+| Page | Route | Description |
+|---|---|---|
+| `ForgotPassword.razor` + `.cs` | `/forgot-password` | Email field → calls `IAuthenticationApiClient.ForgotPasswordAsync`; shows success state to prevent user enumeration |
+| `ResetPassword.razor` + `.cs` | `/reset-password?token=&email=` | Reads token+email from query string; password + confirm fields; calls `ResetPasswordAsync`; handles missing token gracefully |
+| `EmailVerification.razor` + `.cs` | `/verify-email?userId=&token=` | Auto-verifies on `OnInitializedAsync`; shows spinner → success icon or error icon; calls `ConfirmEmailAsync` |
+
+**NavMenu updated** (`Components/Navigation/NavMenu.razor`):
+- Authenticated users see: Dashboard, Loans group (Products/Calculator/Apply/My Loans), KYC Verification, Products (permission-gated), Admin (permission-gated)
+- Unauthenticated users see: Login, Register (unchanged)
+
+**Build:** ✅ 0 errors, 18 pre-existing warnings (CA1063 + MUD0002)
+
+---
+
 ## Pending
+
+### Sub-Phase 2H-2 — KYC Onboarding Wizard
+- `/onboarding/kyc` — multi-step: Personal Info → ID Upload → Address Proof → Selfie
+- Uses `IBorrowerApiClient` and `IDocumentsApiClient`
+
+### Sub-Phase 2H-3 — Dashboard
+- `/dashboard` — KYC status card, active loans summary, next EMI, recent applications
+
+### Sub-Phase 2H-4 — Loan Products Catalogue
+- `/loans` — card grid of loan products (Personal, Home, Business, Education)
+- Uses `ILoanProductsApiClient` (anonymous, no auth required)
+
+### Sub-Phase 2H-5 — Loan Calculator
+- `/loans/calculator` — sliders for amount + tenure, real-time EMI calculation
+
+### Sub-Phase 2H-6 — Loan Application Wizard
+- `/loans/apply` — multi-step: Personal Info → Financial Info → Documents → Review → Success
+- Uses `ILoanApplicationsApiClient`
+
+### Sub-Phase 2H-7 — Loan Management
+- `/my-loans` — loan list
+- `/my-loans/{loanId}` — loan detail
+- `/my-loans/{loanId}/schedule` — repayment schedule
+- `/my-loans/{loanId}/track` — status tracking
 
 ### Sub-Phase 2G — Integration Tests (optional)
 - End-to-end API tests using `WebApplicationFactory`
 - Database integration tests with in-memory or SQLite
-
-### Sub-Phase 2H — Frontend (21 screens)
-- Borrower dashboard, loan application wizard, loan management screens
-- Admin review queue, KYC verification, document management
 
 ### Phase 3 — Payment Processing
 - Razorpay integration for EMI collection
