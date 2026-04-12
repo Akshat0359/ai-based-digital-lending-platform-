@@ -606,7 +606,7 @@ This is the minimum viable payment flow and should be the first priority.
 | 8 | Disbursement initiated but bank account invalid | Money not sent, loan stuck in PendingDisbursement | Razorpay validates IFSC. Admin can retry with corrected details. |
 | 9 | UTR not available for days (bank holiday) | Admin anxious about disbursement status | DisbursementPollingJob retries every 30 min. Show "Processing" with explanation to admin. |
 | 10 | Auto-debit charge amount exceeds MaxAmount (due to late fee growth) | Razorpay auto-debit fails | Send notification to pay manually. Set MaxAmount with 10% buffer. |
-| 11 | Auto-debit succeeds but webhook not received | EMI still shows Due | DisbursementPollingJob also polls subscription charges. Or add SubscriptionChargePollingJob. |
+| 11 | Auto-debit succeeds but webhook not received | EMI still shows Due | Process webhooks as primary. If reconciliation polling is needed, add a dedicated `SubscriptionChargePollingJob` for auto-debit/subscription charges instead of reusing `DisbursementPollingJob`. |
 | 12 | CSV file with 10,000+ transactions | Memory pressure during parsing | Stream rows via IAsyncEnumerable. Process in batches of 1,000. |
 | 13 | PDF bank statement is scanned image | PdfPig extracts no text | Detect empty text extraction → return clear error: "Scanned PDF not supported" |
 | 14 | Two users upload same bank statement | Duplicate data in system | Allow it — different users may share an account (joint account). De-duplication is a future enhancement. |
@@ -614,7 +614,7 @@ This is the minimum viable payment flow and should be the first priority.
 | 16 | Notification queue grows faster than processor | Email backlog | Monitor queue depth. Scale processor batch size. Add more processor instances. |
 | 17 | SendGrid rate limit hit | Emails delayed | Implement exponential backoff. Batch emails. Monitor SendGrid quota. |
 | 18 | Razorpay API is down (maintenance) | Payment creation fails | Return user-friendly error. Enable circuit breaker. Show "Try again later." |
-| 19 | Payment amount in paise conversion loses precision | ₹100.555 → 10055 or 10056 paise? | Round to 2 decimal places BEFORE converting to paise: `(int)(Math.Round(amount, 2) * 100)` |
+| 19 | Payment amount in paise conversion loses precision | ₹100.555 → 10055 or 10056 paise? | Round to 2 decimal places BEFORE converting to paise using `MoneyConstants.Round`: `checked((int)(MoneyConstants.Round(amount) * 100m))` |
 | 20 | Loan foreclosure payment fails mid-transaction | Partial state: some EMIs waived, others not | TransactionBehavior wraps entire operation — full rollback on failure |
 
 ### 24.2 Known Risks
@@ -663,7 +663,7 @@ This is the minimum viable payment flow and should be the first priority.
 
 12. **Encrypt beneficiary bank account numbers at rest.** Use `IDataProtector` from ASP.NET Core Data Protection to encrypt `BeneficiaryAccountNumber`. Decrypt only when needed for disbursement or admin display.
 
-13. **Implement CORS for the webhook endpoint.** The webhook endpoint should accept requests from any origin (Razorpay servers). But apply strict CORS to all other endpoints.
+13. **Do not rely on CORS for the webhook endpoint.** Razorpay webhooks are server-to-server calls, so browser-enforced CORS is irrelevant here. Instead, secure the webhook with Razorpay signature verification, replay protection/idempotency, request logging, rate limiting, and—if operationally feasible—network controls such as IP allowlisting or perimeter restrictions. Apply strict CORS only to browser-facing endpoints.
 
 ### 25.4 Testing Recommendations
 

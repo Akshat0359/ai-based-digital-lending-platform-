@@ -753,10 +753,11 @@ Place these in `Application/Abstractions/Models/` as simple records.
 1. **HTTP Client:** Use `IHttpClientFactory` with a named client `"Razorpay"`. Configure base address `https://api.razorpay.com/v1/` with basic auth (KeyId:KeySecret).
 
 2. **Amount Conversion:** Razorpay uses **paise** (₹1 = 100 paise). All methods accept rupees and convert internally:
+   ```csharp
+   var roundedAmountInRupees = MoneyConstants.Round(amountInRupees);
+   int amountInPaise = checked((int)(roundedAmountInRupees * 100m));
    ```
-   int amountInPaise = (int)(amountInRupees * 100);
-   ```
-   Always convert to `int` — Razorpay does not accept fractional paise.
+   Round first using `MoneyConstants.Round` (AwayFromZero), then convert to `int` because Razorpay does not accept fractional paise. Use a `checked` conversion so overflow is not silently ignored.
 
 3. **Signature Verification:**
    ```csharp
@@ -781,7 +782,7 @@ Place these in `Application/Abstractions/Models/` as simple records.
    {
        using var hmac = new HMACSHA256(Encoding.UTF8.GetBytes(secret));
        var hash = hmac.ComputeHash(Encoding.UTF8.GetBytes(data));
-       return Convert.ToHexStringLower(hash);
+       return Convert.ToHexString(hash).ToLowerInvariant();
    }
    ```
 

@@ -131,7 +131,7 @@ Implementation Notes:
     4. Dispatch to ProcessWebhookCommand
     5. ALWAYS return 200 OK (even on idempotent skip) — Razorpay retries on non-2xx
     6. Return 400 ONLY for invalid signature (security alert)
-    7. Log full webhook payload at Debug level (not Info — too noisy)
+    7. Log only safe, structured fields (for example: event type, order_id/payment_id, correlation/request ID, and processing outcome); do NOT log the full webhook payload. If deeper payload logging is ever required for troubleshooting, gate it behind a secure feature flag and allow it only in non-production environments after redaction review.
 ```
 
 **Reading raw body for webhook:**
@@ -147,8 +147,19 @@ public async Task<IActionResult> Webhook()
     if (string.IsNullOrEmpty(signature))
         return BadRequest();
 
-    var result = await _mediator.Send(new ProcessWebhookCommand(rawBody, signature));
-    return Ok(); // Always 200 to Razorpay
+    using var document = JsonDocument.Parse(rawBody);
+    var eventType = document.RootElement.TryGetProperty("event", out var eventProperty)
+        ? eventProperty.GetString()
+        : null;
+
+    if (string.IsNullOrWhiteSpace(eventType))
+        return BadRequest();
+
+    var result = await _mediator.Send(new ProcessWebhookCommand(rawBody, signature, eventType));
+
+    // Return 200 for successful processing (including idempotent skips)
+    // Return 5xx for transient failures (DB outage, timeout) so Razorpay retries
+    return result.IsSuccess ? Ok() : StatusCode(500);
 }
 ```
 
@@ -410,10 +421,10 @@ All errors follow the existing `ApiResponse<T>` pattern:
 
 The webhook endpoint has special error handling rules:
 
-1. **Always return 200 OK** for successfully processed events (including idempotent skips)
+1. **Return 200 OK** for successfully processed events (including idempotent skips)
 2. **Return 200 OK** for unknown order IDs (could be a different Razorpay account's event)
-3. **Return 400 Bad Request** ONLY for invalid signatures — this tells Razorpay not to retry
-4. **NEVER return 5xx** if possible — if DB is down, catch the exception and return 200. The payment will be caught by the daily reconciliation job.
+3. **Return 400 Bad Request** ONLY for invalid signatures — this tells Razorpay not to retry (Razorpay will not retry 4xx errors)
+4. **Return 5xx** for transient processing failures (DB outage, transaction failure, timeout) — Razorpay retries 5xx responses (up to 5 times with exponential backoff), so the payment will be re-delivered once the system recovers. Returning 200 on a failure would permanently lose the event.
 5. **Response body** is ignored by Razorpay — do not include sensitive data
 
 ### 15.3 Razorpay Checkout JS Error Handling (Client-Side)
