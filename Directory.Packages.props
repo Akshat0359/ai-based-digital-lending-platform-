@@ -59,6 +59,9 @@
     <PackageVersion Include="MediatR" Version="13.0.0" />
     <PackageVersion Include="System.IdentityModel.Tokens.Jwt" Version="8.14.0" />
 
+    <!-- Security - Fix for GHSA-vh55-786g-wjwj vulnerability -->
+    <PackageVersion Include="System.Security.Cryptography.Xml" Version="10.0.5" />
+
     <!-- UI -->
     <PackageVersion Include="MudBlazor" Version="8.0.0" />
 
