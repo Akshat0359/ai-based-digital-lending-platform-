@@ -1,8 +1,12 @@
 using VelocityCredit.Application.Abstractions;
 using VelocityCredit.Application.Abstractions.Repositories;
+using VelocityCredit.Application.Abstractions.Repositories.Analytics;
 using VelocityCredit.Application.Abstractions.Repositories.Lending;
+using VelocityCredit.Application.Abstractions.Repositories.Payments;
 using VelocityCredit.Infrastructure.Persistence;
+using VelocityCredit.Infrastructure.Repositories.Analytics;
 using VelocityCredit.Infrastructure.Repositories.Lending;
+using VelocityCredit.Infrastructure.Repositories.Payments;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Logging;
 
@@ -39,6 +43,16 @@ public class UnitOfWork : IUnitOfWork
     private IGuarantorRepository? _guarantorRepository;
     private IApplicationStatusHistoryRepository? _applicationStatusHistoryRepository;
     private ILoanStatusHistoryRepository? _loanStatusHistoryRepository;
+
+    // Phase 3 repositories (lazy-initialized)
+    private IPaymentRepository? _paymentRepository;
+    private IPaymentStatusHistoryRepository? _paymentStatusHistoryRepository;
+    private IDisbursementTransferRepository? _disbursementTransferRepository;
+    private IAutoDebitMandateRepository? _autoDebitMandateRepository;
+    private ITransactionLogRepository? _transactionLogRepository;
+    private ITransactionRecordRepository? _transactionRecordRepository;
+    private IFinancialStatementRepository? _financialStatementRepository;
+    private INotificationRepository? _notificationRepository;
 
     public UnitOfWork(
         ApplicationDbContext context,
@@ -98,6 +112,32 @@ public class UnitOfWork : IUnitOfWork
 
     public ILoanStatusHistoryRepository LoanStatusHistory =>
         _loanStatusHistoryRepository ??= new LoanStatusHistoryRepository(_context);
+
+    // ── Phase 3 Properties ────────────────────────────────────────────────────
+
+    public IPaymentRepository Payments =>
+        _paymentRepository ??= new PaymentRepository(_context);
+
+    public IPaymentStatusHistoryRepository PaymentStatusHistory =>
+        _paymentStatusHistoryRepository ??= new PaymentStatusHistoryRepository(_context);
+
+    public IDisbursementTransferRepository DisbursementTransfers =>
+        _disbursementTransferRepository ??= new DisbursementTransferRepository(_context);
+
+    public IAutoDebitMandateRepository AutoDebitMandates =>
+        _autoDebitMandateRepository ??= new AutoDebitMandateRepository(_context);
+
+    public ITransactionLogRepository TransactionLogs =>
+        _transactionLogRepository ??= new TransactionLogRepository(_context);
+
+    public ITransactionRecordRepository TransactionRecords =>
+        _transactionRecordRepository ??= new TransactionRecordRepository(_context);
+
+    public IFinancialStatementRepository FinancialStatements =>
+        _financialStatementRepository ??= new FinancialStatementRepository(_context);
+
+    public INotificationRepository Notifications =>
+        _notificationRepository ??= new NotificationRepository(_context);
 
     // ── Transaction & Persistence ─────────────────────────────────────────────
 

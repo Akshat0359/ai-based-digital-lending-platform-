@@ -1,5 +1,7 @@
 using VelocityCredit.Application.Abstractions.Repositories;
+using VelocityCredit.Application.Abstractions.Repositories.Analytics;
 using VelocityCredit.Application.Abstractions.Repositories.Lending;
+using VelocityCredit.Application.Abstractions.Repositories.Payments;
 
 namespace VelocityCredit.Application.Abstractions;
 
@@ -65,6 +67,36 @@ public interface IUnitOfWork : IDisposable
 
     /// <summary>Gets the loan status history (audit log) repository.</summary>
     ILoanStatusHistoryRepository LoanStatusHistory { get; }
+
+    // ── Phase 3: Payments ─────────────────────────────────────────────────────
+
+    /// <summary>Gets the payment repository.</summary>
+    IPaymentRepository Payments { get; }
+
+    /// <summary>Gets the payment status history repository.</summary>
+    IPaymentStatusHistoryRepository PaymentStatusHistory { get; }
+
+    /// <summary>Gets the disbursement transfer repository.</summary>
+    IDisbursementTransferRepository DisbursementTransfers { get; }
+
+    /// <summary>Gets the auto-debit mandate repository.</summary>
+    IAutoDebitMandateRepository AutoDebitMandates { get; }
+
+    // ── Phase 3: Analytics ────────────────────────────────────────────────────
+
+    /// <summary>Gets the transaction log repository.</summary>
+    ITransactionLogRepository TransactionLogs { get; }
+
+    /// <summary>Gets the transaction record repository.</summary>
+    ITransactionRecordRepository TransactionRecords { get; }
+
+    /// <summary>Gets the financial statement repository.</summary>
+    IFinancialStatementRepository FinancialStatements { get; }
+
+    // ── Phase 3: Notifications ────────────────────────────────────────────────
+
+    /// <summary>Gets the notification repository.</summary>
+    INotificationRepository Notifications { get; }
 
     // ── Transaction & Persistence ─────────────────────────────────────────────
 
