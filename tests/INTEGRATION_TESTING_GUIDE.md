@@ -2,12 +2,13 @@
 
 ## 🎯 Overview
 
-This guide explains how to write and run integration tests for the Velocity Credit API using the in-memory database approach.
+This guide explains how to write and run integration tests for the Velocity Credit API using **Testcontainers** with a real SQL Server instance and **Respawn** for database cleanup.
 
 **Key Points:**
-- ✅ No real database required
-- ✅ In-memory database (EF Core)
-- ✅ Fast test execution
+- ✅ Real SQL Server via Docker (Testcontainers)
+- ✅ Full-fidelity database behavior (no provider mismatch)
+- ✅ Automatic container lifecycle management
+- ✅ Database cleanup with Respawn between tests
 - ✅ Full stack testing (Controllers → Services → Database)
 
 ---
@@ -31,9 +32,10 @@ All dependencies are already configured in `VelocityCredit.IntegrationTests.cspr
 - xUnit 2.9.3
 - FluentAssertions 7.0.0
 - Microsoft.AspNetCore.Mvc.Testing 10.0.5
-- Microsoft.EntityFrameworkCore.InMemory 10.0.5
+- Testcontainers.MsSql 4.2.0
+- Respawn 6.2.1
 
-No Docker or SQL Server installation needed!
+Docker Desktop is required to run Testcontainers.
 
 ### Basic Test Template
 
@@ -47,14 +49,14 @@ using System.Net.Http.Json;
 using System.Net;
 using Xunit;
 
-[Collection("Integration Tests InMemory")]
+[Collection("Integration Tests")]
 public class MyFeatureEndpointTests : IAsyncLifetime
 {
-    private readonly InMemoryWebApplicationFactory _factory;
+    private readonly WebApplicationFactoryFixture _factory;
     private readonly HttpClient _client;
     private ApplicationDbContext _context = null!;
 
-    public MyFeatureEndpointTests(InMemoryWebApplicationFactory factory)
+    public MyFeatureEndpointTests(WebApplicationFactoryFixture factory)
     {
         _factory = factory;
         _client = factory.CreateClient();
@@ -93,7 +95,7 @@ public class MyFeatureEndpointTests : IAsyncLifetime
 ### Collection Definition
 
 ```csharp
-[Collection("Integration Tests InMemory")]
+[Collection("Integration Tests")]
 public class MyTests : IAsyncLifetime
 {
     // Tests here share the same factory instance
@@ -452,7 +454,7 @@ public async Task DeleteProduct_ExcludesFromGET()
 Organize tests with traits for filtering:
 
 ```csharp
-[Collection("Integration Tests InMemory")]
+[Collection("Integration Tests")]
 [Trait("Category", "Integration")]
 [Trait("Feature", "Products")]
 public class GetProductsEndpointTests
@@ -494,10 +496,10 @@ public async Task InitializeAsync()
 
 ### Issue: "Cannot access an instance of sealed class"
 
-**Solution:** The in-memory database is sealed per test collection. Use a new collection if needed:
+**Solution:** The database container is shared per test collection. Use a new collection if needed:
 ```csharp
 [CollectionDefinition("My Integration Tests")]
-public class MyTestCollection : ICollectionFixture<InMemoryWebApplicationFactory>
+public class MyTestCollection : ICollectionFixture<WebApplicationFactoryFixture>
 {
 }
 
@@ -511,7 +513,8 @@ public class MyTests { }
 
 - [xUnit Fixtures](https://xunit.net/docs/shared-context)
 - [FluentAssertions](https://fluentassertions.com/)
-- [EF Core In-Memory Database](https://learn.microsoft.com/en-us/ef/core/providers/in-memory/)
+- [Testcontainers for .NET](https://dotnet.testcontainers.org/)
+- [Respawn](https://github.com/jbogard/Respawn)
 - [ASP.NET Core Testing](https://learn.microsoft.com/en-us/aspnet/core/test/integration-tests)
 
 ---
@@ -531,16 +534,16 @@ using Xunit;
 
 namespace VelocityCredit.IntegrationTests.Api.Products;
 
-[Collection("Integration Tests InMemory")]
+[Collection("Integration Tests")]
 [Trait("Category", "Integration")]
 [Trait("Feature", "Products")]
 public class YourFeatureEndpointTests : IAsyncLifetime
 {
-    private readonly InMemoryWebApplicationFactory _factory;
+    private readonly WebApplicationFactoryFixture _factory;
     private readonly HttpClient _client;
     private ApplicationDbContext _context = null!;
 
-    public YourFeatureEndpointTests(InMemoryWebApplicationFactory factory)
+    public YourFeatureEndpointTests(WebApplicationFactoryFixture factory)
     {
         _factory = factory;
         _client = factory.CreateClient();

@@ -591,7 +591,7 @@ else
 | Property | Value |
 |----------|-------|
 | **Target Framework** | .NET 10.0 |
-| **Aspire Version** | 9.5.1 |
+| **Aspire Version** | 13.2.x |
 | **Language Version** | C# 12 |
 | **Nullable** | Enabled |
 
