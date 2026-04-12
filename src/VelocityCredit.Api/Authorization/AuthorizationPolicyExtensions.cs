@@ -62,6 +62,9 @@ public static class AuthorizationPolicyExtensions
 
         // Permission-based policies for Products
         ConfigureProductPolicies(options);
+
+        // Simple authenticated-user policies for Lending
+        ConfigureLendingPolicies(options);
     }
 
     /// <summary>
@@ -94,4 +97,24 @@ public static class AuthorizationPolicyExtensions
             policy.Requirements.Add(new PermissionRequirement(PermissionNames.Products.Delete));
         });
     }
+
+    /// <summary>
+    /// Configures simple authenticated-user policies for Lending endpoints.
+    /// Resource-level ownership checks are performed inside the CQRS handlers.
+    /// </summary>
+    private static void ConfigureLendingPolicies(AuthorizationOptions options)
+    {
+        options.AddPolicy(PolicyNames.Borrower.ManageOwn, policy =>
+            policy.RequireAuthenticatedUser());
+
+        options.AddPolicy(PolicyNames.LoanApplications.ManageOwn, policy =>
+            policy.RequireAuthenticatedUser());
+
+        options.AddPolicy(PolicyNames.Loans.ViewOwn, policy =>
+            policy.RequireAuthenticatedUser());
+
+        options.AddPolicy(PolicyNames.Documents.ManageOwn, policy =>
+            policy.RequireAuthenticatedUser());
+    }
 }
+

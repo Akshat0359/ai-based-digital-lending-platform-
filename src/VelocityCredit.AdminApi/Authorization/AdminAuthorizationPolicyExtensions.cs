@@ -38,11 +38,17 @@ public static class AdminAuthorizationPolicyExtensions
 
         // Configure permission catalog policies
         ConfigurePermissionCatalogPolicies(options);
+
+        // Configure lending review policies
+        ConfigureLendingPolicies(options);
     }
 
     /// <summary>
     /// Configures authorization policies for role management operations.
     /// </summary>
+
+    /// </summary>
+
     private static void ConfigureRolePolicies(AuthorizationOptions options)
     {
         // View roles - accessible by SuperAdmin, Administrator, and Manager
@@ -314,4 +320,72 @@ public static class AdminAuthorizationPolicyExtensions
                 RoleNames.Manager));
         });
     }
+
+    /// <summary>
+    /// Configures authorization policies for lending review operations.
+    /// KYC and application review require Administrator or Manager.
+    /// Loan disbursement requires Administrator only.
+    /// </summary>
+    private static void ConfigureLendingPolicies(AuthorizationOptions options)
+    {
+        options.AddPolicy(AdminPolicyNames.Lending.ViewBorrowers, policy =>
+        {
+            policy.RequireAuthenticatedUser();
+            policy.Requirements.Add(new AdminRoleRequirement(
+                "View Borrowers",
+                RoleNames.SuperAdmin,
+                RoleNames.Administrator,
+                RoleNames.Manager));
+        });
+
+        options.AddPolicy(AdminPolicyNames.Lending.ReviewKyc, policy =>
+        {
+            policy.RequireAuthenticatedUser();
+            policy.Requirements.Add(new AdminRoleRequirement(
+                "Review KYC",
+                RoleNames.SuperAdmin,
+                RoleNames.Administrator,
+                RoleNames.Manager));
+        });
+
+        options.AddPolicy(AdminPolicyNames.Lending.ViewApplicationQueue, policy =>
+        {
+            policy.RequireAuthenticatedUser();
+            policy.Requirements.Add(new AdminRoleRequirement(
+                "View Application Queue",
+                RoleNames.SuperAdmin,
+                RoleNames.Administrator,
+                RoleNames.Manager));
+        });
+
+        options.AddPolicy(AdminPolicyNames.Lending.ReviewApplications, policy =>
+        {
+            policy.RequireAuthenticatedUser();
+            policy.Requirements.Add(new AdminRoleRequirement(
+                "Review Applications",
+                RoleNames.SuperAdmin,
+                RoleNames.Administrator,
+                RoleNames.Manager));
+        });
+
+        options.AddPolicy(AdminPolicyNames.Lending.DisburseLoan, policy =>
+        {
+            policy.RequireAuthenticatedUser();
+            policy.Requirements.Add(new AdminRoleRequirement(
+                "Disburse Loan",
+                RoleNames.SuperAdmin,
+                RoleNames.Administrator));
+        });
+
+        options.AddPolicy(AdminPolicyNames.Lending.ReviewDocuments, policy =>
+        {
+            policy.RequireAuthenticatedUser();
+            policy.Requirements.Add(new AdminRoleRequirement(
+                "Review Documents",
+                RoleNames.SuperAdmin,
+                RoleNames.Administrator,
+                RoleNames.Manager));
+        });
+    }
 }
+

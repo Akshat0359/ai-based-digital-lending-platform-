@@ -667,4 +667,135 @@ public sealed class ProductDto
 ---
 
 **Maintained by**: Velocity Credit Development Team  
-**Last Updated**: 2025-01-24
+
+---
+
+## 🏦 Lending Contracts (Sub-Phase 2C)
+
+The `Lending/` folder contains all DTOs and request models for the core lending domain.
+
+### 📂 Lending Contract Files
+
+| File | Purpose |
+|------|---------|
+| `Lending/BorrowerContracts.cs` | Borrower profile DTOs and create/update/reject-KYC requests |
+| `Lending/LoanApplicationContracts.cs` | Application DTOs (summary, detail, admin detail) and create/review/cancel/guarantor requests |
+| `Lending/LoanContracts.cs` | Loan DTOs (summary, detail, EMI, foreclosure quote, dashboard) and disburse request |
+| `Lending/LoanProductContracts.cs` | Product DTO, EMI calculation result, eligibility result |
+
+### 📋 DTOs at a Glance
+
+#### Borrower
+```csharp
+// BorrowerProfileDto — returned from GET /api/borrowers/me
+public sealed class BorrowerProfileDto
+{
+    public Guid Id { get; init; }
+    public string FirstName { get; init; }
+    public string PanNumber { get; init; }          // Masked for non-admin (e.g. "ABCPS****E")
+    public string AadhaarLastFourDigits { get; init; }  // Only last 4 — never full Aadhaar
+    public KycStatus KycStatus { get; init; }
+    public byte[] RowVersion { get; init; }         // Optimistic concurrency
+    // ... address, employment, income fields
+}
+```
+
+#### Loan Application
+```csharp
+// LoanApplicationSummaryDto — list views
+public sealed class LoanApplicationSummaryDto
+{
+    public string ApplicationNumber { get; init; }  // "VC-20260412-00042"
+    public ApplicationStatus Status { get; init; }
+    public decimal RequestedAmount { get; init; }
+    public DateTime? ExpiresAt { get; init; }       // 30 days after approval
+}
+
+// LoanApplicationDetailDto — single application view (borrower)
+// AdminApplicationDetailDto : LoanApplicationDetailDto — adds BorrowerProfileDto, DtiRatio, ProposedEmi
+```
+
+#### Loan
+```csharp
+// LoanDetailDto — full loan with EMI schedule and status history
+public sealed class LoanDetailDto
+{
+    public string LoanNumber { get; init; }         // "VCL-20260412-00001"
+    public decimal PrincipalAmount { get; init; }
+    public decimal EmiAmount { get; init; }
+    public decimal TotalInterest { get; init; }
+    public decimal TotalPayable { get; init; }
+    public List<EmiDto> Emis { get; init; }         // Full amortization schedule
+    public List<LoanStatusHistoryDto> StatusHistory { get; init; }
+}
+
+// ForeclosureQuoteDto — valid for 24 hours
+public sealed class ForeclosureQuoteDto
+{
+    public decimal TotalForeclosureAmount { get; init; }
+    public DateTime ValidUntil { get; init; }
+}
+```
+
+#### Loan Product
+```csharp
+// EmiCalculationDto — returned by GET /api/loan-products/calculate-emi
+public sealed class EmiCalculationDto
+{
+    public decimal PrincipalAmount { get; init; }
+    public decimal EmiAmount { get; init; }
+    public decimal TotalInterest { get; init; }
+    public decimal TotalPayable { get; init; }
+}
+
+// EligibilityResultDto — returned by GET /api/loan-products/{id}/check-eligibility
+public sealed class EligibilityResultDto
+{
+    public bool IsEligible { get; init; }
+    public List<string> Reasons { get; init; }      // Why ineligible (empty if eligible)
+    public decimal DtiRatio { get; init; }
+    public decimal ProposedEmi { get; init; }
+}
+```
+
+### 📝 Request Types at a Glance
+
+| Request | Used By | Key Fields |
+|---------|---------|-----------|
+| `CreateBorrowerProfileRequest` | `POST /api/borrowers` | PAN, full Aadhaar (hashed on arrival), income |
+| `UpdateBorrowerProfileRequest` | `PUT /api/borrowers/me` | Contact, address, employment + `RowVersion` |
+| `RejectKycRequest` | `POST /api/borrowers/{id}/kyc/reject` | `RejectionReason` |
+| `CreateLoanApplicationRequest` | `POST /api/applications` | `LoanProductId`, amount, tenure, purpose |
+| `UpdateApplicationStepRequest` | `PUT /api/applications/{id}/step` | `StepNumber`, `StepData` (JSON blob) |
+| `ReviewApplicationRequest` | `POST /api/admin/applications/{id}/review` | `Approve`, `RejectionReason?`, `ApprovedAmount?` |
+| `CancelApplicationRequest` | `DELETE /api/applications/{id}` | `CancellationReason?` |
+| `AddGuarantorRequest` | `POST /api/applications/{id}/guarantors` | Name, relationship, phone, optional PAN/income |
+| `MarkLoanDisbursedRequest` | `POST /api/admin/loans/{id}/disburse` | `DisbursementTransactionId?`, `DisbursedAt?` |
+| `RejectDocumentRequest` | `POST /api/admin/loans/{id}/documents/{did}/reject` | `RejectionReason` |
+
+### 🛡️ Security Design in Contracts
+
+| Concern | How Handled |
+|---------|------------|
+| Aadhaar exposure | `BorrowerProfileDto` only exposes `AadhaarLastFourDigits` — never the hash or full number |
+| PAN masking | PAN is masked for non-admin callers (handled in `GetBorrowerProfileQueryHandler`) |
+| Storage path | `DocumentDto` has **no** `StoragePath` — internal paths are never exposed to API consumers |
+| Over-posting | Separate `CreateBorrowerProfileRequest` vs `UpdateBorrowerProfileRequest` (update cannot change PAN/Aadhaar) |
+| Concurrency | `RowVersion` included on `BorrowerProfileDto`, `LoanApplicationDetailDto`, `LoanDetailDto`, `LoanProductDto` |
+
+### 📊 Updated Contract Statistics
+
+| Category | Count | Description |
+|----------|-------|-------------|
+| **Borrower DTOs** | 1 | `BorrowerProfileDto` |
+| **Borrower Requests** | 3 | Create, Update, RejectKyc |
+| **Application DTOs** | 3 | Summary, Detail, AdminDetail |
+| **Application Requests** | 5 | Create, UpdateStep, Review, Cancel, AddGuarantor |
+| **Supporting DTOs** | 2 | `DocumentDto`, `GuarantorDto` |
+| **Loan DTOs** | 7 | Summary, Detail, Emi, StatusHistory, ForeclosureQuote, Dashboard + sub-DTOs |
+| **Loan Requests** | 2 | `MarkLoanDisbursedRequest`, `RejectDocumentRequest` |
+| **Product DTOs** | 3 | `LoanProductDto`, `EmiCalculationDto`, `EligibilityResultDto` |
+| **Common** | 2 | `ApiResponse<T>`, `PagedResult<T>` |
+| **Auth** | 6 | Login, Register, ChangePassword, etc. |
+| **Admin** | 10+ | User/Role management |
+

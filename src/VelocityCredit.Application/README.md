@@ -710,4 +710,155 @@ When adding new use cases:
 ---
 
 **Maintained by**: Velocity Credit Development Team  
-**Last Updated**: 2025-01-24
+
+---
+
+## 🏦 Lending Feature (Sub-Phase 2C)
+
+The Lending feature is the core of VelocityCredit — it covers the full lifecycle from borrower onboarding through loan disbursement and repayment.
+
+### 📂 Lending Folder Structure
+
+```
+Lending/
+├── Commands/
+│   ├── Borrower/
+│   │   ├── CreateBorrowerProfileCommand + Handler   # Onboard a new borrower (SHA-256 Aadhaar hash)
+│   │   ├── UpdateBorrowerProfileCommand + Handler   # Update contact/employment details
+│   │   ├── SubmitKycCommand + Handler               # Borrower submits for KYC review
+│   │   ├── VerifyKycCommand + Handler               # Admin marks KYC as verified
+│   │   └── RejectKycCommand + Handler               # Admin rejects KYC with reason
+│   ├── Document/
+│   │   ├── UploadDocumentCommand + Handler          # Upload file (magic-byte + size validated)
+│   │   ├── VerifyDocumentCommand + Handler          # Admin marks document as verified
+│   │   └── RejectDocumentCommand + Handler          # Admin rejects document with reason
+│   ├── Guarantor/
+│   │   ├── AddGuarantorCommand + Handler            # Add guarantor to draft application
+│   │   └── RemoveGuarantorCommand + Handler         # Remove guarantor from draft application
+│   ├── LoanApplication/
+│   │   ├── CreateLoanApplicationCommand + Handler   # Create draft (VC-YYYYMMDD-NNNNN number)
+│   │   ├── UpdateApplicationStepCommand + Handler   # Auto-save wizard step JSON
+│   │   ├── SubmitLoanApplicationCommand + Handler   # Submit for review (status → UnderReview)
+│   │   ├── PickUpApplicationCommand + Handler       # Admin claims application for review
+│   │   ├── ReviewApplicationCommand + Handler       # Admin approve/reject
+│   │   └── CancelLoanApplicationCommand + Handler   # Borrower cancels draft/submitted
+│   └── Loan/
+│       ├── CreateLoanFromApplicationCommand + Handler  # Admin creates loan from approved app
+│       ├── MarkLoanDisbursedCommand + Handler          # Admin records disbursement
+│       └── InitiateForeclosureCommand + Handler        # Borrower/admin initiates foreclosure
+├── Queries/
+│   ├── Borrower/
+│   │   └── GetBorrowerProfileQuery + Handler
+│   ├── LoanProduct/
+│   │   ├── GetLoanProductsQuery + Handler           # Paginated list of active products
+│   │   ├── GetLoanProductByIdQuery + Handler
+│   │   ├── CalculateEmiQuery + Handler              # P×r×(1+r)^n / ((1+r)^n-1)
+│   │   └── CheckProductEligibilityQuery + Handler   # DTI, age, CIBIL, income checks
+│   ├── LoanApplication/
+│   │   ├── GetMyApplicationsQuery + Handler         # Borrower's own applications (paged)
+│   │   ├── GetLoanApplicationByIdQuery + Handler
+│   │   ├── GetAdminApplicationQueueQuery + Handler  # Admin review queue (paged, filterable)
+│   │   └── GetAdminApplicationDetailQuery + Handler # Full detail + borrower + DTI
+│   └── Loan/
+│       ├── GetMyLoansQuery + Handler
+│       ├── GetLoanByIdQuery + Handler
+│       ├── GetRepaymentScheduleQuery + Handler      # Full EMI schedule
+│       └── GetDashboardSummaryQuery + Handler       # Borrower dashboard widget data
+├── Validators/
+│   ├── CreateLoanApplicationCommandValidator.cs
+│   ├── ReviewApplicationCommandValidator.cs        # Conditional: approve vs reject fields
+│   ├── AddGuarantorCommandValidator.cs             # Indian mobile + PAN regex
+│   ├── UploadDocumentCommandValidator.cs           # MIME whitelist, 5 MB cap
+│   ├── CalculateEmiQueryValidator.cs
+│   └── MarkLoanDisbursedCommandValidator.cs
+└── LendingMappings.cs                              # Entity → DTO mapping helpers
+```
+
+### 🔄 Lending Domain State Machines
+
+#### Application Status Flow
+```
+Draft ──submit──► UnderReview ──pick-up──► InReview ──approve──► Approved ──► (loan created)
+  │                   │                       │
+  └──cancel──► Cancelled               reject──► Rejected
+                                               │
+                                         (virtual) Expired (30 days after approval with no loan)
+```
+
+#### Loan Status Flow
+```
+Sanctioned ──disburse──► Active ──all EMIs paid──► Closed(NormalClosure)
+                           │
+                           └──foreclosure──► Closed(ForeclosureClosure)
+```
+
+### 🔑 Key Business Rules
+
+| Rule | Where Enforced |
+|------|---------------|
+| KYC must be `Verified` before submitting application | `SubmitLoanApplicationCommandHandler` |
+| Requested amount must be within product `[Min, Max]` | `CreateLoanApplicationCommandValidator` + handler |
+| Requested tenure must be within product `[Min, Max]` | Same as above |
+| Rejection requires a reason | `ReviewApplicationCommandValidator` |
+| Approved amount must be within product bounds | `ReviewApplicationCommandHandler` |
+| Upload max 5 MB, allowed types: PDF/JPEG/PNG | `UploadDocumentCommandValidator` + handler (defence-in-depth) |
+| Magic-byte validation (not just MIME header) | `LocalFileDocumentStorageService` |
+| Aadhaar never stored in plaintext — SHA-256 hash only | `CreateBorrowerProfileCommandHandler` |
+| Disbursement timestamp must not be >5 min in future | `MarkLoanDisbursedCommandValidator` |
+| ApplicationNumber format: `VC-{YYYYMMDD}-{seq:D5}` | `CreateLoanApplicationCommandHandler` (SQL sequence) |
+| LoanNumber format: `VCL-{YYYYMMDD}-{seq:D5}` | `CreateLoanFromApplicationCommandHandler` (SQL sequence) |
+
+### 📐 EMI Calculation Formula
+
+```
+r = InterestRatePerAnnum / 12 / 100
+EMI = P × r × (1 + r)^n / ((1 + r)^n - 1)
+
+where:
+  P = Principal (requested/approved amount)
+  r = Monthly interest rate
+  n = Tenure in months
+```
+
+### 🛡️ Security Notes
+
+- **Aadhaar**: SHA-256 hashed immediately in `CreateBorrowerProfileCommandHandler`. Only last 4 digits stored in `BorrowerProfileDto`.
+- **Documents**: Internal `StoragePath` is never exposed in `DocumentDto`. Magic-byte validation prevents disguised executables.
+- **Path traversal**: `LocalFileDocumentStorageService` rejects filenames containing `..`.
+- **Auth guard**: All command handlers throw `UnauthorizedAccessException` if `ICurrentUser.IsAuthenticated` is false.
+
+### 🧪 Test Coverage (Sub-Phase 2C)
+
+| Test Class | Tests | Coverage |
+|-----------|-------|---------|
+| `LocalFileDocumentStorageServiceTests` | 34 | Upload/download/delete/exists, magic bytes, path traversal, non-seekable streams |
+| `CreateLoanApplicationCommandHandlerTests` | 11 | Happy path, KYC guard, product guard, amount/tenure bounds, auth guard |
+| `ReviewApplicationCommandHandlerTests` | 10 | Approve/reject, wrong status, missing reason, amount bounds, auth guard |
+| `UploadDocumentCommandHandlerTests` | 8 | All MIME types, size guard, compensating delete on DB failure, auth guard |
+| `CreateLoanApplicationCommandValidatorTests` | ~15 | Boundary values, empty fields |
+| `ReviewApplicationCommandValidatorTests` | ~20 | Conditional approve/reject fields |
+| `AddGuarantorCommandValidatorTests` | ~25 | Phone regex, PAN regex, optional fields |
+| `CalculateEmiQueryValidatorTests` | ~12 | Principal/rate/tenure bounds |
+| `MarkLoanDisbursedCommandValidatorTests` | ~10 | Future timestamp, pre-2000 guard |
+| `UploadDocumentCommandValidatorTests` | ~10 | MIME whitelist, size, stream null |
+
+### 🔧 DI Registration
+
+Lending validators are registered automatically via FluentValidation's assembly scanning:
+
+```csharp
+// In VelocityCredit.Application/DependencyInjection.cs
+services.AddValidatorsFromAssembly(typeof(AssemblyReference).Assembly);
+```
+
+No manual registration needed — `AbstractValidator<T>` implementations are auto-discovered.
+
+### ⚠️ Known Gotchas (for future contributors)
+
+1. **Namespace collision in tests**: The test project has `VelocityCredit.UnitTests.Domain.Entities.Lending` — use `using DomainLending = VelocityCredit.Domain.Entities.Lending;` alias in any test file referencing domain entities.
+2. **`[InlineData]` with `decimal`**: Not allowed (CS0182). Use `double` parameter and cast to `decimal` in the test body.
+3. **`DocumentDto` has no `StoragePath`**: Internal storage paths are not exposed. Assert on `FileName` instead.
+4. **`AddGuarantorCommand`** has 9 parameters including `EmploymentType?` and `DocumentId?` — always supply all when constructing in tests.
+5. **`EmiCalculationDto` and `EligibilityResultDto`** are `sealed class` (not records) — use object initializer syntax, not positional constructors.
+6. **`KycStatus` enum**: Values are `Pending=0, Submitted=1, Verified=2, Rejected=3`. There is no `NotStarted`.
+

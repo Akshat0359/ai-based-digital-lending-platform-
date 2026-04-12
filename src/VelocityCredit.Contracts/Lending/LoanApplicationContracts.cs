@@ -66,6 +66,34 @@ public sealed class AdminApplicationDetailDto : LoanApplicationDetailDto
     public decimal ProposedEmi { get; init; }
 }
 
+// ── Supporting DTOs ───────────────────────────────────────────────────────────
+
+/// <summary>Document metadata DTO.</summary>
+public sealed class DocumentDto
+{
+    public Guid Id { get; init; }
+    public DocumentType DocumentType { get; init; }
+    public string FileName { get; init; } = string.Empty;
+    public string ContentType { get; init; } = string.Empty;
+    public long FileSizeBytes { get; init; }
+    public DocumentVerificationStatus VerificationStatus { get; init; }
+    public string? RejectionReason { get; init; }
+    public DateTime CreatedAtUtc { get; init; }
+}
+
+/// <summary>Guarantor DTO.</summary>
+public sealed class GuarantorDto
+{
+    public Guid Id { get; init; }
+    public string Name { get; init; } = string.Empty;
+    public string Relationship { get; init; } = string.Empty;
+    public string PhoneNumber { get; init; } = string.Empty;
+    public string? Email { get; init; }
+    public string? PanNumber { get; init; }
+    public EmploymentType? EmploymentType { get; init; }
+    public decimal? MonthlyIncome { get; init; }
+}
+
 // ── Request Types ─────────────────────────────────────────────────────────────
 
 /// <summary>Request to create a new loan application (step 0 — choose product).</summary>
@@ -113,30 +141,8 @@ public sealed class AddGuarantorRequest
     public decimal? MonthlyIncome { get; init; }
 }
 
-// ── Supporting DTOs ───────────────────────────────────────────────────────────
-
-/// <summary>Document metadata DTO.</summary>
-public sealed class DocumentDto
+/// <summary>Request body for admin document rejection.</summary>
+public sealed class RejectDocumentRequest
 {
-    public Guid Id { get; init; }
-    public DocumentType DocumentType { get; init; }
-    public string FileName { get; init; } = string.Empty;
-    public string ContentType { get; init; } = string.Empty;
-    public long FileSizeBytes { get; init; }
-    public DocumentVerificationStatus VerificationStatus { get; init; }
-    public string? RejectionReason { get; init; }
-    public DateTime CreatedAtUtc { get; init; }
-}
-
-/// <summary>Guarantor DTO.</summary>
-public sealed class GuarantorDto
-{
-    public Guid Id { get; init; }
-    public string Name { get; init; } = string.Empty;
-    public string Relationship { get; init; } = string.Empty;
-    public string PhoneNumber { get; init; } = string.Empty;
-    public string? Email { get; init; }
-    public string? PanNumber { get; init; }
-    public EmploymentType? EmploymentType { get; init; }
-    public decimal? MonthlyIncome { get; init; }
+    public string RejectionReason { get; init; } = string.Empty;
 }

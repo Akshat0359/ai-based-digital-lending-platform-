@@ -27,4 +27,33 @@ public static class PolicyNames
         public const string Update = "Products.Update";
         public const string Delete = "Products.Delete";
     }
+
+    // Borrower policies
+    public static class Borrower
+    {
+        /// <summary>Authenticated user managing their own borrower profile.</summary>
+        public const string ManageOwn = "Borrower.ManageOwn";
+    }
+
+    // Loan application policies
+    public static class LoanApplications
+    {
+        /// <summary>Authenticated user managing their own loan applications.</summary>
+        public const string ManageOwn = "LoanApplications.ManageOwn";
+    }
+
+    // Loan policies
+    public static class Loans
+    {
+        /// <summary>Authenticated user viewing their own loans.</summary>
+        public const string ViewOwn = "Loans.ViewOwn";
+    }
+
+    // Document policies
+    public static class Documents
+    {
+        /// <summary>Authenticated user managing their own documents.</summary>
+        public const string ManageOwn = "Documents.ManageOwn";
+    }
 }
+

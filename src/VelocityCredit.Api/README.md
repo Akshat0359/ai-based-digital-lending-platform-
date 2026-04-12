@@ -421,10 +421,170 @@ dotnet ef database update --startup-project src/VelocityCredit.Api
 - **HTTP Request Examples**: `VelocityCredit.Api.http` (40+ examples)
 - **GitHub Repository**: [https://github.com/chethandvg/velocity_credit](https://github.com/chethandvg/velocity_credit)
 - **Clean Architecture**: [Microsoft Docs](https://docs.microsoft.com/en-us/dotnet/architecture/modern-web-apps-azure/common-web-application-architectures)
-
 ---
 
 **Version**: 1.0  
 **Last Updated**: 2025-01-23  
 **Target Framework**: .NET 10.0  
 **License**: MIT
+
+---
+
+## 🏦 Lending API (Sub-Phase 2D)
+
+The Lending module adds five new controller groups covering the full borrower journey — from KYC onboarding through loan disbursement and repayment.
+
+### Authorization Model
+
+Lending endpoints use simple **authenticated-user policies** — the API only verifies the user is logged in. Fine-grained ownership checks (e.g. "can this user view this loan?") are enforced inside the CQRS handlers, not in the controller.
+
+| Policy | Requirement | Used By |
+|--------|-------------|---------|
+| `Borrower.ManageOwn` | Authenticated | Borrower profile & KYC |
+| `LoanApplications.ManageOwn` | Authenticated | Loan applications & guarantors |
+| `Loans.ViewOwn` | Authenticated | Loans & repayment schedule |
+| `Documents.ManageOwn` | Authenticated | Document upload |
+
+### Borrower Profile & KYC — `/api/v1/borrower`
+
+| Method | Endpoint | Auth | Description |
+|--------|----------|------|-------------|
+| `GET` | `/api/v1/borrower/profile` | ✅ | Get current user's borrower profile |
+| `POST` | `/api/v1/borrower/profile` | ✅ | Create borrower profile (onboarding) |
+| `PUT` | `/api/v1/borrower/profile` | ✅ | Update profile (PAN/Aadhaar immutable) |
+| `POST` | `/api/v1/borrower/kyc/submit` | ✅ | Submit KYC for admin review |
+
+**Security notes:**
+- Aadhaar is SHA-256 hashed on arrival — never persisted in plaintext
+- PAN is masked in all responses (`ABCXX1234X`)
+- `RowVersion` is required on `PUT` for optimistic concurrency
+
+```json
+// POST /api/v1/borrower/profile
+{
+  "firstName": "Ravi",
+  "lastName": "Kumar",
+  "dateOfBirth": "1990-05-15",
+  "gender": "Male",
+  "panNumber": "ABCDE1234F",
+  "aadhaarNumber": "123456789012",
+  "phoneNumber": "9876543210",
+  "email": "ravi@example.com",
+  "addressLine1": "42 MG Road",
+  "city": "Bengaluru",
+  "state": "Karnataka",
+  "pinCode": "560001",
+  "employmentType": "Salaried",
+  "employerName": "Acme Corp",
+  "monthlyIncome": 80000,
+  "existingEmiAmount": 5000
+}
+```
+
+### Loan Products — `/api/v1/loan-products`
+
+These endpoints are **public** (no auth required) except eligibility check.
+
+| Method | Endpoint | Auth | Description |
+|--------|----------|------|-------------|
+| `GET` | `/api/v1/loan-products` | ❌ | Paginated active product list |
+| `GET` | `/api/v1/loan-products/{id}` | ❌ | Product detail |
+| `GET` | `/api/v1/loan-products/calculator` | ❌ | EMI calculator |
+| `GET` | `/api/v1/loan-products/{id}/eligibility` | ✅ | Eligibility check for current borrower |
+
+**EMI calculator** — query params: `principal`, `ratePerAnnum`, `tenureMonths`
+
+```
+GET /api/v1/loan-products/calculator?principal=500000&ratePerAnnum=12.5&tenureMonths=24
+```
+
+```
+EMI formula: r = ratePerAnnum/12/100
+EMI = P × r × (1+r)^n / ((1+r)^n - 1)
+```
+
+### Loan Applications — `/api/v1/applications`
+
+| Method | Endpoint | Auth | Description |
+|--------|----------|------|-------------|
+| `GET` | `/api/v1/applications/my` | ✅ | My applications (paginated, filterable by status) |
+| `GET` | `/api/v1/applications/{id}` | ✅ | Application detail |
+| `POST` | `/api/v1/applications` | ✅ | Create application (→ Draft) |
+| `PUT` | `/api/v1/applications/{id}/step` | ✅ | Auto-save wizard step |
+| `POST` | `/api/v1/applications/{id}/submit` | ✅ | Submit for review (Draft → Submitted) |
+| `POST` | `/api/v1/applications/{id}/cancel` | ✅ | Cancel application |
+| `POST` | `/api/v1/applications/{id}/guarantors` | ✅ | Add guarantor (max 2) |
+| `DELETE` | `/api/v1/applications/{id}/guarantors/{gid}` | ✅ | Remove guarantor |
+
+**Application state machine:**
+```
+Draft ──submit──► Submitted ──pick-up──► UnderReview
+                                              │
+                              ┌───────────────┤
+                              ▼               ▼
+                           Approved       Rejected
+                              │
+                           (Loan created → Sanctioned)
+  
+  [Any non-terminal state] ──cancel──► Cancelled
+```
+
+### Loans — `/api/v1/loans`
+
+| Method | Endpoint | Auth | Description |
+|--------|----------|------|-------------|
+| `GET` | `/api/v1/loans/my` | ✅ | My loans (paginated, filterable by status) |
+| `GET` | `/api/v1/loans/{id}` | ✅ | Loan detail with EMI schedule |
+| `GET` | `/api/v1/loans/{id}/schedule` | ✅ | Full EMI repayment schedule |
+| `GET` | `/api/v1/loans/dashboard` | ✅ | Borrower dashboard summary |
+
+**Dashboard** returns: KYC status, active loan count, next EMI due, overdue summary, recent applications.
+
+### Documents — `/api/v1/documents`
+
+| Method | Endpoint | Auth | Content-Type | Description |
+|--------|----------|------|--------------|-------------|
+| `POST` | `/api/v1/documents/upload` | ✅ | `multipart/form-data` | Upload document |
+
+**Upload form fields:**
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `file` | IFormFile | The file (PDF, JPEG, PNG — max 5 MB) |
+| `ownerId` | Guid | Borrower or Application ID |
+| `ownerType` | enum | `Borrower` or `LoanApplication` |
+| `documentType` | enum | `PanCard`, `AadhaarCard`, `IncomeProof`, etc. |
+
+**HTTP status codes for upload:**
+
+| Code | Cause |
+|------|-------|
+| `201` | Uploaded successfully |
+| `400` | Missing file or validation error |
+| `413` | File exceeds 5 MB |
+| `415` | File type not allowed (only PDF/JPEG/PNG) |
+
+### New Files Added (Sub-Phase 2D)
+
+```
+VelocityCredit.Api/
+├── Authorization/
+│   ├── PolicyNames.cs                  ← Added: Borrower, LoanApplications, Loans, Documents nested classes
+│   └── AuthorizationPolicyExtensions.cs ← Added: ConfigureLendingPolicies()
+└── Controllers/
+    ├── BorrowerController.cs           ← NEW: Profile CRUD + KYC submit
+    ├── LoanProductsController.cs       ← NEW: Catalogue + EMI calculator + eligibility
+    ├── LoanApplicationsController.cs   ← NEW: Application lifecycle + guarantors
+    ├── LoansController.cs              ← NEW: Loan detail + schedule + dashboard
+    └── DocumentsController.cs          ← NEW: Multipart upload
+```
+
+### Known Gotchas
+
+| # | Gotcha | Detail |
+|---|--------|--------|
+| 1 | `[AllowAnonymous]` on controller action overrides class-level `[Authorize]` | Used on `LoanProductsController` for public catalogue endpoints |
+| 2 | Document upload streams `IFormFile.OpenReadStream()` directly to the command | Stream is disposed after the request; handler must read before returning |
+| 3 | `413 PayloadTooLarge` is checked **before** the command — avoids wasted allocations | Handler also validates size as a defence-in-depth measure |
+| 4 | `SubmitLoanApplicationCommand(Guid ApplicationId)` — note param name is `ApplicationId`, not `Id` | Matches command record definition |
+

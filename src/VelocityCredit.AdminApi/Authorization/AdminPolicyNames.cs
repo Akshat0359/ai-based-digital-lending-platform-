@@ -196,5 +196,35 @@ public static class AdminPolicyNames
     /// Base admin access policy.
     /// Minimum requirement for accessing any admin endpoint.
     /// </summary>
+
+    /// Lending review and management policies.
+    /// Controls access to borrower KYC, application review, loan disbursement, and document verification.
+    /// </summary>
+    public static class Lending
+    {
+        /// <summary>View borrower profiles and KYC details. Required Roles: Administrator, Manager.</summary>
+        public const string ViewBorrowers = "Admin.Lending.ViewBorrowers";
+
+        /// <summary>Verify or reject borrower KYC. Required Roles: Administrator, Manager.</summary>
+        public const string ReviewKyc = "Admin.Lending.ReviewKyc";
+
+        /// <summary>View the application review queue. Required Roles: Administrator, Manager.</summary>
+        public const string ViewApplicationQueue = "Admin.Lending.ViewApplicationQueue";
+
+        /// <summary>Pick up and review applications (approve/reject). Required Roles: Administrator, Manager.</summary>
+        public const string ReviewApplications = "Admin.Lending.ReviewApplications";
+
+        /// <summary>Mark loans as disbursed. Required Roles: Administrator.</summary>
+        public const string DisburseLoan = "Admin.Lending.DisburseLoan";
+
+        /// <summary>Verify or reject documents. Required Roles: Administrator, Manager.</summary>
+        public const string ReviewDocuments = "Admin.Lending.ReviewDocuments";
+    }
+
+    /// <summary>
+    /// Base admin access policy.
+    /// Minimum requirement for accessing any admin endpoint.
+    /// </summary>
     public const string RequireAdminAccess = "Admin.RequireAdminAccess";
 }
+

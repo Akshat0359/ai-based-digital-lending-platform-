@@ -383,10 +383,149 @@ Standard response wrapper:
 - **OpenAPI Spec**: `https://localhost:7290/openapi/v1.json`
 - **HTTP Examples**: `VelocityCredit.AdminApi.http` (30+ requests)
 - **GitHub**: [https://github.com/chethandvg/velocity_credit](https://github.com/chethandvg/velocity_credit)
-
 ---
 
 **Version**: 1.2  
 **Last Updated**: 2025-01-23  
 **Target Framework**: .NET 10.0  
 **License**: MIT
+
+---
+
+## 🏦 Lending Admin API (Sub-Phase 2D)
+
+The Lending module adds three new admin controller groups for KYC review, application processing, and loan disbursement. All endpoints require at minimum **Administrator** or **Manager** role.
+
+### Authorization Model
+
+Lending admin policies use `AdminRoleRequirement` — each policy names the minimum roles allowed. The table below shows the role gates:
+
+| Policy | Minimum Roles | Purpose |
+|--------|---------------|---------|
+| `Admin.Lending.ViewBorrowers` | SuperAdmin, Administrator, Manager | View borrower profiles |
+| `Admin.Lending.ReviewKyc` | SuperAdmin, Administrator, Manager | Verify / reject KYC |
+| `Admin.Lending.ViewApplicationQueue` | SuperAdmin, Administrator, Manager | Browse application queue |
+| `Admin.Lending.ReviewApplications` | SuperAdmin, Administrator, Manager | Pick up + approve/reject |
+| `Admin.Lending.DisburseLoan` | SuperAdmin, **Administrator** only | Mark loan as disbursed |
+| `Admin.Lending.ReviewDocuments` | SuperAdmin, Administrator, Manager | Verify / reject documents |
+
+> 💡 **DisburseLoan is intentionally restricted to Administrator+** — disbursing money is a high-stakes operation that Managers cannot perform.
+
+### Borrower KYC Review — `/api/v1/admin/borrowers`
+
+| Method | Endpoint | Required Role | Description |
+|--------|----------|---------------|-------------|
+| `POST` | `/api/v1/admin/borrowers/{id}/kyc/verify` | Admin+ | Verify KYC (Submitted → Verified) |
+| `POST` | `/api/v1/admin/borrowers/{id}/kyc/reject` | Admin+ | Reject KYC with reason (Submitted → Rejected) |
+
+```json
+// POST /api/v1/admin/borrowers/{id}/kyc/reject
+{
+  "rejectionReason": "PAN card image is blurry. Please re-upload a clear copy."
+}
+```
+
+**KYC state transitions:**
+```
+Pending ──submit──► Submitted ──verify──► Verified
+                        │
+                     ──reject──► Rejected ──re-submit──► Submitted
+```
+
+### Application Review Queue — `/api/v1/admin/applications`
+
+| Method | Endpoint | Required Role | Description |
+|--------|----------|---------------|-------------|
+| `GET` | `/api/v1/admin/applications` | Admin+ | Application queue (rich filters + sort) |
+| `GET` | `/api/v1/admin/applications/{id}` | Admin+ | Full detail with borrower profile |
+| `POST` | `/api/v1/admin/applications/{id}/pick-up` | Admin+ | Assign to self (Submitted → UnderReview) |
+| `POST` | `/api/v1/admin/applications/{id}/review` | Admin+ | Approve or reject |
+
+**Queue filter parameters** (all optional):
+
+| Param | Type | Default | Description |
+|-------|------|---------|-------------|
+| `status` | enum | — | Filter by `ApplicationStatus` |
+| `dateFrom` | DateTime | — | Created after this date |
+| `dateTo` | DateTime | — | Created before this date |
+| `minAmount` | decimal | — | Minimum requested amount |
+| `maxAmount` | decimal | — | Maximum requested amount |
+| `sortBy` | string | `CreatedAt` | Sort field |
+| `ascending` | bool | `false` | Sort direction |
+| `pageNumber` | int | `1` | Page number |
+| `pageSize` | int | `20` | Page size (max 100) |
+
+**Review request:**
+```json
+// POST /api/v1/admin/applications/{id}/review
+{
+  "approve": true,
+  "notes": "Strong income profile, low DTI.",
+  "approvedAmount": 450000,
+  "approvedTenureMonths": 24,
+  "approvalConditions": "Submit salary slips for last 3 months."
+}
+
+// Rejection:
+{
+  "approve": false,
+  "rejectionReason": "DTI ratio exceeds 50% threshold."
+}
+```
+
+**Admin detail** (`AdminApplicationDetailDto`) extends the borrower-facing DTO with:
+- Full `BorrowerProfileDto` (including unmasked PAN)
+- `DtiRatio` — computed debt-to-income ratio
+- `ProposedEmi` — EMI at requested amount/tenure
+
+### Loan Management — `/api/v1/admin/loans`
+
+| Method | Endpoint | Required Role | Description |
+|--------|----------|---------------|-------------|
+| `POST` | `/api/v1/admin/loans/{id}/disburse` | **Administrator+** | Mark loan as disbursed (Sanctioned → Active) |
+| `POST` | `/api/v1/admin/loans/{id}/documents/{did}/verify` | Admin+ | Verify document |
+| `POST` | `/api/v1/admin/loans/{id}/documents/{did}/reject` | Admin+ | Reject document with reason |
+
+```json
+// POST /api/v1/admin/loans/{id}/disburse
+{
+  "disbursementTransactionId": "TXN20260412001",
+  "disbursedAt": "2026-04-12T10:30:00Z"
+}
+// disbursedAt is optional — defaults to UtcNow
+```
+
+**Disbursement triggers:**
+1. Loan status: `Sanctioned → Active`
+2. EMI schedule generated (all installments with due dates)
+3. First EMI due date = `DisbursedAt + 30 days`
+
+```json
+// POST /api/v1/admin/loans/{id}/documents/{did}/reject
+{
+  "rejectionReason": "Document appears to be expired. Please upload a valid copy."
+}
+```
+
+### New Files Added (Sub-Phase 2D)
+
+```
+VelocityCredit.AdminApi/
+├── Authorization/
+│   ├── AdminPolicyNames.cs                     ← Added: Lending nested class (6 policies)
+│   └── AdminAuthorizationPolicyExtensions.cs   ← Added: ConfigureLendingPolicies()
+└── Controllers/
+    ├── AdminBorrowersController.cs             ← NEW: KYC verify + reject
+    ├── AdminApplicationsController.cs          ← NEW: Queue, detail, pick-up, review
+    └── AdminLoansController.cs                 ← NEW: Disburse + document verify/reject
+```
+
+### Known Gotchas
+
+| # | Gotcha | Detail |
+|---|--------|--------|
+| 1 | `AdminPolicyNames` already had a `Permissions` class — do not add another | Adding a second `Permissions` class causes CS0102 duplicate member error |
+| 2 | `AdminAuthorizationPolicyExtensions.cs` closing braces are fragile | Always read the full file before editing; `edit_file` on CRLF files eats braces |
+| 3 | `DisburseLoan` policy excludes `Manager` role | Intentional — disbursing funds is Administrator-only |
+| 4 | `loanId` route param on document endpoints is for route clarity only | Ownership is validated in the handler via `DocumentId`, not `loanId` |
+
