@@ -1,0 +1,202 @@
+@page "/analytics/logs/{LogId:guid}/transactions"
+@attribute [Authorize]
+
+<MudContainer MaxWidth="MaxWidth.Large" Class="mt-6 mb-8">
+
+    <!-- Breadcrumbs -->
+    <MudBreadcrumbs Items="@breadcrumbs" Class="mb-4" />
+
+    <!-- Header -->
+    <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-6">
+        <MudStack AlignItems="AlignItems.Start" Spacing="1">
+            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                <MudIcon Icon="@Icons.Material.Filled.Receipt"
+                         Color="Color.Primary"
+                         Size="Size.Large" />
+                <MudText Typo="Typo.h4">Transaction Viewer</MudText>
+            </MudStack>
+            <MudText Typo="Typo.body1" Color="Color.Secondary">
+                @if (!isLoading)
+                {
+                    <span>Showing @transactions.Count of @totalCount transaction(s)</span>
+                }
+                else
+                {
+                    <span>Loading transactions…</span>
+                }
+            </MudText>
+        </MudStack>
+
+        <MudStack Row="true" Spacing="2">
+            <MudButton Variant="Variant.Outlined"
+                       Color="Color.Info"
+                       StartIcon="@Icons.Material.Filled.Assessment"
+                       Href="@($"/analytics/logs/{LogId}/statement")">
+                View Statement
+            </MudButton>
+            <MudButton Variant="Variant.Outlined"
+                       Color="Color.Primary"
+                       StartIcon="@Icons.Material.Filled.ArrowBack"
+                       Href="/analytics/upload">
+                Back to Upload
+            </MudButton>
+        </MudStack>
+    </MudStack>
+
+    <!-- Filter Bar -->
+    <MudPaper Elevation="2" Class="pa-4 mb-6 rounded-lg">
+        <MudGrid Spacing="3" Justify="Justify.FlexStart">
+            <MudItem xs="12" sm="4">
+                <MudTextField @bind-Value="categoryFilter"
+                              Label="Category"
+                              Placeholder="Filter by category…"
+                              Variant="Variant.Outlined"
+                              Adornment="Adornment.Start"
+                              AdornmentIcon="@Icons.Material.Filled.Category"
+                              Immediate="false" />
+            </MudItem>
+
+            <MudItem xs="12" sm="4">
+                <MudSelect T="string"
+                           @bind-Value="typeFilter"
+                           Label="Transaction Type"
+                           Placeholder="All Types"
+                           Variant="Variant.Outlined"
+                           AnchorOrigin="Origin.BottomCenter"
+                           Adornment="Adornment.Start"
+                           AdornmentIcon="@Icons.Material.Filled.SwapHoriz"
+                           Clearable="true">
+                    <MudSelectItem T="string" Value="@((string?)null)">All</MudSelectItem>
+                    <MudSelectItem T="string" Value="@("Credit")">Credit</MudSelectItem>
+                    <MudSelectItem T="string" Value="@("Debit")">Debit</MudSelectItem>
+                </MudSelect>
+            </MudItem>
+
+            <MudItem xs="12" sm="4" Class="d-flex align-end gap-2">
+                <MudButton Variant="Variant.Filled"
+                           Color="Color.Primary"
+                           StartIcon="@Icons.Material.Filled.FilterAlt"
+                           OnClick="ApplyFiltersAsync">
+                    Apply Filters
+                </MudButton>
+                <MudButton Variant="Variant.Text"
+                           Color="Color.Secondary"
+                           StartIcon="@Icons.Material.Filled.Clear"
+                           OnClick="ClearFiltersAsync">
+                    Clear
+                </MudButton>
+            </MudItem>
+        </MudGrid>
+    </MudPaper>
+
+    <!-- Content -->
+    @if (isLoading)
+    {
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="mb-4" />
+        <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="48px" Class="mb-2" />
+        <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="48px" Class="mb-2" />
+        <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="48px" Class="mb-2" />
+        <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="48px" Class="mb-2" />
+        <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="48px" />
+    }
+    else if (!string.IsNullOrEmpty(errorMessage))
+    {
+        <MudAlert Severity="Severity.Error"
+                  Class="mb-4"
+                  ShowCloseIcon="true"
+                  CloseIconClicked="() => errorMessage = null">
+            @errorMessage
+        </MudAlert>
+    }
+    else if (transactions.Count == 0)
+    {
+        <MudPaper Outlined="true" Class="pa-8 d-flex flex-column align-center rounded-lg">
+            <MudIcon Icon="@Icons.Material.Filled.SearchOff"
+                     Color="Color.Secondary"
+                     Style="font-size: 3rem;" />
+            <MudText Typo="Typo.body1" Color="Color.Secondary" Class="mt-3">
+                No transactions found. Try adjusting your filters or upload a statement first.
+            </MudText>
+        </MudPaper>
+    }
+    else
+    {
+        <!-- Transaction Table -->
+        <MudPaper Elevation="2" Class="rounded-lg">
+            <MudTable Items="@transactions"
+                      Hover="true"
+                      Dense="true"
+                      Elevation="0"
+                      Breakpoint="Breakpoint.Sm">
+                <HeaderContent>
+                    <MudTh>Date</MudTh>
+                    <MudTh>Description</MudTh>
+                    <MudTh Style="text-align: right;">Amount</MudTh>
+                    <MudTh>Type</MudTh>
+                    <MudTh>Category</MudTh>
+                    <MudTh>Recurring</MudTh>
+                </HeaderContent>
+                <RowTemplate>
+                    <MudTd DataLabel="Date">
+                        @context.TransactionDate.ToString("dd MMM yyyy")
+                    </MudTd>
+                    <MudTd DataLabel="Description">
+                        <MudText Typo="Typo.body2">@context.Description</MudText>
+                    </MudTd>
+                    <MudTd DataLabel="Amount" Style="text-align: right;">
+                        <MudText Typo="Typo.body2"
+                                 Style="@($"color: {GetAmountColor(context.TransactionType)}; font-weight: 600;")">
+                            @FormatAmount(context)
+                        </MudText>
+                    </MudTd>
+                    <MudTd DataLabel="Type">
+                        <MudChip T="string"
+                                 Size="Size.Small"
+                                 Color="@GetTransactionTypeColor(context.TransactionType)">
+                            @context.TransactionType
+                        </MudChip>
+                    </MudTd>
+                    <MudTd DataLabel="Category">
+                        <MudChip T="string"
+                                 Size="Size.Small"
+                                 Color="Color.Default"
+                                 Variant="Variant.Outlined">
+                            @context.EffectiveCategory
+                        </MudChip>
+                    </MudTd>
+                    <MudTd DataLabel="Recurring">
+                        @if (context.IsRecurring)
+                        {
+                            <MudChip T="string"
+                                     Size="Size.Small"
+                                     Color="Color.Info"
+                                     Variant="Variant.Filled"
+                                     Icon="@Icons.Material.Filled.Repeat">
+                                Recurring
+                            </MudChip>
+                        }
+                        else
+                        {
+                            <MudText Typo="Typo.body2" Color="Color.Secondary">—</MudText>
+                        }
+                    </MudTd>
+                </RowTemplate>
+            </MudTable>
+        </MudPaper>
+
+        <!-- Pagination -->
+        @if (totalPages > 1)
+        {
+            <MudStack AlignItems="AlignItems.Center" Class="mt-4">
+                <MudPagination Count="@totalPages"
+                               Selected="@pageNumber"
+                               SelectedChanged="OnPageChangedAsync"
+                               Color="Color.Primary"
+                               Variant="Variant.Filled"
+                               ShowFirstButton="true"
+                               ShowLastButton="true" />
+            </MudStack>
+        }
+    }
+
+</MudContainer>
