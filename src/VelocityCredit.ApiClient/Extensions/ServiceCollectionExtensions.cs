@@ -201,6 +201,11 @@ public static class ServiceCollectionExtensions
 
         // Loan products catalogue is publicly accessible — no auth handler needed
         ConfigureHttpClient<ILoanProductsApiClient, LoanProductsApiClient>(services, options, authOptions, useAuthHandler: false);
+
+        // Phase 3 — payments, analytics, and notification clients
+        ConfigureHttpClient<IPaymentsApiClient, PaymentsApiClient>(services, options, authOptions, useAuthHandler: true);
+        ConfigureHttpClient<IAnalyticsApiClient, AnalyticsApiClient>(services, options, authOptions, useAuthHandler: true);
+        ConfigureHttpClient<INotificationsApiClient, NotificationsApiClient>(services, options, authOptions, useAuthHandler: true);
     }
 
     /// <summary>
