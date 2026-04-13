@@ -222,6 +222,47 @@ public static class AdminPolicyNames
     }
 
     /// <summary>
+    /// Payment management policies.
+    /// Controls access to payment administration operations.
+    /// </summary>
+    public static class Payments
+    {
+        public const string View = "Admin.Payments.View";
+        public const string Refund = "Admin.Payments.Refund";
+        public const string Reconcile = "Admin.Payments.Reconcile";
+    }
+
+    /// <summary>
+    /// Disbursement management policies.
+    /// Controls access to disbursement administration operations.
+    /// </summary>
+    public static class Disbursements
+    {
+        public const string View = "Admin.Disbursements.View";
+        public const string Initiate = "Admin.Disbursements.Initiate";
+        public const string Retry = "Admin.Disbursements.Retry";
+    }
+
+    /// <summary>
+    /// Analytics administration policies.
+    /// Controls access to borrower financial statements.
+    /// </summary>
+    public static class Analytics
+    {
+        public const string View = "Admin.Analytics.View";
+    }
+
+    /// <summary>
+    /// Notification administration policies.
+    /// Controls access to notification management operations.
+    /// </summary>
+    public static class Notifications
+    {
+        public const string View = "Admin.Notifications.View";
+        public const string Retry = "Admin.Notifications.Retry";
+    }
+
+    /// <summary>
     /// Base admin access policy.
     /// Minimum requirement for accessing any admin endpoint.
     /// </summary>

@@ -55,5 +55,23 @@ public static class PolicyNames
         /// <summary>Authenticated user managing their own documents.</summary>
         public const string ManageOwn = "Documents.ManageOwn";
     }
+
+    // Payment policies
+    public static class Payments
+    {
+        public const string ManageOwn = "Payments.ManageOwn";
+    }
+
+    // Analytics policies
+    public static class Analytics
+    {
+        public const string ManageOwn = "Analytics.ManageOwn";
+    }
+
+    // Notification policies
+    public static class Notifications
+    {
+        public const string ViewOwn = "Notifications.ViewOwn";
+    }
 }
 
