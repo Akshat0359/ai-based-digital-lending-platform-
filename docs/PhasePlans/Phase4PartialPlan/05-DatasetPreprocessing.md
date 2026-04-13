@@ -511,7 +511,6 @@ def preprocess_lending_club_for_india(df: pd.DataFrame) -> pd.DataFrame:
 | **CreditRiskModelling CIBIL** | Already India-native with CIBIL scores |
 | **Loan Approval (Jayapriya)** | Already in Indian context (CIBIL, INR) |
 | **Indian Banking Transactions 2019–2024** | Already has UPI/NEFT channels, Indian states |
-| **UPI Transactions 2024** | India-native UPI data |
 
 For these datasets, only minor cleanup is needed:
 - Handle missing values

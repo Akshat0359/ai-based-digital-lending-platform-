@@ -42,7 +42,7 @@
 | One-Class SVM | 0.70+ | Slow (large data) | ✅ `sklearn-onnx` | Baseline |
 | Autoencoder | 0.82+ | GPU needed | ✅ PyTorch→ONNX | Phase 2 upgrade |
 
-**Decision: Isolation Forest + XGBoost Ensemble** — Isolation Forest provides unsupervised anomaly scores, XGBoost uses those scores plus features for supervised classification. SHAP (TreeExplainer) provides per-transaction explainability. Dataset: [skullagos5246/upi-transactions-2024-dataset](https://www.kaggle.com/datasets/skullagos5246/upi-transactions-2024-dataset/data).
+**Decision: Isolation Forest + XGBoost Ensemble** — Isolation Forest provides unsupervised anomaly scores, XGBoost uses those scores plus features for supervised classification. SHAP (TreeExplainer) provides per-transaction explainability. Dataset: [IEEE-CIS Fraud Detection](https://www.kaggle.com/competitions/ieee-fraud-detection/data) (benchmark: AUC-ROC 0.92+, [FDB paper](https://arxiv.org/abs/2208.14417)).
 
 ### Sub-Phase 4.4b: Financial Health (3-Class Classification)
 
@@ -322,12 +322,12 @@ def validate_onnx_model(onnx_path: str, test_X: np.ndarray, python_model):
 
 | Dataset | Model | Metric | Target |
 |---------|-------|--------|--------|
-| UPI Transactions 2024 | Isolation Forest + XGBoost Ensemble | Precision@k | ≥ 0.80 |
-| UPI Transactions 2024 | Isolation Forest + XGBoost Ensemble | Recall | ≥ 0.70 |
-| UPI Transactions 2024 | Isolation Forest + XGBoost Ensemble | F1-Score | ≥ 0.74 |
-| UPI Transactions 2024 | Isolation Forest + XGBoost Ensemble | ROC-AUC | ≥ 0.85 |
-| UPI Transactions 2024 | Isolation Forest + XGBoost Ensemble | PR-AUC | ≥ 0.60 |
-| UPI Transactions 2024 | XGBoost | SHAP Explainability | ✅ TreeExplainer |
+| IEEE-CIS Fraud Detection | Isolation Forest + XGBoost Ensemble | Precision@k | ≥ 0.70 |
+| IEEE-CIS Fraud Detection | Isolation Forest + XGBoost Ensemble | Recall | ≥ 0.60 |
+| IEEE-CIS Fraud Detection | Isolation Forest + XGBoost Ensemble | F1-Score | ≥ 0.60 |
+| IEEE-CIS Fraud Detection | Isolation Forest + XGBoost Ensemble | ROC-AUC | ≥ 0.90 |
+| IEEE-CIS Fraud Detection | Isolation Forest + XGBoost Ensemble | PR-AUC | ≥ 0.50 |
+| IEEE-CIS Fraud Detection | XGBoost | SHAP Explainability | ✅ TreeExplainer |
 
 ### 4.4b Financial Health
 
@@ -377,7 +377,7 @@ explanation = dict(zip(feature_names, single_shap[1][0]))
 ```python
 import shap
 
-# For XGBoost anomaly detection model (UPI Transactions 2024 dataset)
+# For XGBoost anomaly detection model (IEEE-CIS Fraud Detection dataset)
 # IMPORTANT: Use the same feature matrix the model was trained on (includes iso_score)
 explainer = shap.TreeExplainer(xgb_model)
 shap_values = explainer.shap_values(X_test_xgb)
@@ -385,14 +385,16 @@ shap_values = explainer.shap_values(X_test_xgb)
 # Global summary — top features driving fraud detection
 shap.summary_plot(shap_values, X_test_xgb, feature_names=xgb_feature_columns)
 
-# Expected top features for UPI fraud detection:
+# Expected top features for fraud detection (IEEE-CIS):
 # 1. iso_score (Isolation Forest anomaly score)
 # 2. amount_log (transaction amount)
-# 3. hour (time of day)
-# 4. merchant_encoded (merchant category)
-# 5. txn_type_encoded (transaction type)
-# 6. device_encoded (device type)
-# 7. network_encoded (network type)
+# 3. addr_count (C1 — addresses per card, behavioral signal)
+# 4. card_txn_count (C13 — transaction count per card)
+# 5. days_since_first (D1 — account age)
+# 6. product_encoded (ProductCD — product type)
+# 7. email_domain_encoded (email provider)
+# 8. device_type_encoded (mobile vs desktop)
+# 9. hour (time of day)
 
 # Per-transaction explanation (for audit trail)
 single_shap = explainer.shap_values(X_test_xgb[:1])

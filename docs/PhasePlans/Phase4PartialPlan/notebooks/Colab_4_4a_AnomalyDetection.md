@@ -3,11 +3,8 @@
 > **Google Colab Notebook Outline**  
 > **Last Updated:** 13 April 2026  
 > **Output:** `anomaly_detection_v1.onnx`  
-> **Dataset:** [skullagos5246/upi-transactions-2024-dataset](https://www.kaggle.com/datasets/skullagos5246/upi-transactions-2024-dataset/data)  
-> **Reference Notebooks:**
-> - [shiva1290/UPI-FRAUD-DETECTION](https://github.com/shiva1290/UPI-FRAUD-DETECTION) — Hybrid ML + SHAP explainability pipeline for UPI fraud
-> - [Vyom-Sharma/upi-EDA](https://github.com/Vyom-Sharma/upi-EDA) — Comprehensive EDA on the same dataset
-> - [Gurram-Bhaskar/overnight_hackathon_gurram_bhaskar](https://github.com/Gurram-Bhaskar/overnight_hackathon_gurram_bhaskar) — Isolation Forest anomaly detection on UPI 2024
+> **Dataset:** [IEEE-CIS Fraud Detection](https://www.kaggle.com/competitions/ieee-fraud-detection/data) (Kaggle competition by IEEE & Vesta)  
+> **Benchmark:** [Fraud Dataset Benchmark (FDB)](https://arxiv.org/abs/2208.14417) — raw-feature AUC-ROC: 0.921–0.923 (RF/CatBoost/LightGBM)
 
 ---
 
@@ -38,21 +35,20 @@ except Exception:
 
 ```python
 # ============================================================================
-# Phase 4.4a — Spending Anomaly Detection (UPI Transactions 2024)
+# Phase 4.4a — Spending Anomaly Detection (IEEE-CIS Fraud Detection)
 # Velocity Credit — India-based Digital Lending Platform
 # ============================================================================
 # Output: anomaly_detection_v1.onnx
 # Models: Isolation Forest (unsupervised) + XGBoost (supervised) ensemble
 # Explainability: SHAP (TreeExplainer)
-# Dataset: skullagos5246/upi-transactions-2024-dataset (Kaggle)
-#          — India-native, ~60K+ UPI transactions with fraud labels,
-#            sender/receiver details, merchant categories, device/network info
+# Dataset: IEEE-CIS Fraud Detection (Kaggle competition by IEEE & Vesta)
+#          — ~590K real transactions, ~3.5% fraud rate, rich features
+#          — Benchmark: 0.92+ AUC-ROC (Fraud Dataset Benchmark, arXiv 2208.14417)
 # ============================================================================
 
 !pip install -q scikit-learn xgboost
 !pip install -q skl2onnx onnxmltools onnxruntime
 !pip install -q shap
-!pip install -q kagglehub
 !pip install -q matplotlib seaborn
 
 import os
@@ -84,47 +80,52 @@ print("Environment ready ✅")
 
 ```python
 # ============================================================================
-# Download UPI Transactions 2024 Dataset from Kaggle
+# Download IEEE-CIS Fraud Detection Dataset from Kaggle
 # ============================================================================
-# Dataset: skullagos5246/upi-transactions-2024-dataset
-# Records: ~60,000+ simulated UPI transactions (India-native)
-# Key columns: timestamp, amount (INR), transaction_type, merchant_category,
-#   sender_bank, receiver_bank, sender_age_group, receiver_age_group,
-#   sender_state, receiver_state, device_type, network_type, hour_of_day,
-#   day_of_week, is_weekend, fraud_flag, status
-#
-# Reference: https://github.com/shiva1290/UPI-FRAUD-DETECTION (uses same dataset)
-# Reference: https://github.com/Vyom-Sharma/upi-EDA (EDA on same dataset)
+# Competition: ieee-fraud-detection (by IEEE Computational Intelligence Society & Vesta)
+# Records: ~590,540 transactions in training set (~3.5% fraud rate)
+# Tables: train_transaction.csv (394 cols) + train_identity.csv (41 cols)
+# Benchmark: FDB paper (arXiv 2208.14417) reports 0.921–0.923 AUC-ROC with
+#            tree-based models on raw features
 # ============================================================================
 
-# Option A: KaggleHub (recommended for Colab)
-import kagglehub
-dataset_path = kagglehub.dataset_download("skullagos5246/upi-transactions-2024-dataset")
-print(f"Dataset downloaded to: {dataset_path}")
+# ── Option A: Kaggle CLI (requires kaggle.json) ──
+from google.colab import files
+print("Upload your kaggle.json (Kaggle API token):")
+files.upload()
+!mkdir -p ~/.kaggle && mv kaggle.json ~/.kaggle/ && chmod 600 ~/.kaggle/kaggle.json
 
-# Option B: Kaggle CLI (alternative)
+!kaggle competitions download -c ieee-fraud-detection -q
+!unzip -q ieee-fraud-detection.zip -d ieee_cis_data
+
+# ── Option B: Manual upload (alternative) ──
+# If you already have the CSV files, upload them:
 # from google.colab import files
-# files.upload()  # Upload kaggle.json
-# !mkdir -p ~/.kaggle && mv kaggle.json ~/.kaggle/ && chmod 600 ~/.kaggle/kaggle.json
-# !kaggle datasets download -d skullagos5246/upi-transactions-2024-dataset
-# !unzip -q upi-transactions-2024-dataset.zip
+# files.upload()  # Upload train_transaction.csv and train_identity.csv
 
-# ── Load the dataset ───────────────────────────────────────────────
-import glob
-csv_files = glob.glob(os.path.join(dataset_path, '*.csv'))
-if not csv_files:
-    csv_files = glob.glob('*.csv')
+# ── Load transaction + identity tables ──
+data_dir = 'ieee_cis_data'
+txn_file = os.path.join(data_dir, 'train_transaction.csv')
+id_file = os.path.join(data_dir, 'train_identity.csv')
 
-if csv_files:
-    data_file = csv_files[0]
-    print(f"Found CSV: {data_file}")
-else:
-    data_file = 'upi_transactions_2024.csv'
-    print(f"Using default filename: {data_file}")
+# Load only needed columns to save memory (~590K rows)
+txn_cols = [
+    'TransactionID', 'isFraud', 'TransactionDT', 'TransactionAmt',
+    'ProductCD', 'card4', 'card6', 'P_emaildomain',
+    'C1', 'C13', 'D1', 'D15', 'M4'
+]
+id_cols = ['TransactionID', 'DeviceType', 'DeviceInfo']
 
-df = pd.read_csv(data_file, low_memory=False)
-print(f"Dataset shape: {df.shape}")
-print(f"Columns: {df.columns.tolist()}")
+df_txn = pd.read_csv(txn_file, usecols=txn_cols, low_memory=False)
+print(f"Transactions loaded: {df_txn.shape}")
+
+df_id = pd.read_csv(id_file, usecols=id_cols, low_memory=False)
+print(f"Identity records loaded: {df_id.shape}")
+
+# Merge on TransactionID (left join — not all transactions have identity data)
+df = df_txn.merge(df_id, on='TransactionID', how='left')
+print(f"Merged dataset: {df.shape}")
+print(f"Fraud rate: {df['isFraud'].mean():.2%} ({df['isFraud'].sum():,} / {len(df):,})")
 print(f"\nFirst 3 rows:")
 df.head(3)
 ```
@@ -135,128 +136,97 @@ df.head(3)
 
 ```python
 # ============================================================================
-# Explore the UPI Transactions 2024 Dataset
+# Explore the IEEE-CIS Fraud Detection Dataset
 # ============================================================================
 
 print("=" * 60)
 print("DATASET OVERVIEW")
 print("=" * 60)
 print(f"Records: {len(df):,}")
-
-# Adapt column names dynamically (dataset may use varying naming conventions)
-timestamp_col = next((c for c in df.columns if c.lower() in ['timestamp', 'transaction_date', 'date']), None)
-amount_col = next((c for c in df.columns if 'amount' in c.lower()), None)
-fraud_col = next((c for c in df.columns if c.lower() in ['fraud_flag', 'is_fraud', 'fraud']), None)
-hour_col = next((c for c in df.columns if c.lower() in ['hour_of_day', 'hour', 'transaction_hour']), None)
-dow_col = next((c for c in df.columns if c.lower() in ['day_of_week', 'dayofweek']), None)
-weekend_col = next((c for c in df.columns if 'weekend' in c.lower()), None)
-txn_type_col = next((c for c in df.columns if c.lower() in ['transaction_type', 'txn_type', 'type']), None)
-merchant_col = next((c for c in df.columns if 'merchant' in c.lower() and 'category' in c.lower()), None)
-sender_state_col = next((c for c in df.columns if 'sender' in c.lower() and 'state' in c.lower()), None)
-receiver_state_col = next((c for c in df.columns if 'receiver' in c.lower() and 'state' in c.lower()), None)
-sender_age_col = next((c for c in df.columns if 'sender' in c.lower() and 'age' in c.lower()), None)
-receiver_age_col = next((c for c in df.columns if 'receiver' in c.lower() and 'age' in c.lower()), None)
-device_col = next((c for c in df.columns if 'device' in c.lower()), None)
-network_col = next((c for c in df.columns if 'network' in c.lower()), None)
-status_col = next((c for c in df.columns if c.lower() == 'status'), None)
-sender_bank_col = next((c for c in df.columns if 'sender' in c.lower() and 'bank' in c.lower()), None)
-receiver_bank_col = next((c for c in df.columns if 'receiver' in c.lower() and 'bank' in c.lower()), None)
-
-print(f"\nColumn mapping (auto-detected):")
-col_map = {
-    'timestamp': timestamp_col, 'amount': amount_col, 'fraud': fraud_col,
-    'hour': hour_col, 'day_of_week': dow_col, 'weekend': weekend_col,
-    'txn_type': txn_type_col, 'merchant_category': merchant_col,
-    'sender_state': sender_state_col, 'device': device_col, 'network': network_col,
-    'status': status_col
-}
-for key, val in col_map.items():
-    print(f"  {key}: {val}")
+print(f"Fraud rate: {df['isFraud'].mean():.2%} ({df['isFraud'].sum():,} fraudulent)")
 
 print(f"\n── Column Types ──")
 print(df.dtypes)
 
 print(f"\n── Missing Values ──")
 missing = df.isnull().sum()
-print(missing[missing > 0] if missing.any() else "No missing values")
+missing_pct = (missing / len(df) * 100).round(1)
+missing_df = pd.DataFrame({'count': missing, 'pct': missing_pct})
+print(missing_df[missing_df['count'] > 0].sort_values('pct', ascending=False))
 
-if txn_type_col:
-    print(f"\n── Transaction Type Distribution ──")
-    print(df[txn_type_col].value_counts())
+print(f"\n── Transaction Amount Stats ($) ──")
+print(df['TransactionAmt'].describe())
 
-if merchant_col:
-    print(f"\n── Merchant Category Distribution ──")
-    print(df[merchant_col].value_counts())
+print(f"\n── Product Code Distribution ──")
+print(df['ProductCD'].value_counts())
 
-if fraud_col:
-    print(f"\n── Fraud Rate ──")
-    fraud_rate = df[fraud_col].mean()
-    print(f"Fraud transactions: {df[fraud_col].sum():,} ({fraud_rate:.2%})")
+print(f"\n── Card Brand (card4) ──")
+print(df['card4'].value_counts())
 
-if amount_col:
-    print(f"\n── Transaction Amount Stats (₹) ──")
-    print(df[amount_col].describe())
+print(f"\n── Card Type (card6) ──")
+print(df['card6'].value_counts())
 
-if status_col:
-    print(f"\n── Transaction Status Distribution ──")
-    print(df[status_col].value_counts())
+print(f"\n── Device Type ──")
+print(df['DeviceType'].value_counts(dropna=False))
 
 # ── Visualizations ──
 fig, axes = plt.subplots(2, 2, figsize=(16, 10))
 
-if amount_col:
-    axes[0,0].hist(np.log1p(df[amount_col].dropna()), bins=50, edgecolor='black', color='steelblue')
-    axes[0,0].set_title('Log Transaction Amount Distribution')
-    axes[0,0].set_xlabel('log(₹ Amount)')
+# 1. Log amount distribution
+axes[0,0].hist(np.log1p(df['TransactionAmt'].dropna()), bins=50,
+               edgecolor='black', color='steelblue')
+axes[0,0].set_title('Log Transaction Amount Distribution')
+axes[0,0].set_xlabel('log($Amount)')
 
-if txn_type_col:
-    df[txn_type_col].value_counts().head(10).plot(kind='bar', ax=axes[0,1], color='teal')
-    axes[0,1].set_title('Transaction Type Distribution')
-    axes[0,1].tick_params(axis='x', rotation=45)
+# 2. Product code distribution
+df['ProductCD'].value_counts().plot(kind='bar', ax=axes[0,1], color='teal')
+axes[0,1].set_title('Product Code Distribution')
+axes[0,1].tick_params(axis='x', rotation=0)
 
-if hour_col:
-    df[hour_col].hist(bins=24, ax=axes[1,0], edgecolor='black', color='coral')
-    axes[1,0].set_title('Transaction Hour Distribution')
-    axes[1,0].set_xlabel('Hour of Day')
+# 3. Hour of day distribution
+hour = (df['TransactionDT'] % 86400) // 3600
+hour.hist(bins=24, ax=axes[1,0], edgecolor='black', color='coral')
+axes[1,0].set_title('Transaction Hour Distribution')
+axes[1,0].set_xlabel('Hour of Day')
 
-if sender_state_col:
-    df[sender_state_col].value_counts().head(10).plot(kind='barh', ax=axes[1,1], color='mediumpurple')
-    axes[1,1].set_title('Top 10 Sender States')
+# 4. Card brand distribution
+df['card4'].value_counts().plot(kind='barh', ax=axes[1,1], color='mediumpurple')
+axes[1,1].set_title('Card Brand Distribution')
 
 plt.tight_layout()
 plt.show()
 
 # ── Fraud Analysis ──
-if fraud_col and hour_col:
-    fig, axes = plt.subplots(1, 3, figsize=(18, 5))
+fig, axes = plt.subplots(1, 3, figsize=(18, 5))
 
-    # Fraud by hour
-    fraud_by_hour = df.groupby(hour_col)[fraud_col].mean()
-    axes[0].bar(fraud_by_hour.index, fraud_by_hour.values, color='crimson', alpha=0.8)
-    axes[0].set_title('Fraud Rate by Hour of Day')
-    axes[0].set_xlabel('Hour')
-    axes[0].set_ylabel('Fraud Rate')
+# Fraud by hour
+hour_col = (df['TransactionDT'] % 86400) // 3600
+df['_hour'] = hour_col
+fraud_by_hour = df.groupby('_hour')['isFraud'].mean()
+axes[0].bar(fraud_by_hour.index, fraud_by_hour.values, color='crimson', alpha=0.8)
+axes[0].set_title('Fraud Rate by Hour of Day')
+axes[0].set_xlabel('Hour')
+axes[0].set_ylabel('Fraud Rate')
 
-    # Fraud by amount bucket
-    if amount_col:
-        df['_amount_bucket'] = pd.cut(df[amount_col], bins=[0, 500, 2000, 5000, 10000, 50000, float('inf')],
-                                       labels=['<500', '500-2K', '2K-5K', '5K-10K', '10K-50K', '50K+'])
-        fraud_by_amount = df.groupby('_amount_bucket', observed=True)[fraud_col].mean()
-        fraud_by_amount.plot(kind='bar', ax=axes[1], color='darkorange')
-        axes[1].set_title('Fraud Rate by Amount Bucket')
-        axes[1].tick_params(axis='x', rotation=45)
+# Fraud by amount bucket
+df['_amount_bucket'] = pd.cut(df['TransactionAmt'],
+    bins=[0, 50, 100, 200, 500, 1000, 5000, float('inf')],
+    labels=['<50', '50-100', '100-200', '200-500', '500-1K', '1K-5K', '5K+'])
+fraud_by_amount = df.groupby('_amount_bucket', observed=True)['isFraud'].mean()
+fraud_by_amount.plot(kind='bar', ax=axes[1], color='darkorange')
+axes[1].set_title('Fraud Rate by Amount Bucket')
+axes[1].tick_params(axis='x', rotation=45)
 
-    # Fraud by transaction type
-    if txn_type_col:
-        fraud_by_type = df.groupby(txn_type_col)[fraud_col].mean().sort_values(ascending=False)
-        fraud_by_type.head(10).plot(kind='barh', ax=axes[2], color='darkred')
-        axes[2].set_title('Fraud Rate by Transaction Type')
+# Fraud by product code
+fraud_by_product = df.groupby('ProductCD')['isFraud'].mean().sort_values(ascending=False)
+fraud_by_product.plot(kind='barh', ax=axes[2], color='darkred')
+axes[2].set_title('Fraud Rate by Product Code')
 
-    plt.tight_layout()
-    plt.show()
+plt.tight_layout()
+plt.show()
 
-    # Clean up temporary column
-    df.drop(columns=['_amount_bucket'], inplace=True, errors='ignore')
+# Clean up temporary columns
+df.drop(columns=['_hour', '_amount_bucket'], inplace=True, errors='ignore')
 ```
 
 ---
@@ -265,149 +235,121 @@ if fraud_col and hour_col:
 
 ```python
 # ============================================================================
-# Feature Engineering — Transaction-Level Anomaly Features
+# Feature Engineering — 15 Interpretable Anomaly Features
+# ============================================================================
+# IEEE-CIS has 400+ columns, but many are anonymous (V1-V339). We curate
+# a set of ~15 interpretable features with meaningful names for SHAP
+# explainability and RBI compliance audit trails.
 # ============================================================================
 
-# ── Parse timestamp ──
-if timestamp_col:
-    df[timestamp_col] = pd.to_datetime(df[timestamp_col], errors='coerce')
-
-# ── Validate required columns ──
-if not amount_col:
-    raise ValueError(
-        "No amount column was detected in the dataset. "
-        "Expected a numeric transaction amount column for anomaly features."
-    )
-
-amount_series = pd.to_numeric(df[amount_col], errors='coerce')
-
-# ── Time Features ──
-if hour_col:
-    df['hour'] = df[hour_col]
-elif timestamp_col:
-    df['hour'] = df[timestamp_col].dt.hour
-else:
-    df['hour'] = 12  # fallback
-
-if dow_col:
-    # Map string day names to integers if needed
-    day_map = {'Monday': 0, 'Tuesday': 1, 'Wednesday': 2, 'Thursday': 3,
-               'Friday': 4, 'Saturday': 5, 'Sunday': 6}
-    if df[dow_col].dtype == 'object':
-        df['day_of_week'] = df[dow_col].map(day_map).fillna(0).astype(int)
-    else:
-        df['day_of_week'] = df[dow_col]
-elif timestamp_col:
-    df['day_of_week'] = df[timestamp_col].dt.dayofweek
-else:
-    df['day_of_week'] = 0
-
-if weekend_col:
-    df['is_weekend'] = df[weekend_col].astype(int)
-else:
-    df['is_weekend'] = (df['day_of_week'] >= 5).astype(int)
-
+# ── Time Features (from TransactionDT — seconds since reference) ──
+df['hour'] = ((df['TransactionDT'] % 86400) // 3600).astype(int)
+df['day_of_week'] = ((df['TransactionDT'] // 86400) % 7).astype(int)
 df['is_night'] = ((df['hour'] >= 22) | (df['hour'] <= 5)).astype(int)
 
 # ── Amount Features ──
+amount_series = pd.to_numeric(df['TransactionAmt'], errors='coerce')
 amount_q95 = amount_series.quantile(0.95)
+
 df['amount_log'] = np.log1p(amount_series.fillna(0))
-df['is_round_amount'] = (amount_series.fillna(0) % 100 == 0).astype(int)
+df['is_round_amount'] = (amount_series.fillna(0) % 10 == 0).astype(int)
 df['is_high_amount'] = (amount_series > amount_q95).fillna(False).astype(int)
 
 # ── Categorical Encoding ──
 encoders = {}
 
-# Merchant category
-if merchant_col:
-    encoders['merchant'] = LabelEncoder()
-    df['merchant_encoded'] = encoders['merchant'].fit_transform(
-        df[merchant_col].fillna('other').astype(str)
-    )
-    print(f"Merchant categories ({len(encoders['merchant'].classes_)}): "
-          f"{dict(zip(encoders['merchant'].classes_, range(len(encoders['merchant'].classes_))))}")
-else:
-    df['merchant_encoded'] = 0
+# Product code (W, H, C, S, R)
+encoders['product'] = LabelEncoder()
+df['product_encoded'] = encoders['product'].fit_transform(
+    df['ProductCD'].fillna('Unknown').astype(str)
+)
+print(f"Product codes: {dict(zip(encoders['product'].classes_, range(len(encoders['product'].classes_))))}")
 
-# Transaction type
-if txn_type_col:
-    encoders['txn_type'] = LabelEncoder()
-    df['txn_type_encoded'] = encoders['txn_type'].fit_transform(
-        df[txn_type_col].fillna('other').astype(str)
-    )
-    print(f"Transaction types ({len(encoders['txn_type'].classes_)}): "
-          f"{dict(zip(encoders['txn_type'].classes_, range(len(encoders['txn_type'].classes_))))}")
-else:
-    df['txn_type_encoded'] = 0
+# Card brand (card4: visa, mastercard, discover, american express)
+encoders['card_brand'] = LabelEncoder()
+df['card_brand_encoded'] = encoders['card_brand'].fit_transform(
+    df['card4'].fillna('Unknown').astype(str)
+)
+print(f"Card brands: {dict(zip(encoders['card_brand'].classes_, range(len(encoders['card_brand'].classes_))))}")
 
-# Sender age group
-if sender_age_col:
-    encoders['sender_age'] = LabelEncoder()
-    df['sender_age_encoded'] = encoders['sender_age'].fit_transform(
-        df[sender_age_col].fillna('Unknown').astype(str)
-    )
-else:
-    df['sender_age_encoded'] = 0
+# Card type (card6: credit, debit, charge, debit or credit)
+encoders['card_type'] = LabelEncoder()
+df['card_type_encoded'] = encoders['card_type'].fit_transform(
+    df['card6'].fillna('Unknown').astype(str)
+)
+print(f"Card types: {dict(zip(encoders['card_type'].classes_, range(len(encoders['card_type'].classes_))))}")
 
-# Device type
-if device_col:
-    encoders['device'] = LabelEncoder()
-    df['device_encoded'] = encoders['device'].fit_transform(
-        df[device_col].fillna('Unknown').astype(str)
-    )
+# Email domain (top 10 + other)
+if df['P_emaildomain'].notna().any():
+    top_domains = df['P_emaildomain'].value_counts().head(10).index.tolist()
+    df['email_domain_clean'] = df['P_emaildomain'].apply(
+        lambda x: x if x in top_domains else 'other'
+    ).fillna('missing')
+    encoders['email'] = LabelEncoder()
+    df['email_domain_encoded'] = encoders['email'].fit_transform(df['email_domain_clean'])
+    df.drop(columns=['email_domain_clean'], inplace=True)
 else:
-    df['device_encoded'] = 0
+    df['email_domain_encoded'] = 0
 
-# Network type
-if network_col:
-    encoders['network'] = LabelEncoder()
-    df['network_encoded'] = encoders['network'].fit_transform(
-        df[network_col].fillna('Unknown').astype(str)
-    )
-else:
-    df['network_encoded'] = 0
+# Device type (mobile, desktop — from identity table, many NaN)
+encoders['device'] = LabelEncoder()
+df['device_type_encoded'] = encoders['device'].fit_transform(
+    df['DeviceType'].fillna('Unknown').astype(str)
+)
+print(f"Device types: {dict(zip(encoders['device'].classes_, range(len(encoders['device'].classes_))))}")
 
-# Transaction status
-if status_col:
-    encoders['status'] = LabelEncoder()
-    df['status_encoded'] = encoders['status'].fit_transform(
-        df[status_col].fillna('Unknown').astype(str)
-    )
-else:
-    df['status_encoded'] = 0
+# Match flag M4 (T/F/NaN → encoded)
+encoders['match_m4'] = LabelEncoder()
+df['match_m4_encoded'] = encoders['match_m4'].fit_transform(
+    df['M4'].fillna('missing').astype(str)
+)
+
+# ── Behavioral / Counting Features ──
+# C1: count of addresses associated with the card
+df['addr_count'] = pd.to_numeric(df['C1'], errors='coerce').fillna(-1).astype(np.float32)
+
+# C13: count of card transactions in timeframe
+df['card_txn_count'] = pd.to_numeric(df['C13'], errors='coerce').fillna(-1).astype(np.float32)
+
+# D1: days since first transaction on this card
+df['days_since_first'] = pd.to_numeric(df['D1'], errors='coerce').fillna(-1).astype(np.float32)
+
+# D15: days since last transaction on this card
+df['days_since_last'] = pd.to_numeric(df['D15'], errors='coerce').fillna(-1).astype(np.float32)
 
 # ── Feature Set ──
 feature_columns = [
-    'amount_log', 'is_round_amount', 'is_high_amount',
-    'hour', 'day_of_week', 'is_weekend', 'is_night',
-    'merchant_encoded', 'txn_type_encoded',
-    'sender_age_encoded', 'device_encoded', 'network_encoded',
-    'status_encoded'
+    'amount_log', 'is_high_amount', 'is_round_amount',
+    'hour', 'day_of_week', 'is_night',
+    'product_encoded', 'card_brand_encoded', 'card_type_encoded',
+    'email_domain_encoded', 'device_type_encoded', 'match_m4_encoded',
+    'addr_count', 'card_txn_count', 'days_since_first'
 ]
 
 X = df[feature_columns].values.astype(np.float32)  # numpy array — avoids ONNX feature-name issues
 
-# Ground truth labels (for evaluation — the dataset has fraud_flag)
-if fraud_col:
-    y_true = df[fraud_col].values.astype(int)
-    has_labels = True
-    print(f"\n✅ Ground truth labels available ({fraud_col}): "
-          f"{y_true.sum():,} fraud / {len(y_true):,} total ({y_true.mean():.2%})")
-else:
-    y_true = np.zeros(len(df))
-    has_labels = False
-    print("\nℹ️ No ground truth labels — evaluation will be qualitative only")
+# Ground truth labels
+y_true = df['isFraud'].values.astype(int)
+has_labels = True
+print(f"\n✅ Ground truth labels: {y_true.sum():,} fraud / {len(y_true):,} total ({y_true.mean():.2%})")
 
-# ── Train/Test Split (shared by Isolation Forest and XGBoost) ──
-# Split BEFORE fitting any model to prevent data leakage.
-X_train, X_test, y_train, y_test = train_test_split(
-    X, y_true, test_size=0.2, random_state=42,
-    stratify=y_true if has_labels else None
-)
+# ── Chronological Train/Test Split ──
+# IEEE-CIS has a TransactionDT column. Use time-based split to simulate
+# real-world deployment: train on past, test on future.
+dt = df['TransactionDT'].values
+split_point = np.quantile(dt, 0.80)  # 80% earliest transactions for train
+
+train_mask = dt <= split_point
+test_mask = dt > split_point
+
+X_train, X_test = X[train_mask], X[test_mask]
+y_train, y_test = y_true[train_mask], y_true[test_mask]
 
 print(f"\nFeatures ({len(feature_columns)}): {feature_columns}")
 print(f"X shape: {X.shape}")
-print(f"Train: {X_train.shape[0]:,}  Test: {X_test.shape[0]:,}")
+print(f"Train: {X_train.shape[0]:,} (fraud: {y_train.mean():.2%})  "
+      f"Test: {X_test.shape[0]:,} (fraud: {y_test.mean():.2%})")
+print(f"Split: chronological (TransactionDT ≤ {split_point:.0f})")
 ```
 
 ---
@@ -422,7 +364,7 @@ print(f"Train: {X_train.shape[0]:,}  Test: {X_test.shape[0]:,}")
 # Scores for the test set are generated from the train-fitted model.
 # ============================================================================
 
-contamination = float(y_train.mean()) if has_labels and y_train.mean() > 0 else 0.03
+contamination = float(y_train.mean()) if y_train.mean() > 0 else 0.03
 print(f"Contamination rate: {contamination:.4f}")
 
 iso_forest = IsolationForest(
@@ -449,17 +391,16 @@ print(f"Anomalies detected: {iso_anomaly_pred_test.sum():,} "
       f"({iso_anomaly_pred_test.mean():.1%})")
 print(f"Score range: [{iso_scores_test.min():.3f}, {iso_scores_test.max():.3f}]")
 
-if has_labels:
-    iso_precision = precision_score(y_test, iso_anomaly_pred_test)
-    iso_recall = recall_score(y_test, iso_anomaly_pred_test)
-    iso_f1 = f1_score(y_test, iso_anomaly_pred_test)
-    iso_auc = roc_auc_score(y_test, -iso_scores_test)  # negate: lower score = more anomalous
-    print(f"Precision: {iso_precision:.4f}")
-    print(f"Recall:    {iso_recall:.4f}")
-    print(f"F1 Score:  {iso_f1:.4f}")
-    print(f"ROC-AUC:   {iso_auc:.4f}")
+iso_precision = precision_score(y_test, iso_anomaly_pred_test)
+iso_recall = recall_score(y_test, iso_anomaly_pred_test)
+iso_f1 = f1_score(y_test, iso_anomaly_pred_test)
+iso_auc = roc_auc_score(y_test, -iso_scores_test)  # negate: lower score = more anomalous
+print(f"Precision: {iso_precision:.4f}")
+print(f"Recall:    {iso_recall:.4f}")
+print(f"F1 Score:  {iso_f1:.4f}")
+print(f"ROC-AUC:   {iso_auc:.4f}")
 
-# Also score the full dataset for the EDA/visualization cells later
+# Also score the full dataset for visualization cells later
 iso_scores_full = iso_forest.decision_function(X)
 iso_predictions_full = iso_forest.predict(X)
 df['iso_anomaly_pred'] = (iso_predictions_full == -1).astype(int)
@@ -472,125 +413,115 @@ df['iso_anomaly_score'] = iso_scores_full
 
 ```python
 # ============================================================================
-# XGBoost Supervised Fraud Detection (leverages fraud_flag labels)
+# XGBoost Supervised Fraud Detection (leverages isFraud labels)
 # ============================================================================
-# Since the UPI Transactions 2024 dataset provides fraud labels, we train
-# a supervised XGBoost classifier for stronger detection. The Isolation
-# Forest scores (from the train-fitted model) are added as an extra feature.
+# IEEE-CIS provides ground-truth fraud labels, so we train a supervised
+# XGBoost classifier. Isolation Forest scores (from train-fitted model)
+# are added as an extra feature for the ensemble.
 #
-# NOTE: iso_scores_train / iso_scores_test were generated from the IF model
+# NOTE: iso_scores_train / iso_scores_test are generated from the IF model
 # fitted on X_train only — no data leakage into the test partition.
 # ============================================================================
 
-if not has_labels:
-    print("⚠️ No fraud labels — skipping supervised model. Using Isolation Forest only.")
-    xgb_model = None
-    best_model_name = "Isolation Forest"
+# Append Isolation Forest score as extra feature (numpy arrays — no named columns)
+xgb_feature_columns = feature_columns + ['iso_score']
+X_train_xgb = np.column_stack([X_train, iso_scores_train.astype(np.float32)])
+X_test_xgb = np.column_stack([X_test, iso_scores_test.astype(np.float32)])
+
+# Handle class imbalance via scale_pos_weight
+neg_count = (y_train == 0).sum()
+pos_count = (y_train == 1).sum()
+scale_weight = neg_count / max(pos_count, 1)
+print(f"Class balance — Legit: {neg_count:,}, Fraud: {pos_count:,}, "
+      f"scale_pos_weight: {scale_weight:.2f}")
+
+xgb_model = xgb.XGBClassifier(
+    n_estimators=300,
+    max_depth=6,
+    learning_rate=0.05,
+    scale_pos_weight=scale_weight,
+    eval_metric='logloss',
+    use_label_encoder=False,
+    random_state=42,
+    n_jobs=-1
+)
+
+# Cross-validation (IF scores are re-generated per fold to avoid leakage)
+skf = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
+cv_scores = []
+for fold_train_idx, fold_val_idx in skf.split(X_train, y_train):
+    X_fold_train = X_train[fold_train_idx]
+    y_fold_train = y_train[fold_train_idx]
+    X_fold_val = X_train[fold_val_idx]
+    y_fold_val = y_train[fold_val_idx]
+
+    # Fit fresh IF on fold-train, score fold-val
+    iso_fold = IsolationForest(
+        n_estimators=300, contamination=contamination,
+        max_samples='auto', random_state=42, n_jobs=-1
+    )
+    iso_fold.fit(X_fold_train)
+    iso_fold_train_scores = iso_fold.decision_function(X_fold_train).astype(np.float32)
+    iso_fold_val_scores = iso_fold.decision_function(X_fold_val).astype(np.float32)
+
+    X_fold_train_xgb = np.column_stack([X_fold_train, iso_fold_train_scores])
+    X_fold_val_xgb = np.column_stack([X_fold_val, iso_fold_val_scores])
+
+    fold_model = xgb.XGBClassifier(
+        n_estimators=300, max_depth=6, learning_rate=0.05,
+        scale_pos_weight=scale_weight, eval_metric='logloss',
+        use_label_encoder=False, random_state=42, n_jobs=-1
+    )
+    fold_model.fit(X_fold_train_xgb, y_fold_train, verbose=False)
+    fold_pred = fold_model.predict(X_fold_val_xgb)
+    cv_scores.append(f1_score(y_fold_val, fold_pred))
+
+print(f"\nXGBoost 5-fold CV F1 (leak-free): {np.mean(cv_scores):.4f} ± {np.std(cv_scores):.4f}")
+
+# Train final model on full training set
+xgb_model.fit(
+    X_train_xgb, y_train,
+    eval_set=[(X_test_xgb, y_test)],
+    verbose=False
+)
+
+# Predictions
+y_pred_xgb = xgb_model.predict(X_test_xgb)
+y_proba_xgb = xgb_model.predict_proba(X_test_xgb)[:, 1]
+
+xgb_precision = precision_score(y_test, y_pred_xgb)
+xgb_recall = recall_score(y_test, y_pred_xgb)
+xgb_f1 = f1_score(y_test, y_pred_xgb)
+xgb_auc = roc_auc_score(y_test, y_proba_xgb)
+xgb_pr_auc = average_precision_score(y_test, y_proba_xgb)
+
+print(f"\n── XGBoost Results (Test Set) ──")
+print(f"Precision:  {xgb_precision:.4f}")
+print(f"Recall:     {xgb_recall:.4f}")
+print(f"F1 Score:   {xgb_f1:.4f}")
+print(f"ROC-AUC:    {xgb_auc:.4f}")
+print(f"PR-AUC:     {xgb_pr_auc:.4f}")
+print(f"\nClassification Report:")
+print(classification_report(y_test, y_pred_xgb, target_names=['Legitimate', 'Fraud']))
+
+# ── Model Comparison ──
+print("\n" + "=" * 60)
+print("MODEL COMPARISON")
+print("=" * 60)
+print(f"{'Metric':<15} {'Isolation Forest':>18} {'XGBoost':>18}")
+print("-" * 55)
+print(f"{'Precision':<15} {iso_precision:>18.4f} {xgb_precision:>18.4f}")
+print(f"{'Recall':<15} {iso_recall:>18.4f} {xgb_recall:>18.4f}")
+print(f"{'F1 Score':<15} {iso_f1:>18.4f} {xgb_f1:>18.4f}")
+print(f"{'ROC-AUC':<15} {iso_auc:>18.4f} {xgb_auc:>18.4f}")
+
+# Select the better model for ONNX export
+if xgb_f1 > iso_f1:
+    best_model_name = "XGBoost"
+    print(f"\n✅ XGBoost selected as primary model (F1: {xgb_f1:.4f} > {iso_f1:.4f})")
 else:
-    # Append Isolation Forest score as extra feature (numpy arrays — no named columns)
-    xgb_feature_columns = feature_columns + ['iso_score']
-    X_train_xgb = np.column_stack([X_train, iso_scores_train.astype(np.float32)])
-    X_test_xgb = np.column_stack([X_test, iso_scores_test.astype(np.float32)])
-
-    # Handle class imbalance via scale_pos_weight
-    neg_count = (y_train == 0).sum()
-    pos_count = (y_train == 1).sum()
-    if pos_count == 0:
-        print("⚠️ No fraud samples in training set — cannot train supervised model")
-        xgb_model = None
-        best_model_name = "Isolation Forest"
-    else:
-        scale_weight = neg_count / pos_count
-        print(f"Class balance — Legit: {neg_count:,}, Fraud: {pos_count:,}, "
-              f"scale_pos_weight: {scale_weight:.2f}")
-
-        xgb_model = xgb.XGBClassifier(
-            n_estimators=300,
-            max_depth=6,
-            learning_rate=0.05,
-            scale_pos_weight=scale_weight,
-            eval_metric='logloss',
-            use_label_encoder=False,
-            random_state=42,
-            n_jobs=-1
-        )
-
-        # Cross-validation (IF scores are re-generated per fold to avoid leakage)
-        skf = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
-        cv_scores = []
-        for fold_train_idx, fold_val_idx in skf.split(X_train, y_train):
-            X_fold_train = X_train[fold_train_idx]
-            y_fold_train = y_train[fold_train_idx]
-            X_fold_val = X_train[fold_val_idx]
-            y_fold_val = y_train[fold_val_idx]
-
-            # Fit fresh IF on fold-train, score fold-val
-            iso_fold = IsolationForest(
-                n_estimators=300, contamination=contamination,
-                max_samples='auto', random_state=42, n_jobs=-1
-            )
-            iso_fold.fit(X_fold_train)
-            iso_fold_train_scores = iso_fold.decision_function(X_fold_train).astype(np.float32)
-            iso_fold_val_scores = iso_fold.decision_function(X_fold_val).astype(np.float32)
-
-            X_fold_train_xgb = np.column_stack([X_fold_train, iso_fold_train_scores])
-            X_fold_val_xgb = np.column_stack([X_fold_val, iso_fold_val_scores])
-
-            fold_model = xgb.XGBClassifier(
-                n_estimators=300, max_depth=6, learning_rate=0.05,
-                scale_pos_weight=scale_weight, eval_metric='logloss',
-                use_label_encoder=False, random_state=42, n_jobs=-1
-            )
-            fold_model.fit(X_fold_train_xgb, y_fold_train, verbose=False)
-            fold_pred = fold_model.predict(X_fold_val_xgb)
-            cv_scores.append(f1_score(y_fold_val, fold_pred))
-
-        print(f"\nXGBoost 5-fold CV F1 (leak-free): {np.mean(cv_scores):.4f} ± {np.std(cv_scores):.4f}")
-
-        # Train final model on full training set
-        xgb_model.fit(
-            X_train_xgb, y_train,
-            eval_set=[(X_test_xgb, y_test)],
-            verbose=False
-        )
-
-        # Predictions
-        y_pred_xgb = xgb_model.predict(X_test_xgb)
-        y_proba_xgb = xgb_model.predict_proba(X_test_xgb)[:, 1]
-
-        xgb_precision = precision_score(y_test, y_pred_xgb)
-        xgb_recall = recall_score(y_test, y_pred_xgb)
-        xgb_f1 = f1_score(y_test, y_pred_xgb)
-        xgb_auc = roc_auc_score(y_test, y_proba_xgb)
-        xgb_pr_auc = average_precision_score(y_test, y_proba_xgb)
-
-        print(f"\n── XGBoost Results (Test Set) ──")
-        print(f"Precision:  {xgb_precision:.4f}")
-        print(f"Recall:     {xgb_recall:.4f}")
-        print(f"F1 Score:   {xgb_f1:.4f}")
-        print(f"ROC-AUC:    {xgb_auc:.4f}")
-        print(f"PR-AUC:     {xgb_pr_auc:.4f}")
-        print(f"\nClassification Report:")
-        print(classification_report(y_test, y_pred_xgb, target_names=['Legitimate', 'Fraud']))
-
-        # ── Model Comparison ──
-        print("\n" + "=" * 60)
-        print("MODEL COMPARISON")
-        print("=" * 60)
-        print(f"{'Metric':<15} {'Isolation Forest':>18} {'XGBoost':>18}")
-        print("-" * 55)
-        print(f"{'Precision':<15} {iso_precision:>18.4f} {xgb_precision:>18.4f}")
-        print(f"{'Recall':<15} {iso_recall:>18.4f} {xgb_recall:>18.4f}")
-        print(f"{'F1 Score':<15} {iso_f1:>18.4f} {xgb_f1:>18.4f}")
-        print(f"{'ROC-AUC':<15} {iso_auc:>18.4f} {xgb_auc:>18.4f}")
-
-        # Select the better model for ONNX export
-        if xgb_f1 > iso_f1:
-            best_model_name = "XGBoost"
-            print(f"\n✅ XGBoost selected as primary model (F1: {xgb_f1:.4f} > {iso_f1:.4f})")
-        else:
-            best_model_name = "Isolation Forest"
-            print(f"\n✅ Isolation Forest selected as primary model (F1: {iso_f1:.4f} > {xgb_f1:.4f})")
+    best_model_name = "Isolation Forest"
+    print(f"\n✅ Isolation Forest selected as primary model (F1: {iso_f1:.4f} > {xgb_f1:.4f})")
 ```
 
 ---
@@ -603,12 +534,9 @@ else:
 # ============================================================================
 # SHAP (SHapley Additive exPlanations) provides model-agnostic feature
 # attribution. Required for RBI compliance and audit trail in production.
-#
-# Reference: shiva1290/UPI-FRAUD-DETECTION uses SHAP for global + local
-# explanations with alignment scoring against LLM explanations.
 # ============================================================================
 
-if xgb_model is not None and has_labels:
+if xgb_model is not None:
     print("Computing SHAP explanations for XGBoost model...")
 
     # Use TreeExplainer for fast SHAP on tree-based models
@@ -626,7 +554,7 @@ if xgb_model is not None and has_labels:
     # SHAP summary plot (beeswarm)
     plt.figure(figsize=(12, 8))
     shap.summary_plot(shap_values, X_test_xgb, feature_names=xgb_feature_columns, show=False)
-    plt.title('SHAP Feature Importance — UPI Fraud Detection')
+    plt.title('SHAP Feature Importance — IEEE-CIS Fraud Detection')
     plt.tight_layout()
     plt.show()
 
@@ -672,10 +600,10 @@ if xgb_model is not None and has_labels:
 else:
     # Fallback: SHAP for Isolation Forest (limited but possible)
     print("Computing SHAP for Isolation Forest (using KernelExplainer on sample)...")
-    sample_size = min(500, len(X))
-    X_sample = X.sample(n=sample_size, random_state=42)
-    background = shap.sample(X, min(100, len(X)))
-    explainer = shap.KernelExplainer(iso_forest.decision_function, background)
+    sample_size = min(500, len(X_train))
+    X_sample = X_train[:sample_size]
+    background = shap.sample(pd.DataFrame(X_train), min(100, len(X_train)))
+    explainer = shap.KernelExplainer(iso_forest.decision_function, background.values)
     shap_values = explainer.shap_values(X_sample)
 
     plt.figure(figsize=(12, 8))
@@ -694,7 +622,7 @@ else:
 # Comprehensive Evaluation — Visualizations & Metrics
 # ============================================================================
 
-if has_labels and xgb_model is not None:
+if xgb_model is not None:
     fig, axes = plt.subplots(2, 3, figsize=(20, 12))
 
     # 1. Confusion Matrix (XGBoost)
@@ -744,16 +672,16 @@ if has_labels and xgb_model is not None:
 
     # 6. Top anomalous transactions
     top_anomalies = df.nsmallest(10, 'iso_anomaly_score')
-    display_cols = [c for c in [amount_col, txn_type_col, merchant_col,
-                                 sender_state_col, 'hour', 'iso_anomaly_score']
-                    if c is not None and c in df.columns]
+    display_cols = [c for c in ['TransactionAmt', 'ProductCD', 'card4',
+                                 'P_emaildomain', 'hour', 'iso_anomaly_score']
+                    if c in df.columns]
     axes[1, 2].barh(range(min(10, len(top_anomalies))),
-                     top_anomalies[amount_col].values[:10], color='darkorange')
-    axes[1, 2].set_title('Top 10 Anomalous Transactions by Amount (₹)')
-    axes[1, 2].set_xlabel('Amount (₹)')
+                     top_anomalies['TransactionAmt'].values[:10], color='darkorange')
+    axes[1, 2].set_title('Top 10 Anomalous Transactions by Amount ($)')
+    axes[1, 2].set_xlabel('Amount ($)')
     axes[1, 2].set_ylabel('Transaction Rank')
 
-    plt.suptitle('Phase 4.4a — UPI Transaction Anomaly Detection Results', fontsize=14, y=1.02)
+    plt.suptitle('Phase 4.4a — IEEE-CIS Transaction Anomaly Detection Results', fontsize=14, y=1.02)
     plt.tight_layout()
     plt.show()
 
@@ -761,7 +689,7 @@ if has_labels and xgb_model is not None:
     print("\n── Top 10 Detected Anomalies ──")
     print(top_anomalies[display_cols].to_string(index=False))
 
-elif has_labels:
+else:
     # Isolation Forest only evaluation
     fig, axes = plt.subplots(1, 2, figsize=(14, 5))
 
@@ -773,9 +701,9 @@ elif has_labels:
 
     top_anomalies = df.nsmallest(10, 'iso_anomaly_score')
     axes[1].barh(range(min(10, len(top_anomalies))),
-                 top_anomalies[amount_col].values[:10])
-    axes[1].set_title('Top 10 Anomalous Transactions by Amount (₹)')
-    axes[1].set_xlabel('Amount (₹)')
+                 top_anomalies['TransactionAmt'].values[:10])
+    axes[1].set_title('Top 10 Anomalous Transactions by Amount ($)')
+    axes[1].set_xlabel('Amount ($)')
 
     plt.tight_layout()
     plt.show()
@@ -865,20 +793,18 @@ from google.colab import files
 files.download('anomaly_detection_v1.onnx')
 
 # ── Final metrics ──
-if has_labels and xgb_model is not None:
+if xgb_model is not None:
     final_precision = xgb_precision
     final_recall = xgb_recall
     final_f1 = xgb_f1
     final_auc = xgb_auc
     final_pr_auc = xgb_pr_auc
-elif has_labels:
+else:
     final_precision = iso_precision
     final_recall = iso_recall
     final_f1 = iso_f1
     final_auc = iso_auc
     final_pr_auc = 0.0
-else:
-    final_precision = final_recall = final_f1 = final_auc = final_pr_auc = 0.0
 
 print(f"""
 {'=' * 60}
@@ -898,7 +824,9 @@ ROC-AUC:         {final_auc:.4f}
 PR-AUC:          {final_pr_auc:.4f}
 
 ── Configuration ──
-Dataset:         skullagos5246/upi-transactions-2024-dataset (Kaggle)
+Dataset:         IEEE-CIS Fraud Detection (Kaggle competition by IEEE & Vesta)
+Benchmark:       FDB paper reports 0.921–0.923 AUC-ROC with tree models
+Split:           Chronological (out-of-time, 80/20)
 Contamination:   {contamination:.4f} (Isolation Forest)
 GPU Used:        {USE_GPU}
 Explainability:  SHAP (TreeExplainer for XGBoost / KernelExplainer for IF)
@@ -910,10 +838,21 @@ for enc_name, enc in encoders.items():
     print(f"  {enc_name}: {dict(zip(enc.classes_, range(len(enc.classes_))))}")
 
 print(f"""
+── Production Note ──
+IEEE-CIS data is US-based (Vesta transactions). The model architecture,
+feature engineering approach, and pipeline are transferable to Indian UPI/NEFT
+transaction data. In production, retrain on real Indian transaction data with
+the same feature engineering pattern. Map Indian features to the same schema:
+  TransactionAmt → UPI amount (INR)
+  ProductCD      → Transaction type (P2P, P2M, Bill, etc.)
+  card4/card6    → Payment method (UPI, NEFT, IMPS, Card)
+  DeviceType     → Mobile/Desktop
+  C1/C13         → Behavioral counts from transaction history
+  D1/D15         → Recency features
+
 ── References ──
-Dataset:   https://www.kaggle.com/datasets/skullagos5246/upi-transactions-2024-dataset
-Notebook:  https://github.com/shiva1290/UPI-FRAUD-DETECTION
-EDA:       https://github.com/Vyom-Sharma/upi-EDA
+Dataset:     https://www.kaggle.com/competitions/ieee-fraud-detection/data
+Benchmark:   https://arxiv.org/abs/2208.14417 (Fraud Dataset Benchmark)
 {'=' * 60}
 """)
 ```

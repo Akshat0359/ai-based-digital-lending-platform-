@@ -10,33 +10,41 @@
 
 ### A. Spending Anomaly Detection
 
-#### Primary Dataset: UPI Transactions 2024 Dataset
+#### Primary Dataset: IEEE-CIS Fraud Detection
 
 | Property | Value |
 |----------|-------|
-| **Source** | [kaggle.com/datasets/skullagos5246/upi-transactions-2024-dataset](https://www.kaggle.com/datasets/skullagos5246/upi-transactions-2024-dataset/data) |
-| **Records** | ~60,000+ |
-| **Origin** | India-native (simulated UPI transactions, 2024-specific) |
-| **Features** | Amount (INR), timestamp, transaction type, merchant category, sender/receiver bank, sender/receiver state, sender/receiver age group, device type, network type, hour of day, day of week, is_weekend, fraud_flag, status |
-| **License** | Open (Kaggle) |
+| **Source** | [kaggle.com/competitions/ieee-fraud-detection](https://www.kaggle.com/competitions/ieee-fraud-detection/data) |
+| **Records** | ~590,540 transactions (training set) |
+| **Origin** | Real-world card transactions (Vesta Corporation, IEEE CIS partnership) |
+| **Fraud Rate** | ~3.5% (realistic class imbalance) |
+| **Features** | TransactionAmt, ProductCD, card brand/type, email domain, DeviceType/DeviceInfo, behavioral counts (C1–C14), timedelta features (D1–D15), match indicators (M1–M9), Vesta engineered (V1–V339) |
+| **Benchmark** | [Fraud Dataset Benchmark (FDB)](https://arxiv.org/abs/2208.14417): raw-feature AUC-ROC 0.921–0.923 with RF/CatBoost/LightGBM |
+| **License** | Kaggle Competition (open for research) |
 
 **Why This Dataset:**
-- India-native — UPI-specific transaction data aligned with the Velocity Credit platform
-- Rich feature set — includes device type, network type, sender/receiver demographics, and geographic (state) information
-- Fraud labels (`fraud_flag`) available — enables both unsupervised (Isolation Forest) and supervised (XGBoost) training with ground truth evaluation
-- Merchant categories and transaction types relevant to real Indian UPI spending patterns
-- Geographic distribution across Indian states with sender/receiver granularity
-- Referenced in multiple open-source projects: [shiva1290/UPI-FRAUD-DETECTION](https://github.com/shiva1290/UPI-FRAUD-DETECTION), [Vyom-Sharma/upi-EDA](https://github.com/Vyom-Sharma/upi-EDA), [Gurram-Bhaskar/overnight_hackathon_gurram_bhaskar](https://github.com/Gurram-Bhaskar/overnight_hackathon_gurram_bhaskar)
-- SHAP explainability validated — TreeExplainer works well with XGBoost trained on this dataset
+- **Proven strong results** — FDB benchmark reports 0.921–0.923 AUC-ROC with tree-based models on raw features, confirming learnable fraud signal
+- **Rich interpretable features** — TransactionAmt, ProductCD, card info, email domains, DeviceType/DeviceInfo, behavioral counts, and time deltas all provide meaningful SHAP attributions for RBI compliance
+- **Realistic fraud rate** (~3.5%) — mirrors real-world imbalance, unlike synthetic datasets with inflated or artificial patterns
+- **Timestamp structure** (TransactionDT) — enables chronological out-of-time validation instead of random CV, simulating production deployment
+- **Large Kaggle community** — thousands of public notebooks provide reproducible baselines and feature engineering strategies
+- **ONNX-compatible** — tabular features work well with IF + XGBoost + SHAP + ONNX pipeline
 
-> **Note:** The `belbino/indian-banking-transactions-20192024` dataset was originally used but produced unpromising anomaly detection results. The skullagos5246 UPI dataset provides richer features (device, network, age groups, sender/receiver states) and cleaner fraud labels, yielding significantly better Isolation Forest + XGBoost ensemble performance.
+> **Dataset Evolution:**
+> 1. `belbino/indian-banking-transactions-20192024` — produced unpromising anomaly results
+> 2. `skullagos5246/upi-transactions-2024-dataset` — richer features but still did not yield strong anomaly detection performance
+> 3. **IEEE-CIS Fraud Detection** (current) — well-benchmarked real data (AUC 0.92+) with rich interpretable features for SHAP explainability
+>
+> **Production Note:** IEEE-CIS data is US-based. The trained model architecture and feature engineering pipeline are transferable to Indian UPI/NEFT transaction data. In production, retrain on real Indian transaction data using the same feature schema (amount → UPI amount, ProductCD → txn type, card → payment method, DeviceType → device, C/D columns → behavioral counts/recency).
 
-#### Supplementary: UPI Payment Transactions Dataset
+#### Other Datasets Evaluated
 
-| Property | Value |
-|----------|-------|
-| **Source** | [kaggle.com/datasets/devildyno/upi-payment-transactions-dataset](https://www.kaggle.com/datasets/devildyno/upi-payment-transactions-dataset) |
-| **Features** | Transaction details with UPI-specific metadata |
+| Dataset | AUC-ROC | Pros | Why Not Primary |
+|---------|---------|------|-----------------|
+| **Fraud e-commerce (FDB)** | 0.49–0.65 | Good for learning behavioral feature engineering | Raw features too weak; heavy engineering needed for modest results |
+| **ULB Credit Card Fraud** | ~0.97 | Real data, 285K records, well-studied | PCA-transformed features (V1–V28) — no SHAP interpretability |
+| **Sparkov / PaySim** | 0.99+ | Quick pipeline development | Synthetic data — inflated scores, not real fraud patterns |
+| **UPI Transactions 2024** | Low | India-native, UPI-specific | Simulated data, did not yield strong anomaly detection results |
 
 ### B. Financial Health Classification
 
