@@ -706,10 +706,42 @@ When adding new use cases:
 | Version | Date | Changes |
 |---------|------|---------|
 | 1.0.0 | 2025-01-24 | Initial release with CQRS pattern |
+| 2.0.0 | 2026-04-13 | Phase 3: Payments, Analytics, Notifications (CQRS, pipeline behaviors, validators) |
 
 ---
 
-**Maintained by**: Velocity Credit Development Team  
+**Maintained by**: Velocity Credit Development Team
+
+---
+
+## 💳 Phase 3: Payments, Analytics & Notifications
+
+### Pipeline Behaviors (MediatR)
+
+Pipeline order: **Validation → Idempotency → Transaction → Performance**
+
+| Behavior | Marker Interface | Purpose |
+|----------|-----------------|---------|
+| `ValidationBehavior<,>` | — (always runs) | FluentValidation on all requests |
+| `IdempotencyBehavior<,>` | `IIdempotentCommand` | Skips if Payment.Receipt already captured (DB-based dedup) |
+| `TransactionBehavior<,>` | `ITransactionalCommand` | Wraps handler in `BeginTransaction`/`Commit`; guards rollback |
+| `PerformanceBehavior<,>` | — (always runs) | Logs slow requests (>500ms) |
+
+> **TransactionBehavior safety**: Only rolls back if this behavior successfully started the transaction. If `BeginTransactionAsync` fails (e.g., nested transaction), the original error propagates without masking. Rollback failures are logged but swallowed to preserve the root exception.
+
+> **IdempotencyBehavior**: Uses `IPaymentRepository.GetByReceiptAsync()` for deduplication — not `IDistributedCache`. The receipt key format is `"vc-emi-{loanId}-{emiId}"` or `"vc-fc-{loanId}"`.
+
+### CQRS Records
+
+| Area | Commands | Queries |
+|------|----------|---------|
+| Payments | 8 | 5 |
+| Analytics | 2 | 6 |
+| Notifications | 2 | — |
+
+### Validators
+
+10 FluentValidation validators + `IndianBankValidators` (IFSC regex `^[A-Z]{4}0[A-Z0-9]{6}$`, account number 9–18 digits).  
 
 ---
 

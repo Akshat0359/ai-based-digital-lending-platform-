@@ -491,6 +491,7 @@ When adding infrastructure features:
 |---------|------|---------|
 | 1.0.0 | 2025-01-24 | Initial release with EF Core 9 |
 | 1.1.0 | 2026-04-12 | Added Lending aggregate persistence (7 entities, 2 migrations, UoW, document storage) |
+| 2.0.0 | 2026-04-13 | Phase 3: Payments, Analytics, Notifications (Razorpay, CSV parser, background jobs, 8 repositories) |
 
 ---
 
@@ -559,5 +560,86 @@ public MyHandler(IBorrowerRepository repo) { ... }
 ---
 
 **Maintained by**: Velocity Credit Development Team  
-**Last Updated**: 2026-04-12
+**Last Updated**: 2026-04-13
+
+---
+
+## 💳 Phase 3: Payments, Analytics & Notifications
+
+### Razorpay Integration
+
+**`IRazorpayService`** → **`RazorpayService`** — uses `IHttpClientFactory` named client with Basic auth.
+
+| Method | Purpose |
+|--------|---------|
+| `CreateOrderAsync` | Creates Razorpay order (amount → paise via `MoneyConstants.Round`) |
+| `VerifyPaymentSignature` | HMAC-SHA256 verification of `orderId\|paymentId` |
+| `VerifyWebhookSignature` | HMAC-SHA256 verification of webhook body |
+| `CreateTransferAsync` | NEFT/IMPS disbursement transfer |
+| `CreateSubscriptionAsync` | Subscription creation with configurable `planId` |
+| `CreateCustomerAsync` | Creates a Razorpay customer |
+| `CreateRefundAsync` | Full/partial refund on a captured payment |
+
+**Configuration** (`appsettings.json`):
+```json
+{
+  "Razorpay": {
+    "KeyId": "rzp_test_...",
+    "KeySecret": "...",
+    "WebhookSecret": "whsec_...",
+    "BaseUrl": "https://api.razorpay.com/v1/"
+  }
+}
+```
+
+### Bank Statement Parsing
+
+**`CsvTransactionParser`** — auto-detects HDFC/SBI/ICICI column layouts from headers. Preserves source row numbers for downstream traceability. Supports Debit-only, Credit-only, and Amount-based column layouts.
+
+**`TransactionCategorizationEngine`** — 16 keyword-based rules for Indian banking patterns (salary, EMI, UPI, rent, groceries, etc.).
+
+**`RecurrenceDetector`** — groups by normalized description (numbers stripped), detects Monthly/Bi-Weekly/Weekly intervals.
+
+### Notification Sender
+
+**`LoggingNotificationSender`** — development-mode sender that logs channel + notification ID without exposing PII (recipient, subject are redacted).
+
+> ⚠️ Production should replace this with a real sender (e.g., SendGrid, AWS SES).
+
+### Background Jobs
+
+All jobs use `BackgroundService` + `PeriodicTimer`, configurable via `BackgroundJobOptions`:
+
+| Job | Purpose | Default Interval |
+|-----|---------|-----------------|
+| `EmiStatusUpdateJob` | Marks overdue EMIs | Daily 00:30 UTC |
+| `StalePaymentCleanupJob` | Expires stale initiated payments | Every 15 min |
+| `NotificationProcessorJob` | Claims and dispatches queued notifications | Every 30 sec |
+| `EmiReminderJob` | Sends upcoming EMI reminders | Daily 09:00 UTC |
+| `DisbursementPollingJob` | Polls Razorpay transfer status | Every 30 min |
+
+> **Important**: Background jobs are only registered in the **API host** (not AdminApi) to prevent duplicate processing. Pass `enableBackgroundJobs: false` to `AddInfrastructure()` for non-worker hosts.
+
+### Phase 3 Repository Additions
+
+| Repository | Pattern |
+|------------|---------|
+| `PaymentRepository` | Extends `BaseRepository<Payment>` |
+| `PaymentStatusHistoryRepository` | Direct `DbContext` (audit-only) |
+| `DisbursementTransferRepository` | Extends `BaseRepository<DisbursementTransfer>` |
+| `AutoDebitMandateRepository` | Extends `BaseRepository<AutoDebitMandate>` |
+| `TransactionLogRepository` | Extends `BaseRepository<TransactionLog>` |
+| `TransactionRecordRepository` | Extends `BaseRepository<TransactionRecord>` |
+| `FinancialStatementRepository` | Extends `BaseRepository<FinancialStatement>` |
+| `NotificationRepository` | Extends `BaseRepository<Notification>` |
+
+### DI Registration
+
+```csharp
+// API host — runs background jobs
+builder.Services.AddInfrastructure(builder.Configuration, builder.Environment);
+
+// AdminApi host — no background jobs
+builder.Services.AddInfrastructure(builder.Configuration, builder.Environment, enableBackgroundJobs: false);
+```
 
