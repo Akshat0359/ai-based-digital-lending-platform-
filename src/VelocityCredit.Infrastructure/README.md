@@ -492,6 +492,7 @@ When adding infrastructure features:
 | 1.0.0 | 2025-01-24 | Initial release with EF Core 9 |
 | 1.1.0 | 2026-04-12 | Added Lending aggregate persistence (7 entities, 2 migrations, UoW, document storage) |
 | 2.0.0 | 2026-04-13 | Phase 3: Payments, Analytics, Notifications (Razorpay, CSV parser, background jobs, 8 repositories) |
+| 2.1.0 | 2026-04-13 | Phase 3 Cross-Cutting: Health checks (Razorpay, notification queue, stale payments), OTel metrics, input sanitization |
 
 ---
 
@@ -642,4 +643,31 @@ builder.Services.AddInfrastructure(builder.Configuration, builder.Environment);
 // AdminApi host — no background jobs
 builder.Services.AddInfrastructure(builder.Configuration, builder.Environment, enableBackgroundJobs: false);
 ```
+
+---
+
+## 🛡️ Phase 3: Cross-Cutting Concerns
+
+### Health Checks
+
+Registered via `AddPhase3HealthChecks()` and exposed at `/health`:
+
+| Check | Tags | Degraded Threshold | Unhealthy Threshold |
+|-------|------|-------------------|---------------------|
+| `RazorpayHealthCheck` | `external`, `payment` | 401 (auth failed) | 5xx / timeout / unreachable |
+| `NotificationQueueHealthCheck` | `internal`, `notification` | ≥ 500 queued | ≥ 1000 queued |
+| `StalePaymentHealthCheck` | `internal`, `payment` | ≥ 10 stale (> 30 min) | ≥ 20 stale |
+
+### OpenTelemetry Metrics
+
+Custom meters are registered as singletons via `AddPhase3Metrics()` and subscribed in `ServiceDefaults`:
+
+| Meter Name | Instruments |
+|------------|------------|
+| `VelocityCredit.Payments` | Counters: `created`, `captured`, `failed`, `refunded`, `webhook_processed`; Histogram: `webhook_duration_ms`; Counters: `disbursements.initiated`, `disbursements.completed` |
+| `VelocityCredit.Analytics` | Counters: `uploads`, `transactions_parsed`; Histogram: `parse_duration_ms` |
+| `VelocityCredit.Notifications` | Counters: `sent`, `failed`; Gauge: `queue_depth` |
+
+> **Thread safety**: `NotificationMetrics.UpdateQueueDepth` uses `Interlocked.Exchange` for safe cross-thread gauge updates.
+
 

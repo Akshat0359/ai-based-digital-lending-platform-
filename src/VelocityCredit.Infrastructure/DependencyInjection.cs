@@ -15,6 +15,9 @@ using VelocityCredit.Infrastructure.Services;
 using VelocityCredit.Infrastructure.Storage;
 using VelocityCredit.Infrastructure.Time;
 
+using VelocityCredit.Infrastructure.HealthChecks;
+using VelocityCredit.Infrastructure.Telemetry;
+
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -64,6 +67,12 @@ public static class DependencyInjection
 
         // Add Phase 3 services
         services.AddPhase3Services(configuration, environment, enableBackgroundJobs);
+
+        // Add health checks
+        services.AddPhase3HealthChecks();
+
+        // Add OpenTelemetry metrics
+        services.AddPhase3Metrics();
 
         return services;
     }
@@ -281,6 +290,31 @@ public static class DependencyInjection
             services.AddHostedService<EmiReminderJob>();
             services.AddHostedService<DisbursementPollingJob>();
         }
+
+        return services;
+    }
+
+    /// <summary>
+    /// Registers Phase 3 health checks for Razorpay, notification queue, and stale payments.
+    /// </summary>
+    private static IServiceCollection AddPhase3HealthChecks(this IServiceCollection services)
+    {
+        services.AddHealthChecks()
+            .AddCheck<RazorpayHealthCheck>("razorpay", tags: ["external", "payment"])
+            .AddCheck<NotificationQueueHealthCheck>("notification-queue", tags: ["internal", "notification"])
+            .AddCheck<StalePaymentHealthCheck>("stale-payments", tags: ["internal", "payment"]);
+
+        return services;
+    }
+
+    /// <summary>
+    /// Registers OpenTelemetry metrics instrumentation for payments, analytics, and notifications.
+    /// </summary>
+    private static IServiceCollection AddPhase3Metrics(this IServiceCollection services)
+    {
+        services.AddSingleton<PaymentMetrics>();
+        services.AddSingleton<AnalyticsMetrics>();
+        services.AddSingleton<NotificationMetrics>();
 
         return services;
     }

@@ -14,4 +14,7 @@ public interface INotificationRepository
 
     Task<Notification> AddAsync(Notification notification, CancellationToken cancellationToken = default);
     Task UpdateAsync(Notification notification, byte[] originalRowVersion, CancellationToken cancellationToken = default);
+
+    /// <summary>Returns the count of notifications matching the specified status.</summary>
+    Task<int> CountByStatusAsync(Domain.Enums.NotificationStatus status, CancellationToken cancellationToken = default);
 }

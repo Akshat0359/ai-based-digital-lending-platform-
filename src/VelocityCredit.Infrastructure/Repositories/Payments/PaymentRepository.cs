@@ -93,4 +93,7 @@ public class PaymentRepository : BaseRepository<Payment>, IPaymentRepository
             .Where(p => p.Status == PaymentStatus.Initiated && p.InitiatedAt < cutoff)
             .ToListAsync(cancellationToken);
     }
+
+    public async Task<int> CountByStatusBeforeAsync(PaymentStatus status, DateTime initiatedBefore, CancellationToken cancellationToken = default) =>
+        await DbSet.CountAsync(p => p.Status == status && p.InitiatedAt < initiatedBefore, cancellationToken);
 }

@@ -63,8 +63,29 @@ public enum Permission
     ImportData = 1 << 9,  // 512
 
     /// <summary>
+    /// Permission to manage payments (view, refund, reconcile).
+    /// </summary>
+    ManagePayments = 1 << 16,  // 65536
+
+    /// <summary>
+    /// Permission to manage disbursements (view, initiate, retry).
+    /// </summary>
+    ManageDisbursements = 1 << 17,  // 131072
+
+    /// <summary>
+    /// Permission to manage analytics (view borrower financial statements).
+    /// </summary>
+    ManageAnalytics = 1 << 18,  // 262144
+
+    /// <summary>
+    /// Permission to manage notifications (view, retry failed).
+    /// </summary>
+    ManageNotifications = 1 << 19,  // 524288
+
+    /// <summary>
     /// All permissions combined.
     /// </summary>
     All = Read | Create | Update | Delete | ManageUsers | ManageRoles | 
-          SystemConfiguration | ViewAuditLogs | ExportData | ImportData
+          SystemConfiguration | ViewAuditLogs | ExportData | ImportData |
+          ManagePayments | ManageDisbursements | ManageAnalytics | ManageNotifications
 }
