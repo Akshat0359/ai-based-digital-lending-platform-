@@ -1,7 +1,5 @@
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
-using VelocityCredit.Infrastructure.Options;
 
 namespace VelocityCredit.Infrastructure.HealthChecks;
 

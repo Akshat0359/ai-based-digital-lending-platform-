@@ -104,9 +104,16 @@ public static class PermissionNames
     /// </summary>
     public static class Payments
     {
+        /// <summary>Permission to view payment records.</summary>
         public const string View = "payments:view";
+
+        /// <summary>Permission to process payment refunds.</summary>
         public const string Refund = "payments:refund";
+
+        /// <summary>Permission to reconcile payment records.</summary>
         public const string Reconcile = "payments:reconcile";
+
+        /// <summary>Permission to manage all payment operations.</summary>
         public const string Manage = "payments:manage";
     }
 
@@ -115,9 +122,16 @@ public static class PermissionNames
     /// </summary>
     public static class Disbursements
     {
+        /// <summary>Permission to view disbursement records.</summary>
         public const string View = "disbursements:view";
+
+        /// <summary>Permission to initiate new disbursements.</summary>
         public const string Initiate = "disbursements:initiate";
+
+        /// <summary>Permission to retry failed disbursements.</summary>
         public const string Retry = "disbursements:retry";
+
+        /// <summary>Permission to manage all disbursement operations.</summary>
         public const string Manage = "disbursements:manage";
     }
 
@@ -126,7 +140,10 @@ public static class PermissionNames
     /// </summary>
     public static class Analytics
     {
+        /// <summary>Permission to view analytics and financial statements.</summary>
         public const string View = "analytics:view";
+
+        /// <summary>Permission to manage all analytics operations.</summary>
         public const string Manage = "analytics:manage";
     }
 
@@ -135,8 +152,13 @@ public static class PermissionNames
     /// </summary>
     public static class Notifications
     {
+        /// <summary>Permission to view notification records.</summary>
         public const string View = "notifications:view";
+
+        /// <summary>Permission to retry failed notifications.</summary>
         public const string Retry = "notifications:retry";
+
+        /// <summary>Permission to manage all notification operations.</summary>
         public const string Manage = "notifications:manage";
     }
 

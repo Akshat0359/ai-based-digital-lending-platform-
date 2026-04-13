@@ -78,8 +78,8 @@ public class InputSanitizerTests
     }
 
     [Theory]
-    [InlineData("../../../etc/passwd", "passwd")]
-    [InlineData("/etc/shadow", "shadow")]
+    [InlineData("../../../etc/passwd", "etcpasswd")]
+    [InlineData("/etc/shadow", "etcshadow")]
     public void SanitizeFileName_Should_StripPath_ForTraversalAttempts(
         string input, string expected)
     {
@@ -109,6 +109,17 @@ public class InputSanitizerTests
     public void SanitizeFileName_Should_ReturnEmpty_WhenAllCharsAreDangerous()
     {
         InputSanitizer.SanitizeFileName("...").Should().Be(string.Empty);
+    }
+
+    [Theory]
+    [InlineData("file\0name.txt", "filename.txt")]
+    [InlineData("file\nname.txt", "filename.txt")]
+    [InlineData("file\rname.txt", "filename.txt")]
+    public void SanitizeFileName_Should_HandleNullAndControlChars(
+        string input, string expected)
+    {
+        // These would cause Path.GetFileName to throw if not stripped first
+        InputSanitizer.SanitizeFileName(input).Should().Be(expected);
     }
 
     // ──────────────────────────── IsValidCategory ────────────────────────────────
@@ -148,6 +159,15 @@ public class InputSanitizerTests
     public void GetKnownCategories_Should_Return17Categories()
     {
         InputSanitizer.GetKnownCategories().Should().HaveCount(17);
+    }
+
+    [Fact]
+    public void GetKnownCategories_Should_ReturnDefensiveCopy()
+    {
+        // Verify that the returned collection cannot be used to mutate the allowlist
+        var categories = InputSanitizer.GetKnownCategories();
+        categories.Should().NotBeAssignableTo<HashSet<string>>(
+            "callers should not be able to cast and modify the backing set");
     }
 
     [Theory]

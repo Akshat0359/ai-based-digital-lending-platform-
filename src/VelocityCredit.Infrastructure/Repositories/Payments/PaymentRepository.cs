@@ -94,6 +94,6 @@ public class PaymentRepository : BaseRepository<Payment>, IPaymentRepository
             .ToListAsync(cancellationToken);
     }
 
-    public async Task<int> CountByStatusBeforeAsync(PaymentStatus status, DateTime createdBefore, CancellationToken cancellationToken = default) =>
-        await DbSet.CountAsync(p => p.Status == status && p.InitiatedAt < createdBefore, cancellationToken);
+    public async Task<int> CountByStatusBeforeAsync(PaymentStatus status, DateTime initiatedBefore, CancellationToken cancellationToken = default) =>
+        await DbSet.CountAsync(p => p.Status == status && p.InitiatedAt < initiatedBefore, cancellationToken);
 }

@@ -65,14 +65,19 @@ public static partial class InputSanitizer
         if (string.IsNullOrWhiteSpace(fileName))
             return string.Empty;
 
-        // Extract just the file name (strip any directory path)
-        var name = Path.GetFileName(fileName);
-
-        // Remove dangerous characters
+        // Remove dangerous characters first so Path.GetFileName does not throw
+        // on illegal path characters (e.g., \0, \n).
+        var cleaned = fileName;
         foreach (var c in DangerousFileNameChars)
         {
-            name = name.Replace(c.ToString(), string.Empty);
+            cleaned = cleaned.Replace(c.ToString(), string.Empty);
         }
+
+        if (string.IsNullOrWhiteSpace(cleaned))
+            return string.Empty;
+
+        // Extract just the file name (strip any directory path)
+        var name = Path.GetFileName(cleaned);
 
         // Remove leading/trailing dots and spaces (prevent hidden files, trailing dots)
         name = name.Trim('.', ' ');
@@ -97,9 +102,10 @@ public static partial class InputSanitizer
 
     /// <summary>
     /// Gets the list of known valid categories.
+    /// Returns a defensive copy so callers cannot mutate the backing allowlist.
     /// </summary>
     public static IReadOnlyCollection<string> GetKnownCategories()
-        => KnownCategories;
+        => new List<string>(KnownCategories).AsReadOnly();
 
     /// <summary>
     /// HTML-encodes a string to prevent injection when inserting user data into templates.

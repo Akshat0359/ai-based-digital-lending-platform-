@@ -29,7 +29,7 @@ public sealed class NotificationMetrics
 
         _queueDepth = meter.CreateObservableGauge(
             "velocity.notifications.queue_depth",
-            observeValue: () => _currentQueueDepth,
+            observeValue: () => Interlocked.Read(ref _currentQueueDepth),
             description: "Current notification queue depth");
     }
 
@@ -42,5 +42,5 @@ public sealed class NotificationMetrics
             new KeyValuePair<string, object?>("channel", channel));
 
     public void UpdateQueueDepth(long depth)
-        => _currentQueueDepth = depth;
+        => Interlocked.Exchange(ref _currentQueueDepth, depth);
 }

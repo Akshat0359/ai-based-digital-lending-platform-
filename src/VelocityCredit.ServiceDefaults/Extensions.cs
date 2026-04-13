@@ -54,7 +54,13 @@ public static class Extensions
             {
                 metrics.AddAspNetCoreInstrumentation()
                     .AddHttpClientInstrumentation()
-                    .AddRuntimeInstrumentation();
+                    .AddRuntimeInstrumentation()
+                    // Subscribe to custom application meters so counters/histograms
+                    // are exported alongside framework instrumentation.
+                    .AddMeter(
+                        "VelocityCredit.Payments",
+                        "VelocityCredit.Analytics",
+                        "VelocityCredit.Notifications");
             })
             .WithTracing(tracing =>
             {
