@@ -32,16 +32,16 @@ public partial class AdminNotificationsController : ControllerBase
     // ── Queries ───────────────────────────────────────────────────────────────
 
     /// <summary>
-    /// Returns a paged list of notifications with optional filters.
+    /// Returns a paged list of notifications.
     /// Requires: Administrator or Manager role.
     /// </summary>
     /// <param name="pageNumber">Page number (1-based).</param>
     /// <param name="pageSize">Page size (max 100).</param>
     /// <response code="200">Paged list of notifications.</response>
     /// <remarks>
-    /// Uses the existing GetNotificationsQuery. In a full implementation,
-    /// this would support admin-level filters (channel, status, userId).
-    /// The current query is user-scoped; an admin override may be needed.
+    /// Currently returns the calling admin user's notifications. A dedicated
+    /// admin-scoped query (e.g. GetAllNotificationsQuery with channel/status/user filters)
+    /// should replace this once the requirement matures.
     /// </remarks>
     [HttpGet]
     [Authorize(Policy = AdminPolicyNames.Notifications.View)]

@@ -47,3 +47,10 @@ public record GetExpenseAnalysisQuery(Guid TransactionLogId) : IRequest<Result<E
 
 /// <summary>Returns savings analysis derived from a transaction log's financial statement.</summary>
 public record GetSavingsAnalysisQuery(Guid TransactionLogId) : IRequest<Result<SavingsAnalysisDto>>;
+
+/// <summary>Admin query: returns a paged list of transaction logs for a specific borrower.</summary>
+public record GetBorrowerTransactionLogsQuery(
+    Guid BorrowerId,
+    int PageNumber,
+    int PageSize
+) : IRequest<Result<PagedTransactionLogResult>>;

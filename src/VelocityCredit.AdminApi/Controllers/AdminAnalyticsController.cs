@@ -1,5 +1,6 @@
 using VelocityCredit.AdminApi.Authorization;
 using VelocityCredit.Application.Analytics.Queries;
+using VelocityCredit.Application.Common;
 using VelocityCredit.Contracts.Analytics;
 using VelocityCredit.Contracts.Common;
 using Asp.Versioning;
@@ -39,14 +40,11 @@ public partial class AdminAnalyticsController : ControllerBase
     /// <param name="pageNumber">Page number (1-based).</param>
     /// <param name="pageSize">Page size (max 100).</param>
     /// <response code="200">Paged list of transaction log summaries.</response>
-    /// <remarks>
-    /// Uses the existing GetTransactionLogsQuery. In a full implementation,
-    /// this would accept a borrowerId to scope the query to a specific borrower.
-    /// The current query is user-scoped; an admin override may be needed.
-    /// </remarks>
+    /// <response code="404">Borrower not found.</response>
     [HttpGet("borrowers/{borrowerId:guid}/financial-statements")]
     [Authorize(Policy = AdminPolicyNames.Analytics.View)]
     [ProducesResponseType(typeof(ApiResponse<PagedResult<TransactionLogSummaryDto>>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetBorrowerFinancialStatements(
         Guid borrowerId,
         [FromQuery] int pageNumber = 1,
@@ -59,10 +57,14 @@ public partial class AdminAnalyticsController : ControllerBase
         LogGettingBorrowerStatements(borrowerId, pageNumber, pageSize);
 
         var result = await _mediator.Send(
-            new GetTransactionLogsQuery(pageNumber, pageSize), cancellationToken);
+            new GetBorrowerTransactionLogsQuery(borrowerId, pageNumber, pageSize), cancellationToken);
 
-        if (!result.IsSuccess)
+        if (result.IsFailure)
+        {
+            if (result.Error!.Contains("not found", StringComparison.OrdinalIgnoreCase))
+                return NotFound(ApiResponse<object>.Fail(result.Error!));
             return BadRequest(ApiResponse<object>.Fail(result.Error!));
+        }
 
         var paged = PagedResult<TransactionLogSummaryDto>.Create(
             result.Value!.Items, result.Value.PageNumber,

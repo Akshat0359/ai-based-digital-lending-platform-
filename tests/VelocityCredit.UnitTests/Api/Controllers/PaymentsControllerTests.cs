@@ -219,7 +219,7 @@ public sealed class PaymentsControllerTests
     public async Task CreateForeclosureOrder_WhenSuccess_Returns200()
     {
         var dto = new PaymentOrderDto { PaymentId = Guid.NewGuid(), RazorpayOrderId = "order_fc_1", Amount = 50000m };
-        _mediator.Setup(m => m.Send(It.IsAny<CreatePaymentOrderCommand>(), It.IsAny<CancellationToken>()))
+        _mediator.Setup(m => m.Send(It.IsAny<CreateForeclosureOrderCommand>(), It.IsAny<CancellationToken>()))
                  .ReturnsAsync(Result<PaymentOrderDto>.Success(dto));
 
         var request = new CreateForeclosureOrderRequest { LoanId = Guid.NewGuid(), Amount = 50000m };
@@ -235,7 +235,7 @@ public sealed class PaymentsControllerTests
     [Fact]
     public async Task CreateForeclosureOrder_WhenFailure_Returns400()
     {
-        _mediator.Setup(m => m.Send(It.IsAny<CreatePaymentOrderCommand>(), It.IsAny<CancellationToken>()))
+        _mediator.Setup(m => m.Send(It.IsAny<CreateForeclosureOrderCommand>(), It.IsAny<CancellationToken>()))
                  .ReturnsAsync(Result<PaymentOrderDto>.Failure("Loan is already closed"));
 
         var request = new CreateForeclosureOrderRequest { LoanId = Guid.NewGuid(), Amount = 50000m };
