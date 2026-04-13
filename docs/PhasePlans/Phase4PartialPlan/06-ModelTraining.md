@@ -51,7 +51,7 @@
 | **Random Forest** | **0.80–0.85** | Fast | ✅ `sklearn-onnx` | **⭐ Primary** |
 | LightGBM | 0.82–0.87 | Fastest | ✅ `onnxmltools` | Alternative |
 
-**Decision: Random Forest** for simplicity and interpretability. Upgrade to LightGBM if accuracy needed.
+**Decision: Random Forest** for simplicity and interpretability. SHAP (TreeExplainer) provides per-borrower feature attribution for RBI compliance. Upgrade to LightGBM if accuracy needed. Dataset: [Give Me Some Credit](https://www.kaggle.com/c/GiveMeSomeCredit) (benchmark: AUC-ROC 0.855–0.866, [FDB paper](https://arxiv.org/abs/2208.14417)).
 
 ---
 
@@ -229,13 +229,27 @@ shap.summary_plot(shap_values, X_test_xgb, feature_names=feature_columns + ['iso
 ```python
 from sklearn.ensemble import RandomForestClassifier
 from skl2onnx import to_onnx
+import shap
+
+# Feature columns (from Give Me Some Credit dataset)
+feature_columns = [
+    'credit_utilization', 'age', 'debt_to_income', 'monthly_income_log',
+    'open_credit_lines', 'real_estate_loans', 'dependents',
+    'past_due_30_59', 'past_due_60_89', 'past_due_90_plus',
+    'total_past_due', 'has_past_due',
+]
+
+# X_train, X_test are numpy float32 arrays (not DataFrames) for ONNX compatibility
 
 # Train model
 model = RandomForestClassifier(
     n_estimators=300,
-    max_depth=10,
+    max_depth=12,
+    min_samples_split=10,
+    min_samples_leaf=5,
     class_weight='balanced',
     random_state=42,
+    n_jobs=-1,
 )
 model.fit(X_train, y_train)
 
@@ -246,9 +260,21 @@ onnx_model = to_onnx(
     target_opset=13
 )
 
+# Validate
+session = ort.InferenceSession(onnx_model.SerializeToString())
+test_input = X_test[:5].astype(np.float32)
+onnx_pred = session.run(None, {session.get_inputs()[0].name: test_input})
+python_pred = model.predict(test_input)
+assert np.array_equal(onnx_pred[0], python_pred), "Prediction mismatch!"
+
 # Save
 with open("financial_health_v1.onnx", "wb") as f:
     f.write(onnx_model.SerializeToString())
+
+# SHAP explainability
+explainer = shap.TreeExplainer(model)
+shap_values = explainer.shap_values(X_test)
+shap.summary_plot(shap_values[2], X_test, feature_names=feature_columns)
 ```
 
 ---
@@ -333,8 +359,11 @@ def validate_onnx_model(onnx_path: str, test_X: np.ndarray, python_model):
 
 | Dataset | Model | Metric | Target |
 |---------|-------|--------|--------|
-| Indian Banking Txns (customer-aggregated) | Random Forest | Accuracy | ≥ 0.80 |
-| Indian Banking Txns (customer-aggregated) | Random Forest | Per-class F1 | ≥ 0.70 |
+| Give Me Some Credit | Random Forest | Accuracy | ≥ 0.80 |
+| Give Me Some Credit | Random Forest | F1 (macro) | ≥ 0.65 |
+| Give Me Some Credit | Random Forest | Per-class F1 | ≥ 0.60 |
+| Give Me Some Credit | Random Forest | Cohen's Kappa | ≥ 0.55 |
+| Give Me Some Credit | Random Forest | SHAP Explainability | ✅ TreeExplainer |
 
 ---
 
@@ -400,6 +429,35 @@ shap.summary_plot(shap_values, X_test_xgb, feature_names=xgb_feature_columns)
 single_shap = explainer.shap_values(X_test_xgb[:1])
 explanation = dict(zip(xgb_feature_columns, single_shap[0]))
 # Store in TransactionAnomaly.Reason as human-readable string
+```
+
+### Financial Health SHAP (Phase 4.4b)
+
+```python
+import shap
+
+# For Random Forest financial health model (Give Me Some Credit dataset)
+explainer = shap.TreeExplainer(model)
+shap_values = explainer.shap_values(X_test)
+
+# For 3-class models, shap_values is a list of 3 arrays (one per class)
+# Show features driving Critical classification (class 2)
+shap.summary_plot(shap_values[2], X_test, feature_names=feature_columns)
+
+# Expected top features for financial health (Give Me Some Credit):
+# 1. total_past_due (aggregate delinquency count — strongest signal)
+# 2. credit_utilization (revolving balance / credit limit)
+# 3. past_due_90_plus (severe delinquency count)
+# 4. debt_to_income (DTI ratio)
+# 5. age (borrower age — correlated with financial stability)
+# 6. monthly_income_log (income level)
+# 7. has_past_due (binary delinquency indicator)
+# 8. open_credit_lines (number of active credit accounts)
+
+# Per-borrower explanation (for audit trail)
+single_shap = explainer.shap_values(X_test[:1])
+explanation = dict(zip(feature_columns, single_shap[2][0]))  # Class 2 = Critical
+# Store in FinancialHealthResult as JSON for RBI compliance
 ```
 
 ---
