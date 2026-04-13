@@ -43,6 +43,9 @@ public static class UiServiceCollectionExtensions
         // Register authorization service for permission and role checks
         services.AddScoped<IUiAuthorizationService, UiAuthorizationService>();
 
+        // Register Razorpay JavaScript interop for payment checkout
+        services.AddScoped<IRazorpayInterop, RazorpayInterop>();
+
         return services;
     }
 }
