@@ -31,16 +31,18 @@
 
 **Decision: XGBoost** with `multi:softprob` — outputs per-class probabilities for ranking loan products.
 
-### Sub-Phase 4.4a: Anomaly Detection (Unsupervised)
+### Sub-Phase 4.4a: Anomaly Detection (Hybrid: Unsupervised + Supervised)
 
 | Model | Precision@k | Speed | ONNX Export | Recommendation |
 |-------|------------|-------|-------------|----------------|
-| **Isolation Forest** | **0.80+** | **Fast** | ✅ `sklearn-onnx` | **⭐ Primary** |
+| **Isolation Forest + XGBoost** | **0.80+** | **Fast** | ✅ `sklearn-onnx` / `onnxmltools` | **⭐ Primary (Ensemble)** |
+| Isolation Forest (standalone) | 0.70+ | Fast | ✅ `sklearn-onnx` | Unsupervised baseline |
+| XGBoost (standalone) | 0.80+ | Fast | ✅ `onnxmltools` | Supervised (requires labels) |
 | Local Outlier Factor | 0.75+ | Medium | ⚠️ Limited | Not for ONNX |
 | One-Class SVM | 0.70+ | Slow (large data) | ✅ `sklearn-onnx` | Baseline |
 | Autoencoder | 0.82+ | GPU needed | ✅ PyTorch→ONNX | Phase 2 upgrade |
 
-**Decision: Isolation Forest** — no labels needed, fast, excellent ONNX support.
+**Decision: Isolation Forest + XGBoost Ensemble** — Isolation Forest provides unsupervised anomaly scores, XGBoost uses those scores plus features for supervised classification. SHAP (TreeExplainer) provides per-transaction explainability. Dataset: [skullagos5246/upi-transactions-2024-dataset](https://www.kaggle.com/datasets/skullagos5246/upi-transactions-2024-dataset/data).
 
 ### Sub-Phase 4.4b: Financial Health (3-Class Classification)
 
@@ -159,38 +161,62 @@ with open("loan_recommendation_v1.onnx", "wb") as f:
     f.write(onnx_model.SerializeToString())
 ```
 
-### 2.3 Isolation Forest → ONNX (Anomaly Detection)
+### 2.3 Anomaly Detection → ONNX (Isolation Forest + XGBoost Ensemble)
 
 ```python
 from sklearn.ensemble import IsolationForest
 from skl2onnx import to_onnx
+import xgboost as xgb
+from onnxmltools.convert import convert_xgboost
+from onnxmltools.convert.common.data_types import FloatTensorType
 
-# Train model
-model = IsolationForest(
-    n_estimators=200,
+# Step 1: Train Isolation Forest (unsupervised baseline)
+iso_model = IsolationForest(
+    n_estimators=300,
     contamination=0.03,
     max_samples='auto',
     random_state=42,
 )
-model.fit(X_train)
+iso_model.fit(X_train)
+iso_scores = iso_model.decision_function(X_train)
 
-# Convert to ONNX
-onnx_model = to_onnx(
-    model,
-    X_train[:1].astype(np.float32),
+# Step 2: Train XGBoost with Isolation Forest scores as extra feature
+X_train_xgb = np.column_stack([X_train, iso_scores.astype(np.float32)])
+xgb_model = xgb.XGBClassifier(
+    n_estimators=300,
+    max_depth=6,
+    learning_rate=0.05,
+    scale_pos_weight=neg_count / pos_count,
+    eval_metric='logloss',
+    random_state=42,
+)
+xgb_model.fit(X_train_xgb, y_train)
+
+# Step 3: Convert XGBoost to ONNX (primary export)
+num_features = X_train_xgb.shape[1]
+initial_types = [("input", FloatTensorType([None, num_features]))]
+onnx_model = convert_xgboost(
+    xgb_model,
+    initial_types=initial_types,
     target_opset=13
 )
 
 # Validate
 session = ort.InferenceSession(onnx_model.SerializeToString())
-test_input = X_test[:5].astype(np.float32)
-onnx_pred = session.run(None, {"X": test_input})
-# onnx_pred[0] = labels (-1=anomaly, 1=normal)
-# onnx_pred[1] = decision scores (lower = more anomalous)
+test_input = X_test_xgb[:5].astype(np.float32)
+onnx_pred = session.run(None, {"input": test_input})
+# onnx_pred[0] = predicted labels (0=normal, 1=fraud)
+# onnx_pred[1] = probability dictionaries [{0: p0, 1: p1}, ...]
 
 # Save
 with open("anomaly_detection_v1.onnx", "wb") as f:
     f.write(onnx_model.SerializeToString())
+
+# SHAP explainability
+import shap
+explainer = shap.TreeExplainer(xgb_model)
+shap_values = explainer.shap_values(X_test_xgb)
+shap.summary_plot(shap_values, X_test_xgb, feature_names=feature_columns + ['iso_score'])
 ```
 
 ### 2.4 Random Forest → ONNX (Financial Health)
@@ -291,9 +317,12 @@ def validate_onnx_model(onnx_path: str, test_X: np.ndarray, python_model):
 
 | Dataset | Model | Metric | Target |
 |---------|-------|--------|--------|
-| Indian Banking Txns | Isolation Forest | Precision@k | ≥ 0.80 |
-| Indian Banking Txns | Isolation Forest | Recall | ≥ 0.70 |
-| Indian Banking Txns | Isolation Forest | FPR | ≤ 5% |
+| UPI Transactions 2024 | Isolation Forest + XGBoost Ensemble | Precision@k | ≥ 0.80 |
+| UPI Transactions 2024 | Isolation Forest + XGBoost Ensemble | Recall | ≥ 0.70 |
+| UPI Transactions 2024 | Isolation Forest + XGBoost Ensemble | F1-Score | ≥ 0.74 |
+| UPI Transactions 2024 | Isolation Forest + XGBoost Ensemble | ROC-AUC | ≥ 0.85 |
+| UPI Transactions 2024 | Isolation Forest + XGBoost Ensemble | PR-AUC | ≥ 0.60 |
+| UPI Transactions 2024 | XGBoost | SHAP Explainability | ✅ TreeExplainer |
 
 ### 4.4b Financial Health
 
@@ -332,10 +361,37 @@ shap.summary_plot(shap_values[1], X_test, feature_names=feature_names)
 Store SHAP values alongside predictions for audit trail:
 
 ```python
-# For a single borrower prediction
+# For a single borrower prediction (credit scoring)
 single_shap = explainer.shap_values(borrower_features.reshape(1, -1))
 explanation = dict(zip(feature_names, single_shap[1][0]))
 # Store in CreditAssessment entity as JSON
+```
+
+### Anomaly Detection SHAP (Phase 4.4a)
+
+```python
+import shap
+
+# For XGBoost anomaly detection model (UPI Transactions 2024 dataset)
+explainer = shap.TreeExplainer(xgb_model)
+shap_values = explainer.shap_values(X_test)
+
+# Global summary — top features driving fraud detection
+shap.summary_plot(shap_values, X_test, feature_names=xgb_feature_columns)
+
+# Expected top features for UPI fraud detection:
+# 1. iso_score (Isolation Forest anomaly score)
+# 2. amount_log (transaction amount)
+# 3. hour (time of day)
+# 4. merchant_encoded (merchant category)
+# 5. txn_type_encoded (transaction type)
+# 6. device_encoded (device type)
+# 7. network_encoded (network type)
+
+# Per-transaction explanation (for audit trail)
+single_shap = explainer.shap_values(transaction_features.reshape(1, -1))
+explanation = dict(zip(xgb_feature_columns, single_shap[0]))
+# Store in TransactionAnomaly.Reason as human-readable string
 ```
 
 ---

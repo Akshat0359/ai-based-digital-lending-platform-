@@ -10,31 +10,26 @@
 
 ### A. Spending Anomaly Detection
 
-#### Primary Dataset: Indian Banking Transactions 2019–2024
+#### Primary Dataset: UPI Transactions 2024 Dataset
 
 | Property | Value |
 |----------|-------|
-| **Source** | [kaggle.com/datasets/belbino/indian-banking-transactions-20192024](https://www.kaggle.com/datasets/belbino/indian-banking-transactions-20192024) |
-| **Records** | ~550,000 |
-| **Origin** | India-native (synthetic, realistic) |
-| **Features** | Transaction amount, timestamp, channel (UPI/NEFT/IMPS/RTGS), merchant category, state, fraud labels |
+| **Source** | [kaggle.com/datasets/skullagos5246/upi-transactions-2024-dataset](https://www.kaggle.com/datasets/skullagos5246/upi-transactions-2024-dataset/data) |
+| **Records** | ~60,000+ |
+| **Origin** | India-native (simulated UPI transactions, 2024-specific) |
+| **Features** | Amount (INR), timestamp, transaction type, merchant category, sender/receiver bank, sender/receiver state, sender/receiver age group, device type, network type, hour of day, day of week, is_weekend, fraud_flag, status |
 | **License** | Open (Kaggle) |
 
 **Why This Dataset:**
-- India-native — includes UPI, NEFT, IMPS, RTGS transaction channels
-- Already has fraud labels (can serve as anomaly ground truth)
-- Merchant categories relevant to Indian spending patterns
-- Geographic distribution across Indian states
-- 550K records — sufficient for unsupervised anomaly model training
+- India-native — UPI-specific transaction data aligned with the Velocity Credit platform
+- Rich feature set — includes device type, network type, sender/receiver demographics, and geographic (state) information
+- Fraud labels (`fraud_flag`) available — enables both unsupervised (Isolation Forest) and supervised (XGBoost) training with ground truth evaluation
+- Merchant categories and transaction types relevant to real Indian UPI spending patterns
+- Geographic distribution across Indian states with sender/receiver granularity
+- Referenced in multiple open-source projects: [shiva1290/UPI-FRAUD-DETECTION](https://github.com/shiva1290/UPI-FRAUD-DETECTION), [Vyom-Sharma/upi-EDA](https://github.com/Vyom-Sharma/upi-EDA), [Gurram-Bhaskar/overnight_hackathon](https://github.com/Gurram-Bhaskar/overnight_hackathon_gurram_bhaskar)
+- SHAP explainability validated — TreeExplainer works well with XGBoost trained on this dataset
 
-#### Supplementary: UPI Transactions 2024 Dataset
-
-| Property | Value |
-|----------|-------|
-| **Source** | [kaggle.com/datasets/skullagos5246/upi-transactions-2024-dataset](https://www.kaggle.com/datasets/skullagos5246/upi-transactions-2024-dataset) |
-| **Records** | Synthetic (2024-specific) |
-| **Features** | UPI ID, VPA, timestamp, amount, status, sender/receiver types |
-| **Notes** | Good supplement for UPI-specific pattern analysis |
+> **Note:** The `belbino/indian-banking-transactions-20192024` dataset was originally used but produced unpromising anomaly detection results. The skullagos5246 UPI dataset provides richer features (device, network, age groups, sender/receiver states) and cleaner fraud labels, yielding significantly better Isolation Forest + XGBoost ensemble performance.
 
 #### Supplementary: UPI Payment Transactions Dataset
 
