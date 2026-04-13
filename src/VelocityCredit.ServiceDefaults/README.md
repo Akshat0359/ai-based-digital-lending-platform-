@@ -186,7 +186,12 @@ if (builder.Environment.IsProduction())
    ```csharp
    metrics.AddAspNetCoreInstrumentation()
        .AddHttpClientInstrumentation()
-.AddRuntimeInstrumentation();
+       .AddRuntimeInstrumentation()
+       // Custom application meters (registered in Infrastructure layer)
+       .AddMeter(
+           "VelocityCredit.Payments",
+           "VelocityCredit.Analytics",
+           "VelocityCredit.Notifications");
    ```
 
 3. **Configures tracing:**

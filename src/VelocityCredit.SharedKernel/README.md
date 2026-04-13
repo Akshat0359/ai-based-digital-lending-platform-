@@ -28,6 +28,10 @@ Defines all permission strings used for authorization:
 - **Products**: Read, Create, Update, Delete, Manage
 - **Users**: Read, Create, Update, Delete, Manage
 - **Roles**: Read, Create, Update, Delete, Manage
+- **Payments**: View, Refund, Reconcile, Manage
+- **Disbursements**: View, Initiate, Retry, Manage
+- **Analytics**: View, Manage
+- **Notifications**: View, Retry, Manage
 
 #### RoleNames
 Defines system role names:

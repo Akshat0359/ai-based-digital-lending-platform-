@@ -50,4 +50,7 @@ public class NotificationRepository : BaseRepository<Notification>, INotificatio
         DbSet.Update(notification);
         return Task.CompletedTask;
     }
+
+    public async Task<int> CountByStatusAsync(NotificationStatus status, CancellationToken cancellationToken = default) =>
+        await DbSet.CountAsync(n => n.Status == status, cancellationToken);
 }

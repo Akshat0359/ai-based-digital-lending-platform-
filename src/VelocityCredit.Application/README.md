@@ -107,6 +107,7 @@ VelocityCredit.Application/
 │   │   └── PerformanceBehavior.cs
 │   ├── ApplicationRoles.cs
 │   ├── BaseCommandHandler.cs
+│   ├── InputSanitizer.cs
 │   └── Result.cs
 └── AssemblyReference.cs   # Assembly marker for scanning
 ```
@@ -707,6 +708,7 @@ When adding new use cases:
 |---------|------|---------|
 | 1.0.0 | 2025-01-24 | Initial release with CQRS pattern |
 | 2.0.0 | 2026-04-13 | Phase 3: Payments, Analytics, Notifications (CQRS, pipeline behaviors, validators) |
+| 2.1.0 | 2026-04-13 | Phase 3 Cross-Cutting: InputSanitizer (Razorpay ID, file name, category, IFSC validation) |
 
 ---
 
