@@ -6,6 +6,7 @@ namespace VelocityCredit.Infrastructure.Services;
 
 /// <summary>
 /// Development-mode notification sender that logs instead of sending.
+/// Redacts recipient details to prevent PII leakage in logs.
 /// </summary>
 public class LoggingNotificationSender : INotificationSender
 {
@@ -20,8 +21,8 @@ public class LoggingNotificationSender : INotificationSender
         Notification notification, CancellationToken ct = default)
     {
         _logger.LogInformation(
-            "[DEV] Would send {Channel} to {Recipient}: {Subject}",
-            notification.Channel, notification.Recipient, notification.Subject);
+            "[DEV] Would send {Channel} notification (Id={NotificationId})",
+            notification.Channel, notification.Id);
 
         return Task.FromResult(new NotificationSendResult(
             Success: true,

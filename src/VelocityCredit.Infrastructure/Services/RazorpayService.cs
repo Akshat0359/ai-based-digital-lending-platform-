@@ -151,12 +151,12 @@ public class RazorpayService : IRazorpayService
     }
 
     public async Task<RazorpaySubscriptionResult> CreateSubscriptionAsync(
-        string customerId, decimal maxAmountInRupees, int totalCount,
+        string planId, string customerId, int totalCount,
         CancellationToken ct = default)
     {
         var payload = new
         {
-            plan_id = "plan_monthly",
+            plan_id = planId,
             customer_id = customerId,
             total_count = totalCount,
             quantity = 1
@@ -177,7 +177,7 @@ public class RazorpayService : IRazorpayService
             ShortUrl: root.TryGetProperty("short_url", out var s) ? s.GetString() : null);
     }
 
-    public async Task<string> GetOrCreateCustomerAsync(
+    public async Task<string> CreateCustomerAsync(
         string name, string email, string phone, CancellationToken ct = default)
     {
         var payload = new { name, email, contact = phone };

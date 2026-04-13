@@ -24,7 +24,7 @@ builder.Services.AddHttpContextAccessor();
 // - JWT Authentication (JwtTokenService, JwtOptions, JWT Bearer middleware)
 // - Repositories (UserRepository, RoleRepository, UserRoleRepository, etc.)
 // - Infrastructure Services (ICurrentUser, ITimeProvider, IPasswordHasher, etc.)
-builder.Services.AddInfrastructure(builder.Configuration, builder.Environment);
+builder.Services.AddInfrastructure(builder.Configuration, builder.Environment, enableBackgroundJobs: false);
 
 // Add MediatR with behaviors
 builder.Services.AddMediatR(cfg =>

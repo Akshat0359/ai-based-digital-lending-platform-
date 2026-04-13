@@ -32,11 +32,11 @@ public class CsvTransactionParser : ITransactionParser
         var columns = ParseCsvLine(headerLine);
         var mapping = MapColumns(columns);
 
-        if (mapping.DateIndex < 0 || (mapping.AmountIndex < 0 && mapping.DebitIndex < 0))
+        if (mapping.DateIndex < 0 || (mapping.AmountIndex < 0 && mapping.DebitIndex < 0 && mapping.CreditIndex < 0))
         {
             errors.Add(new ParseError(
                 1, "Header",
-                "Could not detect required columns (Date, Amount/Debit)"));
+                "Could not detect required columns (Date, Amount/Debit/Credit)"));
             return new ParseResult(rows, errors, detectedBank, null);
         }
 
@@ -52,7 +52,7 @@ public class CsvTransactionParser : ITransactionParser
             var fields = ParseCsvLine(line);
             try
             {
-                var row = ParseRow(fields, mapping);
+                var row = ParseRow(fields, mapping, rowNumber);
                 if (row is not null) rows.Add(row);
             }
             catch (Exception ex)
@@ -66,7 +66,7 @@ public class CsvTransactionParser : ITransactionParser
 
     // ── Row Parsing ──────────────────────────────────────────────────────────
 
-    private static RawTransactionRow? ParseRow(string[] fields, ColumnMapping mapping)
+    private static RawTransactionRow? ParseRow(string[] fields, ColumnMapping mapping, int rowNumber)
     {
         if (fields.Length <= mapping.DateIndex) return null;
 
@@ -119,7 +119,7 @@ public class CsvTransactionParser : ITransactionParser
             balance = bal;
         }
 
-        return new RawTransactionRow(date, description, amount, type, balance, 0);
+        return new RawTransactionRow(date, description, amount, type, balance, rowNumber);
     }
 
     // ── Date Parsing ─────────────────────────────────────────────────────────

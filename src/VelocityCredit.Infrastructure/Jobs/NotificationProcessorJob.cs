@@ -52,15 +52,23 @@ public class NotificationProcessorJob : BackgroundService
         var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
         var sender = scope.ServiceProvider.GetRequiredService<INotificationSender>();
 
-        var notifications = await unitOfWork.Notifications.GetQueuedAsync(
-            _options.BatchSize, DateTime.UtcNow, ct);
+        // Claim the batch atomically — mark as Sending and persist before dispatching
+        // to prevent other instances from picking up the same notifications.
+        var notifications = (await unitOfWork.Notifications.GetQueuedAsync(
+            _options.BatchSize, DateTime.UtcNow, ct)).ToList();
+
+        if (notifications.Count == 0) return;
+
+        foreach (var notification in notifications)
+            notification.MarkAsSending();
+
+        await unitOfWork.SaveChangesAsync(ct);
 
         int sent = 0;
         foreach (var notification in notifications)
         {
             try
             {
-                notification.MarkAsSending();
                 var result = await sender.SendAsync(notification, ct);
 
                 if (result.Success)

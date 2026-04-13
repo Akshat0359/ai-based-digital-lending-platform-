@@ -38,11 +38,17 @@ public static class DependencyInjection
     /// <param name="services">The service collection.</param>
     /// <param name="configuration">The application configuration.</param>
     /// <param name="environment">The hosting environment.</param>
+    /// <param name="enableBackgroundJobs">
+    /// When <c>true</c> (default), background hosted services are registered.
+    /// Pass <c>false</c> for hosts that should not run background jobs
+    /// (e.g., AdminApi) to avoid duplicate processing.
+    /// </param>
     /// <returns>The service collection for chaining.</returns>
     public static IServiceCollection AddInfrastructure(
         this IServiceCollection services,
         IConfiguration configuration,
-        IHostEnvironment environment)
+        IHostEnvironment environment,
+        bool enableBackgroundJobs = true)
     {
         // Add database context
         services.AddDatabase(configuration);
@@ -57,7 +63,7 @@ public static class DependencyInjection
         services.AddInfrastructureServices();
 
         // Add Phase 3 services
-        services.AddPhase3Services(configuration, environment);
+        services.AddPhase3Services(configuration, environment, enableBackgroundJobs);
 
         return services;
     }
@@ -229,11 +235,15 @@ public static class DependencyInjection
 
     /// <summary>
     /// Registers Phase 3 services: Razorpay, notifications, parsers, analytics, and background jobs.
+    /// Background jobs are only registered when <paramref name="enableBackgroundJobs"/> is <c>true</c>
+    /// (default). Set to <c>false</c> in hosts that should not run background processing
+    /// (e.g., AdminApi) to prevent duplicate job execution across multiple processes.
     /// </summary>
-    private static IServiceCollection AddPhase3Services(
+    internal static IServiceCollection AddPhase3Services(
         this IServiceCollection services,
         IConfiguration configuration,
-        IHostEnvironment environment)
+        IHostEnvironment environment,
+        bool enableBackgroundJobs = true)
     {
         // Razorpay
         services.Configure<RazorpayOptions>(configuration.GetSection(RazorpayOptions.SectionName));
@@ -260,13 +270,17 @@ public static class DependencyInjection
         services.AddSingleton<TransactionCategorizationEngine>();
         services.AddScoped<RecurrenceDetector>();
 
-        // Background jobs
-        services.Configure<BackgroundJobOptions>(configuration.GetSection(BackgroundJobOptions.SectionName));
-        services.AddHostedService<EmiStatusUpdateJob>();
-        services.AddHostedService<StalePaymentCleanupJob>();
-        services.AddHostedService<NotificationProcessorJob>();
-        services.AddHostedService<EmiReminderJob>();
-        services.AddHostedService<DisbursementPollingJob>();
+        // Background jobs — only registered when enableBackgroundJobs is true.
+        // This prevents duplicate processing when multiple hosts share the same database.
+        if (enableBackgroundJobs)
+        {
+            services.Configure<BackgroundJobOptions>(configuration.GetSection(BackgroundJobOptions.SectionName));
+            services.AddHostedService<EmiStatusUpdateJob>();
+            services.AddHostedService<StalePaymentCleanupJob>();
+            services.AddHostedService<NotificationProcessorJob>();
+            services.AddHostedService<EmiReminderJob>();
+            services.AddHostedService<DisbursementPollingJob>();
+        }
 
         return services;
     }

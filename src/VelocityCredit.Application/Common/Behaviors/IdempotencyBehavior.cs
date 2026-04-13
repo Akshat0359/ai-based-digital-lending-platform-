@@ -13,15 +13,16 @@ public interface IIdempotentCommand
 {
     /// <summary>
     /// The idempotency key used to detect duplicate command executions.
-    /// Typically formatted as "vc-emi-{loanId}-{installmentNumber}" or "vc-fc-{loanId}".
+    /// Typically formatted as "vc-emi-{loanId}-{emiId}" (where <c>emiId</c> is the EMI GUID)
+    /// or "vc-fc-{loanId}", matching the receipt key formats used by commands in this codebase.
     /// </summary>
     string IdempotencyKey { get; }
 }
 
 /// <summary>
 /// MediatR pipeline behavior that prevents duplicate command execution for payment operations.
-/// Checks the Payment.Receipt field as the idempotency key. If a payment with
-/// the same receipt already exists and is captured, the command is skipped.
+/// Checks the Payment.Receipt field via <see cref="IPaymentRepository"/> as the idempotency key.
+/// If a payment with the same receipt already exists and is captured, the command is skipped.
 /// </summary>
 public class IdempotencyBehavior<TRequest, TResponse> : IPipelineBehavior<TRequest, TResponse>
     where TRequest : IRequest<TResponse>

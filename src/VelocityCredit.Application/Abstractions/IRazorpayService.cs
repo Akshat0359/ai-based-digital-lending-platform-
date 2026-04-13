@@ -34,12 +34,12 @@ public interface IRazorpayService
         CancellationToken ct = default);
 
     Task<RazorpaySubscriptionResult> CreateSubscriptionAsync(
+        string planId,
         string customerId,
-        decimal maxAmountInRupees,
         int totalCount,
         CancellationToken ct = default);
 
-    Task<string> GetOrCreateCustomerAsync(
+    Task<string> CreateCustomerAsync(
         string name,
         string email,
         string phone,

@@ -14,7 +14,8 @@ public interface ITransactionalCommand { }
 /// <summary>
 /// MediatR pipeline behavior that wraps command handlers marked with
 /// <see cref="ITransactionalCommand"/> in a database transaction.
-/// Commits on success; rolls back on any exception.
+/// Commits on success; rolls back on any exception — but only if
+/// <em>this behavior</em> successfully opened the transaction.
 /// </summary>
 public class TransactionBehavior<TRequest, TResponse> : IPipelineBehavior<TRequest, TResponse>
     where TRequest : IRequest<TResponse>
@@ -41,9 +42,14 @@ public class TransactionBehavior<TRequest, TResponse> : IPipelineBehavior<TReque
         var requestName = typeof(TRequest).Name;
         _logger.LogDebug("Beginning transaction for {RequestName}", requestName);
 
+        // Track whether we successfully started a transaction so we only
+        // roll back our own transaction — not an outer caller's.
+        var transactionStarted = false;
         try
         {
             await _unitOfWork.BeginTransactionAsync(cancellationToken);
+            transactionStarted = true;
+
             var response = await next(cancellationToken).ConfigureAwait(false);
             await _unitOfWork.CommitTransactionAsync(cancellationToken);
 
@@ -52,8 +58,23 @@ public class TransactionBehavior<TRequest, TResponse> : IPipelineBehavior<TReque
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Rolling back transaction for {RequestName}", requestName);
-            await _unitOfWork.RollbackTransactionAsync(cancellationToken);
+            if (transactionStarted)
+            {
+                _logger.LogError(ex, "Rolling back transaction for {RequestName}", requestName);
+                try
+                {
+                    await _unitOfWork.RollbackTransactionAsync(cancellationToken);
+                }
+                catch (Exception rollbackEx)
+                {
+                    _logger.LogError(rollbackEx, "Rollback also failed for {RequestName}", requestName);
+                }
+            }
+            else
+            {
+                _logger.LogError(ex, "Transaction could not be started for {RequestName}", requestName);
+            }
+
             throw;
         }
     }

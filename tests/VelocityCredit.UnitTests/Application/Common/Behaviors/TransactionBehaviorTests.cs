@@ -74,6 +74,54 @@ public class TransactionBehaviorTests
         _unitOfWorkMock.Verify(u => u.CommitTransactionAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
 
+    // ── BeginTransaction failure — does NOT attempt rollback ──────────────────
+
+    [Fact]
+    public async Task Handle_BeginTransactionFails_DoesNotRollback()
+    {
+        _unitOfWorkMock
+            .Setup(u => u.BeginTransactionAsync(It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("A transaction is already in progress"));
+
+        var behavior = new TransactionBehavior<TestTransactionalCommand, string>(
+            _unitOfWorkMock.Object,
+            NullLogger<TransactionBehavior<TestTransactionalCommand, string>>.Instance);
+
+        var act = () => behavior.Handle(
+            new TestTransactionalCommand(),
+            (ct) => Task.FromResult("should-not-reach"),
+            CancellationToken.None);
+
+        await act.Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage("A transaction is already in progress");
+
+        // Rollback must NOT be called — we didn't start the transaction
+        _unitOfWorkMock.Verify(u => u.RollbackTransactionAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    // ── Rollback failure is swallowed, original exception propagates ──────────
+
+    [Fact]
+    public async Task Handle_RollbackAlsoFails_OriginalExceptionPropagates()
+    {
+        _unitOfWorkMock
+            .Setup(u => u.RollbackTransactionAsync(It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("rollback failed"));
+
+        var behavior = new TransactionBehavior<TestTransactionalCommand, string>(
+            _unitOfWorkMock.Object,
+            NullLogger<TransactionBehavior<TestTransactionalCommand, string>>.Instance);
+
+        var act = () => behavior.Handle(
+            new TestTransactionalCommand(),
+            (ct) => throw new InvalidOperationException("handler failed"),
+            CancellationToken.None);
+
+        // The original "handler failed" exception should propagate, not "rollback failed"
+        await act.Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage("handler failed");
+    }
+
     // ── Test command types ────────────────────────────────────────────────────
 
     private record TestNonTransactionalCommand : IRequest<string>;
