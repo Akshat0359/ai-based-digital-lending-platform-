@@ -26,7 +26,7 @@
 - Fraud labels (`fraud_flag`) available — enables both unsupervised (Isolation Forest) and supervised (XGBoost) training with ground truth evaluation
 - Merchant categories and transaction types relevant to real Indian UPI spending patterns
 - Geographic distribution across Indian states with sender/receiver granularity
-- Referenced in multiple open-source projects: [shiva1290/UPI-FRAUD-DETECTION](https://github.com/shiva1290/UPI-FRAUD-DETECTION), [Vyom-Sharma/upi-EDA](https://github.com/Vyom-Sharma/upi-EDA), [Gurram-Bhaskar/overnight_hackathon](https://github.com/Gurram-Bhaskar/overnight_hackathon_gurram_bhaskar)
+- Referenced in multiple open-source projects: [shiva1290/UPI-FRAUD-DETECTION](https://github.com/shiva1290/UPI-FRAUD-DETECTION), [Vyom-Sharma/upi-EDA](https://github.com/Vyom-Sharma/upi-EDA), [Gurram-Bhaskar/overnight_hackathon_gurram_bhaskar](https://github.com/Gurram-Bhaskar/overnight_hackathon_gurram_bhaskar)
 - SHAP explainability validated — TreeExplainer works well with XGBoost trained on this dataset
 
 > **Note:** The `belbino/indian-banking-transactions-20192024` dataset was originally used but produced unpromising anomaly detection results. The skullagos5246 UPI dataset provides richer features (device, network, age groups, sender/receiver states) and cleaner fraud labels, yielding significantly better Isolation Forest + XGBoost ensemble performance.

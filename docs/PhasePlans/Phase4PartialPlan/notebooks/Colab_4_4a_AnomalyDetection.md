@@ -50,7 +50,7 @@ except Exception:
 # ============================================================================
 
 !pip install -q scikit-learn xgboost
-!pip install -q skl2onnx onnxruntime
+!pip install -q skl2onnx onnxmltools onnxruntime
 !pip install -q shap
 !pip install -q kagglehub
 !pip install -q matplotlib seaborn
@@ -61,13 +61,13 @@ import pandas as pd
 import matplotlib.pyplot as plt
 import seaborn as sns
 from sklearn.ensemble import IsolationForest
-from sklearn.model_selection import train_test_split, StratifiedKFold, cross_val_score
+from sklearn.model_selection import train_test_split, StratifiedKFold
 from sklearn.metrics import (
     precision_score, recall_score, f1_score, roc_auc_score,
     classification_report, confusion_matrix, precision_recall_curve,
     average_precision_score
 )
-from sklearn.preprocessing import LabelEncoder, StandardScaler
+from sklearn.preprocessing import LabelEncoder
 import xgboost as xgb
 import shap
 from skl2onnx import to_onnx
@@ -272,6 +272,15 @@ if fraud_col and hour_col:
 if timestamp_col:
     df[timestamp_col] = pd.to_datetime(df[timestamp_col], errors='coerce')
 
+# ── Validate required columns ──
+if not amount_col:
+    raise ValueError(
+        "No amount column was detected in the dataset. "
+        "Expected a numeric transaction amount column for anomaly features."
+    )
+
+amount_series = pd.to_numeric(df[amount_col], errors='coerce')
+
 # ── Time Features ──
 if hour_col:
     df['hour'] = df[hour_col]
@@ -301,9 +310,10 @@ else:
 df['is_night'] = ((df['hour'] >= 22) | (df['hour'] <= 5)).astype(int)
 
 # ── Amount Features ──
-df['amount_log'] = np.log1p(df[amount_col].fillna(0))
-df['is_round_amount'] = (df[amount_col].fillna(0) % 100 == 0).astype(int)
-df['is_high_amount'] = (df[amount_col] > df[amount_col].quantile(0.95)).astype(int)
+amount_q95 = amount_series.quantile(0.95)
+df['amount_log'] = np.log1p(amount_series.fillna(0))
+df['is_round_amount'] = (amount_series.fillna(0) % 100 == 0).astype(int)
+df['is_high_amount'] = (amount_series > amount_q95).fillna(False).astype(int)
 
 # ── Categorical Encoding ──
 encoders = {}
@@ -375,7 +385,7 @@ feature_columns = [
     'status_encoded'
 ]
 
-X = df[feature_columns].astype(np.float32)
+X = df[feature_columns].values.astype(np.float32)  # numpy array — avoids ONNX feature-name issues
 
 # Ground truth labels (for evaluation — the dataset has fraud_flag)
 if fraud_col:
@@ -388,8 +398,16 @@ else:
     has_labels = False
     print("\nℹ️ No ground truth labels — evaluation will be qualitative only")
 
+# ── Train/Test Split (shared by Isolation Forest and XGBoost) ──
+# Split BEFORE fitting any model to prevent data leakage.
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y_true, test_size=0.2, random_state=42,
+    stratify=y_true if has_labels else None
+)
+
 print(f"\nFeatures ({len(feature_columns)}): {feature_columns}")
 print(f"X shape: {X.shape}")
+print(f"Train: {X_train.shape[0]:,}  Test: {X_test.shape[0]:,}")
 ```
 
 ---
@@ -400,8 +418,11 @@ print(f"X shape: {X.shape}")
 # ============================================================================
 # Isolation Forest Training (Unsupervised Baseline)
 # ============================================================================
+# IMPORTANT: Fit only on the training partition to prevent data leakage.
+# Scores for the test set are generated from the train-fitted model.
+# ============================================================================
 
-contamination = float(y_true.mean()) if has_labels and y_true.mean() > 0 else 0.03
+contamination = float(y_train.mean()) if has_labels and y_train.mean() > 0 else 0.03
 print(f"Contamination rate: {contamination:.4f}")
 
 iso_forest = IsolationForest(
@@ -413,29 +434,36 @@ iso_forest = IsolationForest(
     n_jobs=-1
 )
 
-iso_forest.fit(X)
+iso_forest.fit(X_train)
 
-# Predictions
-iso_predictions = iso_forest.predict(X)  # -1 = anomaly, 1 = normal
-iso_scores = iso_forest.decision_function(X)  # lower = more anomalous
+# Generate scores from train-fitted model (no leakage)
+iso_scores_train = iso_forest.decision_function(X_train)  # for XGBoost features
+iso_scores_test = iso_forest.decision_function(X_test)    # for XGBoost features
 
-df['iso_anomaly_pred'] = (iso_predictions == -1).astype(int)
-df['iso_anomaly_score'] = iso_scores
+# Evaluate IF on the test set only
+iso_predictions_test = iso_forest.predict(X_test)  # -1 = anomaly, 1 = normal
+iso_anomaly_pred_test = (iso_predictions_test == -1).astype(int)
 
-print(f"\n── Isolation Forest Results ──")
-print(f"Anomalies detected: {sum(iso_predictions == -1):,} "
-      f"({sum(iso_predictions == -1)/len(X):.1%})")
-print(f"Score range: [{iso_scores.min():.3f}, {iso_scores.max():.3f}]")
+print(f"\n── Isolation Forest Results (Test Set) ──")
+print(f"Anomalies detected: {iso_anomaly_pred_test.sum():,} "
+      f"({iso_anomaly_pred_test.mean():.1%})")
+print(f"Score range: [{iso_scores_test.min():.3f}, {iso_scores_test.max():.3f}]")
 
 if has_labels:
-    iso_precision = precision_score(y_true, df['iso_anomaly_pred'])
-    iso_recall = recall_score(y_true, df['iso_anomaly_pred'])
-    iso_f1 = f1_score(y_true, df['iso_anomaly_pred'])
-    iso_auc = roc_auc_score(y_true, -iso_scores)  # negate: lower score = more anomalous
+    iso_precision = precision_score(y_test, iso_anomaly_pred_test)
+    iso_recall = recall_score(y_test, iso_anomaly_pred_test)
+    iso_f1 = f1_score(y_test, iso_anomaly_pred_test)
+    iso_auc = roc_auc_score(y_test, -iso_scores_test)  # negate: lower score = more anomalous
     print(f"Precision: {iso_precision:.4f}")
     print(f"Recall:    {iso_recall:.4f}")
     print(f"F1 Score:  {iso_f1:.4f}")
     print(f"ROC-AUC:   {iso_auc:.4f}")
+
+# Also score the full dataset for the EDA/visualization cells later
+iso_scores_full = iso_forest.decision_function(X)
+iso_predictions_full = iso_forest.predict(X)
+df['iso_anomaly_pred'] = (iso_predictions_full == -1).astype(int)
+df['iso_anomaly_score'] = iso_scores_full
 ```
 
 ---
@@ -448,7 +476,10 @@ if has_labels:
 # ============================================================================
 # Since the UPI Transactions 2024 dataset provides fraud labels, we train
 # a supervised XGBoost classifier for stronger detection. The Isolation
-# Forest scores are added as an extra feature for the ensemble.
+# Forest scores (from the train-fitted model) are added as an extra feature.
+#
+# NOTE: iso_scores_train / iso_scores_test were generated from the IF model
+# fitted on X_train only — no data leakage into the test partition.
 # ============================================================================
 
 if not has_labels:
@@ -456,15 +487,10 @@ if not has_labels:
     xgb_model = None
     best_model_name = "Isolation Forest"
 else:
-    # Add Isolation Forest score as feature for XGBoost
-    X_xgb = X.copy()
-    X_xgb['iso_score'] = iso_scores.astype(np.float32)
+    # Append Isolation Forest score as extra feature (numpy arrays — no named columns)
     xgb_feature_columns = feature_columns + ['iso_score']
-
-    # Train/test split (stratified)
-    X_train, X_test, y_train, y_test = train_test_split(
-        X_xgb, y_true, test_size=0.2, random_state=42, stratify=y_true
-    )
+    X_train_xgb = np.column_stack([X_train, iso_scores_train.astype(np.float32)])
+    X_test_xgb = np.column_stack([X_test, iso_scores_test.astype(np.float32)])
 
     # Handle class imbalance via scale_pos_weight
     neg_count = (y_train == 0).sum()
@@ -489,21 +515,48 @@ else:
             n_jobs=-1
         )
 
-        # Cross-validation
+        # Cross-validation (IF scores are re-generated per fold to avoid leakage)
         skf = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
-        cv_scores = cross_val_score(xgb_model, X_train, y_train, cv=skf, scoring='f1')
-        print(f"\nXGBoost 5-fold CV F1: {cv_scores.mean():.4f} ± {cv_scores.std():.4f}")
+        cv_scores = []
+        for fold_train_idx, fold_val_idx in skf.split(X_train, y_train):
+            X_fold_train = X_train[fold_train_idx]
+            y_fold_train = y_train[fold_train_idx]
+            X_fold_val = X_train[fold_val_idx]
+            y_fold_val = y_train[fold_val_idx]
 
-        # Train final model
+            # Fit fresh IF on fold-train, score fold-val
+            iso_fold = IsolationForest(
+                n_estimators=300, contamination=contamination,
+                max_samples='auto', random_state=42, n_jobs=-1
+            )
+            iso_fold.fit(X_fold_train)
+            iso_fold_train_scores = iso_fold.decision_function(X_fold_train).astype(np.float32)
+            iso_fold_val_scores = iso_fold.decision_function(X_fold_val).astype(np.float32)
+
+            X_fold_train_xgb = np.column_stack([X_fold_train, iso_fold_train_scores])
+            X_fold_val_xgb = np.column_stack([X_fold_val, iso_fold_val_scores])
+
+            fold_model = xgb.XGBClassifier(
+                n_estimators=300, max_depth=6, learning_rate=0.05,
+                scale_pos_weight=scale_weight, eval_metric='logloss',
+                use_label_encoder=False, random_state=42, n_jobs=-1
+            )
+            fold_model.fit(X_fold_train_xgb, y_fold_train, verbose=False)
+            fold_pred = fold_model.predict(X_fold_val_xgb)
+            cv_scores.append(f1_score(y_fold_val, fold_pred))
+
+        print(f"\nXGBoost 5-fold CV F1 (leak-free): {np.mean(cv_scores):.4f} ± {np.std(cv_scores):.4f}")
+
+        # Train final model on full training set
         xgb_model.fit(
-            X_train, y_train,
-            eval_set=[(X_test, y_test)],
+            X_train_xgb, y_train,
+            eval_set=[(X_test_xgb, y_test)],
             verbose=False
         )
 
         # Predictions
-        y_pred_xgb = xgb_model.predict(X_test)
-        y_proba_xgb = xgb_model.predict_proba(X_test)[:, 1]
+        y_pred_xgb = xgb_model.predict(X_test_xgb)
+        y_proba_xgb = xgb_model.predict_proba(X_test_xgb)[:, 1]
 
         xgb_precision = precision_score(y_test, y_pred_xgb)
         xgb_recall = recall_score(y_test, y_pred_xgb)
@@ -560,7 +613,7 @@ if xgb_model is not None and has_labels:
 
     # Use TreeExplainer for fast SHAP on tree-based models
     explainer = shap.TreeExplainer(xgb_model)
-    shap_values = explainer.shap_values(X_test)
+    shap_values = explainer.shap_values(X_test_xgb)
 
     # ── Global Feature Importance (SHAP Summary) ──
     print("\n── Global SHAP Feature Importance ──")
@@ -572,14 +625,14 @@ if xgb_model is not None and has_labels:
 
     # SHAP summary plot (beeswarm)
     plt.figure(figsize=(12, 8))
-    shap.summary_plot(shap_values, X_test, feature_names=xgb_feature_columns, show=False)
+    shap.summary_plot(shap_values, X_test_xgb, feature_names=xgb_feature_columns, show=False)
     plt.title('SHAP Feature Importance — UPI Fraud Detection')
     plt.tight_layout()
     plt.show()
 
     # ── SHAP Bar Plot (mean |SHAP|) ──
     plt.figure(figsize=(10, 6))
-    shap.summary_plot(shap_values, X_test, feature_names=xgb_feature_columns,
+    shap.summary_plot(shap_values, X_test_xgb, feature_names=xgb_feature_columns,
                       plot_type="bar", show=False)
     plt.title('Mean |SHAP| Values by Feature')
     plt.tight_layout()
@@ -607,7 +660,7 @@ if xgb_model is not None and has_labels:
             shap.Explanation(
                 values=shap_values[fraud_indices[0]],
                 base_values=explainer.expected_value,
-                data=X_test.iloc[fraud_indices[0]],
+                data=X_test_xgb[fraud_indices[0]],
                 feature_names=xgb_feature_columns
             ),
             show=False
@@ -671,10 +724,10 @@ if has_labels and xgb_model is not None:
     axes[0, 2].set_title('XGBoost Fraud Probability Distribution')
     axes[0, 2].set_xlabel('Fraud Probability')
 
-    # 4. Isolation Forest score distribution
-    axes[1, 0].hist(iso_scores[y_true == 0], bins=50, alpha=0.7,
+    # 4. Isolation Forest score distribution (test set)
+    axes[1, 0].hist(iso_scores_test[y_test == 0], bins=50, alpha=0.7,
                      label='Legitimate', color='steelblue')
-    axes[1, 0].hist(iso_scores[y_true == 1], bins=50, alpha=0.7,
+    axes[1, 0].hist(iso_scores_test[y_test == 1], bins=50, alpha=0.7,
                      label='Fraud', color='crimson')
     axes[1, 0].legend()
     axes[1, 0].set_title('Isolation Forest Score Distribution')
@@ -712,8 +765,8 @@ elif has_labels:
     # Isolation Forest only evaluation
     fig, axes = plt.subplots(1, 2, figsize=(14, 5))
 
-    axes[0].hist(iso_scores[y_true == 0], bins=50, alpha=0.7, label='Normal', color='blue')
-    axes[0].hist(iso_scores[y_true == 1], bins=50, alpha=0.7, label='Fraud', color='red')
+    axes[0].hist(iso_scores_test[y_test == 0], bins=50, alpha=0.7, label='Normal', color='blue')
+    axes[0].hist(iso_scores_test[y_test == 1], bins=50, alpha=0.7, label='Fraud', color='red')
     axes[0].legend()
     axes[0].set_title('Anomaly Score Distribution')
     axes[0].set_xlabel('Decision Function Score')
@@ -738,7 +791,7 @@ elif has_labels:
 # ============================================================================
 
 if best_model_name == "XGBoost" and xgb_model is not None:
-    # Export XGBoost via skl2onnx (works for XGBClassifier)
+    # Export XGBoost via onnxmltools.convert.convert_xgboost
     from onnxmltools.convert import convert_xgboost
     from onnxmltools.convert.common.data_types import FloatTensorType
 
@@ -756,7 +809,7 @@ else:
     # Export Isolation Forest
     onnx_model = to_onnx(
         iso_forest,
-        X[:1].values.astype(np.float32),
+        X_train[:1].astype(np.float32),
         target_opset=13
     )
     export_features = feature_columns
@@ -779,14 +832,14 @@ print(f"  Input name: {input_name}, shape: {input_shape}")
 print(f"  Output names: {output_names}")
 
 if best_model_name == "XGBoost" and xgb_model is not None:
-    test_batch = X_test[:10].values.astype(np.float32)
+    test_batch = X_test_xgb[:10].astype(np.float32)
     onnx_results = session.run(None, {input_name: test_batch})
     onnx_labels = onnx_results[0]
     onnx_proba = np.array([d[1] for d in onnx_results[1]])
 
     # Verify match with Python predictions
-    python_pred = xgb_model.predict(X_test[:10])
-    python_proba = xgb_model.predict_proba(X_test[:10])[:, 1]
+    python_pred = xgb_model.predict(X_test_xgb[:10])
+    python_proba = xgb_model.predict_proba(X_test_xgb[:10])[:, 1]
     assert np.array_equal(onnx_labels, python_pred), \
         f"Label mismatch! ONNX: {onnx_labels[:5]}, Python: {python_pred[:5]}"
     np.testing.assert_allclose(onnx_proba, python_proba, atol=1e-4)
@@ -794,7 +847,7 @@ if best_model_name == "XGBoost" and xgb_model is not None:
     print(f"ONNX labels:  {onnx_labels}")
     print(f"ONNX probas:  {onnx_proba}")
 else:
-    test_batch = X[:10].values.astype(np.float32)
+    test_batch = X_test[:10].astype(np.float32)
     onnx_results = session.run(None, {input_name: test_batch})
     print(f"ONNX predictions: {onnx_results[0][:10]}")
     print(f"ONNX scores: {onnx_results[1][:10]}")

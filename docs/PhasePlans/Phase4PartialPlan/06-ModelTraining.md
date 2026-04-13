@@ -185,6 +185,8 @@ X_train_xgb = np.column_stack([X_train, iso_scores.astype(np.float32)])
 iso_scores_test = iso_model.decision_function(X_test)
 X_test_xgb = np.column_stack([X_test, iso_scores_test.astype(np.float32)])
 
+neg_count = (y_train == 0).sum()
+pos_count = (y_train == 1).sum()
 xgb_model = xgb.XGBClassifier(
     n_estimators=300,
     max_depth=6,
@@ -376,11 +378,12 @@ explanation = dict(zip(feature_names, single_shap[1][0]))
 import shap
 
 # For XGBoost anomaly detection model (UPI Transactions 2024 dataset)
+# IMPORTANT: Use the same feature matrix the model was trained on (includes iso_score)
 explainer = shap.TreeExplainer(xgb_model)
-shap_values = explainer.shap_values(X_test)
+shap_values = explainer.shap_values(X_test_xgb)
 
 # Global summary — top features driving fraud detection
-shap.summary_plot(shap_values, X_test, feature_names=xgb_feature_columns)
+shap.summary_plot(shap_values, X_test_xgb, feature_names=xgb_feature_columns)
 
 # Expected top features for UPI fraud detection:
 # 1. iso_score (Isolation Forest anomaly score)
@@ -392,7 +395,7 @@ shap.summary_plot(shap_values, X_test, feature_names=xgb_feature_columns)
 # 7. network_encoded (network type)
 
 # Per-transaction explanation (for audit trail)
-single_shap = explainer.shap_values(transaction_features.reshape(1, -1))
+single_shap = explainer.shap_values(X_test_xgb[:1])
 explanation = dict(zip(xgb_feature_columns, single_shap[0]))
 # Store in TransactionAnomaly.Reason as human-readable string
 ```
