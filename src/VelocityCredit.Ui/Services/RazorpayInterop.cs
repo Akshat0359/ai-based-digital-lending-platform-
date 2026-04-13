@@ -8,7 +8,7 @@ namespace VelocityCredit.Ui.Services;
 public sealed class RazorpayCheckoutOptions
 {
     public string KeyId { get; init; } = string.Empty;
-    public int AmountInPaise { get; init; }
+    public long AmountInPaise { get; init; }
     public string Currency { get; init; } = "INR";
     public string OrderId { get; init; } = string.Empty;
     public string? Description { get; init; }

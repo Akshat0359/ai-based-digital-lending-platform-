@@ -51,7 +51,7 @@ public sealed class AnalyticsApiClient : ApiClientServiceBase, IAnalyticsApiClie
         int pageSize = 20,
         CancellationToken ct = default)
         => GetAsync<PagedResult<TransactionLogSummaryDto>>(
-            $"logs?pageNumber={pageNumber}&pageSize={pageSize}",
+            $"logs?page={pageNumber}&pageSize={pageSize}",
             ct);
 
     /// <inheritdoc/>
@@ -63,7 +63,7 @@ public sealed class AnalyticsApiClient : ApiClientServiceBase, IAnalyticsApiClie
         int pageSize = 50,
         CancellationToken ct = default)
     {
-        var query = $"logs/{logId}/transactions?pageNumber={pageNumber}&pageSize={pageSize}";
+        var query = $"logs/{logId}/transactions?page={pageNumber}&pageSize={pageSize}";
         if (!string.IsNullOrWhiteSpace(category))
         {
             query += $"&category={Uri.EscapeDataString(category)}";

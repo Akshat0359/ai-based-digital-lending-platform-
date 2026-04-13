@@ -1,5 +1,6 @@
 using VelocityCredit.Contracts.Common;
 using VelocityCredit.Contracts.Payments;
+using VelocityCredit.Domain.Enums;
 
 namespace VelocityCredit.ApiClient.Services;
 
@@ -28,10 +29,11 @@ public interface IPaymentsApiClient
         CancellationToken ct = default);
 
     /// <summary>
-    /// Gets a paginated list of payments, optionally filtered by loan.
+    /// Gets a paginated list of payments, optionally filtered by loan and status.
     /// </summary>
     Task<ApiResponse<PagedResult<PaymentSummaryDto>>> GetPaymentHistoryAsync(
         Guid? loanId = null,
+        PaymentStatus? status = null,
         int pageNumber = 1,
         int pageSize = 20,
         CancellationToken ct = default);

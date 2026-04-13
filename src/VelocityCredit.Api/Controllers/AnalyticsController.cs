@@ -71,7 +71,8 @@ public partial class AnalyticsController : ControllerBase
             file.FileName,
             file.Length,
             file.ContentType,
-            file.OpenReadStream());
+            file.OpenReadStream(),
+            bankName);
 
         var result = await _mediator.Send(command, cancellationToken);
         if (result.IsFailure)

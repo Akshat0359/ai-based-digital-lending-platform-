@@ -51,6 +51,7 @@ public partial class PaymentHistory : ComponentBase
         {
             var response = await PaymentsApiClient.GetPaymentHistoryAsync(
                 loanId: null,
+                status: selectedStatus,
                 pageNumber: pageNumber,
                 pageSize: pageSize);
 
@@ -58,13 +59,9 @@ public partial class PaymentHistory : ComponentBase
             {
                 var result = response.Data;
 
-                payments = FilterPayments(result.Items);
-                totalCount = selectedStatus.HasValue
-                    ? payments.Count
-                    : result.TotalCount;
-                totalPages = selectedStatus.HasValue
-                    ? 1
-                    : result.TotalPages;
+                payments = ApplyClientSearchFilter(result.Items);
+                totalCount = result.TotalCount;
+                totalPages = result.TotalPages;
             }
             else
             {
@@ -81,23 +78,14 @@ public partial class PaymentHistory : ComponentBase
         }
     }
 
-    /// <summary>Applies client-side filters to the loaded payments.</summary>
-    private List<PaymentSummaryDto> FilterPayments(IEnumerable<PaymentSummaryDto> items)
+    /// <summary>Applies the loan number search filter client-side (status is already filtered server-side).</summary>
+    private List<PaymentSummaryDto> ApplyClientSearchFilter(IEnumerable<PaymentSummaryDto> items)
     {
-        var filtered = items.AsEnumerable();
+        if (string.IsNullOrWhiteSpace(searchLoanNumber))
+            return [.. items];
 
-        if (selectedStatus.HasValue)
-        {
-            filtered = filtered.Where(p => p.Status == selectedStatus.Value);
-        }
-
-        if (!string.IsNullOrWhiteSpace(searchLoanNumber))
-        {
-            filtered = filtered.Where(p =>
-                p.LoanNumber.Contains(searchLoanNumber.Trim(), StringComparison.OrdinalIgnoreCase));
-        }
-
-        return [.. filtered];
+        return [.. items.Where(p =>
+            p.LoanNumber.Contains(searchLoanNumber.Trim(), StringComparison.OrdinalIgnoreCase))];
     }
 
     private async Task OnStatusFilterChanged(PaymentStatus? status)

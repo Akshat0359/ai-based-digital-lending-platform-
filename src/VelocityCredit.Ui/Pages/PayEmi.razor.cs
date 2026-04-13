@@ -126,7 +126,7 @@ public partial class PayEmi : ComponentBase
             var checkoutResult = await RazorpayInterop.OpenCheckoutAsync(new RazorpayCheckoutOptions
             {
                 KeyId = order.KeyId,
-                AmountInPaise = (int)(order.Amount * 100),
+                AmountInPaise = (long)Math.Round(order.Amount * 100m, MidpointRounding.AwayFromZero),
                 Currency = order.Currency,
                 OrderId = order.RazorpayOrderId,
                 Description = $"EMI #{emi.InstallmentNumber} – {loanNumber}"

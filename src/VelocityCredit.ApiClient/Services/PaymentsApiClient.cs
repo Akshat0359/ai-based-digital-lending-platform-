@@ -1,5 +1,6 @@
 using VelocityCredit.Contracts.Common;
 using VelocityCredit.Contracts.Payments;
+using VelocityCredit.Domain.Enums;
 using Microsoft.Extensions.Logging;
 
 namespace VelocityCredit.ApiClient.Services;
@@ -51,6 +52,7 @@ public sealed class PaymentsApiClient : ApiClientServiceBase, IPaymentsApiClient
     /// <inheritdoc/>
     public Task<ApiResponse<PagedResult<PaymentSummaryDto>>> GetPaymentHistoryAsync(
         Guid? loanId = null,
+        PaymentStatus? status = null,
         int pageNumber = 1,
         int pageSize = 20,
         CancellationToken ct = default)
@@ -59,6 +61,11 @@ public sealed class PaymentsApiClient : ApiClientServiceBase, IPaymentsApiClient
         if (loanId.HasValue)
         {
             query += $"&loanId={loanId.Value}";
+        }
+
+        if (status.HasValue)
+        {
+            query += $"&status={status.Value}";
         }
 
         return GetAsync<PagedResult<PaymentSummaryDto>>(query, ct);

@@ -60,3 +60,12 @@ public record CompleteForeclosurePaymentCommand(
     string RazorpayPaymentId,
     string RazorpaySignature
 ) : IRequest<Result<PaymentDetailDto>>, ITransactionalCommand;
+
+/// <summary>Creates a Razorpay order for loan foreclosure (no EMI ID required).</summary>
+public record CreateForeclosureOrderCommand(
+    Guid LoanId,
+    decimal Amount
+) : IRequest<Result<PaymentOrderDto>>, IIdempotentCommand
+{
+    public string IdempotencyKey => $"vc-foreclosure-{LoanId}";
+}

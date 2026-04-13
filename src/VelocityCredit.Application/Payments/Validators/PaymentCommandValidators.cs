@@ -92,3 +92,13 @@ public class CompleteForeclosurePaymentCommandValidator : AbstractValidator<Comp
         RuleFor(x => x.RazorpaySignature).NotEmpty().WithMessage("Razorpay signature is required");
     }
 }
+
+/// <summary>Validates <see cref="CreateForeclosureOrderCommand"/>.</summary>
+public class CreateForeclosureOrderCommandValidator : AbstractValidator<CreateForeclosureOrderCommand>
+{
+    public CreateForeclosureOrderCommandValidator()
+    {
+        RuleFor(x => x.LoanId).NotEmpty().WithMessage("Loan ID is required");
+        RuleFor(x => x.Amount).GreaterThan(0).WithMessage("Foreclosure amount must be greater than zero");
+    }
+}

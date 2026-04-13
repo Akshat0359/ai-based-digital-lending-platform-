@@ -183,7 +183,7 @@ public partial class PaymentsController : ControllerBase
     {
         LogCreatingForeclosureOrder(request.LoanId, request.Amount);
 
-        var command = new CreatePaymentOrderCommand(request.LoanId, Guid.Empty, request.Amount);
+        var command = new CreateForeclosureOrderCommand(request.LoanId, request.Amount);
         var result = await _mediator.Send(command, cancellationToken);
 
         return ToActionResult(result, "Foreclosure order created");
@@ -210,6 +210,95 @@ public partial class PaymentsController : ControllerBase
         var result = await _mediator.Send(command, cancellationToken);
 
         return ToActionResult(result, "Foreclosure completed");
+    }
+
+    // ──────────────────────────────────────────────────────────────────
+    //  Disbursement Status
+    // ──────────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Returns the disbursement transfer status for the current user's loan.
+    /// </summary>
+    /// <param name="loanId">Loan ID.</param>
+    /// <response code="200">Disbursement transfer details.</response>
+    /// <response code="404">Disbursement not found or access denied.</response>
+    [HttpGet("disbursements/by-loan/{loanId:guid}")]
+    [ProducesResponseType(typeof(ApiResponse<DisbursementTransferDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetDisbursementStatus(Guid loanId, CancellationToken cancellationToken)
+    {
+        LogGettingDisbursementStatus(loanId);
+
+        var result = await _mediator.Send(new GetDisbursementStatusQuery(loanId), cancellationToken);
+
+        return ToActionResult(result, "Disbursement status retrieved");
+    }
+
+    // ──────────────────────────────────────────────────────────────────
+    //  Auto-Debit Mandate
+    // ──────────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Returns the auto-debit mandate status for a loan.
+    /// </summary>
+    /// <param name="loanId">Loan ID.</param>
+    /// <response code="200">Mandate details.</response>
+    /// <response code="404">No mandate found for the loan.</response>
+    [HttpGet("auto-debit/{loanId:guid}")]
+    [ProducesResponseType(typeof(ApiResponse<AutoDebitMandateDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetAutoDebitStatus(Guid loanId, CancellationToken cancellationToken)
+    {
+        LogGettingAutoDebitStatus(loanId);
+
+        var result = await _mediator.Send(new GetAutoDebitStatusQuery(loanId), cancellationToken);
+
+        return ToActionResult(result, "Auto-debit status retrieved");
+    }
+
+    /// <summary>
+    /// Sets up an auto-debit mandate for a loan.
+    /// </summary>
+    /// <param name="loanId">Loan ID.</param>
+    /// <response code="200">Mandate setup initiated.</response>
+    /// <response code="400">Validation failure or existing active mandate.</response>
+    [HttpPost("auto-debit/{loanId:guid}/setup")]
+    [ProducesResponseType(typeof(ApiResponse<AutoDebitSetupDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> SetupAutoDebit(Guid loanId, CancellationToken cancellationToken)
+    {
+        LogSettingUpAutoDebit(loanId);
+
+        var result = await _mediator.Send(new SetupAutoDebitCommand(loanId), cancellationToken);
+
+        return ToActionResult(result, "Auto-debit setup initiated");
+    }
+
+    /// <summary>
+    /// Cancels an active auto-debit mandate.
+    /// </summary>
+    /// <param name="mandateId">Mandate ID to cancel.</param>
+    /// <response code="200">Mandate cancelled.</response>
+    /// <response code="400">Mandate not in active state.</response>
+    /// <response code="404">Mandate not found or access denied.</response>
+    [HttpDelete("auto-debit/{mandateId:guid}")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> CancelAutoDebit(Guid mandateId, CancellationToken cancellationToken)
+    {
+        LogCancellingAutoDebit(mandateId);
+
+        var result = await _mediator.Send(new CancelAutoDebitCommand(mandateId), cancellationToken);
+
+        if (result.IsFailure)
+        {
+            if (result.Error!.Contains("not found", StringComparison.OrdinalIgnoreCase))
+                return NotFound(ApiResponse<object>.Fail(result.Error!));
+            return BadRequest(ApiResponse<object>.Fail(result.Error!));
+        }
+
+        return Ok(ApiResponse<bool>.Ok(true, "Auto-debit mandate cancelled"));
     }
 
     #region Helpers
@@ -260,6 +349,22 @@ public partial class PaymentsController : ControllerBase
     [LoggerMessage(Level = LogLevel.Information,
         Message = "Completing foreclosure for loan {LoanId}")]
     private partial void LogCompletingForeclosure(Guid loanId);
+
+    [LoggerMessage(Level = LogLevel.Information,
+        Message = "Getting disbursement status for loan {LoanId}")]
+    private partial void LogGettingDisbursementStatus(Guid loanId);
+
+    [LoggerMessage(Level = LogLevel.Information,
+        Message = "Getting auto-debit status for loan {LoanId}")]
+    private partial void LogGettingAutoDebitStatus(Guid loanId);
+
+    [LoggerMessage(Level = LogLevel.Information,
+        Message = "Setting up auto-debit for loan {LoanId}")]
+    private partial void LogSettingUpAutoDebit(Guid loanId);
+
+    [LoggerMessage(Level = LogLevel.Information,
+        Message = "Cancelling auto-debit mandate {MandateId}")]
+    private partial void LogCancellingAutoDebit(Guid mandateId);
 
     #endregion
 }

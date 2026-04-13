@@ -26,7 +26,7 @@ public sealed class NotificationsApiClient : ApiClientServiceBase, INotification
         int pageSize = 20,
         CancellationToken ct = default)
         => GetAsync<PagedResult<NotificationDto>>(
-            $"?pageNumber={pageNumber}&pageSize={pageSize}",
+            $"?page={pageNumber}&pageSize={pageSize}",
             ct);
 
     /// <inheritdoc/>

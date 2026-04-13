@@ -9,7 +9,8 @@ public record UploadTransactionLogCommand(
     string FileName,
     long FileSizeBytes,
     string ContentType,
-    Stream FileStream
+    Stream FileStream,
+    string? BankName = null
 ) : IRequest<Result<TransactionLogSummaryDto>>;
 
 /// <summary>Overrides the auto-categorised category of a transaction record.</summary>
