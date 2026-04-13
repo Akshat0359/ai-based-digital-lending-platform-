@@ -134,7 +134,9 @@ print(f"Training data (cs-training.csv): {df_train.shape}")
 print(f"  → Has labels: {'SeriousDlqin2yrs' in df_train.columns}")
 print(f"  → Delinquency rate: {df_train['SeriousDlqin2yrs'].mean():.2%}")
 print(f"\nTest data (cs-test.csv):         {df_test.shape}")
-print(f"  → Has labels: {df_test.get('SeriousDlqin2yrs', pd.Series()).notna().any()}")
+has_test_labels = ('SeriousDlqin2yrs' in df_test.columns
+                   and df_test['SeriousDlqin2yrs'].notna().any())
+print(f"  → Has labels: {has_test_labels}")
 print(f"\nv2: Training on ALL {len(df_train):,} records, testing on {len(df_test):,} records")
 ```
 
@@ -716,7 +718,7 @@ for i, name in enumerate(['Healthy', 'AtRisk', 'Critical']):
 # Health score distribution
 test_scores = []
 for p in test_proba:
-    probs = [p[0], p[1], p[2]] if isinstance(p, dict) else list(p)
+    probs = list(p) if hasattr(p, '__iter__') else [p[0], p[1], p[2]]
     test_scores.append(compute_health_score(probs))
 
 fig, axes = plt.subplots(1, 2, figsize=(16, 6))
