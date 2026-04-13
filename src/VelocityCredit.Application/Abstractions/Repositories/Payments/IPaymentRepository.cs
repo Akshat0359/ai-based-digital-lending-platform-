@@ -31,4 +31,7 @@ public interface IPaymentRepository
 
     /// <summary>Returns payments still pending beyond the specified age threshold.</summary>
     Task<IEnumerable<Payment>> GetStalePaymentsAsync(TimeSpan olderThan, CancellationToken cancellationToken = default);
+
+    /// <summary>Returns the count of payments matching the specified status created before the cutoff time.</summary>
+    Task<int> CountByStatusBeforeAsync(PaymentStatus status, DateTime createdBefore, CancellationToken cancellationToken = default);
 }

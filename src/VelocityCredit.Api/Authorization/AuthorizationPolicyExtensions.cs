@@ -65,6 +65,11 @@ public static class AuthorizationPolicyExtensions
 
         // Simple authenticated-user policies for Lending
         ConfigureLendingPolicies(options);
+
+        // Simple authenticated-user policies for Payments, Analytics, Notifications
+        ConfigurePaymentPolicies(options);
+        ConfigureAnalyticsPolicies(options);
+        ConfigureNotificationPolicies(options);
     }
 
     /// <summary>
@@ -114,6 +119,36 @@ public static class AuthorizationPolicyExtensions
             policy.RequireAuthenticatedUser());
 
         options.AddPolicy(PolicyNames.Documents.ManageOwn, policy =>
+            policy.RequireAuthenticatedUser());
+    }
+
+    /// <summary>
+    /// Configures simple authenticated-user policies for Payment endpoints.
+    /// Resource-level ownership checks are performed inside the CQRS handlers.
+    /// </summary>
+    private static void ConfigurePaymentPolicies(AuthorizationOptions options)
+    {
+        options.AddPolicy(PolicyNames.Payments.ManageOwn, policy =>
+            policy.RequireAuthenticatedUser());
+    }
+
+    /// <summary>
+    /// Configures simple authenticated-user policies for Analytics endpoints.
+    /// Resource-level ownership checks are performed inside the CQRS handlers.
+    /// </summary>
+    private static void ConfigureAnalyticsPolicies(AuthorizationOptions options)
+    {
+        options.AddPolicy(PolicyNames.Analytics.ManageOwn, policy =>
+            policy.RequireAuthenticatedUser());
+    }
+
+    /// <summary>
+    /// Configures simple authenticated-user policies for Notification endpoints.
+    /// Resource-level ownership checks are performed inside the CQRS handlers.
+    /// </summary>
+    private static void ConfigureNotificationPolicies(AuthorizationOptions options)
+    {
+        options.AddPolicy(PolicyNames.Notifications.ViewOwn, policy =>
             policy.RequireAuthenticatedUser());
     }
 }
