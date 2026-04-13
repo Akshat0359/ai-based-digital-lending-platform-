@@ -10,51 +10,69 @@
 
 ### A. Spending Anomaly Detection
 
-#### Primary Dataset: Indian Banking Transactions 2019–2024
+#### Primary Dataset: IEEE-CIS Fraud Detection
 
 | Property | Value |
 |----------|-------|
-| **Source** | [kaggle.com/datasets/belbino/indian-banking-transactions-20192024](https://www.kaggle.com/datasets/belbino/indian-banking-transactions-20192024) |
-| **Records** | ~550,000 |
-| **Origin** | India-native (synthetic, realistic) |
-| **Features** | Transaction amount, timestamp, channel (UPI/NEFT/IMPS/RTGS), merchant category, state, fraud labels |
-| **License** | Open (Kaggle) |
+| **Source** | [kaggle.com/competitions/ieee-fraud-detection](https://www.kaggle.com/competitions/ieee-fraud-detection/data) |
+| **Records** | ~590,540 transactions (training set) |
+| **Origin** | Real-world card transactions (Vesta Corporation, IEEE CIS partnership) |
+| **Fraud Rate** | ~3.5% (realistic class imbalance) |
+| **Features** | TransactionAmt, ProductCD, card brand/type, email domain, DeviceType/DeviceInfo, behavioral counts (C1–C14), timedelta features (D1–D15), match indicators (M1–M9), Vesta engineered (V1–V339) |
+| **Benchmark** | [Fraud Dataset Benchmark (FDB)](https://arxiv.org/abs/2208.14417): raw-feature AUC-ROC 0.921–0.923 with RF/CatBoost/LightGBM |
+| **License** | Kaggle Competition (open for research) |
 
 **Why This Dataset:**
-- India-native — includes UPI, NEFT, IMPS, RTGS transaction channels
-- Already has fraud labels (can serve as anomaly ground truth)
-- Merchant categories relevant to Indian spending patterns
-- Geographic distribution across Indian states
-- 550K records — sufficient for unsupervised anomaly model training
+- **Proven strong results** — FDB benchmark reports 0.921–0.923 AUC-ROC with tree-based models on raw features, confirming learnable fraud signal
+- **Rich interpretable features** — TransactionAmt, ProductCD, card info, email domains, DeviceType/DeviceInfo, behavioral counts, and time deltas all provide meaningful SHAP attributions for RBI compliance
+- **Realistic fraud rate** (~3.5%) — mirrors real-world imbalance, unlike synthetic datasets with inflated or artificial patterns
+- **Timestamp structure** (TransactionDT) — enables chronological out-of-time validation instead of random CV, simulating production deployment
+- **Large Kaggle community** — thousands of public notebooks provide reproducible baselines and feature engineering strategies
+- **ONNX-compatible** — tabular features work well with IF + XGBoost + SHAP + ONNX pipeline
 
-#### Supplementary: UPI Transactions 2024 Dataset
+> **Dataset Evolution:**
+> 1. `belbino/indian-banking-transactions-20192024` — produced unpromising anomaly results
+> 2. `skullagos5246/upi-transactions-2024-dataset` — richer features but still did not yield strong anomaly detection performance
+> 3. **IEEE-CIS Fraud Detection** (current) — well-benchmarked real data (AUC 0.92+) with rich interpretable features for SHAP explainability
+>
+> **Production Note:** IEEE-CIS data is US-based. The trained model architecture and feature engineering pipeline are transferable to Indian UPI/NEFT transaction data. In production, retrain on real Indian transaction data using the same feature schema (amount → UPI amount, ProductCD → txn type, card → payment method, DeviceType → device, C/D columns → behavioral counts/recency).
 
-| Property | Value |
-|----------|-------|
-| **Source** | [kaggle.com/datasets/skullagos5246/upi-transactions-2024-dataset](https://www.kaggle.com/datasets/skullagos5246/upi-transactions-2024-dataset) |
-| **Records** | Synthetic (2024-specific) |
-| **Features** | UPI ID, VPA, timestamp, amount, status, sender/receiver types |
-| **Notes** | Good supplement for UPI-specific pattern analysis |
+#### Other Datasets Evaluated
 
-#### Supplementary: UPI Payment Transactions Dataset
-
-| Property | Value |
-|----------|-------|
-| **Source** | [kaggle.com/datasets/devildyno/upi-payment-transactions-dataset](https://www.kaggle.com/datasets/devildyno/upi-payment-transactions-dataset) |
-| **Features** | Transaction details with UPI-specific metadata |
+| Dataset | AUC-ROC | Pros | Why Not Primary |
+|---------|---------|------|-----------------|
+| **Fraud e-commerce (FDB)** | 0.49–0.65 | Good for learning behavioral feature engineering | Raw features too weak; heavy engineering needed for modest results |
+| **ULB Credit Card Fraud** | ~0.97 | Real data, 285K records, well-studied | PCA-transformed features (V1–V28) — no SHAP interpretability |
+| **Sparkov / PaySim** | 0.99+ | Quick pipeline development | Synthetic data — inflated scores, not real fraud patterns |
+| **UPI Transactions 2024** | Low | India-native, UPI-specific | Simulated data, did not yield strong anomaly detection results |
 
 ### B. Financial Health Classification
 
-#### Primary Dataset: Indian Banking Transactions 2019–2024 (Same as Anomaly Detection)
+#### Primary Dataset: Give Me Some Credit
 
 | Property | Value |
 |----------|-------|
-| **Source** | [kaggle.com/datasets/belbino/indian-banking-transactions-20192024](https://www.kaggle.com/datasets/belbino/indian-banking-transactions-20192024) |
-| **Records** | ~550,000 transactions → aggregated per customer |
-| **Features** | `transaction_amount`, `merchant_category`, `credit_score`, `has_loan`, `emi_amount`, `account_balance`, `state`, `channel` |
-| **Notes** | Aggregate per `customer_id` to derive spending patterns, savings rate, EMI burden, and payment behaviour for health classification. Already India-native — no currency or CIBIL conversion needed. |
+| **Source** | [kaggle.com/c/GiveMeSomeCredit](https://www.kaggle.com/c/GiveMeSomeCredit) |
+| **Records** | 150,000 credit records |
+| **Origin** | Real US credit bureau data with actual delinquency outcomes |
+| **Delinquency Rate** | ~6.7% serious (90+ days past due in 2 years) |
+| **Features** | RevolvingUtilizationOfUnsecuredLines, age, DebtRatio, MonthlyIncome, NumberOfOpenCreditLinesAndLoans, NumberOfTimes90DaysLate, NumberRealEstateLoansOrLines, NumberOfTime30-59/60-89DaysPastDueNotWorse, NumberOfDependents |
+| **Benchmark** | [Fraud Dataset Benchmark (FDB)](https://arxiv.org/abs/2208.14417): raw-feature AUC-ROC 0.855–0.866 with RF/LightGBM/XGBoost |
+| **License** | Kaggle Competition (open for research) |
 
-> **Note:** The `bukolafatunde/personal-finance` dataset was originally considered but it contains only basic transaction-level columns (Date, Amount, Account, Category, Transaction Type) without credit scores, income, or EMI data needed for meaningful financial health classification. The belbino dataset provides all required fields natively.
+**Why This Dataset:**
+- **Real credit outcomes** — actual 90+ day delinquency labels from US credit bureaus, not synthetically generated threshold rules
+- **Rich financial features** — DebtRatio (DTI), MonthlyIncome, credit utilization, past-due counts at 30/60/90 day severity levels, open credit lines — all directly map to Indian financial health indicators
+- **FDB-benchmarked** — 0.855–0.866 AUC-ROC with tree-based models confirms strong learnable signal
+- **SHAP-friendly** — all features are interpretable with meaningful names for RBI compliance (no PCA anonymization)
+- **3-class health labels** derivable from real delinquency indicators: Critical (actual delinquency), AtRisk (past-due events or high utilization), Healthy (no warning signs)
+
+> **Dataset Evolution:**
+> 1. `bukolafatunde/personal-finance` — only basic transaction columns (Date, Amount, Category), no credit scores, income, or EMI data
+> 2. `belbino/indian-banking-transactions-20192024` — synthetically generated health labels from threshold rules on features (model just learns the rules back, not grounded in real outcomes)
+> 3. **Give Me Some Credit** (current) — real credit bureau data with actual delinquency outcomes, FDB-benchmarked, rich interpretable features for SHAP
+>
+> **Production Note:** Give Me Some Credit is US data. Features map to Indian context: MonthlyIncome → borrower income (₹), DebtRatio → DTI ratio, RevolvingUtilization → credit card usage, past-due counts → CIBIL DPD indicators, open credit lines → active accounts. In production, retrain on Indian bureau data (CIBIL/Experian) using the same feature schema.
 
 ---
 
@@ -155,94 +173,97 @@ with open("anomaly_detection_v1.onnx", "wb") as f:
 
 | Category | Criteria | Score Range |
 |----------|----------|-------------|
-| **Healthy** | Low DTI, consistent savings, no missed payments | 80–100 |
-| **AtRisk** | Moderate DTI, declining savings, occasional missed payments | 40–79 |
-| **Critical** | High DTI, no savings, frequent missed payments, rising debt | 0–39 |
+| **Healthy** | No delinquency, low credit utilization, no past-due events | 80–100 |
+| **AtRisk** | No serious delinquency but warning signs: past-due events, high utilization, or high DTI | 40–79 |
+| **Critical** | Experienced serious delinquency (90+ days past due) | 0–39 |
 
 ### Feature Engineering for Health Classification
 
 ```python
-def engineer_health_features(borrower, transactions_df, loans_df):
-    """Aggregate per-borrower features for financial health classification."""
-
-    # Monthly spending by category
-    monthly_spend = transactions_df.groupby('category')['amount'].sum()
-    total_spend = monthly_spend.sum()
-
+def engineer_health_features(borrower_credit_data):
+    """
+    Engineer per-borrower features for financial health classification.
+    Maps to Give Me Some Credit dataset schema.
+    In production, populate from CIBIL/Experian bureau data.
+    """
     features = {
-        # Income vs Spending
-        'savings_rate': (borrower.monthly_income - total_spend) / borrower.monthly_income,
-        'spend_to_income_ratio': total_spend / borrower.monthly_income,
+        # Credit utilization (revolving balance / credit limit)
+        'credit_utilization': min(borrower_credit_data['revolving_utilization'], 1.5),
 
-        # EMI burden
-        'emi_to_income_ratio': borrower.existing_emi / borrower.monthly_income,
+        # Age
+        'age': borrower_credit_data['age'],
 
-        # Spending diversity (entropy — higher = more diverse/healthy)
-        'spending_entropy': -sum(
-            (monthly_spend / total_spend) * np.log2(monthly_spend / total_spend + 1e-10)
+        # Debt-to-income ratio
+        'debt_to_income': min(borrower_credit_data['debt_ratio'], 3.0),
+
+        # Log monthly income
+        'monthly_income_log': np.log1p(max(borrower_credit_data['monthly_income'], 0)),
+
+        # Number of open credit lines and loans
+        'open_credit_lines': borrower_credit_data['open_credit_lines'],
+
+        # Number of real estate loans
+        'real_estate_loans': borrower_credit_data['real_estate_loans'],
+
+        # Number of dependents
+        'dependents': borrower_credit_data.get('dependents', 0),
+
+        # Past-due counts by severity (from CIBIL DPD indicators)
+        'past_due_30_59': min(borrower_credit_data.get('past_due_30_59', 0), 20),
+        'past_due_60_89': min(borrower_credit_data.get('past_due_60_89', 0), 20),
+        'past_due_90_plus': min(borrower_credit_data.get('past_due_90_plus', 0), 20),
+
+        # Derived: total past-due events
+        'total_past_due': min(
+            borrower_credit_data.get('past_due_30_59', 0) +
+            borrower_credit_data.get('past_due_60_89', 0) +
+            borrower_credit_data.get('past_due_90_plus', 0), 60
         ),
 
-        # Essential vs discretionary spending ratio
-        'essential_spend_ratio': (
-            monthly_spend.get('grocery', 0) + monthly_spend.get('utilities', 0) +
-            monthly_spend.get('rent', 0) + monthly_spend.get('health', 0)
-        ) / total_spend,
-
-        # Payment behavior
-        'missed_payment_count': len(loans_df[loans_df['status'] == 'missed']),
-        'on_time_payment_rate': (
-            len(loans_df[loans_df['status'] == 'paid_on_time']) /
-            max(len(loans_df), 1)
+        # Derived: has any past-due event
+        'has_past_due': int(
+            borrower_credit_data.get('past_due_30_59', 0) +
+            borrower_credit_data.get('past_due_60_89', 0) +
+            borrower_credit_data.get('past_due_90_plus', 0) > 0
         ),
-
-        # Digital payment adoption
-        'upi_transaction_ratio': (
-            len(transactions_df[transactions_df['channel'] == 'UPI']) /
-            max(len(transactions_df), 1)
-        ),
-
-        # Transaction regularity
-        'avg_monthly_txn_count': len(transactions_df) / 12,
-
-        # Credit score (if available)
-        'cibil_normalized': (borrower.cibil_score or 500) / 900.0,
     }
 
     return features
 ```
 
-### Model Training (LightGBM or Random Forest)
+### Model Training (Random Forest)
 
 ```python
-import lightgbm as lgb
+from sklearn.ensemble import RandomForestClassifier
 
-model = lgb.LGBMClassifier(
-    objective='multiclass',
-    num_class=3,  # Healthy, AtRisk, Critical
+model = RandomForestClassifier(
     n_estimators=300,
-    max_depth=6,
-    learning_rate=0.05,
+    max_depth=12,
+    min_samples_split=10,
+    min_samples_leaf=5,
     class_weight='balanced',  # Handle class imbalance
+    random_state=42,
+    n_jobs=-1,
 )
 
 model.fit(X_train, y_train)
 ```
 
-### India-Specific Expense Category Mapping
+### India-Specific Feature Mapping
 
-When using non-Indian datasets, remap merchant categories:
+When using Give Me Some Credit (US data), map features to Indian context:
 
-| US/Generic Category | Indian Equivalent | Examples |
-|-------------------|------------------|----------|
-| Grocery/Supermarket | Grocery/Kirana | BigBasket, DMart, Zepto, JioMart |
-| Restaurant/Fast Food | Food & Dining | Swiggy, Zomato, local restaurants |
-| Ride Share | Transport | Ola, Rapido, Metro card, Uber India |
-| E-commerce | Shopping | Flipkart, Amazon.in, Meesho, Myntra |
-| Streaming | Entertainment | Netflix, Hotstar, SonyLIV, Zee5 |
-| Utilities | Bills & Utilities | BESCOM, MSEDCL, Tata Power, Jio, Airtel |
-| Rent/Mortgage | Rent | NEFT/UPI rent transfers |
-| Health Insurance | Health | Practo, PharmEasy, 1mg, Apollo 247 |
-| Education | Education | Unacademy, BYJU'S, Coursera fees |
+| Give Me Some Credit Feature | Indian Equivalent | Data Source |
+|---------------------------|-------------------|-------------|
+| RevolvingUtilizationOfUnsecuredLines | Credit card utilization | CIBIL bureau report |
+| age | Borrower age | KYC / Aadhaar |
+| DebtRatio | DTI ratio (EMI burden / income) | Loan application + salary slip |
+| MonthlyIncome | Monthly income (₹) | Salary slip / ITR |
+| NumberOfOpenCreditLinesAndLoans | Active credit accounts | CIBIL enquiry report |
+| NumberOfTimes90DaysLate | CIBIL DPD 90+ count | CIBIL DPD section |
+| NumberRealEstateLoansOrLines | Home/property loans | CIBIL account summary |
+| NumberOfTime30-59/60-89DaysPastDueNotWorse | CIBIL DPD 30/60 day counts | CIBIL DPD section |
+| NumberOfDependents | Financial dependents | Loan application form |
 
 ---
 
@@ -303,16 +324,18 @@ public interface IFinancialHealthService
 }
 
 public record FinancialHealthFeatures(
-    float SavingsRate,
-    float SpendToIncomeRatio,
-    float EmiToIncomeRatio,
-    float SpendingEntropy,
-    float EssentialSpendRatio,
-    int MissedPaymentCount,
-    float OnTimePaymentRate,
-    float UpiTransactionRatio,
-    float AvgMonthlyTxnCount,
-    float CibilNormalized
+    float CreditUtilization,       // Revolving utilization of unsecured lines (0–1.5)
+    int Age,                        // Borrower age
+    float DebtToIncomeRatio,        // Debt-to-income ratio (0–3.0)
+    float MonthlyIncomeLog,         // log1p(monthly income)
+    int OpenCreditLines,            // Number of open credit lines and loans
+    int RealEstateLoans,            // Number of real estate loans
+    int Dependents,                 // Number of financial dependents
+    int PastDue30_59,               // Count of 30-59 day past-due events
+    int PastDue60_89,               // Count of 60-89 day past-due events
+    int PastDue90Plus,              // Count of 90+ day past-due events
+    int TotalPastDue,               // Sum of all past-due counts
+    int HasPastDue                  // Binary: any past-due event (0 or 1)
 );
 
 public record FinancialHealthResult(
@@ -375,8 +398,10 @@ public static List<string> GenerateRecommendations(FinancialHealthResult health)
 | Metric | Target | Notes |
 |--------|--------|-------|
 | **Accuracy** | ≥ 0.80 | Overall classification accuracy |
-| **Per-class F1** | ≥ 0.70 | For each of Healthy/AtRisk/Critical |
-| **Cohen's Kappa** | ≥ 0.65 | Agreement beyond chance |
+| **F1 (macro)** | ≥ 0.65 | Average F1 across all 3 classes |
+| **Per-class F1** | ≥ 0.60 | For each of Healthy/AtRisk/Critical |
+| **Cohen's Kappa** | ≥ 0.55 | Agreement beyond chance |
+| **SHAP** | ✅ TreeExplainer | Per-borrower feature attribution for RBI compliance |
 
 ---
 

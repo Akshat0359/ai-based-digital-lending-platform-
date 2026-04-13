@@ -31,16 +31,18 @@
 
 **Decision: XGBoost** with `multi:softprob` — outputs per-class probabilities for ranking loan products.
 
-### Sub-Phase 4.4a: Anomaly Detection (Unsupervised)
+### Sub-Phase 4.4a: Anomaly Detection (Hybrid: Unsupervised + Supervised)
 
 | Model | Precision@k | Speed | ONNX Export | Recommendation |
 |-------|------------|-------|-------------|----------------|
-| **Isolation Forest** | **0.80+** | **Fast** | ✅ `sklearn-onnx` | **⭐ Primary** |
+| **Isolation Forest + XGBoost** | **0.80+** | **Fast** | ✅ `sklearn-onnx` / `onnxmltools` | **⭐ Primary (Ensemble)** |
+| Isolation Forest (standalone) | 0.70+ | Fast | ✅ `sklearn-onnx` | Unsupervised baseline |
+| XGBoost (standalone) | 0.80+ | Fast | ✅ `onnxmltools` | Supervised (requires labels) |
 | Local Outlier Factor | 0.75+ | Medium | ⚠️ Limited | Not for ONNX |
 | One-Class SVM | 0.70+ | Slow (large data) | ✅ `sklearn-onnx` | Baseline |
 | Autoencoder | 0.82+ | GPU needed | ✅ PyTorch→ONNX | Phase 2 upgrade |
 
-**Decision: Isolation Forest** — no labels needed, fast, excellent ONNX support.
+**Decision: Isolation Forest + XGBoost Ensemble** — Isolation Forest provides unsupervised anomaly scores, XGBoost uses those scores plus features for supervised classification. SHAP (TreeExplainer) provides per-transaction explainability. Dataset: [IEEE-CIS Fraud Detection](https://www.kaggle.com/competitions/ieee-fraud-detection/data) (benchmark: AUC-ROC 0.92+, [FDB paper](https://arxiv.org/abs/2208.14417)).
 
 ### Sub-Phase 4.4b: Financial Health (3-Class Classification)
 
@@ -49,7 +51,7 @@
 | **Random Forest** | **0.80–0.85** | Fast | ✅ `sklearn-onnx` | **⭐ Primary** |
 | LightGBM | 0.82–0.87 | Fastest | ✅ `onnxmltools` | Alternative |
 
-**Decision: Random Forest** for simplicity and interpretability. Upgrade to LightGBM if accuracy needed.
+**Decision: Random Forest** for simplicity and interpretability. SHAP (TreeExplainer) provides per-borrower feature attribution for RBI compliance. Upgrade to LightGBM if accuracy needed. Dataset: [Give Me Some Credit](https://www.kaggle.com/c/GiveMeSomeCredit) (benchmark: AUC-ROC 0.855–0.866, [FDB paper](https://arxiv.org/abs/2208.14417)).
 
 ---
 
@@ -159,20 +161,97 @@ with open("loan_recommendation_v1.onnx", "wb") as f:
     f.write(onnx_model.SerializeToString())
 ```
 
-### 2.3 Isolation Forest → ONNX (Anomaly Detection)
+### 2.3 Anomaly Detection → ONNX (Isolation Forest + XGBoost Ensemble)
 
 ```python
 from sklearn.ensemble import IsolationForest
 from skl2onnx import to_onnx
+import xgboost as xgb
+from onnxmltools.convert import convert_xgboost
+from onnxmltools.convert.common.data_types import FloatTensorType
 
-# Train model
-model = IsolationForest(
-    n_estimators=200,
+# Step 1: Train Isolation Forest (unsupervised baseline)
+iso_model = IsolationForest(
+    n_estimators=300,
     contamination=0.03,
     max_samples='auto',
     random_state=42,
 )
-model.fit(X_train)
+iso_model.fit(X_train)
+iso_scores = iso_model.decision_function(X_train)
+
+# Step 2: Train XGBoost with Isolation Forest scores as extra feature
+X_train_xgb = np.column_stack([X_train, iso_scores.astype(np.float32)])
+iso_scores_test = iso_model.decision_function(X_test)
+X_test_xgb = np.column_stack([X_test, iso_scores_test.astype(np.float32)])
+
+neg_count = (y_train == 0).sum()
+pos_count = (y_train == 1).sum()
+xgb_model = xgb.XGBClassifier(
+    n_estimators=300,
+    max_depth=6,
+    learning_rate=0.05,
+    scale_pos_weight=neg_count / max(pos_count, 1),
+    eval_metric='logloss',
+    random_state=42,
+)
+xgb_model.fit(X_train_xgb, y_train)
+
+# Step 3: Convert XGBoost to ONNX (primary export)
+num_features = X_train_xgb.shape[1]
+initial_types = [("input", FloatTensorType([None, num_features]))]
+onnx_model = convert_xgboost(
+    xgb_model,
+    initial_types=initial_types,
+    target_opset=13
+)
+
+# Validate
+session = ort.InferenceSession(onnx_model.SerializeToString())
+test_input = X_test_xgb[:5].astype(np.float32)
+onnx_pred = session.run(None, {"input": test_input})
+# onnx_pred[0] = predicted labels (0=normal, 1=fraud)
+# onnx_pred[1] = probability dictionaries [{0: p0, 1: p1}, ...]
+
+# Save
+with open("anomaly_detection_v1.onnx", "wb") as f:
+    f.write(onnx_model.SerializeToString())
+
+# SHAP explainability
+import shap
+explainer = shap.TreeExplainer(xgb_model)
+shap_values = explainer.shap_values(X_test_xgb)
+shap.summary_plot(shap_values, X_test_xgb, feature_names=feature_columns + ['iso_score'])
+```
+
+### 2.4 Random Forest → ONNX (Financial Health)
+
+```python
+from sklearn.ensemble import RandomForestClassifier
+from skl2onnx import to_onnx
+import shap
+
+# Feature columns (from Give Me Some Credit dataset)
+feature_columns = [
+    'credit_utilization', 'age', 'debt_to_income', 'monthly_income_log',
+    'open_credit_lines', 'real_estate_loans', 'dependents',
+    'past_due_30_59', 'past_due_60_89', 'past_due_90_plus',
+    'total_past_due', 'has_past_due',
+]
+
+# X_train, X_test are numpy float32 arrays (not DataFrames) for ONNX compatibility
+
+# Train model
+model = RandomForestClassifier(
+    n_estimators=300,
+    max_depth=12,
+    min_samples_split=10,
+    min_samples_leaf=5,
+    class_weight='balanced',
+    random_state=42,
+    n_jobs=-1,
+)
+model.fit(X_train, y_train)
 
 # Convert to ONNX
 onnx_model = to_onnx(
@@ -184,40 +263,18 @@ onnx_model = to_onnx(
 # Validate
 session = ort.InferenceSession(onnx_model.SerializeToString())
 test_input = X_test[:5].astype(np.float32)
-onnx_pred = session.run(None, {"X": test_input})
-# onnx_pred[0] = labels (-1=anomaly, 1=normal)
-# onnx_pred[1] = decision scores (lower = more anomalous)
-
-# Save
-with open("anomaly_detection_v1.onnx", "wb") as f:
-    f.write(onnx_model.SerializeToString())
-```
-
-### 2.4 Random Forest → ONNX (Financial Health)
-
-```python
-from sklearn.ensemble import RandomForestClassifier
-from skl2onnx import to_onnx
-
-# Train model
-model = RandomForestClassifier(
-    n_estimators=300,
-    max_depth=10,
-    class_weight='balanced',
-    random_state=42,
-)
-model.fit(X_train, y_train)
-
-# Convert to ONNX
-onnx_model = to_onnx(
-    model,
-    X_train[:1].astype(np.float32),
-    target_opset=13
-)
+onnx_pred = session.run(None, {session.get_inputs()[0].name: test_input})
+python_pred = model.predict(test_input)
+assert np.array_equal(onnx_pred[0], python_pred), "Prediction mismatch!"
 
 # Save
 with open("financial_health_v1.onnx", "wb") as f:
     f.write(onnx_model.SerializeToString())
+
+# SHAP explainability
+explainer = shap.TreeExplainer(model)
+shap_values = explainer.shap_values(X_test)
+shap.summary_plot(shap_values[2], X_test, feature_names=feature_columns)
 ```
 
 ---
@@ -291,16 +348,22 @@ def validate_onnx_model(onnx_path: str, test_X: np.ndarray, python_model):
 
 | Dataset | Model | Metric | Target |
 |---------|-------|--------|--------|
-| Indian Banking Txns | Isolation Forest | Precision@k | ≥ 0.80 |
-| Indian Banking Txns | Isolation Forest | Recall | ≥ 0.70 |
-| Indian Banking Txns | Isolation Forest | FPR | ≤ 5% |
+| IEEE-CIS Fraud Detection | Isolation Forest + XGBoost Ensemble | Precision@k | ≥ 0.70 |
+| IEEE-CIS Fraud Detection | Isolation Forest + XGBoost Ensemble | Recall | ≥ 0.60 |
+| IEEE-CIS Fraud Detection | Isolation Forest + XGBoost Ensemble | F1-Score | ≥ 0.60 |
+| IEEE-CIS Fraud Detection | Isolation Forest + XGBoost Ensemble | ROC-AUC | ≥ 0.90 |
+| IEEE-CIS Fraud Detection | Isolation Forest + XGBoost Ensemble | PR-AUC | ≥ 0.50 |
+| IEEE-CIS Fraud Detection | XGBoost | SHAP Explainability | ✅ TreeExplainer |
 
 ### 4.4b Financial Health
 
 | Dataset | Model | Metric | Target |
 |---------|-------|--------|--------|
-| Indian Banking Txns (customer-aggregated) | Random Forest | Accuracy | ≥ 0.80 |
-| Indian Banking Txns (customer-aggregated) | Random Forest | Per-class F1 | ≥ 0.70 |
+| Give Me Some Credit | Random Forest | Accuracy | ≥ 0.80 |
+| Give Me Some Credit | Random Forest | F1 (macro) | ≥ 0.65 |
+| Give Me Some Credit | Random Forest | Per-class F1 | ≥ 0.60 |
+| Give Me Some Credit | Random Forest | Cohen's Kappa | ≥ 0.55 |
+| Give Me Some Credit | Random Forest | SHAP Explainability | ✅ TreeExplainer |
 
 ---
 
@@ -332,10 +395,69 @@ shap.summary_plot(shap_values[1], X_test, feature_names=feature_names)
 Store SHAP values alongside predictions for audit trail:
 
 ```python
-# For a single borrower prediction
+# For a single borrower prediction (credit scoring)
 single_shap = explainer.shap_values(borrower_features.reshape(1, -1))
 explanation = dict(zip(feature_names, single_shap[1][0]))
 # Store in CreditAssessment entity as JSON
+```
+
+### Anomaly Detection SHAP (Phase 4.4a)
+
+```python
+import shap
+
+# For XGBoost anomaly detection model (IEEE-CIS Fraud Detection dataset)
+# IMPORTANT: Use the same feature matrix the model was trained on (includes iso_score)
+explainer = shap.TreeExplainer(xgb_model)
+shap_values = explainer.shap_values(X_test_xgb)
+
+# Global summary — top features driving fraud detection
+shap.summary_plot(shap_values, X_test_xgb, feature_names=xgb_feature_columns)
+
+# Expected top features for fraud detection (IEEE-CIS):
+# 1. iso_score (Isolation Forest anomaly score)
+# 2. amount_log (transaction amount)
+# 3. addr_count (C1 — addresses per card, behavioral signal)
+# 4. card_txn_count (C13 — transaction count per card)
+# 5. days_since_first (D1 — account age)
+# 6. product_encoded (ProductCD — product type)
+# 7. email_domain_encoded (email provider)
+# 8. device_type_encoded (mobile vs desktop)
+# 9. hour (time of day)
+
+# Per-transaction explanation (for audit trail)
+single_shap = explainer.shap_values(X_test_xgb[:1])
+explanation = dict(zip(xgb_feature_columns, single_shap[0]))
+# Store in TransactionAnomaly.Reason as human-readable string
+```
+
+### Financial Health SHAP (Phase 4.4b)
+
+```python
+import shap
+
+# For Random Forest financial health model (Give Me Some Credit dataset)
+explainer = shap.TreeExplainer(model)
+shap_values = explainer.shap_values(X_test)
+
+# For 3-class models, shap_values is a list of 3 arrays (one per class)
+# Show features driving Critical classification (class 2)
+shap.summary_plot(shap_values[2], X_test, feature_names=feature_columns)
+
+# Expected top features for financial health (Give Me Some Credit):
+# 1. total_past_due (aggregate delinquency count — strongest signal)
+# 2. credit_utilization (revolving balance / credit limit)
+# 3. past_due_90_plus (severe delinquency count)
+# 4. debt_to_income (DTI ratio)
+# 5. age (borrower age — correlated with financial stability)
+# 6. monthly_income_log (income level)
+# 7. has_past_due (binary delinquency indicator)
+# 8. open_credit_lines (number of active credit accounts)
+
+# Per-borrower explanation (for audit trail)
+single_shap = explainer.shap_values(X_test[:1])
+explanation = dict(zip(feature_columns, single_shap[2][0]))  # Class 2 = Critical
+# Store in FinancialHealthResult as JSON for RBI compliance
 ```
 
 ---

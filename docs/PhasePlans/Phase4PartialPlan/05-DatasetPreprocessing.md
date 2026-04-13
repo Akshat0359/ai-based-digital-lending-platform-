@@ -510,11 +510,12 @@ def preprocess_lending_club_for_india(df: pd.DataFrame) -> pd.DataFrame:
 |---------|---------------------------|
 | **CreditRiskModelling CIBIL** | Already India-native with CIBIL scores |
 | **Loan Approval (Jayapriya)** | Already in Indian context (CIBIL, INR) |
-| **Indian Banking Transactions 2019–2024** | Already has UPI/NEFT channels, Indian states |
-| **UPI Transactions 2024** | India-native UPI data |
+| **Indian Banking Transactions 2019–2024** | Already has UPI/NEFT channels, Indian states (reference data — no longer primary for 4.4a/4.4b) |
 
 For these datasets, only minor cleanup is needed:
 - Handle missing values
 - Normalize column names to match entity field names
 - Validate CIBIL scores are in 300–900 range
 - Ensure amounts are in INR
+
+> **Note:** Phase 4.4a (Anomaly Detection) now uses **IEEE-CIS Fraud Detection** and Phase 4.4b (Financial Health) now uses **Give Me Some Credit**. Both are US-based datasets that need India-context preprocessing (see Sections 2–9). The Indian Banking Transactions dataset remains available for supplementary analysis.
