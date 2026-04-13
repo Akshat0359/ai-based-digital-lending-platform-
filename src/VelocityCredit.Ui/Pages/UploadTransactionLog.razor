@@ -182,7 +182,7 @@
                         </MudChip>
                     </MudTd>
                     <MudTd DataLabel="Uploaded">
-                        @context.CreatedAtUtc.ToString("dd MMM yyyy, HH:mm")
+                        @context.CreatedAtUtc.ToLocalTime().ToString("dd MMM yyyy, HH:mm")
                     </MudTd>
                     <MudTd DataLabel="Actions">
                         <MudStack Row="true" Spacing="1">

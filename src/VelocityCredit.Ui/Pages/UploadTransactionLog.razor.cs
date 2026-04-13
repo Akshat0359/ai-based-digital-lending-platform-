@@ -119,9 +119,9 @@ public partial class UploadTransactionLog : ComponentBase
                 uploads = [.. response.Data.Items.OrderByDescending(u => u.CreatedAtUtc)];
             }
         }
-        catch
+        catch (Exception ex)
         {
-            Snackbar.Add("Failed to load previous uploads.", Severity.Warning);
+            Snackbar.Add($"Failed to load previous uploads: {ex.Message}", Severity.Warning);
         }
         finally
         {
