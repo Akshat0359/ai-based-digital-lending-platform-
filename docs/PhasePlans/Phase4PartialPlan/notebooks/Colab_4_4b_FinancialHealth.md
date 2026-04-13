@@ -60,7 +60,7 @@ except Exception:
 !pip install -q scikit-learn
 !pip install -q skl2onnx onnxruntime
 !pip install -q shap
-!pip install -q matplotlib seaborn
+!pip install -q kaggle matplotlib seaborn
 
 import os
 import numpy as np
@@ -71,7 +71,7 @@ from sklearn.ensemble import RandomForestClassifier
 from sklearn.model_selection import StratifiedKFold, train_test_split, cross_val_score
 from sklearn.metrics import (
     accuracy_score, classification_report, confusion_matrix,
-    f1_score, cohen_kappa_score
+    f1_score, cohen_kappa_score, make_scorer
 )
 from skl2onnx import to_onnx
 import onnxruntime as ort
@@ -91,7 +91,8 @@ print("Environment ready ✅")
 # Download Give Me Some Credit Dataset from Kaggle
 # ============================================================================
 # Competition: GiveMeSomeCredit (2011 — Kaggle classic, freely available)
-# Records: 150,000 credit records (training set)
+# Files: cs-training.csv (150K records WITH labels — used for train/test)
+#        cs-test.csv (101K records WITHOUT labels — used for unseen inference)
 # Target: SeriousDlqin2yrs — experienced 90+ days past due in next 2 years
 # Features: RevolvingUtilizationOfUnsecuredLines, age, DebtRatio,
 #           MonthlyIncome, NumberOfOpenCreditLinesAndLoans,
@@ -112,13 +113,18 @@ files.upload()
 
 # ── Option B: Manual upload (alternative) ──
 # from google.colab import files
-# files.upload()  # Upload cs-training.csv
+# files.upload()  # Upload cs-training.csv and cs-test.csv
 
-# ── Load dataset ──
+# ── Load datasets ──
+# cs-training.csv: 150K records WITH labels (SeriousDlqin2yrs) → train/test split
+# cs-test.csv:     101K records WITHOUT labels (competition submission file)
+#                  → used for unseen-data inference demo in Cell 10
 df = pd.read_csv('cs-training.csv', index_col=0)
-print(f"Dataset shape: {df.shape}")
+df_unseen = pd.read_csv('cs-test.csv', index_col=0)
+print(f"Training data: {df.shape} (has labels)")
+print(f"Unseen data:   {df_unseen.shape} (no labels — competition test set)")
 print(f"Columns: {df.columns.tolist()}")
-print(f"\nFirst 3 rows:")
+print(f"\nFirst 3 rows (training):")
 df.head(3)
 ```
 
@@ -336,11 +342,13 @@ model = RandomForestClassifier(
 
 # Cross-validation on training set
 skf = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
+kappa_scorer = make_scorer(cohen_kappa_score)
 cv_accuracy = cross_val_score(model, X_train, y_train, cv=skf, scoring='accuracy')
 cv_f1_macro = cross_val_score(model, X_train, y_train, cv=skf, scoring='f1_macro')
-cv_kappa = cross_val_score(model, X_train, y_train, cv=skf, scoring='cohen_kappa_macro')
+cv_kappa = cross_val_score(model, X_train, y_train, cv=skf, scoring=kappa_scorer)
 print(f"\n5-fold CV Accuracy:     {cv_accuracy.mean():.4f} ± {cv_accuracy.std():.4f}")
 print(f"5-fold CV F1 (macro):   {cv_f1_macro.mean():.4f} ± {cv_f1_macro.std():.4f}")
+print(f"5-fold CV Kappa:        {cv_kappa.mean():.4f} ± {cv_kappa.std():.4f}")
 
 # Final training
 model.fit(X_train, y_train)
@@ -619,7 +627,82 @@ for i in range(min(10, len(y_pred))):
 
 ---
 
-## Cell 10: Download & Summary
+## Cell 10: Inference on Unseen Data (cs-test.csv)
+
+```python
+# ============================================================================
+# Inference on cs-test.csv — Competition Test Set (no labels)
+# ============================================================================
+# cs-test.csv has 101,503 records WITHOUT SeriousDlqin2yrs labels.
+# This demonstrates inference on truly unseen data using the trained model.
+# In production, this is how you'd classify new borrowers.
+# ============================================================================
+
+# Apply the same preprocessing to unseen data
+df_unseen['MonthlyIncome'] = df_unseen['MonthlyIncome'].fillna(df['MonthlyIncome'].median())
+df_unseen['NumberOfDependents'] = df_unseen['NumberOfDependents'].fillna(0)
+df_unseen['RevolvingUtilizationOfUnsecuredLines'] = df_unseen['RevolvingUtilizationOfUnsecuredLines'].clip(0, 1.5)
+df_unseen['DebtRatio'] = df_unseen['DebtRatio'].clip(0, 3.0)
+for col in ['NumberOfTime30-59DaysPastDueNotWorse',
+            'NumberOfTime60-89DaysPastDueNotWorse',
+            'NumberOfTimes90DaysLate']:
+    df_unseen[col] = df_unseen[col].clip(0, 20)
+
+# Engineer same features
+df_unseen['credit_utilization'] = df_unseen['RevolvingUtilizationOfUnsecuredLines']
+df_unseen['debt_to_income'] = df_unseen['DebtRatio']
+df_unseen['monthly_income_log'] = np.log1p(df_unseen['MonthlyIncome'].clip(0))
+df_unseen['open_credit_lines'] = df_unseen['NumberOfOpenCreditLinesAndLoans']
+df_unseen['real_estate_loans'] = df_unseen['NumberRealEstateLoansOrLines']
+df_unseen['dependents'] = df_unseen['NumberOfDependents']
+df_unseen['past_due_30_59'] = df_unseen['NumberOfTime30-59DaysPastDueNotWorse']
+df_unseen['past_due_60_89'] = df_unseen['NumberOfTime60-89DaysPastDueNotWorse']
+df_unseen['past_due_90_plus'] = df_unseen['NumberOfTimes90DaysLate']
+df_unseen['total_past_due'] = (df_unseen['past_due_30_59'] + df_unseen['past_due_60_89'] +
+                                df_unseen['past_due_90_plus'])
+df_unseen['has_past_due'] = (df_unseen['total_past_due'] > 0).astype(int)
+
+X_unseen = df_unseen[feature_columns].values.astype(np.float32)
+
+# Predict using ONNX model (production path)
+session = ort.InferenceSession(onnx_path)
+input_name = session.get_inputs()[0].name
+onnx_unseen = session.run(None, {input_name: X_unseen})
+unseen_labels = onnx_unseen[0]
+unseen_proba = onnx_unseen[1]
+
+# Distribution of predictions
+print(f"Unseen data (cs-test.csv): {len(X_unseen):,} borrowers")
+print(f"\nPredicted health distribution:")
+for i, name in enumerate(['Healthy', 'AtRisk', 'Critical']):
+    count = (unseen_labels == i).sum()
+    print(f"  {name}: {count:,} ({count/len(unseen_labels):.1%})")
+
+# Health score distribution
+unseen_scores = [compute_health_score(p) if isinstance(p, (list, np.ndarray))
+                 else compute_health_score([p.get(0, 0), p.get(1, 0), p.get(2, 0)])
+                 for p in unseen_proba]
+
+plt.figure(figsize=(10, 5))
+plt.hist(unseen_scores, bins=50, edgecolor='black', color='steelblue')
+plt.title(f'Health Score Distribution — cs-test.csv ({len(X_unseen):,} unseen borrowers)')
+plt.xlabel('Health Score (0-100)')
+plt.axvline(x=40, color='red', linestyle='--', label='Critical threshold')
+plt.axvline(x=80, color='green', linestyle='--', label='Healthy threshold')
+plt.legend()
+plt.tight_layout()
+plt.show()
+
+print("\n── Sample Predictions (first 5 unseen borrowers) ──")
+for i in range(5):
+    label = ['Healthy', 'AtRisk', 'Critical'][unseen_labels[i]]
+    score = unseen_scores[i]
+    print(f"  Borrower {i}: Score={score:3d}, Category={label}")
+```
+
+---
+
+## Cell 11: Download & Summary
 
 ```python
 from google.colab import files
@@ -642,6 +725,8 @@ Per-class F1:    H={f1_per_class[0]:.4f}, A={f1_per_class[1]:.4f}, C={f1_per_cla
 
 ── Configuration ──
 Dataset:         Give Me Some Credit (Kaggle competition — real credit data)
+                 cs-training.csv: 150K records (labeled) → train/test split
+                 cs-test.csv: 101K records (unlabeled) → unseen inference demo
 Benchmark:       FDB paper reports 0.855–0.866 AUC-ROC (binary) with tree models
 Split:           80/20 stratified random split
 GPU Used:        {USE_GPU} (RF is CPU-only; GPU available for LightGBM upgrade)
