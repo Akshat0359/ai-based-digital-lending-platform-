@@ -7,12 +7,12 @@
 > **Benchmark:** [Fraud Dataset Benchmark (FDB)](https://arxiv.org/abs/2208.14417) — raw-feature AUC-ROC: 0.855–0.866 (RF/LightGBM/XGBoost)
 >
 > **v2 Changes from v1:**
-> - **Binary-first modelling:** Trains on the real binary outcome (`SeriousDlqin2yrs`) instead of a synthetic 3-class target. This eliminates the circular labelling problem in v1 where the AtRisk class was derived from the same features used for prediction.
+> - **Binary-first modeling:** Trains on the real binary outcome (`SeriousDlqin2yrs`) instead of a synthetic 3-class target. This eliminates the circular labeling problem in v1 where the AtRisk class was derived from the same features used for prediction.
 > - **Probability calibration:** Adds `CalibratedClassifierCV` (isotonic) so predicted probabilities are well-calibrated and usable as risk scores.
 > - **Proper benchmark comparison:** Because the model now predicts the original binary target, ROC-AUC is directly comparable to the FDB benchmark (0.855–0.866).
 > - **3-class health derived from model output:** Healthy / AtRisk / Critical categories are derived from calibrated P(delinquent) thresholds — a post-prediction business decision, not a training label. Thresholds are configurable.
 > - **Health score from calibrated probability:** `score = (1 − P(delinquent)) × 100`, replacing the arbitrary formula in v1.
-> - **Training:** Uses 100% of `cs-training.csv` (150K labelled records) — no 80/20 split.
+> - **Training:** Uses 100% of `cs-training.csv` (150K labeled records) — no 80/20 split.
 > - **Testing:** Uses `cs-test.csv` (101K records) as held-out inference set.
 > - **Softened compliance language:** SHAP supports RBI explainability expectations (not "required by RBI").
 
@@ -52,8 +52,8 @@ except Exception:
 #        → 3-class Healthy/AtRisk/Critical derived from calibrated P(delinquent)
 # Explainability: SHAP (TreeExplainer)
 # Dataset: Give Me Some Credit (Kaggle competition)
-#          — cs-training.csv: 150K labelled records → FULL training set
-#          — cs-test.csv: 101K unlabelled records → held-out inference set
+#          — cs-training.csv: 150K labeled records → FULL training set
+#          — cs-test.csv: 101K unlabeled records → held-out inference set
 #
 # v2 Approach (Route 1 — real ML task):
 #   1. Train a BINARY classifier on SeriousDlqin2yrs (real outcome)
@@ -254,7 +254,7 @@ df_train.drop(columns=['_age_group'], inplace=True, errors='ignore')
 #
 # The 3-class health segmentation (Healthy / AtRisk / Critical) is derived
 # AFTER training, from the model's calibrated P(delinquent) output.
-# This eliminates the circular labelling problem in v1.
+# This eliminates the circular labeling problem in v1.
 #
 # Preprocessing:
 #   - Medians computed from training set only (no data leakage)
@@ -527,8 +527,9 @@ metrics_by_threshold = []
 for t in thresholds_to_eval:
     preds = (y_cv_risk >= t).astype(int)
     if preds.sum() > 0 and (1 - preds).sum() > 0:
-        prec = (preds & y_train).sum() / preds.sum()
-        rec = (preds & y_train).sum() / y_train.sum()
+        tp = ((preds == 1) & (y_train == 1)).sum()
+        prec = tp / preds.sum()
+        rec = tp / y_train.sum()
         f1_t = 2 * prec * rec / (prec + rec) if (prec + rec) > 0 else 0
         metrics_by_threshold.append((t, prec, rec, f1_t))
 
@@ -555,7 +556,7 @@ print(f"{'ROC-AUC':<30} {roc_auc:>10.4f}")
 print(f"{'PR-AUC (Average Precision)':<30} {pr_auc:>10.4f}")
 print(f"{'Accuracy (threshold=0.5)':<30} {accuracy_score(y_train, y_cv_pred):>10.4f}")
 print(f"{'F1 (delinquent, t=0.5)':<30} {f1_score(y_train, y_cv_pred):>10.4f}")
-print(f"{'Recall (delinquent, t=0.5)':<30} {(y_cv_pred & y_train).sum() / y_train.sum():>10.4f}")
+print(f"{'Recall (delinquent, t=0.5)':<30} {((y_cv_pred == 1) & (y_train == 1)).sum() / y_train.sum():>10.4f}")
 print(f"\nFDB Benchmark: ROC-AUC 0.855–0.866 (tree models, raw features)")
 ```
 
@@ -1002,8 +1003,8 @@ for i, name in enumerate(['Healthy', 'AtRisk', 'Critical']):
 print(f"""
 ── Configuration ──
 Dataset:         Give Me Some Credit (Kaggle competition — real credit data)
-                 cs-training.csv: 150K records (labelled) → FULL training
-                 cs-test.csv: 101K records (unlabelled) → held-out inference
+                 cs-training.csv: 150K records (labeled) → FULL training
+                 cs-test.csv: 101K records (unlabeled) → held-out inference
 GPU Used:        {USE_GPU} (RF is CPU-only; GPU available for LightGBM upgrade)
 Explainability:  SHAP (TreeExplainer — binary)
 Destination:     src/VelocityCredit.Infrastructure/AI/Models/
