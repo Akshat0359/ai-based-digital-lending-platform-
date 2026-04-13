@@ -16,6 +16,14 @@
                     <MudNavLink Href="/my-loans" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.CreditCard" TabIndex="0">My Loans</MudNavLink>
                 </MudNavGroup>
 
+                <MudNavGroup Title="Payments" Icon="@Icons.Material.Filled.Payment" Expanded="false">
+                    <MudNavLink Href="/payments/history" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Receipt" TabIndex="0">Payment History</MudNavLink>
+                </MudNavGroup>
+
+                <MudNavGroup Title="Analytics" Icon="@Icons.Material.Filled.Analytics" Expanded="false">
+                    <MudNavLink Href="/analytics/upload" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.CloudUpload" TabIndex="0">Upload Statement</MudNavLink>
+                </MudNavGroup>
+
                 <MudNavLink Href="/onboarding/kyc" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.VerifiedUser" TabIndex="0">KYC Verification</MudNavLink>
 
                 <Authorized Permission="@PermissionNames.Products.Read">
