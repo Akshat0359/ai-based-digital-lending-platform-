@@ -7,7 +7,7 @@
 > **Reference Notebooks:**
 > - [shiva1290/UPI-FRAUD-DETECTION](https://github.com/shiva1290/UPI-FRAUD-DETECTION) — Hybrid ML + SHAP explainability pipeline for UPI fraud
 > - [Vyom-Sharma/upi-EDA](https://github.com/Vyom-Sharma/upi-EDA) — Comprehensive EDA on the same dataset
-> - [Gurram-Bhaskar/overnight_hackathon](https://github.com/Gurram-Bhaskar/overnight_hackathon_gurram_bhaskar) — Isolation Forest anomaly detection on UPI 2024
+> - [Gurram-Bhaskar/overnight_hackathon_gurram_bhaskar](https://github.com/Gurram-Bhaskar/overnight_hackathon_gurram_bhaskar) — Isolation Forest anomaly detection on UPI 2024
 
 ---
 
@@ -254,6 +254,9 @@ if fraud_col and hour_col:
 
     plt.tight_layout()
     plt.show()
+
+    # Clean up temporary column
+    df.drop(columns=['_amount_bucket'], inplace=True, errors='ignore')
 ```
 
 ---
@@ -466,70 +469,75 @@ else:
     # Handle class imbalance via scale_pos_weight
     neg_count = (y_train == 0).sum()
     pos_count = (y_train == 1).sum()
-    scale_weight = neg_count / max(pos_count, 1)
-    print(f"Class balance — Legit: {neg_count:,}, Fraud: {pos_count:,}, "
-          f"scale_pos_weight: {scale_weight:.2f}")
-
-    xgb_model = xgb.XGBClassifier(
-        n_estimators=300,
-        max_depth=6,
-        learning_rate=0.05,
-        scale_pos_weight=scale_weight,
-        eval_metric='logloss',
-        use_label_encoder=False,
-        random_state=42,
-        n_jobs=-1
-    )
-
-    # Cross-validation
-    skf = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
-    cv_scores = cross_val_score(xgb_model, X_train, y_train, cv=skf, scoring='f1')
-    print(f"\nXGBoost 5-fold CV F1: {cv_scores.mean():.4f} ± {cv_scores.std():.4f}")
-
-    # Train final model
-    xgb_model.fit(
-        X_train, y_train,
-        eval_set=[(X_test, y_test)],
-        verbose=False
-    )
-
-    # Predictions
-    y_pred_xgb = xgb_model.predict(X_test)
-    y_proba_xgb = xgb_model.predict_proba(X_test)[:, 1]
-
-    xgb_precision = precision_score(y_test, y_pred_xgb)
-    xgb_recall = recall_score(y_test, y_pred_xgb)
-    xgb_f1 = f1_score(y_test, y_pred_xgb)
-    xgb_auc = roc_auc_score(y_test, y_proba_xgb)
-    xgb_pr_auc = average_precision_score(y_test, y_proba_xgb)
-
-    print(f"\n── XGBoost Results (Test Set) ──")
-    print(f"Precision:  {xgb_precision:.4f}")
-    print(f"Recall:     {xgb_recall:.4f}")
-    print(f"F1 Score:   {xgb_f1:.4f}")
-    print(f"ROC-AUC:    {xgb_auc:.4f}")
-    print(f"PR-AUC:     {xgb_pr_auc:.4f}")
-    print(f"\nClassification Report:")
-    print(classification_report(y_test, y_pred_xgb, target_names=['Legitimate', 'Fraud']))
-
-    # ── Model Comparison ──
-    print("\n" + "=" * 60)
-    print("MODEL COMPARISON")
-    print("=" * 60)
-    print(f"{'Metric':<15} {'Isolation Forest':>18} {'XGBoost':>18}")
-    print("-" * 55)
-    print(f"{'Precision':<15} {iso_precision:>18.4f} {xgb_precision:>18.4f}")
-    print(f"{'Recall':<15} {iso_recall:>18.4f} {xgb_recall:>18.4f}")
-    print(f"{'F1 Score':<15} {iso_f1:>18.4f} {xgb_f1:>18.4f}")
-    print(f"{'ROC-AUC':<15} {iso_auc:>18.4f} {xgb_auc:>18.4f}")
-
-    # Select the better model for ONNX export
-    if xgb_f1 > iso_f1:
-        best_model_name = "XGBoost"
-        print(f"\n✅ XGBoost selected as primary model (F1: {xgb_f1:.4f} > {iso_f1:.4f})")
-    else:
+    if pos_count == 0:
+        print("⚠️ No fraud samples in training set — cannot train supervised model")
+        xgb_model = None
         best_model_name = "Isolation Forest"
-        print(f"\n✅ Isolation Forest selected as primary model (F1: {iso_f1:.4f} > {xgb_f1:.4f})")
+    else:
+        scale_weight = neg_count / pos_count
+        print(f"Class balance — Legit: {neg_count:,}, Fraud: {pos_count:,}, "
+              f"scale_pos_weight: {scale_weight:.2f}")
+
+        xgb_model = xgb.XGBClassifier(
+            n_estimators=300,
+            max_depth=6,
+            learning_rate=0.05,
+            scale_pos_weight=scale_weight,
+            eval_metric='logloss',
+            use_label_encoder=False,
+            random_state=42,
+            n_jobs=-1
+        )
+
+        # Cross-validation
+        skf = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
+        cv_scores = cross_val_score(xgb_model, X_train, y_train, cv=skf, scoring='f1')
+        print(f"\nXGBoost 5-fold CV F1: {cv_scores.mean():.4f} ± {cv_scores.std():.4f}")
+
+        # Train final model
+        xgb_model.fit(
+            X_train, y_train,
+            eval_set=[(X_test, y_test)],
+            verbose=False
+        )
+
+        # Predictions
+        y_pred_xgb = xgb_model.predict(X_test)
+        y_proba_xgb = xgb_model.predict_proba(X_test)[:, 1]
+
+        xgb_precision = precision_score(y_test, y_pred_xgb)
+        xgb_recall = recall_score(y_test, y_pred_xgb)
+        xgb_f1 = f1_score(y_test, y_pred_xgb)
+        xgb_auc = roc_auc_score(y_test, y_proba_xgb)
+        xgb_pr_auc = average_precision_score(y_test, y_proba_xgb)
+
+        print(f"\n── XGBoost Results (Test Set) ──")
+        print(f"Precision:  {xgb_precision:.4f}")
+        print(f"Recall:     {xgb_recall:.4f}")
+        print(f"F1 Score:   {xgb_f1:.4f}")
+        print(f"ROC-AUC:    {xgb_auc:.4f}")
+        print(f"PR-AUC:     {xgb_pr_auc:.4f}")
+        print(f"\nClassification Report:")
+        print(classification_report(y_test, y_pred_xgb, target_names=['Legitimate', 'Fraud']))
+
+        # ── Model Comparison ──
+        print("\n" + "=" * 60)
+        print("MODEL COMPARISON")
+        print("=" * 60)
+        print(f"{'Metric':<15} {'Isolation Forest':>18} {'XGBoost':>18}")
+        print("-" * 55)
+        print(f"{'Precision':<15} {iso_precision:>18.4f} {xgb_precision:>18.4f}")
+        print(f"{'Recall':<15} {iso_recall:>18.4f} {xgb_recall:>18.4f}")
+        print(f"{'F1 Score':<15} {iso_f1:>18.4f} {xgb_f1:>18.4f}")
+        print(f"{'ROC-AUC':<15} {iso_auc:>18.4f} {xgb_auc:>18.4f}")
+
+        # Select the better model for ONNX export
+        if xgb_f1 > iso_f1:
+            best_model_name = "XGBoost"
+            print(f"\n✅ XGBoost selected as primary model (F1: {xgb_f1:.4f} > {iso_f1:.4f})")
+        else:
+            best_model_name = "Isolation Forest"
+            print(f"\n✅ Isolation Forest selected as primary model (F1: {iso_f1:.4f} > {xgb_f1:.4f})")
 ```
 
 ---
@@ -779,7 +787,8 @@ if best_model_name == "XGBoost" and xgb_model is not None:
     # Verify match with Python predictions
     python_pred = xgb_model.predict(X_test[:10])
     python_proba = xgb_model.predict_proba(X_test[:10])[:, 1]
-    assert np.array_equal(onnx_labels, python_pred), "Label mismatch!"
+    assert np.array_equal(onnx_labels, python_pred), \
+        f"Label mismatch! ONNX: {onnx_labels[:5]}, Python: {python_pred[:5]}"
     np.testing.assert_allclose(onnx_proba, python_proba, atol=1e-4)
 
     print(f"ONNX labels:  {onnx_labels}")

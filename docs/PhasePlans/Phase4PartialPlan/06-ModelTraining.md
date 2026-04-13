@@ -182,11 +182,14 @@ iso_scores = iso_model.decision_function(X_train)
 
 # Step 2: Train XGBoost with Isolation Forest scores as extra feature
 X_train_xgb = np.column_stack([X_train, iso_scores.astype(np.float32)])
+iso_scores_test = iso_model.decision_function(X_test)
+X_test_xgb = np.column_stack([X_test, iso_scores_test.astype(np.float32)])
+
 xgb_model = xgb.XGBClassifier(
     n_estimators=300,
     max_depth=6,
     learning_rate=0.05,
-    scale_pos_weight=neg_count / pos_count,
+    scale_pos_weight=neg_count / max(pos_count, 1),
     eval_metric='logloss',
     random_state=42,
 )
