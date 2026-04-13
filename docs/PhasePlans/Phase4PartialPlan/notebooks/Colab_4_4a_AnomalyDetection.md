@@ -252,7 +252,7 @@ amount_series = pd.to_numeric(df['TransactionAmt'], errors='coerce')
 amount_q95 = amount_series.quantile(0.95)
 
 df['amount_log'] = np.log1p(amount_series.fillna(0))
-df['is_round_amount'] = (amount_series.fillna(0) % 10 == 0).astype(int)
+df['is_round_amount'] = (amount_series.fillna(0) % 100 == 0).astype(int)
 df['is_high_amount'] = (amount_series > amount_q95).fillna(False).astype(int)
 
 # ── Categorical Encoding ──
@@ -602,8 +602,9 @@ else:
     print("Computing SHAP for Isolation Forest (using KernelExplainer on sample)...")
     sample_size = min(500, len(X_train))
     X_sample = X_train[:sample_size]
-    background = shap.sample(pd.DataFrame(X_train), min(100, len(X_train)))
-    explainer = shap.KernelExplainer(iso_forest.decision_function, background.values)
+    bg_idx = np.random.choice(len(X_train), min(100, len(X_train)), replace=False)
+    background = X_train[bg_idx]
+    explainer = shap.KernelExplainer(iso_forest.decision_function, background)
     shap_values = explainer.shap_values(X_sample)
 
     plt.figure(figsize=(12, 8))
