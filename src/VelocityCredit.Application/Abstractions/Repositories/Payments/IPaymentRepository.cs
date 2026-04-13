@@ -1,0 +1,34 @@
+using VelocityCredit.Domain.Entities.Payments;
+using VelocityCredit.Domain.Enums;
+
+namespace VelocityCredit.Application.Abstractions.Repositories.Payments;
+
+/// <summary>Repository for payment data access.</summary>
+public interface IPaymentRepository
+{
+    Task<Payment?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
+
+    /// <summary>Loads the payment with its full status history.</summary>
+    Task<Payment?> GetByIdWithHistoryAsync(Guid id, CancellationToken cancellationToken = default);
+
+    Task<Payment?> GetByRazorpayOrderIdAsync(string orderId, CancellationToken cancellationToken = default);
+    Task<Payment?> GetByRazorpayPaymentIdAsync(string paymentId, CancellationToken cancellationToken = default);
+    Task<Payment?> GetByReceiptAsync(string receipt, CancellationToken cancellationToken = default);
+
+    Task<(IEnumerable<Payment> Items, int TotalCount)> GetByBorrowerIdAsync(
+        Guid borrowerId, Guid? loanId, PaymentStatus? status, int pageNumber, int pageSize,
+        CancellationToken cancellationToken = default);
+
+    Task<(IEnumerable<Payment> Items, int TotalCount)> GetByLoanIdAsync(
+        Guid loanId, int pageNumber, int pageSize,
+        CancellationToken cancellationToken = default);
+
+    Task<Payment> AddAsync(Payment payment, CancellationToken cancellationToken = default);
+    Task UpdateAsync(Payment payment, byte[] originalRowVersion, CancellationToken cancellationToken = default);
+
+    /// <summary>Gets the next sequence value for PaymentNumber generation.</summary>
+    Task<int> GetNextPaymentNumberSequenceAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Returns payments still pending beyond the specified age threshold.</summary>
+    Task<IEnumerable<Payment>> GetStalePaymentsAsync(TimeSpan olderThan, CancellationToken cancellationToken = default);
+}

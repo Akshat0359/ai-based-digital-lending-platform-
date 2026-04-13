@@ -24,13 +24,15 @@ builder.Services.AddHttpContextAccessor();
 // - JWT Authentication (JwtTokenService, JwtOptions, JWT Bearer middleware)
 // - Repositories (UserRepository, RoleRepository, UserRoleRepository, etc.)
 // - Infrastructure Services (ICurrentUser, ITimeProvider, IPasswordHasher, etc.)
-builder.Services.AddInfrastructure(builder.Configuration, builder.Environment);
+builder.Services.AddInfrastructure(builder.Configuration, builder.Environment, enableBackgroundJobs: false);
 
 // Add MediatR with behaviors
 builder.Services.AddMediatR(cfg =>
 {
     cfg.RegisterServicesFromAssembly(typeof(VelocityCredit.Application.AssemblyReference).Assembly);
     cfg.AddOpenBehavior(typeof(ValidationBehavior<,>));
+    cfg.AddOpenBehavior(typeof(IdempotencyBehavior<,>));
+    cfg.AddOpenBehavior(typeof(TransactionBehavior<,>));
     cfg.AddOpenBehavior(typeof(PerformanceBehavior<,>));
 });
 

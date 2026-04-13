@@ -2,7 +2,10 @@ using VelocityCredit.Application.Abstractions;
 using VelocityCredit.Domain.Abstractions;
 using VelocityCredit.Domain.Entities;
 using VelocityCredit.Domain.Entities.Identity;
+using VelocityCredit.Domain.Entities.Analytics;
 using VelocityCredit.Domain.Entities.Lending;
+using VelocityCredit.Domain.Entities.Notifications;
+using VelocityCredit.Domain.Entities.Payments;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using System.Reflection;
@@ -60,6 +63,20 @@ public class ApplicationDbContext : DbContext
     public DbSet<Document> Documents => Set<Document>();
     public DbSet<Guarantor> Guarantors => Set<Guarantor>();
     public DbSet<LoanStatusHistory> LoanStatusHistory => Set<LoanStatusHistory>();
+
+    // Payment DbSets — Phase 3
+    public DbSet<Payment> Payments => Set<Payment>();
+    public DbSet<PaymentStatusHistory> PaymentStatusHistory => Set<PaymentStatusHistory>();
+    public DbSet<DisbursementTransfer> DisbursementTransfers => Set<DisbursementTransfer>();
+    public DbSet<AutoDebitMandate> AutoDebitMandates => Set<AutoDebitMandate>();
+
+    // Analytics DbSets — Phase 3
+    public DbSet<TransactionLog> TransactionLogs => Set<TransactionLog>();
+    public DbSet<TransactionRecord> TransactionRecords => Set<TransactionRecord>();
+    public DbSet<FinancialStatement> FinancialStatements => Set<FinancialStatement>();
+
+    // Notification DbSets — Phase 3
+    public DbSet<Notification> Notifications => Set<Notification>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
