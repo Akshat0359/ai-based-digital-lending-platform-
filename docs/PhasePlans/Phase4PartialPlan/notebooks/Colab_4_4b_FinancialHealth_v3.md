@@ -110,7 +110,7 @@ from sklearn.model_selection import (
 )
 from sklearn.metrics import (
     accuracy_score, classification_report, confusion_matrix,
-    f1_score, roc_auc_score, average_precision_score,
+    f1_score, recall_score, roc_auc_score, average_precision_score,
     roc_curve, precision_recall_curve
 )
 from skl2onnx import to_onnx
@@ -324,15 +324,21 @@ for split_name, y in [('Train', y_train), ('Test', y_test)]:
 # ── Custom transformer: clip outliers to domain-informed constants ──
 class OutlierClipper(BaseEstimator, TransformerMixin):
     """Clip features to domain-informed bounds. No data-derived parameters."""
-    def __init__(self):
-        # Column-index → (min, max) mapping
-        # These are domain constants, not learned from data
+    def __init__(self, feature_names):
+        self.feature_names = feature_names
+        # Feature-name → (min, max) mapping — not coupled to column order
+        self._clip_by_name = {
+            'RevolvingUtilizationOfUnsecuredLines': (0, 1.5),
+            'DebtRatio':                            (0, 3.0),
+            'NumberOfTime30-59DaysPastDueNotWorse':  (0, 20),
+            'NumberOfTime60-89DaysPastDueNotWorse':  (0, 20),
+            'NumberOfTimes90DaysLate':               (0, 20),
+        }
+        # Resolve names to indices based on the feature list
         self.clip_rules = {
-            0: (0, 1.5),    # RevolvingUtilization
-            2: (0, 3.0),    # DebtRatio
-            7: (0, 20),     # PastDue 30-59
-            8: (0, 20),     # PastDue 60-89
-            9: (0, 20),     # PastDue 90+
+            self.feature_names.index(name): bounds
+            for name, bounds in self._clip_by_name.items()
+            if name in self.feature_names
         }
 
     def fit(self, X, y=None):
@@ -367,7 +373,7 @@ feature_columns = friendly_names + ['monthly_income_log', 'total_past_due', 'has
 # SimpleImputer learns median from TRAINING data only in each CV fold
 preprocessing = Pipeline([
     ('impute', SimpleImputer(strategy='median')),  # Learns median per fold
-    ('clip', OutlierClipper()),                     # Domain constants, no fit
+    ('clip', OutlierClipper(raw_feature_columns)),    # Domain constants, name-based
     ('engineer', FeatureEngineer()),                # Deterministic, no fit
 ])
 
@@ -516,7 +522,7 @@ test_roc_auc = roc_auc_score(y_test, test_risk)
 test_pr_auc = average_precision_score(y_test, test_risk)
 test_f1 = f1_score(y_test, test_pred)
 test_accuracy = accuracy_score(y_test, test_pred)
-test_recall = ((test_pred == 1) & (y_test == 1)).sum() / y_test.sum()
+test_recall = recall_score(y_test, test_pred)
 
 print("── Held-Out Test Results (20% labeled, never seen during training) ──")
 print(f"ROC-AUC:           {test_roc_auc:.4f}")
@@ -943,8 +949,10 @@ if exported_model_type == "calibrated":
 else:
     python_pred = model_pipeline.predict(test_batch)
 
-assert np.array_equal(onnx_results[0], python_pred), \
-    f"Label mismatch! ONNX: {onnx_results[0][:5]}, Python: {python_pred[:5]}"
+mismatches = np.where(onnx_results[0] != python_pred)[0]
+assert len(mismatches) == 0, \
+    f"Label mismatch at {len(mismatches)} indices (first 10: {mismatches[:10].tolist()}). " \
+    f"ONNX: {onnx_results[0][mismatches[:5]].tolist()}, Python: {python_pred[mismatches[:5]].tolist()}"
 
 print(f"\nONNX labels (binary): {onnx_results[0][:10]}")
 print(f"ONNX probabilities:   {onnx_results[1][:3]}")
