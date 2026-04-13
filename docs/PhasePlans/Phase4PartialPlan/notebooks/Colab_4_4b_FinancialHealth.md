@@ -263,8 +263,6 @@ df['past_due_90_plus'] = df['NumberOfTimes90DaysLate']
 df['total_past_due'] = (df['past_due_30_59'] + df['past_due_60_89'] +
                         df['past_due_90_plus'])
 df['has_past_due'] = (df['total_past_due'] > 0).astype(int)
-df['income_to_debt'] = (df['MonthlyIncome'] /
-                        (df['DebtRatio'] * df['MonthlyIncome'] + 1)).clip(0, 10)
 
 # ── Generate 3-Class Health Labels ──
 # Grounded in real delinquency outcomes, not synthetic thresholds on features
@@ -679,9 +677,11 @@ for i, name in enumerate(['Healthy', 'AtRisk', 'Critical']):
     print(f"  {name}: {count:,} ({count/len(unseen_labels):.1%})")
 
 # Health score distribution
-unseen_scores = [compute_health_score(p) if isinstance(p, (list, np.ndarray))
-                 else compute_health_score([p.get(0, 0), p.get(1, 0), p.get(2, 0)])
-                 for p in unseen_proba]
+# ONNX RandomForest returns probabilities as list of dicts: [{0: p0, 1: p1, 2: p2}, ...]
+unseen_scores = []
+for p in unseen_proba:
+    probs = [p[0], p[1], p[2]] if isinstance(p, dict) else list(p)
+    unseen_scores.append(compute_health_score(probs))
 
 plt.figure(figsize=(10, 5))
 plt.hist(unseen_scores, bins=50, edgecolor='black', color='steelblue')
