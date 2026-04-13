@@ -1,0 +1,186 @@
+using Microsoft.AspNetCore.Components;
+using MudBlazor;
+using VelocityCredit.ApiClient.Services;
+using VelocityCredit.Contracts.Lending;
+using VelocityCredit.Domain.Enums;
+using VelocityCredit.Ui.Services;
+
+namespace VelocityCredit.Ui.Pages;
+
+/// <summary>
+/// Payment page for a single EMI installment.
+/// Opens Razorpay checkout and handles success, cancellation, and failure flows.
+/// Route: /my-loans/{LoanId}/pay/{EmiId}
+/// </summary>
+public partial class PayEmi : ComponentBase
+{
+    private EmiDto? emi;
+    private string loanNumber = string.Empty;
+    private bool isLoading = true;
+    private bool isProcessing;
+    private bool wasCancelled;
+    private string? errorMessage;
+    private List<BreadcrumbItem> breadcrumbs = [];
+
+    /// <summary>Gets or sets the loan ID from the route parameter.</summary>
+    [Parameter]
+    public Guid LoanId { get; set; }
+
+    /// <summary>Gets or sets the EMI ID from the route parameter.</summary>
+    [Parameter]
+    public Guid EmiId { get; set; }
+
+    /// <summary>Gets or sets the loans API client.</summary>
+    [Inject]
+    public ILoansApiClient LoansApiClient { get; set; } = default!;
+
+    /// <summary>Gets or sets the payments API client.</summary>
+    [Inject]
+    public IPaymentsApiClient PaymentsApiClient { get; set; } = default!;
+
+    /// <summary>Gets or sets the Razorpay JS interop service.</summary>
+    [Inject]
+    public IRazorpayInterop RazorpayInterop { get; set; } = default!;
+
+    /// <summary>Gets or sets the navigation manager.</summary>
+    [Inject]
+    public NavigationManager Navigation { get; set; } = default!;
+
+    /// <summary>Calculates the total payable amount including late fees.</summary>
+    private decimal TotalPayable => emi is not null
+        ? emi.TotalAmount + emi.LateFee
+        : 0;
+
+    /// <inheritdoc/>
+    protected override async Task OnInitializedAsync()
+    {
+        breadcrumbs =
+        [
+            new BreadcrumbItem("My Loans", href: "/my-loans"),
+            new BreadcrumbItem("Loan Detail", href: $"/my-loans/{LoanId}"),
+            new BreadcrumbItem("Pay EMI", href: null, disabled: true)
+        ];
+
+        await LoadEmiAsync();
+    }
+
+    private async Task LoadEmiAsync()
+    {
+        isLoading = true;
+        errorMessage = null;
+
+        try
+        {
+            var response = await LoansApiClient.GetLoanAsync(LoanId);
+
+            if (response.Success && response.Data is not null)
+            {
+                loanNumber = response.Data.LoanNumber;
+                emi = response.Data.Emis.FirstOrDefault(e => e.Id == EmiId);
+
+                if (emi is null)
+                {
+                    errorMessage = "EMI installment not found for this loan.";
+                }
+            }
+            else
+            {
+                errorMessage = response.Message ?? "Failed to load loan details.";
+            }
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"An error occurred: {ex.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task HandlePayAsync()
+    {
+        if (emi is null || isProcessing)
+        {
+            return;
+        }
+
+        isProcessing = true;
+        wasCancelled = false;
+
+        try
+        {
+            // Step 1 – Create a Razorpay order on the server
+            var orderResponse = await PaymentsApiClient.CreatePaymentOrderAsync(
+                LoanId, EmiId, TotalPayable);
+
+            if (!orderResponse.Success || orderResponse.Data is null)
+            {
+                errorMessage = orderResponse.Message ?? "Failed to create payment order.";
+                return;
+            }
+
+            var order = orderResponse.Data;
+
+            // Step 2 – Open Razorpay Checkout via JS interop
+            var checkoutResult = await RazorpayInterop.OpenCheckoutAsync(new RazorpayCheckoutOptions
+            {
+                KeyId = order.KeyId,
+                AmountInPaise = (int)(order.Amount * 100),
+                Currency = order.Currency,
+                OrderId = order.RazorpayOrderId,
+                Description = $"EMI #{emi.InstallmentNumber} – {loanNumber}"
+            });
+
+            if (checkoutResult.Cancelled)
+            {
+                // Step 3a – User closed the checkout modal
+                wasCancelled = true;
+                return;
+            }
+
+            if (!checkoutResult.Success
+                || string.IsNullOrEmpty(checkoutResult.RazorpayPaymentId)
+                || string.IsNullOrEmpty(checkoutResult.RazorpaySignature))
+            {
+                // Step 3b – Checkout failed
+                Navigation.NavigateTo($"/payments/failed/{order.PaymentId}");
+                return;
+            }
+
+            // Step 4 – Verify payment signature on the server
+            var verifyResponse = await PaymentsApiClient.VerifyPaymentAsync(
+                checkoutResult.RazorpayOrderId!,
+                checkoutResult.RazorpayPaymentId,
+                checkoutResult.RazorpaySignature);
+
+            if (verifyResponse.Success && verifyResponse.Data is { IsValid: true })
+            {
+                Navigation.NavigateTo($"/payments/success/{verifyResponse.Data.PaymentId}");
+            }
+            else
+            {
+                Navigation.NavigateTo($"/payments/failed/{order.PaymentId}");
+            }
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Payment failed: {ex.Message}";
+        }
+        finally
+        {
+            isProcessing = false;
+        }
+    }
+
+    private static Color GetEmiStatusColor(EmiStatus status) => status switch
+    {
+        EmiStatus.Upcoming => Color.Info,
+        EmiStatus.Due => Color.Warning,
+        EmiStatus.Overdue => Color.Error,
+        EmiStatus.Paid => Color.Success,
+        EmiStatus.PartiallyPaid => Color.Warning,
+        EmiStatus.Waived => Color.Default,
+        _ => Color.Default
+    };
+}

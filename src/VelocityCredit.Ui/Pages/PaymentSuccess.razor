@@ -1,0 +1,136 @@
+@page "/payments/success/{PaymentId:guid}"
+@attribute [Authorize]
+
+<MudContainer MaxWidth="MaxWidth.Small" Class="mt-8 mb-8">
+
+    @if (isLoading)
+    {
+        <MudStack AlignItems="AlignItems.Center" Justify="Justify.Center" Class="py-12">
+            <MudProgressCircular Indeterminate="true" Color="Color.Primary" Size="Size.Large" />
+            <MudText Typo="Typo.body1" Color="Color.Secondary" Class="mt-4">Loading payment details…</MudText>
+        </MudStack>
+    }
+    else if (!string.IsNullOrEmpty(errorMessage))
+    {
+        <MudAlert Severity="Severity.Error" Class="mb-4">@errorMessage</MudAlert>
+        <MudButton Variant="Variant.Outlined"
+                  Color="Color.Primary"
+                  StartIcon="@Icons.Material.Filled.ArrowBack"
+                  Href="/my-loans">
+            Back to My Loans
+        </MudButton>
+    }
+    else if (payment is not null)
+    {
+        <!-- Success Hero -->
+        <MudStack AlignItems="AlignItems.Center" Spacing="2" Class="mb-6">
+            <MudIcon Icon="@Icons.Material.Filled.CheckCircle"
+                    Color="Color.Success"
+                    Style="font-size: 5rem;" />
+            <MudText Typo="Typo.h4" Color="Color.Success" Align="Align.Center">
+                Payment Successful!
+            </MudText>
+            <MudText Typo="Typo.body1" Color="Color.Secondary" Align="Align.Center">
+                Your payment has been received and is being processed.
+            </MudText>
+        </MudStack>
+
+        @if (payment.Status == PaymentStatus.Processing)
+        {
+            <MudAlert Severity="Severity.Info"
+                     Icon="@Icons.Material.Filled.HourglassBottom"
+                     Class="mb-4">
+                Your payment is still being confirmed by the payment gateway.
+                This usually takes a few seconds.
+            </MudAlert>
+        }
+
+        <!-- Payment Details Card -->
+        <MudCard Elevation="3" Class="mb-6">
+            <MudCardContent Class="pa-0">
+                <!-- Amount Banner -->
+                <MudPaper Elevation="0"
+                         Class="pa-6 text-center"
+                         Style="background: linear-gradient(135deg, rgba(76,175,80,0.08) 0%, rgba(76,175,80,0.15) 100%);">
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">AMOUNT PAID</MudText>
+                    <MudText Typo="Typo.h3" Color="Color.Success" Class="mt-1">
+                        <strong>₹@payment.Amount.ToString("N2")</strong>
+                    </MudText>
+                </MudPaper>
+
+                <MudDivider />
+
+                <!-- Detail Rows -->
+                <MudList T="string" Dense="true" Class="pa-2">
+                    <MudListItem Icon="@Icons.Material.Filled.CalendarToday" IconColor="Color.Primary">
+                        <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center">
+                            <MudText Typo="Typo.body2" Color="Color.Secondary">Date</MudText>
+                            <MudText Typo="Typo.body2">
+                                @((payment.CapturedAt ?? payment.InitiatedAt).ToString("dd MMM yyyy, hh:mm tt"))
+                            </MudText>
+                        </MudStack>
+                    </MudListItem>
+
+                    <MudListItem Icon="@Icons.Material.Filled.CreditCard" IconColor="Color.Primary">
+                        <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center">
+                            <MudText Typo="Typo.body2" Color="Color.Secondary">Payment Method</MudText>
+                            <MudText Typo="Typo.body2">
+                                @(FormatPaymentMethod(payment.PaymentMethod, payment.PaymentMethodDetail))
+                            </MudText>
+                        </MudStack>
+                    </MudListItem>
+
+                    <MudListItem Icon="@Icons.Material.Filled.Tag" IconColor="Color.Primary">
+                        <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center">
+                            <MudText Typo="Typo.body2" Color="Color.Secondary">Transaction ID</MudText>
+                            <MudText Typo="Typo.body2">
+                                <code>@payment.PaymentNumber</code>
+                            </MudText>
+                        </MudStack>
+                    </MudListItem>
+
+                    <MudListItem Icon="@Icons.Material.Filled.Verified" IconColor="Color.Success">
+                        <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center">
+                            <MudText Typo="Typo.body2" Color="Color.Secondary">Status</MudText>
+                            <MudChip T="string" Size="Size.Small" Color="@GetPaymentStatusColor(payment.Status)">
+                                @payment.Status
+                            </MudChip>
+                        </MudStack>
+                    </MudListItem>
+                </MudList>
+            </MudCardContent>
+        </MudCard>
+
+        <!-- Action Buttons -->
+        <MudGrid Spacing="3" Justify="Justify.Center">
+            <MudItem xs="12" sm="4">
+                <MudButton Variant="Variant.Filled"
+                          Color="Color.Primary"
+                          FullWidth="true"
+                          StartIcon="@Icons.Material.Filled.Download"
+                          Href="@($"/payments/{PaymentId}/receipt")">
+                    Download Receipt
+                </MudButton>
+            </MudItem>
+            <MudItem xs="12" sm="4">
+                <MudButton Variant="Variant.Outlined"
+                          Color="Color.Primary"
+                          FullWidth="true"
+                          StartIcon="@Icons.Material.Filled.History"
+                          Href="@($"/my-loans/{payment.LoanId}")">
+                    View Loan
+                </MudButton>
+            </MudItem>
+            <MudItem xs="12" sm="4">
+                <MudButton Variant="Variant.Outlined"
+                          Color="Color.Default"
+                          FullWidth="true"
+                          StartIcon="@Icons.Material.Filled.Home"
+                          Href="/my-loans">
+                    My Loans
+                </MudButton>
+            </MudItem>
+        </MudGrid>
+    }
+
+</MudContainer>

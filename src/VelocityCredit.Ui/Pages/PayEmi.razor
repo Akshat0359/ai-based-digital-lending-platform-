@@ -1,0 +1,140 @@
+@page "/my-loans/{LoanId:guid}/pay/{EmiId:guid}"
+@attribute [Authorize]
+
+<MudContainer MaxWidth="MaxWidth.Medium" Class="mt-6 mb-8">
+
+    <MudBreadcrumbs Items="@breadcrumbs" Class="mb-4" />
+
+    @if (isLoading)
+    {
+        <MudStack AlignItems="AlignItems.Center" Justify="Justify.Center" Class="py-12">
+            <MudProgressCircular Indeterminate="true" Color="Color.Primary" Size="Size.Large" />
+            <MudText Typo="Typo.body1" Color="Color.Secondary" Class="mt-4">Loading payment details…</MudText>
+        </MudStack>
+    }
+    else if (!string.IsNullOrEmpty(errorMessage))
+    {
+        <MudAlert Severity="Severity.Error" Class="mb-4">@errorMessage</MudAlert>
+        <MudButton Variant="Variant.Outlined"
+                  Color="Color.Primary"
+                  StartIcon="@Icons.Material.Filled.ArrowBack"
+                  Href="@($"/my-loans/{LoanId}")">
+            Back to Loan
+        </MudButton>
+    }
+    else if (emi is not null)
+    {
+        <MudText Typo="Typo.h4" Class="mb-6">Pay EMI</MudText>
+
+        @if (emi.Status == EmiStatus.Overdue)
+        {
+            <MudAlert Severity="Severity.Warning" Icon="@Icons.Material.Filled.Warning" Class="mb-4">
+                This EMI is overdue. A late fee of <strong>₹@emi.LateFee.ToString("N2")</strong> has been applied.
+            </MudAlert>
+        }
+
+        @if (wasCancelled)
+        {
+            <MudAlert Severity="Severity.Info"
+                     Icon="@Icons.Material.Filled.Info"
+                     Class="mb-4"
+                     CloseIconClicked="() => wasCancelled = false"
+                     ShowCloseIcon="true">
+                Payment was cancelled. You can retry whenever you're ready.
+            </MudAlert>
+        }
+
+        <!-- EMI Details Card -->
+        <MudCard Elevation="3" Class="mb-6">
+            <MudCardHeader>
+                <CardHeaderAvatar>
+                    <MudAvatar Color="Color.Primary" Variant="Variant.Outlined" Size="Size.Large">
+                        <MudIcon Icon="@Icons.Material.Filled.Receipt" />
+                    </MudAvatar>
+                </CardHeaderAvatar>
+                <CardHeaderContent>
+                    <MudText Typo="Typo.h6">Installment #@emi.InstallmentNumber</MudText>
+                    <MudText Typo="Typo.body2" Color="Color.Secondary">@loanNumber</MudText>
+                </CardHeaderContent>
+                <CardHeaderActions>
+                    <MudChip T="string" Size="Size.Small" Color="@GetEmiStatusColor(emi.Status)">
+                        @emi.Status
+                    </MudChip>
+                </CardHeaderActions>
+            </MudCardHeader>
+
+            <MudDivider />
+
+            <MudCardContent Class="pa-6">
+                <MudGrid Spacing="4">
+                    <MudItem xs="6" sm="4">
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">DUE DATE</MudText>
+                        <MudText Typo="Typo.body1">@emi.DueDate.ToString("dd MMM yyyy")</MudText>
+                    </MudItem>
+                    <MudItem xs="6" sm="4">
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">PRINCIPAL</MudText>
+                        <MudText Typo="Typo.body1">₹@emi.PrincipalComponent.ToString("N2")</MudText>
+                    </MudItem>
+                    <MudItem xs="6" sm="4">
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">INTEREST</MudText>
+                        <MudText Typo="Typo.body1">₹@emi.InterestComponent.ToString("N2")</MudText>
+                    </MudItem>
+                    <MudItem xs="6" sm="4">
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">EMI AMOUNT</MudText>
+                        <MudText Typo="Typo.body1">₹@emi.TotalAmount.ToString("N2")</MudText>
+                    </MudItem>
+                    @if (emi.LateFee > 0)
+                    {
+                        <MudItem xs="6" sm="4">
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">LATE FEE</MudText>
+                            <MudText Typo="Typo.body1" Color="Color.Error">₹@emi.LateFee.ToString("N2")</MudText>
+                        </MudItem>
+                    }
+                    <MudItem xs="6" sm="4">
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">BALANCE AFTER</MudText>
+                        <MudText Typo="Typo.body1">₹@emi.RemainingBalance.ToString("N2")</MudText>
+                    </MudItem>
+                </MudGrid>
+            </MudCardContent>
+
+            <MudDivider />
+
+            <!-- Total Payable Section -->
+            <MudCardContent Class="pa-6"
+                           Style="background: linear-gradient(135deg, rgba(33,150,243,0.04) 0%, rgba(33,150,243,0.08) 100%);">
+                <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center">
+                    <MudText Typo="Typo.h6" Color="Color.Secondary">Total Payable</MudText>
+                    <MudText Typo="Typo.h4" Color="Color.Primary">
+                        <strong>₹@TotalPayable.ToString("N2")</strong>
+                    </MudText>
+                </MudStack>
+            </MudCardContent>
+        </MudCard>
+
+        <!-- Pay Button -->
+        <MudStack AlignItems="AlignItems.Center" Spacing="3">
+            <MudButton Variant="Variant.Filled"
+                      Color="Color.Primary"
+                      Size="Size.Large"
+                      StartIcon="@Icons.Material.Filled.Payment"
+                      Disabled="@isProcessing"
+                      OnClick="HandlePayAsync"
+                      Style="min-width: 280px; height: 56px; font-size: 1.1rem;">
+                @if (isProcessing)
+                {
+                    <MudProgressCircular Indeterminate="true" Size="Size.Small" Color="Color.Surface" Class="mr-2" />
+                    <span>Processing…</span>
+                }
+                else
+                {
+                    <span>Pay ₹@TotalPayable.ToString("N2")</span>
+                }
+            </MudButton>
+
+            <MudText Typo="Typo.caption" Color="Color.Secondary" Align="Align.Center">
+                🔒 Payments secured by Razorpay
+            </MudText>
+        </MudStack>
+    }
+
+</MudContainer>
