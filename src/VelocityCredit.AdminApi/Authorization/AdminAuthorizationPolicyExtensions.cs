@@ -41,6 +41,18 @@ public static class AdminAuthorizationPolicyExtensions
 
         // Configure lending review policies
         ConfigureLendingPolicies(options);
+
+        // Configure payment management policies
+        ConfigurePaymentPolicies(options);
+
+        // Configure disbursement management policies
+        ConfigureDisbursementPolicies(options);
+
+        // Configure analytics policies
+        ConfigureAnalyticsPolicies(options);
+
+        // Configure notification management policies
+        ConfigureNotificationPolicies(options);
     }
 
     /// <summary>
@@ -385,6 +397,119 @@ public static class AdminAuthorizationPolicyExtensions
                 RoleNames.SuperAdmin,
                 RoleNames.Administrator,
                 RoleNames.Manager));
+        });
+    }
+
+    /// <summary>
+    /// Configures authorization policies for payment management operations.
+    /// View requires Administrator or Manager. Refund and Reconcile require Administrator.
+    /// </summary>
+    private static void ConfigurePaymentPolicies(AuthorizationOptions options)
+    {
+        options.AddPolicy(AdminPolicyNames.Payments.View, policy =>
+        {
+            policy.RequireAuthenticatedUser();
+            policy.Requirements.Add(new AdminRoleRequirement(
+                "View Payments",
+                RoleNames.SuperAdmin,
+                RoleNames.Administrator,
+                RoleNames.Manager));
+        });
+
+        options.AddPolicy(AdminPolicyNames.Payments.Refund, policy =>
+        {
+            policy.RequireAuthenticatedUser();
+            policy.Requirements.Add(new AdminRoleRequirement(
+                "Refund Payment",
+                RoleNames.SuperAdmin,
+                RoleNames.Administrator));
+        });
+
+        options.AddPolicy(AdminPolicyNames.Payments.Reconcile, policy =>
+        {
+            policy.RequireAuthenticatedUser();
+            policy.Requirements.Add(new AdminRoleRequirement(
+                "Reconcile Payment",
+                RoleNames.SuperAdmin,
+                RoleNames.Administrator));
+        });
+    }
+
+    /// <summary>
+    /// Configures authorization policies for disbursement management operations.
+    /// View requires Administrator or Manager. Initiate and Retry require Administrator.
+    /// </summary>
+    private static void ConfigureDisbursementPolicies(AuthorizationOptions options)
+    {
+        options.AddPolicy(AdminPolicyNames.Disbursements.View, policy =>
+        {
+            policy.RequireAuthenticatedUser();
+            policy.Requirements.Add(new AdminRoleRequirement(
+                "View Disbursements",
+                RoleNames.SuperAdmin,
+                RoleNames.Administrator,
+                RoleNames.Manager));
+        });
+
+        options.AddPolicy(AdminPolicyNames.Disbursements.Initiate, policy =>
+        {
+            policy.RequireAuthenticatedUser();
+            policy.Requirements.Add(new AdminRoleRequirement(
+                "Initiate Disbursement",
+                RoleNames.SuperAdmin,
+                RoleNames.Administrator));
+        });
+
+        options.AddPolicy(AdminPolicyNames.Disbursements.Retry, policy =>
+        {
+            policy.RequireAuthenticatedUser();
+            policy.Requirements.Add(new AdminRoleRequirement(
+                "Retry Disbursement",
+                RoleNames.SuperAdmin,
+                RoleNames.Administrator));
+        });
+    }
+
+    /// <summary>
+    /// Configures authorization policies for analytics operations.
+    /// Requires Administrator or Manager role.
+    /// </summary>
+    private static void ConfigureAnalyticsPolicies(AuthorizationOptions options)
+    {
+        options.AddPolicy(AdminPolicyNames.Analytics.View, policy =>
+        {
+            policy.RequireAuthenticatedUser();
+            policy.Requirements.Add(new AdminRoleRequirement(
+                "View Analytics",
+                RoleNames.SuperAdmin,
+                RoleNames.Administrator,
+                RoleNames.Manager));
+        });
+    }
+
+    /// <summary>
+    /// Configures authorization policies for notification management operations.
+    /// View requires Administrator or Manager. Retry requires Administrator.
+    /// </summary>
+    private static void ConfigureNotificationPolicies(AuthorizationOptions options)
+    {
+        options.AddPolicy(AdminPolicyNames.Notifications.View, policy =>
+        {
+            policy.RequireAuthenticatedUser();
+            policy.Requirements.Add(new AdminRoleRequirement(
+                "View Notifications",
+                RoleNames.SuperAdmin,
+                RoleNames.Administrator,
+                RoleNames.Manager));
+        });
+
+        options.AddPolicy(AdminPolicyNames.Notifications.Retry, policy =>
+        {
+            policy.RequireAuthenticatedUser();
+            policy.Requirements.Add(new AdminRoleRequirement(
+                "Retry Notification",
+                RoleNames.SuperAdmin,
+                RoleNames.Administrator));
         });
     }
 }
