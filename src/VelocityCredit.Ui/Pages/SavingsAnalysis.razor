@@ -1,0 +1,223 @@
+@page "/analytics/logs/{LogId:guid}/savings"
+@attribute [Authorize]
+
+<MudContainer MaxWidth="MaxWidth.Large" Class="mt-6 mb-8">
+
+    <!-- Breadcrumbs -->
+    <MudBreadcrumbs Items="@breadcrumbs" Class="mb-4" />
+
+    @if (isLoading)
+    {
+        <MudProgressLinear Indeterminate="true" Color="Color.Info" Class="mb-4" />
+        <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="200px" Class="rounded-lg mb-4" />
+        <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="140px" Class="rounded-lg mb-4" />
+        <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="240px" Class="rounded-lg mb-4" />
+        <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="180px" Class="rounded-lg" />
+    }
+    else if (!string.IsNullOrEmpty(errorMessage))
+    {
+        <MudAlert Severity="Severity.Error"
+                  Class="mb-4"
+                  ShowCloseIcon="true"
+                  CloseIconClicked="() => errorMessage = null">
+            @errorMessage
+        </MudAlert>
+    }
+    else if (analysis is not null)
+    {
+        <!-- Header -->
+        <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-6">
+            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                <MudIconButton Icon="@Icons.Material.Filled.ArrowBack"
+                               Color="Color.Default"
+                               Href="@($"/analytics/logs/{LogId}/statement")" />
+                <MudIcon Icon="@Icons.Material.Filled.Savings"
+                         Color="Color.Info"
+                         Size="Size.Large" />
+                <MudText Typo="Typo.h4" Style="color: #0277bd; font-weight: 700;">Savings Analysis</MudText>
+            </MudStack>
+        </MudStack>
+
+        <!-- Savings Rate Hero -->
+        <MudPaper Class="pa-6 mb-6 rounded-lg"
+                  Style="@($"background: {GetSavingsRateGradient(analysis.SavingsRate)}; color: white;")">
+            <MudStack AlignItems="AlignItems.Center" Spacing="2">
+                <MudIcon Icon="@Icons.Material.Filled.Savings"
+                         Style="color: rgba(255,255,255,0.8); font-size: 3rem;" />
+                <MudText Typo="Typo.subtitle1" Style="color: rgba(255,255,255,0.85);">
+                    Savings Rate
+                </MudText>
+                <MudText Typo="Typo.h2" Style="font-weight: 800; color: white; letter-spacing: -1px;">
+                    @analysis.SavingsRate.ToString("N1")%
+                </MudText>
+                <MudChip T="string"
+                         Color="@GetSavingsRateColor(analysis.SavingsRate)"
+                         Variant="Variant.Filled"
+                         Size="Size.Medium"
+                         Style="font-weight: 600;">
+                    @GetSavingsRateLabel(analysis.SavingsRateCategory)
+                </MudChip>
+            </MudStack>
+        </MudPaper>
+
+        <!-- Income vs Expenses Comparison -->
+        <MudGrid Spacing="4" Class="mb-6">
+            <MudItem xs="12" sm="6">
+                <MudPaper Class="pa-5 rounded-lg" Style="background: linear-gradient(135deg, #43a047, #66bb6a); color: white;">
+                    <MudStack AlignItems="AlignItems.Center" Spacing="1">
+                        <MudIcon Icon="@Icons.Material.Filled.TrendingUp"
+                                 Style="color: rgba(255,255,255,0.8); font-size: 2rem;" />
+                        <MudText Typo="Typo.subtitle2" Style="color: rgba(255,255,255,0.85);">
+                            Total Income
+                        </MudText>
+                        <MudText Typo="Typo.h4" Style="font-weight: 700; color: white;">
+                            ₹@analysis.TotalIncome.ToString("N2")
+                        </MudText>
+                    </MudStack>
+                </MudPaper>
+            </MudItem>
+            <MudItem xs="12" sm="6">
+                <MudPaper Class="pa-5 rounded-lg" Style="background: linear-gradient(135deg, #e53935, #ef5350); color: white;">
+                    <MudStack AlignItems="AlignItems.Center" Spacing="1">
+                        <MudIcon Icon="@Icons.Material.Filled.ShoppingCart"
+                                 Style="color: rgba(255,255,255,0.8); font-size: 2rem;" />
+                        <MudText Typo="Typo.subtitle2" Style="color: rgba(255,255,255,0.85);">
+                            Total Expenses
+                        </MudText>
+                        <MudText Typo="Typo.h4" Style="font-weight: 700; color: white;">
+                            ₹@analysis.TotalExpenses.ToString("N2")
+                        </MudText>
+                    </MudStack>
+                </MudPaper>
+            </MudItem>
+        </MudGrid>
+
+        <!-- Net Savings -->
+        <MudPaper Elevation="2" Class="pa-5 mb-6 rounded-lg">
+            @{
+                var isPositive = analysis.NetSavings >= 0;
+                var netColor = isPositive ? "#2e7d32" : "#c62828";
+                var netIcon = isPositive ? Icons.Material.Filled.TrendingUp : Icons.Material.Filled.TrendingDown;
+            }
+            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.Center" Spacing="3">
+                <MudIcon Icon="@netIcon" Style="@($"color: {netColor}; font-size: 2rem;")" />
+                <MudStack Spacing="0" AlignItems="AlignItems.Center">
+                    <MudText Typo="Typo.subtitle2" Style="color: var(--mud-palette-text-secondary);">
+                        Net Savings
+                    </MudText>
+                    <MudText Typo="Typo.h4" Style="@($"font-weight: 700; color: {netColor};")">
+                        @(isPositive ? "+" : "")₹@analysis.NetSavings.ToString("N2")
+                    </MudText>
+                </MudStack>
+            </MudStack>
+        </MudPaper>
+
+        <!-- Monthly Savings Trend -->
+        @if (monthlyTrend.Count > 0)
+        {
+            <MudPaper Elevation="2" Class="pa-5 mb-6 rounded-lg">
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-4">
+                    <MudIcon Icon="@Icons.Material.Filled.ShowChart" Color="Color.Info" />
+                    <MudText Typo="Typo.h6">Monthly Savings Trend</MudText>
+                </MudStack>
+
+                @{
+                    var maxAbsAmount = monthlyTrend.Max(t => Math.Abs(t.Amount));
+                }
+
+                <MudSimpleTable Dense="true" Hover="true" Bordered="false" Striped="true">
+                    <thead>
+                        <tr>
+                            <th>Month</th>
+                            <th style="text-align: right;">Savings Amount</th>
+                            <th style="min-width: 200px;">Trend</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var entry in monthlyTrend)
+                        {
+                            var entryPositive = entry.Amount >= 0;
+                            var barColor = entryPositive ? Color.Success : Color.Error;
+                            var barPct = maxAbsAmount > 0
+                                ? (int)Math.Round(Math.Abs(entry.Amount) / maxAbsAmount * 100)
+                                : 0;
+                            <tr>
+                                <td>
+                                    <MudText Typo="Typo.body2" Style="font-weight: 500;">@entry.Month</MudText>
+                                </td>
+                                <td style="text-align: right;">
+                                    <MudText Typo="Typo.body2"
+                                             Style="@($"font-weight: 600; color: {(entryPositive ? "#2e7d32" : "#c62828")};")">
+                                        @(entryPositive ? "+" : "")₹@entry.Amount.ToString("N2")
+                                    </MudText>
+                                </td>
+                                <td>
+                                    <MudProgressLinear Value="@barPct"
+                                                       Color="@barColor"
+                                                       Rounded="true"
+                                                       Size="Size.Small" />
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+            </MudPaper>
+        }
+
+        <!-- Savings Tips -->
+        <MudPaper Elevation="2" Class="pa-5 mb-6 rounded-lg"
+                  Style="border-left: 4px solid #0288d1;">
+            <MudStack Spacing="3">
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                    <MudIcon Icon="@Icons.Material.Filled.Lightbulb" Color="Color.Info" />
+                    <MudText Typo="Typo.h6">💡 Savings Tips</MudText>
+                </MudStack>
+
+                <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true" NoIcon="true">
+                    @GetPrimaryTip(analysis.SavingsRate)
+                </MudAlert>
+
+                <MudText Typo="Typo.subtitle2" Style="font-weight: 600; color: var(--mud-palette-text-secondary);">
+                    General Tips
+                </MudText>
+                <MudList T="string" Dense="true">
+                    <MudListItem T="string" Icon="@Icons.Material.Filled.CheckCircle" IconColor="Color.Info">
+                        Track your expenses regularly to identify spending patterns.
+                    </MudListItem>
+                    <MudListItem T="string" Icon="@Icons.Material.Filled.CheckCircle" IconColor="Color.Info">
+                        Set monthly savings goals and review them periodically.
+                    </MudListItem>
+                    <MudListItem T="string" Icon="@Icons.Material.Filled.CheckCircle" IconColor="Color.Info">
+                        Build an emergency fund covering 3–6 months of expenses.
+                    </MudListItem>
+                    <MudListItem T="string" Icon="@Icons.Material.Filled.CheckCircle" IconColor="Color.Info">
+                        Automate savings transfers on salary credit day.
+                    </MudListItem>
+                </MudList>
+            </MudStack>
+        </MudPaper>
+
+        <!-- Navigation Buttons -->
+        <MudStack Row="true" Spacing="3" Justify="Justify.Center" Class="flex-wrap">
+            <MudButton Variant="Variant.Outlined"
+                       Color="Color.Primary"
+                       StartIcon="@Icons.Material.Filled.Assessment"
+                       Href="@($"/analytics/logs/{LogId}/statement")">
+                Back to Statement
+            </MudButton>
+            <MudButton Variant="Variant.Filled"
+                       Color="Color.Success"
+                       StartIcon="@Icons.Material.Filled.TrendingUp"
+                       Href="@($"/analytics/logs/{LogId}/income")">
+                View Income
+            </MudButton>
+            <MudButton Variant="Variant.Filled"
+                       Color="Color.Error"
+                       StartIcon="@Icons.Material.Filled.ShoppingCart"
+                       Href="@($"/analytics/logs/{LogId}/expenses")">
+                View Expenses
+            </MudButton>
+        </MudStack>
+    }
+
+</MudContainer>

@@ -1,0 +1,218 @@
+@page "/my-loans/{LoanId:guid}/auto-debit"
+@attribute [Authorize]
+
+<MudContainer MaxWidth="MaxWidth.Small" Class="mt-8 mb-8">
+
+    <!-- Breadcrumbs -->
+    <MudBreadcrumbs Items="breadcrumbs" Class="pa-0 mb-4" />
+
+    <MudText Typo="Typo.h5" Class="mb-6">
+        <MudIcon Icon="@Icons.Material.Filled.Autorenew" Class="mr-2" Style="vertical-align: middle;" />
+        Auto-Debit Setup
+    </MudText>
+
+    @if (isLoading)
+    {
+        <MudStack AlignItems="AlignItems.Center" Justify="Justify.Center" Class="py-12">
+            <MudProgressCircular Indeterminate="true" Color="Color.Primary" Size="Size.Large" />
+            <MudText Typo="Typo.body1" Color="Color.Secondary" Class="mt-4">Checking mandate status…</MudText>
+        </MudStack>
+    }
+    else if (!string.IsNullOrEmpty(errorMessage))
+    {
+        <MudAlert Severity="Severity.Error" Class="mb-4">@errorMessage</MudAlert>
+        <MudButton Variant="Variant.Outlined"
+                   Color="Color.Primary"
+                   StartIcon="@Icons.Material.Filled.ArrowBack"
+                   Href="@($"/my-loans/{LoanId}")">
+            Back to Loan
+        </MudButton>
+    }
+    else if (mandate is null || mandate.Status == MandateStatus.Expired)
+    {
+        <!-- No Mandate State -->
+        <MudCard Elevation="3" Class="mb-6">
+            <MudCardContent>
+                <MudStack AlignItems="AlignItems.Center" Spacing="3" Class="py-4">
+                    <MudIcon Icon="@Icons.Material.Filled.EventRepeat"
+                             Color="Color.Primary"
+                             Style="font-size: 4rem;" />
+                    <MudText Typo="Typo.h6" Align="Align.Center">
+                        Set Up Automatic Payments
+                    </MudText>
+                    <MudText Typo="Typo.body1" Color="Color.Secondary" Align="Align.Center" Class="px-4">
+                        Never miss an EMI payment. Auto-debit ensures your payments are made on time,
+                        every month, directly from your bank account.
+                    </MudText>
+                </MudStack>
+
+                <MudDivider Class="my-4" />
+
+                <!-- Benefits -->
+                <MudList T="string" Dense="true">
+                    <MudListItem Icon="@Icons.Material.Filled.CheckCircle" IconColor="Color.Success">
+                        <MudText Typo="Typo.body2">No late fees — payments deducted automatically on the due date</MudText>
+                    </MudListItem>
+                    <MudListItem Icon="@Icons.Material.Filled.CheckCircle" IconColor="Color.Success">
+                        <MudText Typo="Typo.body2">Hassle-free — no manual payment reminders needed</MudText>
+                    </MudListItem>
+                    <MudListItem Icon="@Icons.Material.Filled.CheckCircle" IconColor="Color.Success">
+                        <MudText Typo="Typo.body2">Secure — authorized via your bank's e-mandate process</MudText>
+                    </MudListItem>
+                    <MudListItem Icon="@Icons.Material.Filled.CheckCircle" IconColor="Color.Success">
+                        <MudText Typo="Typo.body2">Cancel anytime — you remain in full control</MudText>
+                    </MudListItem>
+                </MudList>
+            </MudCardContent>
+
+            <MudCardActions Class="pa-4 justify-center">
+                <MudButton Variant="Variant.Filled"
+                           Color="Color.Primary"
+                           Size="Size.Large"
+                           StartIcon="@Icons.Material.Filled.FlashOn"
+                           Disabled="isProcessing"
+                           OnClick="SetupMandateAsync">
+                    @if (isProcessing)
+                    {
+                        <MudProgressCircular Indeterminate="true" Size="Size.Small" Class="mr-2" />
+                    }
+                    @(mandate?.Status == MandateStatus.Expired ? "Set Up New Mandate" : "Set Up Auto-Debit")
+                </MudButton>
+            </MudCardActions>
+        </MudCard>
+    }
+    else if (mandate.Status == MandateStatus.Active)
+    {
+        <!-- Active Mandate State -->
+        <MudCard Elevation="3" Class="mb-6">
+            <MudCardContent>
+                <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center" Class="mb-4">
+                    <MudText Typo="Typo.h6">Auto-Debit Mandate</MudText>
+                    <MudChip T="string" Color="Color.Success" Size="Size.Small" Icon="@Icons.Material.Filled.CheckCircle">
+                        Active
+                    </MudChip>
+                </MudStack>
+
+                <MudDivider Class="mb-4" />
+
+                <MudList T="string" Dense="true" Class="pa-0">
+                    @if (mandate.NextDebitDate.HasValue)
+                    {
+                        <MudListItem Icon="@Icons.Material.Filled.CalendarMonth" IconColor="Color.Primary">
+                            <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center">
+                                <MudText Typo="Typo.body2" Color="Color.Secondary">Next Debit Date</MudText>
+                                <MudText Typo="Typo.body2">
+                                    <strong>@mandate.NextDebitDate.Value.ToString("dd MMM yyyy")</strong>
+                                </MudText>
+                            </MudStack>
+                        </MudListItem>
+                    }
+
+                    <MudListItem Icon="@Icons.Material.Filled.CurrencyRupee" IconColor="Color.Primary">
+                        <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center">
+                            <MudText Typo="Typo.body2" Color="Color.Secondary">Max Debit Amount</MudText>
+                            <MudText Typo="Typo.body2">
+                                <strong>₹@mandate.MaxAmount.ToString("N2")</strong>
+                            </MudText>
+                        </MudStack>
+                    </MudListItem>
+
+                    <MudListItem Icon="@Icons.Material.Filled.Repeat" IconColor="Color.Primary">
+                        <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center">
+                            <MudText Typo="Typo.body2" Color="Color.Secondary">Frequency</MudText>
+                            <MudText Typo="Typo.body2">@mandate.Frequency</MudText>
+                        </MudStack>
+                    </MudListItem>
+
+                    @if (!string.IsNullOrEmpty(mandate.BankAccountLast4))
+                    {
+                        <MudListItem Icon="@Icons.Material.Filled.AccountBalance" IconColor="Color.Primary">
+                            <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center">
+                                <MudText Typo="Typo.body2" Color="Color.Secondary">Bank Account</MudText>
+                                <MudText Typo="Typo.body2">●●●● ●●●● @mandate.BankAccountLast4</MudText>
+                            </MudStack>
+                        </MudListItem>
+                    }
+
+                    @if (mandate.ActivatedAt.HasValue)
+                    {
+                        <MudListItem Icon="@Icons.Material.Filled.EventAvailable" IconColor="Color.Primary">
+                            <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center">
+                                <MudText Typo="Typo.body2" Color="Color.Secondary">Activated On</MudText>
+                                <MudText Typo="Typo.body2">@mandate.ActivatedAt.Value.ToString("dd MMM yyyy")</MudText>
+                            </MudStack>
+                        </MudListItem>
+                    }
+                </MudList>
+            </MudCardContent>
+
+            <MudCardActions Class="pa-4 justify-end">
+                <MudButton Variant="Variant.Outlined"
+                           Color="Color.Error"
+                           StartIcon="@Icons.Material.Filled.Cancel"
+                           Disabled="isProcessing"
+                           OnClick="ConfirmCancelMandateAsync">
+                    @if (isProcessing)
+                    {
+                        <MudProgressCircular Indeterminate="true" Size="Size.Small" Class="mr-2" />
+                    }
+                    Cancel Auto-Debit
+                </MudButton>
+            </MudCardActions>
+        </MudCard>
+    }
+    else if (mandate.Status is MandateStatus.Cancelled or MandateStatus.Paused)
+    {
+        <!-- Cancelled / Paused State -->
+        <MudCard Elevation="3" Class="mb-6">
+            <MudCardContent>
+                <MudStack AlignItems="AlignItems.Center" Spacing="3" Class="py-4">
+                    <MudIcon Icon="@Icons.Material.Filled.DoNotDisturb"
+                             Color="Color.Default"
+                             Style="font-size: 4rem;" />
+                    <MudChip T="string" Color="Color.Default" Size="Size.Small">
+                        @mandate.Status
+                    </MudChip>
+                    <MudText Typo="Typo.body1" Color="Color.Secondary" Align="Align.Center" Class="px-4">
+                        Your auto-debit mandate is currently @(mandate.Status.ToString().ToLowerInvariant()).
+                        You can set up a new mandate to resume automatic payments.
+                    </MudText>
+                </MudStack>
+            </MudCardContent>
+
+            <MudCardActions Class="pa-4 justify-center">
+                <MudButton Variant="Variant.Filled"
+                           Color="Color.Primary"
+                           Size="Size.Large"
+                           StartIcon="@Icons.Material.Filled.FlashOn"
+                           Disabled="isProcessing"
+                           OnClick="SetupMandateAsync">
+                    @if (isProcessing)
+                    {
+                        <MudProgressCircular Indeterminate="true" Size="Size.Small" Class="mr-2" />
+                    }
+                    Set Up New Mandate
+                </MudButton>
+            </MudCardActions>
+        </MudCard>
+    }
+    else
+    {
+        <!-- Created / Authenticated (pending) State -->
+        <MudCard Elevation="3" Class="mb-6">
+            <MudCardContent>
+                <MudStack AlignItems="AlignItems.Center" Spacing="3" Class="py-4">
+                    <MudProgressCircular Indeterminate="true" Color="Color.Info" Size="Size.Large" />
+                    <MudChip T="string" Color="Color.Info" Size="Size.Small">
+                        @mandate.Status
+                    </MudChip>
+                    <MudText Typo="Typo.body1" Color="Color.Secondary" Align="Align.Center" Class="px-4">
+                        Your mandate is being processed. This may take a few minutes.
+                        Please check back shortly.
+                    </MudText>
+                </MudStack>
+            </MudCardContent>
+        </MudCard>
+    }
+
+</MudContainer>

@@ -1,0 +1,192 @@
+@page "/my-loans/{LoanId:guid}/disbursement"
+@inherits DisbursementStatusPage
+@attribute [Authorize]
+
+<MudContainer MaxWidth="MaxWidth.Small" Class="mt-8 mb-8">
+
+    <!-- Breadcrumbs -->
+    <MudBreadcrumbs Items="breadcrumbs" Class="pa-0 mb-4" />
+
+    <MudText Typo="Typo.h5" Class="mb-6">
+        <MudIcon Icon="@Icons.Material.Filled.SendToMobile" Class="mr-2" Style="vertical-align: middle;" />
+        Disbursement Status
+    </MudText>
+
+    @if (isLoading)
+    {
+        <MudStack AlignItems="AlignItems.Center" Justify="Justify.Center" Class="py-12">
+            <MudProgressCircular Indeterminate="true" Color="Color.Primary" Size="Size.Large" />
+            <MudText Typo="Typo.body1" Color="Color.Secondary" Class="mt-4">Loading disbursement details…</MudText>
+        </MudStack>
+    }
+    else if (!string.IsNullOrEmpty(errorMessage))
+    {
+        <MudAlert Severity="Severity.Error" Class="mb-4">@errorMessage</MudAlert>
+        <MudButton Variant="Variant.Outlined"
+                   Color="Color.Primary"
+                   StartIcon="@Icons.Material.Filled.ArrowBack"
+                   Href="@($"/my-loans/{LoanId}")">
+            Back to Loan
+        </MudButton>
+    }
+    else if (disbursement is not null)
+    {
+        <!-- Failure Alert -->
+        @if (disbursement.Status == Domain.Enums.DisbursementStatus.Failed && !string.IsNullOrEmpty(disbursement.FailureReason))
+        {
+            <MudAlert Severity="Severity.Error"
+                      Icon="@Icons.Material.Filled.ErrorOutline"
+                      Class="mb-4">
+                <strong>Disbursement Failed:</strong> @disbursement.FailureReason
+            </MudAlert>
+        }
+
+        @if (disbursement.Status == Domain.Enums.DisbursementStatus.Reversed)
+        {
+            <MudAlert Severity="Severity.Warning"
+                      Icon="@Icons.Material.Filled.Undo"
+                      Class="mb-4">
+                The disbursement was reversed by the bank. Please contact support for assistance.
+            </MudAlert>
+        }
+
+        <!-- Amount Display -->
+        <MudPaper Elevation="3"
+                  Class="pa-5 mb-6 text-center"
+                  Style="background: linear-gradient(135deg, rgba(33,150,243,0.08) 0%, rgba(33,150,243,0.15) 100%); border-radius: 12px;">
+            <MudText Typo="Typo.caption" Color="Color.Secondary">DISBURSEMENT AMOUNT</MudText>
+            <MudText Typo="Typo.h3" Color="Color.Primary" Class="mt-1">
+                <strong>₹@disbursement.Amount.ToString("N2")</strong>
+            </MudText>
+        </MudPaper>
+
+        <!-- Timeline -->
+        <MudCard Elevation="3" Class="mb-6">
+            <MudCardContent>
+                <MudText Typo="Typo.subtitle1" Class="mb-4"><strong>Progress</strong></MudText>
+
+                <MudTimeline TimelinePosition="TimelinePosition.Start">
+                    <!-- Step 1: Loan Approved -->
+                    <MudTimelineItem Color="Color.Success"
+                                     Icon="@Icons.Material.Filled.CheckCircle"
+                                     Size="Size.Medium">
+                        <ItemContent>
+                            <MudText Typo="Typo.body1"><strong>Loan Approved</strong></MudText>
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">
+                                Your loan application has been approved
+                            </MudText>
+                        </ItemContent>
+                    </MudTimelineItem>
+
+                    <!-- Step 2: Disbursement Initiated -->
+                    <MudTimelineItem Color="@GetStepColor(Domain.Enums.DisbursementStatus.Initiated)"
+                                     Icon="@GetStepIcon(Domain.Enums.DisbursementStatus.Initiated)"
+                                     Size="Size.Medium">
+                        <ItemContent>
+                            <MudText Typo="Typo.body1"><strong>Disbursement Initiated</strong></MudText>
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">
+                                @disbursement.InitiatedAt.ToString("dd MMM yyyy, hh:mm tt")
+                            </MudText>
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">
+                                Initiated by @disbursement.InitiatedBy
+                            </MudText>
+                        </ItemContent>
+                    </MudTimelineItem>
+
+                    <!-- Step 3: Transfer Processing -->
+                    <MudTimelineItem Color="@GetStepColor(Domain.Enums.DisbursementStatus.Processing)"
+                                     Icon="@GetStepIcon(Domain.Enums.DisbursementStatus.Processing)"
+                                     Size="Size.Medium">
+                        <ItemContent>
+                            <MudText Typo="Typo.body1"><strong>Transfer Processing</strong></MudText>
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">
+                                @GetProcessingDescription()
+                            </MudText>
+                        </ItemContent>
+                    </MudTimelineItem>
+
+                    <!-- Step 4: Completed / UTR -->
+                    <MudTimelineItem Color="@GetStepColor(Domain.Enums.DisbursementStatus.Completed)"
+                                     Icon="@GetStepIcon(Domain.Enums.DisbursementStatus.Completed)"
+                                     Size="Size.Medium">
+                        <ItemContent>
+                            <MudText Typo="Typo.body1"><strong>Transfer Completed</strong></MudText>
+                            @if (disbursement.Status == Domain.Enums.DisbursementStatus.Completed)
+                            {
+                                @if (disbursement.CompletedAt.HasValue)
+                                {
+                                    <MudText Typo="Typo.caption" Color="Color.Secondary">
+                                        @disbursement.CompletedAt.Value.ToString("dd MMM yyyy, hh:mm tt")
+                                    </MudText>
+                                }
+                                @if (!string.IsNullOrEmpty(disbursement.UtrNumber))
+                                {
+                                    <MudChip T="string"
+                                             Size="Size.Small"
+                                             Color="Color.Info"
+                                             Icon="@Icons.Material.Filled.Receipt"
+                                             Class="mt-1">
+                                        UTR: @disbursement.UtrNumber
+                                    </MudChip>
+                                }
+                            }
+                            else
+                            {
+                                <MudText Typo="Typo.caption" Color="Color.Secondary">
+                                    Awaiting bank confirmation
+                                </MudText>
+                            }
+                        </ItemContent>
+                    </MudTimelineItem>
+                </MudTimeline>
+            </MudCardContent>
+        </MudCard>
+
+        <!-- Bank Details Card -->
+        <MudCard Elevation="3" Class="mb-6">
+            <MudCardContent>
+                <MudText Typo="Typo.subtitle1" Class="mb-4">
+                    <MudIcon Icon="@Icons.Material.Filled.AccountBalance"
+                             Size="Size.Small"
+                             Class="mr-1"
+                             Style="vertical-align: middle;" />
+                    <strong>Bank Details</strong>
+                </MudText>
+
+                <MudDivider Class="mb-3" />
+
+                <MudList T="string" Dense="true" Class="pa-0">
+                    <MudListItem Icon="@Icons.Material.Filled.Person" IconColor="Color.Primary">
+                        <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center">
+                            <MudText Typo="Typo.body2" Color="Color.Secondary">Beneficiary Name</MudText>
+                            <MudText Typo="Typo.body2"><strong>@disbursement.BeneficiaryName</strong></MudText>
+                        </MudStack>
+                    </MudListItem>
+
+                    <MudListItem Icon="@Icons.Material.Filled.CreditCard" IconColor="Color.Primary">
+                        <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center">
+                            <MudText Typo="Typo.body2" Color="Color.Secondary">Account Number</MudText>
+                            <MudText Typo="Typo.body2"><code>@disbursement.MaskedAccountNumber</code></MudText>
+                        </MudStack>
+                    </MudListItem>
+
+                    <MudListItem Icon="@Icons.Material.Filled.Business" IconColor="Color.Primary">
+                        <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center">
+                            <MudText Typo="Typo.body2" Color="Color.Secondary">IFSC Code</MudText>
+                            <MudText Typo="Typo.body2"><code>@disbursement.BeneficiaryIfsc</code></MudText>
+                        </MudStack>
+                    </MudListItem>
+                </MudList>
+            </MudCardContent>
+        </MudCard>
+
+        <!-- Back Button -->
+        <MudButton Variant="Variant.Outlined"
+                   Color="Color.Primary"
+                   StartIcon="@Icons.Material.Filled.ArrowBack"
+                   Href="@($"/my-loans/{LoanId}")">
+            Back to Loan Details
+        </MudButton>
+    }
+
+</MudContainer>

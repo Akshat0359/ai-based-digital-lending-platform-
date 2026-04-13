@@ -1,0 +1,158 @@
+@page "/payments/{PaymentId:guid}/receipt"
+@attribute [Authorize]
+
+<style>
+    @@media print {
+        .mud-appbar, .mud-drawer, .mud-overlay, .no-print {
+            display: none !important;
+        }
+        .mud-main-content {
+            margin: 0 !important;
+            padding: 0 !important;
+        }
+    }
+</style>
+
+<MudContainer MaxWidth="MaxWidth.Small" Class="mt-8 mb-8">
+
+    @if (isLoading)
+    {
+        <MudStack AlignItems="AlignItems.Center" Justify="Justify.Center" Class="py-12">
+            <MudProgressCircular Indeterminate="true" Color="Color.Primary" Size="Size.Large" />
+            <MudText Typo="Typo.body1" Color="Color.Secondary" Class="mt-4">Loading receipt…</MudText>
+        </MudStack>
+    }
+    else if (!string.IsNullOrEmpty(errorMessage))
+    {
+        <MudAlert Severity="Severity.Error" Class="mb-4">@errorMessage</MudAlert>
+        <MudButton Variant="Variant.Outlined"
+                   Color="Color.Primary"
+                   StartIcon="@Icons.Material.Filled.ArrowBack"
+                   Href="/my-loans">
+            Back to My Loans
+        </MudButton>
+    }
+    else if (receipt is not null)
+    {
+        <MudCard Elevation="3" Class="mb-6">
+            <MudCardContent>
+                <!-- Header -->
+                <MudStack AlignItems="AlignItems.Center" Spacing="1" Class="mb-4">
+                    <MudIcon Icon="@Icons.Material.Filled.AccountBalance"
+                             Color="Color.Primary"
+                             Style="font-size: 2.5rem;" />
+                    <MudText Typo="Typo.h5" Color="Color.Primary">
+                        <strong>VELOCITY CREDIT</strong>
+                    </MudText>
+                    <MudText Typo="Typo.subtitle1" Color="Color.Secondary">Payment Receipt</MudText>
+                </MudStack>
+
+                <MudDivider Class="mb-4" />
+
+                <!-- Receipt Details -->
+                <MudGrid Spacing="2" Class="mb-3">
+                    <MudItem xs="6">
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">Receipt No</MudText>
+                        <MudText Typo="Typo.body2"><strong>@receipt.PaymentNumber</strong></MudText>
+                    </MudItem>
+                    <MudItem xs="6" Style="text-align: right;">
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">Date</MudText>
+                        <MudText Typo="Typo.body2"><strong>@receipt.Date.ToString("dd MMM yyyy")</strong></MudText>
+                    </MudItem>
+                </MudGrid>
+
+                <!-- Loan Info -->
+                <MudPaper Elevation="0" Class="pa-3 mb-4" Style="background-color: var(--mud-palette-background-grey);">
+                    <MudGrid Spacing="2">
+                        <MudItem xs="6">
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">Loan No</MudText>
+                            <MudText Typo="Typo.body2"><strong>@receipt.LoanNumber</strong></MudText>
+                        </MudItem>
+                        @if (receipt.EmiInstallmentNumber.HasValue)
+                        {
+                            <MudItem xs="6" Style="text-align: right;">
+                                <MudText Typo="Typo.caption" Color="Color.Secondary">EMI No</MudText>
+                                <MudText Typo="Typo.body2"><strong>#@receipt.EmiInstallmentNumber</strong></MudText>
+                            </MudItem>
+                        }
+                    </MudGrid>
+                </MudPaper>
+
+                <MudDivider Class="mb-3" />
+
+                <!-- Amount Section -->
+                <MudPaper Elevation="0"
+                          Class="pa-5 mb-4 text-center"
+                          Style="background: linear-gradient(135deg, rgba(76,175,80,0.08) 0%, rgba(76,175,80,0.15) 100%); border-radius: 8px;">
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">TOTAL PAID</MudText>
+                    <MudText Typo="Typo.h3" Color="Color.Success" Class="mt-1">
+                        <strong>₹@receipt.Amount.ToString("N2")</strong>
+                    </MudText>
+                </MudPaper>
+
+                <MudDivider Class="mb-3" />
+
+                <!-- Payment Info -->
+                <MudList T="string" Dense="true" Class="pa-0">
+                    @if (!string.IsNullOrEmpty(receipt.PaymentMethod))
+                    {
+                        <MudListItem Icon="@Icons.Material.Filled.CreditCard" IconColor="Color.Primary">
+                            <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center">
+                                <MudText Typo="Typo.body2" Color="Color.Secondary">Payment Method</MudText>
+                                <MudText Typo="Typo.body2">@receipt.PaymentMethod</MudText>
+                            </MudStack>
+                        </MudListItem>
+                    }
+
+                    @if (payment?.RazorpayPaymentId is not null)
+                    {
+                        <MudListItem Icon="@Icons.Material.Filled.Tag" IconColor="Color.Primary">
+                            <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center">
+                                <MudText Typo="Typo.body2" Color="Color.Secondary">Transaction ID</MudText>
+                                <MudText Typo="Typo.body2"><code>@payment.RazorpayPaymentId</code></MudText>
+                            </MudStack>
+                        </MudListItem>
+                    }
+
+                    <MudListItem Icon="@Icons.Material.Filled.Verified" IconColor="Color.Success">
+                        <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center">
+                            <MudText Typo="Typo.body2" Color="Color.Secondary">Status</MudText>
+                            <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center">
+                                <MudIcon Icon="@Icons.Material.Filled.CheckCircle"
+                                         Color="Color.Success"
+                                         Size="Size.Small" />
+                                <MudText Typo="Typo.body2" Color="Color.Success">
+                                    <strong>@receipt.Status</strong>
+                                </MudText>
+                            </MudStack>
+                        </MudStack>
+                    </MudListItem>
+                </MudList>
+
+                <MudDivider Class="mt-2 mb-4" />
+
+                <!-- Footer -->
+                <MudText Typo="Typo.caption" Color="Color.Secondary" Align="Align.Center">
+                    This is a computer-generated receipt and does not require a signature.
+                </MudText>
+            </MudCardContent>
+        </MudCard>
+
+        <!-- Action Buttons -->
+        <MudStack Row="true" Spacing="3" Justify="Justify.Center" Class="no-print">
+            <MudButton Variant="Variant.Filled"
+                       Color="Color.Primary"
+                       StartIcon="@Icons.Material.Filled.Print"
+                       OnClick="PrintReceiptAsync">
+                Print Receipt
+            </MudButton>
+            <MudButton Variant="Variant.Outlined"
+                       Color="Color.Default"
+                       StartIcon="@Icons.Material.Filled.ArrowBack"
+                       Href="@($"/payments/success/{PaymentId}")">
+                Back
+            </MudButton>
+        </MudStack>
+    }
+
+</MudContainer>

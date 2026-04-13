@@ -1,0 +1,217 @@
+@page "/analytics/upload"
+@attribute [Authorize]
+
+<MudContainer MaxWidth="MaxWidth.Large" Class="mt-6 mb-8">
+
+    <!-- Header -->
+    <MudStack AlignItems="AlignItems.Start" Spacing="1" Class="mb-6">
+        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+            <MudIcon Icon="@Icons.Material.Filled.CloudUpload"
+                     Color="Color.Primary"
+                     Size="Size.Large" />
+            <MudText Typo="Typo.h4">Upload Bank Statement</MudText>
+        </MudStack>
+        <MudText Typo="Typo.body1" Color="Color.Secondary">
+            Upload your bank statement to get AI-powered insights into your income, expenses, and savings patterns.
+        </MudText>
+    </MudStack>
+
+    <!-- Upload Card -->
+    <MudCard Elevation="3" Class="mb-8" Style="border-top: 4px solid var(--mud-palette-primary);">
+        <MudCardHeader>
+            <CardHeaderContent>
+                <MudText Typo="Typo.h6">
+                    <MudIcon Icon="@Icons.Material.Filled.UploadFile" Class="mr-1 mb-n1" />
+                    Select Statement File
+                </MudText>
+            </CardHeaderContent>
+        </MudCardHeader>
+
+        <MudCardContent>
+            @if (!string.IsNullOrEmpty(errorMessage))
+            {
+                <MudAlert Severity="Severity.Error"
+                          Class="mb-4"
+                          ShowCloseIcon="true"
+                          CloseIconClicked="() => errorMessage = null">
+                    @errorMessage
+                </MudAlert>
+            }
+
+            <MudGrid Spacing="4">
+                <!-- File Upload Area -->
+                <MudItem xs="12" md="7">
+                    <MudFileUpload T="IBrowserFile"
+                                   Accept=".csv,.xlsx,.xls,.pdf"
+                                   MaximumFileCount="1"
+                                   FilesChanged="OnFileSelected">
+                        <ActivatorContent>
+                            <MudPaper Outlined="true"
+                                      Class="d-flex flex-column align-center justify-center pa-8 rounded-lg mud-border-primary"
+                                      Style="border-style: dashed; border-width: 2px; cursor: pointer; min-height: 180px;">
+                                @if (selectedFile is null)
+                                {
+                                    <MudIcon Icon="@Icons.Material.Filled.CloudUpload"
+                                             Color="Color.Primary"
+                                             Style="font-size: 3.5rem;" />
+                                    <MudText Typo="Typo.body1" Class="mt-3" Align="Align.Center">
+                                        <b>Drag & drop</b> your bank statement here
+                                    </MudText>
+                                    <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-1">
+                                        or click to browse — CSV, Excel, or PDF (max 10 MB)
+                                    </MudText>
+                                }
+                                else
+                                {
+                                    <MudIcon Icon="@Icons.Material.Filled.InsertDriveFile"
+                                             Color="Color.Success"
+                                             Style="font-size: 2.5rem;" />
+                                    <MudText Typo="Typo.body1" Class="mt-2">
+                                        <b>@selectedFile.Name</b>
+                                    </MudText>
+                                    <MudText Typo="Typo.caption" Color="Color.Secondary">
+                                        @FormatFileSize(selectedFile.Size) — Click to change
+                                    </MudText>
+                                }
+                            </MudPaper>
+                        </ActivatorContent>
+                    </MudFileUpload>
+                </MudItem>
+
+                <!-- Bank Selection -->
+                <MudItem xs="12" md="5">
+                    <MudSelect T="string"
+                               @bind-Value="selectedBank"
+                               Label="Bank Name"
+                               Placeholder="Select your bank"
+                               Variant="Variant.Outlined"
+                               AnchorOrigin="Origin.BottomCenter"
+                               Adornment="Adornment.Start"
+                               AdornmentIcon="@Icons.Material.Filled.AccountBalance"
+                               Class="mb-4">
+                        @foreach (var bank in Banks)
+                        {
+                            <MudSelectItem T="string" Value="@bank">@bank</MudSelectItem>
+                        }
+                    </MudSelect>
+
+                    <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mb-3">
+                        <MudIcon Icon="@Icons.Material.Filled.Info"
+                                 Size="Size.Small"
+                                 Class="mr-1 mb-n1" />
+                        Selecting the correct bank helps improve parsing accuracy.
+                    </MudText>
+                </MudItem>
+            </MudGrid>
+        </MudCardContent>
+
+        <MudCardActions Class="pa-4 pt-0">
+            <MudSpacer />
+            <MudButton Variant="Variant.Filled"
+                       Color="Color.Primary"
+                       Size="Size.Large"
+                       StartIcon="@Icons.Material.Filled.Analytics"
+                       Disabled="@(selectedFile is null || isUploading)"
+                       OnClick="HandleUploadAsync">
+                @if (isUploading)
+                {
+                    <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+                    <span>Uploading…</span>
+                }
+                else
+                {
+                    <span>Upload &amp; Analyse</span>
+                }
+            </MudButton>
+        </MudCardActions>
+    </MudCard>
+
+    <!-- Previous Uploads Section -->
+    <MudText Typo="Typo.h5" Class="mb-4">
+        <MudIcon Icon="@Icons.Material.Filled.History" Class="mr-1 mb-n1" />
+        Previous Uploads
+    </MudText>
+
+    @if (isLoading)
+    {
+        <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="48px" Class="mb-2" />
+        <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="48px" Class="mb-2" />
+        <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="48px" Class="mb-2" />
+    }
+    else if (uploads.Count == 0)
+    {
+        <MudPaper Outlined="true" Class="pa-8 d-flex flex-column align-center rounded-lg">
+            <MudIcon Icon="@Icons.Material.Filled.FolderOpen"
+                     Color="Color.Secondary"
+                     Style="font-size: 3rem;" />
+            <MudText Typo="Typo.body1" Color="Color.Secondary" Class="mt-3">
+                No statements uploaded yet. Upload your first statement above to get started!
+            </MudText>
+        </MudPaper>
+    }
+    else
+    {
+        <MudPaper Elevation="2">
+            <MudTable Items="@uploads"
+                      Hover="true"
+                      Dense="true"
+                      Elevation="0"
+                      Breakpoint="Breakpoint.Sm">
+                <HeaderContent>
+                    <MudTh>File Name</MudTh>
+                    <MudTh>Bank</MudTh>
+                    <MudTh>Records</MudTh>
+                    <MudTh>Status</MudTh>
+                    <MudTh>Uploaded</MudTh>
+                    <MudTh>Actions</MudTh>
+                </HeaderContent>
+                <RowTemplate>
+                    <MudTd DataLabel="File Name">
+                        <MudIcon Icon="@Icons.Material.Filled.Description"
+                                 Size="Size.Small"
+                                 Class="mr-1 mb-n1" />
+                        @context.FileName
+                    </MudTd>
+                    <MudTd DataLabel="Bank">@(context.BankName ?? "—")</MudTd>
+                    <MudTd DataLabel="Records">@context.RecordCount.ToString("N0")</MudTd>
+                    <MudTd DataLabel="Status">
+                        <MudChip T="string"
+                                 Size="Size.Small"
+                                 Color="@GetParseStatusColor(context.ParseStatus)">
+                            @context.ParseStatus
+                        </MudChip>
+                    </MudTd>
+                    <MudTd DataLabel="Uploaded">
+                        @context.CreatedAtUtc.ToLocalTime().ToString("dd MMM yyyy, HH:mm")
+                    </MudTd>
+                    <MudTd DataLabel="Actions">
+                        <MudStack Row="true" Spacing="1">
+                            @if (context.ParseStatus is ParseStatus.Parsed or ParseStatus.PartiallyParsed)
+                            {
+                                <MudButton Size="Size.Small"
+                                           Variant="Variant.Text"
+                                           Color="Color.Primary"
+                                           StartIcon="@Icons.Material.Filled.Receipt"
+                                           Href="@($"/analytics/logs/{context.Id}/transactions")">
+                                    Transactions
+                                </MudButton>
+                                <MudButton Size="Size.Small"
+                                           Variant="Variant.Text"
+                                           Color="Color.Info"
+                                           StartIcon="@Icons.Material.Filled.Assessment"
+                                           Href="@($"/analytics/logs/{context.Id}/statement")">
+                                    Statement
+                                </MudButton>
+                            }
+                            else
+                            {
+                                <MudText Typo="Typo.caption" Color="Color.Secondary">—</MudText>
+                            }
+                        </MudStack>
+                    </MudTd>
+                </RowTemplate>
+            </MudTable>
+        </MudPaper>
+    }
+
+</MudContainer>

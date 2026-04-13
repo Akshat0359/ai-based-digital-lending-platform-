@@ -222,6 +222,61 @@ public static class AdminPolicyNames
     }
 
     /// <summary>
+    /// Payment management policies.
+    /// Controls access to payment administration operations.
+    /// </summary>
+    public static class Payments
+    {
+        /// <summary>Policy for viewing payment records. Required Roles: Administrator, Manager.</summary>
+        public const string View = "Admin.Payments.View";
+
+        /// <summary>Policy for processing payment refunds. Required Roles: Administrator.</summary>
+        public const string Refund = "Admin.Payments.Refund";
+
+        /// <summary>Policy for reconciling payment records. Required Roles: Administrator.</summary>
+        public const string Reconcile = "Admin.Payments.Reconcile";
+    }
+
+    /// <summary>
+    /// Disbursement management policies.
+    /// Controls access to disbursement administration operations.
+    /// </summary>
+    public static class Disbursements
+    {
+        /// <summary>Policy for viewing disbursement records. Required Roles: Administrator, Manager.</summary>
+        public const string View = "Admin.Disbursements.View";
+
+        /// <summary>Policy for initiating new disbursements. Required Roles: Administrator.</summary>
+        public const string Initiate = "Admin.Disbursements.Initiate";
+
+        /// <summary>Policy for retrying failed disbursements. Required Roles: Administrator.</summary>
+        public const string Retry = "Admin.Disbursements.Retry";
+    }
+
+    /// <summary>
+    /// Analytics administration policies.
+    /// Controls access to borrower financial statements.
+    /// </summary>
+    public static class Analytics
+    {
+        /// <summary>Policy for viewing analytics and financial statements. Required Roles: Administrator, Manager.</summary>
+        public const string View = "Admin.Analytics.View";
+    }
+
+    /// <summary>
+    /// Notification administration policies.
+    /// Controls access to notification management operations.
+    /// </summary>
+    public static class Notifications
+    {
+        /// <summary>Policy for viewing notification records. Required Roles: Administrator, Manager.</summary>
+        public const string View = "Admin.Notifications.View";
+
+        /// <summary>Policy for retrying failed notifications. Required Roles: Administrator.</summary>
+        public const string Retry = "Admin.Notifications.Retry";
+    }
+
+    /// <summary>
     /// Base admin access policy.
     /// Minimum requirement for accessing any admin endpoint.
     /// </summary>

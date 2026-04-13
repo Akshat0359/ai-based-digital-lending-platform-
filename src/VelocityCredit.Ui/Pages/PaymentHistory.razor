@@ -1,0 +1,182 @@
+@page "/payments/history"
+@attribute [Authorize]
+
+<MudContainer MaxWidth="MaxWidth.Large" Class="mt-6 mb-8">
+
+    <!-- Page Header -->
+    <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-6">
+        <MudStack Spacing="0">
+            <MudText Typo="Typo.h4">Payment History</MudText>
+            <MudText Typo="Typo.body2" Color="Color.Secondary">
+                View and track all your past payments
+            </MudText>
+        </MudStack>
+        <MudButton Variant="Variant.Outlined"
+                  Color="Color.Primary"
+                  StartIcon="@Icons.Material.Filled.ArrowBack"
+                  Href="/my-loans">
+            Back to My Loans
+        </MudButton>
+    </MudStack>
+
+    <!-- Filter Bar -->
+    <MudPaper Elevation="1" Class="pa-4 mb-4">
+        <MudGrid Spacing="3" Justify="Justify.FlexStart">
+            <MudItem xs="12" sm="4" md="3">
+                <MudSelect T="PaymentStatus?"
+                           Label="Status"
+                           Value="selectedStatus"
+                           ValueChanged="OnStatusFilterChanged"
+                           Clearable="true"
+                           Variant="Variant.Outlined"
+                           Dense="true"
+                           AnchorOrigin="Origin.BottomCenter">
+                    @foreach (var status in Enum.GetValues<PaymentStatus>())
+                    {
+                        <MudSelectItem T="PaymentStatus?" Value="@status">@status</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="12" sm="4" md="3">
+                <MudTextField T="string"
+                             Label="Search by Loan #"
+                             @bind-Value="searchLoanNumber"
+                             Variant="Variant.Outlined"
+                             Dense="true"
+                             Adornment="Adornment.Start"
+                             AdornmentIcon="@Icons.Material.Filled.Search"
+                             Immediate="false"
+                             OnKeyDown="OnSearchKeyDown" />
+            </MudItem>
+            <MudItem xs="12" sm="4" md="3" Class="d-flex align-end">
+                <MudButton Variant="Variant.Filled"
+                          Color="Color.Primary"
+                          StartIcon="@Icons.Material.Filled.FilterAlt"
+                          OnClick="ApplyFiltersAsync">
+                    Apply Filters
+                </MudButton>
+            </MudItem>
+        </MudGrid>
+    </MudPaper>
+
+    @if (isLoading)
+    {
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="mb-4" />
+        <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="400px" />
+    }
+    else if (!string.IsNullOrEmpty(errorMessage))
+    {
+        <MudAlert Severity="Severity.Error" Class="mb-4">@errorMessage</MudAlert>
+    }
+    else if (payments.Count == 0)
+    {
+        <!-- Empty State -->
+        <MudPaper Elevation="2" Class="pa-12 text-center">
+            <MudIcon Icon="@Icons.Material.Filled.ReceiptLong"
+                    Color="Color.Secondary"
+                    Style="font-size: 4rem;" />
+            <MudText Typo="Typo.h6" Color="Color.Secondary" Class="mt-4">
+                No payments found
+            </MudText>
+            <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mt-2">
+                @if (selectedStatus.HasValue)
+                {
+                    <span>No payments match your current filters. Try adjusting them.</span>
+                }
+                else
+                {
+                    <span>Your payment history will appear here once you make a payment.</span>
+                }
+            </MudText>
+        </MudPaper>
+    }
+    else
+    {
+        <!-- Payments Table -->
+        <MudPaper Elevation="2">
+            <MudTable Items="@payments"
+                     Hover="true"
+                     Dense="true"
+                     Elevation="0"
+                     Breakpoint="Breakpoint.Sm"
+                     OnRowClick="@OnRowClicked"
+                     T="PaymentSummaryDto"
+                     RowClass="cursor-pointer">
+                <HeaderContent>
+                    <MudTh>Payment #</MudTh>
+                    <MudTh>Amount</MudTh>
+                    <MudTh>Status</MudTh>
+                    <MudTh>Type</MudTh>
+                    <MudTh>Method</MudTh>
+                    <MudTh>Loan #</MudTh>
+                    <MudTh>Date</MudTh>
+                    <MudTh Style="width: 50px;">Actions</MudTh>
+                </HeaderContent>
+                <RowTemplate>
+                    <MudTd DataLabel="Payment #">
+                        <MudText Typo="Typo.body2">
+                            <code>@context.PaymentNumber</code>
+                        </MudText>
+                    </MudTd>
+                    <MudTd DataLabel="Amount">
+                        <MudText Typo="Typo.body2">
+                            <strong>₹@context.Amount.ToString("N2")</strong>
+                        </MudText>
+                    </MudTd>
+                    <MudTd DataLabel="Status">
+                        <MudChip T="string" Size="Size.Small" Color="@GetStatusColor(context.Status)">
+                            @context.Status
+                        </MudChip>
+                    </MudTd>
+                    <MudTd DataLabel="Type">
+                        <MudText Typo="Typo.body2">@FormatPaymentType(context.PaymentType)</MudText>
+                    </MudTd>
+                    <MudTd DataLabel="Method">
+                        <MudText Typo="Typo.body2">@(context.PaymentMethod ?? "—")</MudText>
+                    </MudTd>
+                    <MudTd DataLabel="Loan #">
+                        <MudText Typo="Typo.body2">
+                            <code>@context.LoanNumber</code>
+                        </MudText>
+                    </MudTd>
+                    <MudTd DataLabel="Date">
+                        <MudText Typo="Typo.body2">
+                            @(context.CapturedAt?.ToString("dd MMM yyyy") ?? "—")
+                        </MudText>
+                    </MudTd>
+                    <MudTd DataLabel="Actions">
+                        @if (context.Status == PaymentStatus.Captured)
+                        {
+                            <MudIconButton Icon="@Icons.Material.Filled.Receipt"
+                                          Size="Size.Small"
+                                          Color="Color.Primary"
+                                          Title="View Receipt"
+                                          OnClick="@(() => NavigateToReceipt(context.Id))"
+                                          OnClick:stopPropagation="true" />
+                        }
+                    </MudTd>
+                </RowTemplate>
+                <PagerContent>
+                    <MudTablePager PageSizeOptions="@pageSizeOptions"
+                                  RowsPerPage="@pageSize"
+                                  InfoFormat="@($"Showing {"{first}"}-{"{last}"} of {totalCount} payments")" />
+                </PagerContent>
+            </MudTable>
+        </MudPaper>
+
+        <!-- Manual Pagination Controls -->
+        @if (totalPages > 1)
+        {
+            <MudStack Row="true" Justify="Justify.Center" Class="mt-4">
+                <MudPagination Count="@totalPages"
+                              Selected="@pageNumber"
+                              SelectedChanged="OnPageChangedAsync"
+                              Color="Color.Primary"
+                              Variant="Variant.Filled"
+                              ShowFirstButton="true"
+                              ShowLastButton="true" />
+            </MudStack>
+        }
+    }
+
+</MudContainer>
