@@ -34,6 +34,12 @@
     <Folder Include="Persistence\Seeding\" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Update="AI\Models\*.onnx">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
