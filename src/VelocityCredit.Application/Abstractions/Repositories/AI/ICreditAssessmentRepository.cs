@@ -17,4 +17,8 @@ public interface ICreditAssessmentRepository
         CreditAssessment assessment, CancellationToken cancellationToken = default);
 
     Task UpdateAsync(CreditAssessment assessment, CancellationToken cancellationToken = default);
+
+    /// <summary>Returns a page of assessments ordered by AssessedAt descending and total count.</summary>
+    Task<(List<CreditAssessment> Items, int TotalCount)> GetAllPagedAsync(
+        int page, int pageSize, CancellationToken cancellationToken = default);
 }

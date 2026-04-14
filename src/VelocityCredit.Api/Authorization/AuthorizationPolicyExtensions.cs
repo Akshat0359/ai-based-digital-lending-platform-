@@ -70,6 +70,9 @@ public static class AuthorizationPolicyExtensions
         ConfigurePaymentPolicies(options);
         ConfigureAnalyticsPolicies(options);
         ConfigureNotificationPolicies(options);
+
+        // Simple authenticated-user policies for AI endpoints
+        ConfigureAiPolicies(options);
     }
 
     /// <summary>
@@ -149,6 +152,28 @@ public static class AuthorizationPolicyExtensions
     private static void ConfigureNotificationPolicies(AuthorizationOptions options)
     {
         options.AddPolicy(PolicyNames.Notifications.ViewOwn, policy =>
+            policy.RequireAuthenticatedUser());
+    }
+
+    /// <summary>
+    /// Configures simple authenticated-user policies for AI endpoints.
+    /// Resource-level ownership checks are performed inside the CQRS handlers.
+    /// </summary>
+    private static void ConfigureAiPolicies(AuthorizationOptions options)
+    {
+        options.AddPolicy(PolicyNames.AI.CreditScore, policy =>
+            policy.RequireAuthenticatedUser());
+
+        options.AddPolicy(PolicyNames.AI.Recommendations, policy =>
+            policy.RequireAuthenticatedUser());
+
+        options.AddPolicy(PolicyNames.AI.Chatbot, policy =>
+            policy.RequireAuthenticatedUser());
+
+        options.AddPolicy(PolicyNames.AI.Anomalies, policy =>
+            policy.RequireAuthenticatedUser());
+
+        options.AddPolicy(PolicyNames.AI.FinancialHealth, policy =>
             policy.RequireAuthenticatedUser());
     }
 }

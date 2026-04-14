@@ -206,6 +206,10 @@ public static class ServiceCollectionExtensions
         ConfigureHttpClient<IPaymentsApiClient, PaymentsApiClient>(services, options, authOptions, useAuthHandler: true);
         ConfigureHttpClient<IAnalyticsApiClient, AnalyticsApiClient>(services, options, authOptions, useAuthHandler: true);
         ConfigureHttpClient<INotificationsApiClient, NotificationsApiClient>(services, options, authOptions, useAuthHandler: true);
+
+        // Phase 4 — AI and chatbot clients
+        ConfigureHttpClient<IAiApiClient, AiApiClient>(services, options, authOptions, useAuthHandler: true);
+        ConfigureHttpClient<IChatbotApiClient, ChatbotApiClient>(services, options, authOptions, useAuthHandler: true);
     }
 
     /// <summary>

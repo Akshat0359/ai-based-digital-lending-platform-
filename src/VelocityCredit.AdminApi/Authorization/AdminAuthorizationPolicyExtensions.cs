@@ -53,6 +53,9 @@ public static class AdminAuthorizationPolicyExtensions
 
         // Configure notification management policies
         ConfigureNotificationPolicies(options);
+
+        // Configure AI management policies
+        ConfigureAiPolicies(options);
     }
 
     /// <summary>
@@ -510,6 +513,72 @@ public static class AdminAuthorizationPolicyExtensions
                 "Retry Notification",
                 RoleNames.SuperAdmin,
                 RoleNames.Administrator));
+        });
+    }
+
+    /// <summary>
+    /// Configures authorization policies for AI management operations.
+    /// Dashboard/view requires Administrator or Manager. Override requires Administrator.
+    /// </summary>
+    private static void ConfigureAiPolicies(AuthorizationOptions options)
+    {
+        options.AddPolicy(AdminPolicyNames.AI.ViewDashboard, policy =>
+        {
+            policy.RequireAuthenticatedUser();
+            policy.Requirements.Add(new AdminRoleRequirement(
+                "View AI Dashboard",
+                RoleNames.SuperAdmin,
+                RoleNames.Administrator,
+                RoleNames.Manager));
+        });
+
+        options.AddPolicy(AdminPolicyNames.AI.ViewCreditScores, policy =>
+        {
+            policy.RequireAuthenticatedUser();
+            policy.Requirements.Add(new AdminRoleRequirement(
+                "View Credit Scores",
+                RoleNames.SuperAdmin,
+                RoleNames.Administrator,
+                RoleNames.Manager));
+        });
+
+        options.AddPolicy(AdminPolicyNames.AI.OverrideCreditScore, policy =>
+        {
+            policy.RequireAuthenticatedUser();
+            policy.Requirements.Add(new AdminRoleRequirement(
+                "Override Credit Score",
+                RoleNames.SuperAdmin,
+                RoleNames.Administrator));
+        });
+
+        options.AddPolicy(AdminPolicyNames.AI.ManageAnomalies, policy =>
+        {
+            policy.RequireAuthenticatedUser();
+            policy.Requirements.Add(new AdminRoleRequirement(
+                "Manage Anomalies",
+                RoleNames.SuperAdmin,
+                RoleNames.Administrator,
+                RoleNames.Manager));
+        });
+
+        options.AddPolicy(AdminPolicyNames.AI.ViewHealthAssessments, policy =>
+        {
+            policy.RequireAuthenticatedUser();
+            policy.Requirements.Add(new AdminRoleRequirement(
+                "View Health Assessments",
+                RoleNames.SuperAdmin,
+                RoleNames.Administrator,
+                RoleNames.Manager));
+        });
+
+        options.AddPolicy(AdminPolicyNames.AI.ViewChatbotUsage, policy =>
+        {
+            policy.RequireAuthenticatedUser();
+            policy.Requirements.Add(new AdminRoleRequirement(
+                "View Chatbot Usage",
+                RoleNames.SuperAdmin,
+                RoleNames.Administrator,
+                RoleNames.Manager));
         });
     }
 }

@@ -36,4 +36,16 @@ public class CreditAssessmentRepository : BaseRepository<CreditAssessment>, ICre
         DbSet.Update(assessment);
         return Task.CompletedTask;
     }
+
+    public async Task<(List<CreditAssessment> Items, int TotalCount)> GetAllPagedAsync(
+        int page, int pageSize, CancellationToken cancellationToken = default)
+    {
+        var query = DbSet.AsNoTracking().OrderByDescending(a => a.AssessedAt);
+        var total = await query.CountAsync(cancellationToken);
+        var items = await query
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(cancellationToken);
+        return (items, total);
+    }
 }

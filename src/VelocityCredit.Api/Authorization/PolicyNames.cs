@@ -76,5 +76,24 @@ public static class PolicyNames
         /// <summary>Authenticated user viewing their own notifications.</summary>
         public const string ViewOwn = "Notifications.ViewOwn";
     }
+
+    // AI policies
+    public static class AI
+    {
+        /// <summary>Authenticated user accessing AI credit scoring.</summary>
+        public const string CreditScore = "AI.CreditScore";
+
+        /// <summary>Authenticated user accessing AI recommendations.</summary>
+        public const string Recommendations = "AI.Recommendations";
+
+        /// <summary>Authenticated user accessing AI chatbot.</summary>
+        public const string Chatbot = "AI.Chatbot";
+
+        /// <summary>Authenticated user viewing anomaly alerts.</summary>
+        public const string Anomalies = "AI.Anomalies";
+
+        /// <summary>Authenticated user viewing financial health.</summary>
+        public const string FinancialHealth = "AI.FinancialHealth";
+    }
 }
 
