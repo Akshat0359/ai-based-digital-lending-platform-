@@ -4,18 +4,12 @@ using VelocityCredit.Application.Common;
 namespace VelocityCredit.Application.AI.Commands.OverrideCreditAssessment;
 
 /// <summary>
-/// Command to override a credit assessment with an admin-supplied reason.
-/// <para>
-/// Note: <paramref name="AdjustedRiskLevel"/> and <paramref name="AdjustedVelocityScore"/>
-/// are recorded in the request but NOT directly applied to the entity because
-/// VelocityScore and RiskLevel are derived from DefaultProbability.
-/// The domain model would need to be extended to support direct overrides.
-/// Currently, only the admin identity and reason are recorded via ApplyAdminOverride.
-/// </para>
+/// Command to record an administrative override for a credit assessment.
+/// Records the admin identity and override reason via ApplyAdminOverride.
+/// VelocityScore and RiskLevel are always derived from DefaultProbability
+/// and cannot be set directly.
 /// </summary>
 public record OverrideCreditAssessmentCommand(
     Guid AssessmentId,
-    string OverrideReason,
-    string AdjustedRiskLevel,
-    int AdjustedVelocityScore
+    string OverrideReason
 ) : IRequest<Result>;

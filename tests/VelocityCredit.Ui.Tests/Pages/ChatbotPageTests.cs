@@ -200,4 +200,51 @@ public sealed class ChatbotPageTests : IDisposable
             x => x.GetConversationMessagesAsync(TestConversationId, It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()),
             Times.Once);
     }
+
+    [Fact]
+    public async Task ChatbotPage_SendMessage_WhileAlreadySending_IsIgnored()
+    {
+        SetupConversations([]);
+
+        // Set up a slow send to allow re-entry attempts
+        var tcs = new TaskCompletionSource<ApiResponse<ChatResponseDto>>();
+        _chatbotApiMock
+            .Setup(x => x.SendMessageAsync(It.IsAny<ChatRequest>(), It.IsAny<CancellationToken>()))
+            .Returns(tcs.Task);
+
+        var cut = _ctx.RenderComponent<ChatbotPage>();
+
+        // Set messageText via reflection
+        var field = typeof(ChatbotPage).GetField(
+            "messageText",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+        field.Should().NotBeNull();
+        field!.SetValue(cut.Instance, "First message");
+
+        // Start first send (will block on tcs)
+        var sendMethod = typeof(ChatbotPage).GetMethod(
+            "SendMessageAsync",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public);
+        sendMethod.Should().NotBeNull();
+        var firstSend = (Task)sendMethod!.Invoke(cut.Instance, null)!;
+
+        // Set messageText again and attempt second send
+        field.SetValue(cut.Instance, "Second message");
+        var secondSend = (Task)sendMethod.Invoke(cut.Instance, null)!;
+        await secondSend; // second should return immediately due to re-entry guard
+
+        // Complete the first send
+        tcs.SetResult(ApiResponse<ChatResponseDto>.Ok(new ChatResponseDto
+        {
+            ConversationId = TestConversationId,
+            Message = "Reply",
+            Timestamp = DateTimeOffset.UtcNow
+        }));
+        await firstSend;
+
+        // SendMessageAsync should have been called only once despite two invocations
+        _chatbotApiMock.Verify(
+            x => x.SendMessageAsync(It.IsAny<ChatRequest>(), It.IsAny<CancellationToken>()),
+            Times.Once);
+    }
 }

@@ -103,7 +103,7 @@ public partial class AdminAiController : ControllerBase
     }
 
     /// <summary>
-    /// Override a credit assessment with an admin-supplied reason and adjusted score.
+    /// Record an administrative override for a credit assessment with an admin-supplied reason.
     /// </summary>
     [HttpPut("credit-scores/{id:guid}/override")]
     [Authorize(Policy = AdminPolicyNames.AI.OverrideCreditScore)]
@@ -117,8 +117,7 @@ public partial class AdminAiController : ControllerBase
     {
         LogOverridingCreditScore(id);
         var command = new OverrideCreditAssessmentCommand(
-            id, request.OverrideReason, request.AdjustedRiskLevel,
-            request.AdjustedVelocityScore);
+            id, request.OverrideReason);
 
         var result = await _mediator.Send(command, cancellationToken);
         if (result.IsFailure)

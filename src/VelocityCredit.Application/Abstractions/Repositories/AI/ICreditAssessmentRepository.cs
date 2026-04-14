@@ -7,6 +7,9 @@ public interface ICreditAssessmentRepository
 {
     Task<CreditAssessment?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
 
+    /// <summary>Returns a tracked entity suitable for mutation and subsequent save.</summary>
+    Task<CreditAssessment?> GetByIdForUpdateAsync(Guid id, CancellationToken cancellationToken = default);
+
     Task<CreditAssessment?> GetLatestByBorrowerIdAsync(
         Guid borrowerId, CancellationToken cancellationToken = default);
 

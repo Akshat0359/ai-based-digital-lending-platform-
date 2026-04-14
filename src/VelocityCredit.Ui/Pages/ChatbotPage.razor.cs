@@ -87,6 +87,7 @@ public partial class ChatbotPage : ComponentBase
 
     internal async Task SendMessageAsync()
     {
+        if (isSending) return;
         if (string.IsNullOrWhiteSpace(messageText)) return;
 
         var text = messageText.Trim();

@@ -84,7 +84,7 @@ public partial class LoanRecommendations : ComponentBase
 
     private void ViewProductDetails(Guid productId)
     {
-        NavigationManager.NavigateTo($"/loans/{productId}");
+        NavigationManager.NavigateTo("/loans");
     }
 
     /// <summary>Returns time remaining until recommendations expire.</summary>

@@ -113,13 +113,15 @@ public partial class CreditAssessment : ComponentBase
 
         try
         {
+            var proposedEmi = CalculateEmi(loanAmount, GetSelectedInterestRate(), tenureMonths);
+
             var request = new GetCreditScoreRequest
             {
                 BorrowerId = borrowerId,
                 LoanProductId = selectedProductId,
                 LoanAmount = loanAmount,
                 TenureMonths = tenureMonths,
-                ProposedEmi = 0 // Server calculates
+                ProposedEmi = proposedEmi
             };
 
             var response = await AiApiClient.GetCreditScoreAsync(request);
@@ -141,6 +143,30 @@ public partial class CreditAssessment : ComponentBase
         {
             isScoring = false;
         }
+    }
+
+    private decimal GetSelectedInterestRate()
+    {
+        var product = products.FirstOrDefault(p => p.Id == selectedProductId);
+        return product?.InterestRatePerAnnum ?? 12m;
+    }
+
+    /// <summary>
+    /// Calculates EMI using the standard reducing-balance formula:
+    /// EMI = P × r × (1+r)^n / ((1+r)^n - 1)
+    /// </summary>
+    public static decimal CalculateEmi(decimal principal, decimal annualRate, int tenureMonths)
+    {
+        if (principal <= 0 || tenureMonths <= 0)
+            return 0;
+
+        if (annualRate <= 0)
+            return Math.Round(principal / tenureMonths, 2, MidpointRounding.AwayFromZero);
+
+        var monthlyRate = annualRate / 12m / 100m;
+        var factor = (decimal)Math.Pow((double)(1m + monthlyRate), tenureMonths);
+        var emi = principal * monthlyRate * factor / (factor - 1m);
+        return Math.Round(emi, 2, MidpointRounding.AwayFromZero);
     }
 
     /// <summary>Returns the display score — new score takes precedence over existing.</summary>

@@ -120,9 +120,7 @@ public sealed class AdminAiControllerTests
 
         var request = new OverrideCreditAssessmentRequest
         {
-            OverrideReason = "Long banking relationship history warrants lower risk",
-            AdjustedRiskLevel = "Low",
-            AdjustedVelocityScore = 800
+            OverrideReason = "Long banking relationship history warrants lower risk"
         };
         var result = await _sut.OverrideCreditScore(Guid.NewGuid(), request, CancellationToken.None);
 
@@ -137,9 +135,7 @@ public sealed class AdminAiControllerTests
 
         var request = new OverrideCreditAssessmentRequest
         {
-            OverrideReason = "Test override reason that is long enough",
-            AdjustedRiskLevel = "Low",
-            AdjustedVelocityScore = 800
+            OverrideReason = "Test override reason that is long enough"
         };
         var result = await _sut.OverrideCreditScore(Guid.NewGuid(), request, CancellationToken.None);
 
@@ -154,9 +150,7 @@ public sealed class AdminAiControllerTests
 
         var request = new OverrideCreditAssessmentRequest
         {
-            OverrideReason = "Short",
-            AdjustedRiskLevel = "Low",
-            AdjustedVelocityScore = 800
+            OverrideReason = "Short"
         };
         var result = await _sut.OverrideCreditScore(Guid.NewGuid(), request, CancellationToken.None);
 

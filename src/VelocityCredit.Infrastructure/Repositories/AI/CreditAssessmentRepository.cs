@@ -12,6 +12,9 @@ public class CreditAssessmentRepository : BaseRepository<CreditAssessment>, ICre
     public async Task<CreditAssessment?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
         await DbSet.AsNoTracking().FirstOrDefaultAsync(a => a.Id == id, cancellationToken);
 
+    public async Task<CreditAssessment?> GetByIdForUpdateAsync(Guid id, CancellationToken cancellationToken = default) =>
+        await DbSet.FirstOrDefaultAsync(a => a.Id == id, cancellationToken);
+
     public async Task<CreditAssessment?> GetLatestByBorrowerIdAsync(
         Guid borrowerId, CancellationToken cancellationToken = default) =>
         await DbSet.AsNoTracking().Where(a => a.BorrowerId == borrowerId)
@@ -40,6 +43,10 @@ public class CreditAssessmentRepository : BaseRepository<CreditAssessment>, ICre
     public async Task<(List<CreditAssessment> Items, int TotalCount)> GetAllPagedAsync(
         int page, int pageSize, CancellationToken cancellationToken = default)
     {
+        if (page < 1) page = 1;
+        if (pageSize < 1) pageSize = 10;
+        if (pageSize > 100) pageSize = 100;
+
         var query = DbSet.AsNoTracking().OrderByDescending(a => a.AssessedAt);
         var total = await query.CountAsync(cancellationToken);
         var items = await query

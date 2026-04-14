@@ -45,12 +45,10 @@ public record AlertSummaryDto
     public int LowSeverity { get; init; }
 }
 
-/// <summary>Request to override a credit assessment.</summary>
+/// <summary>Request to record an administrative override for a credit assessment.</summary>
 public record OverrideCreditAssessmentRequest
 {
     public string OverrideReason { get; init; } = string.Empty;
-    public string AdjustedRiskLevel { get; init; } = string.Empty;
-    public int AdjustedVelocityScore { get; init; }
 }
 
 /// <summary>Request to trigger anomaly detection for a borrower.</summary>

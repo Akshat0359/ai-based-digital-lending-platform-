@@ -272,4 +272,17 @@ public sealed class CreditAssessmentPageTests : IDisposable
         var actual = (List<string>)prop!.GetValue(cut.Instance)!;
         actual.Should().Contain("Diversify credit types");
     }
+
+    // ── EMI Calculation ───────────────────────────────────────────────────
+
+    [Theory]
+    [InlineData(500_000, 12, 24, 23_536.74)]  // standard EMI
+    [InlineData(100_000, 0, 12, 8_333.33)]    // zero interest → principal / tenure
+    [InlineData(0, 12, 24, 0)]                // zero principal → 0
+    [InlineData(500_000, 12, 0, 0)]           // zero tenure → 0
+    public void CalculateEmi_ReturnsExpected(decimal principal, decimal rate, int months, decimal expected)
+    {
+        var result = CreditAssessment.CalculateEmi(principal, rate, months);
+        result.Should().BeApproximately(expected, 0.01m);
+    }
 }
