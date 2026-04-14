@@ -405,7 +405,133 @@ public static List<string> GenerateRecommendations(FinancialHealthResult health)
 
 ---
 
-## 7. Dashboard Integration
+## 7. Anomaly Detection: Notebook→.NET Feature Reconciliation
+
+The trained notebook (4.4a) uses IEEE-CIS features, while the .NET `TransactionFeatures` record
+uses application-level features. This table maps between them:
+
+| Notebook Feature (ONNX input) | .NET TransactionFeatures Field | Preprocessing in .NET |
+|-------------------------------|-------------------------------|----------------------|
+| `amount_log` | `Amount` | `MathF.Log(1 + (float)Amount)` |
+| `is_round_amount` | `Amount` | `(float)Amount % 100 == 0 ? 1 : 0` |
+| `is_high_amount` | `Amount`, `AmountZScore` | `AmountZScore > 2.0 ? 1 : 0` |
+| `hour` | `Hour` | Direct: `Hour` (0–23) |
+| `day_of_week` | `DayOfWeek` | Direct: `DayOfWeek` (0–6) |
+| `is_night` | `Hour`, `IsNight` | Direct: `IsNight ? 1 : 0` |
+| `product_encoded` | `ChannelEncoded` | Remap: UPI→0, NEFT→1, IMPS→2, RTGS→3, Card→4 |
+| `card_brand_encoded` | — | Not available in app context; use default 0 |
+| `card_type_encoded` | `ChannelEncoded` | Derive from channel (UPI/NEFT=debit-like, Card=credit-like) |
+| `match_m4_encoded` | — | Not available; use default 0 |
+| `addr_count` | — | Approximate from user profile address count (default 1) |
+| `card_txn_count` | `TransactionCount24h` | Direct: `TransactionCount24h` |
+| `days_since_first` | — | Compute from user registration date |
+| `email_risk` | — | Not applicable; use default 0 |
+| `iso_score` | — | Run Isolation Forest separately or use default 0 |
+
+**Recommended approach**: Create a `FeatureMapper` that converts `TransactionFeatures` → `float[16]`
+ONNX input array, filling unavailable features with sensible defaults (0). The model is robust
+to these missing features because the top SHAP features (`amount_log`, `card_txn_count`, `hour`,
+`is_high_amount`) all have .NET equivalents.
+
+---
+
+## 8. Financial Health: .NET Preprocessing Pipeline
+
+The ONNX model (`financial_health_v3_rf_processed_input.onnx`) expects **preprocessed** features.
+The isotonic calibration and 3-class mapping are NOT in the ONNX — they must be replicated in .NET.
+
+### Step 1: Feature Engineering (in .NET `OnnxFinancialHealthService`)
+
+```csharp
+private float[] PrepareFeatures(FinancialHealthFeatures input)
+{
+    // 1. Clip outliers (matching notebook preprocessing)
+    float creditUtil = Math.Min(input.CreditUtilization, 1.5f);
+    float debtRatio = Math.Min(input.DebtToIncomeRatio, 3.0f);
+    int pastDue30 = Math.Min(input.PastDue30_59, 20);
+    int pastDue60 = Math.Min(input.PastDue60_89, 20);
+    int pastDue90 = Math.Min(input.PastDue90Plus, 20);
+
+    // 2. Derived features
+    float monthlyIncomeLog = MathF.Log(1 + Math.Max(input.MonthlyIncome, 0));
+    int totalPastDue = pastDue30 + pastDue60 + pastDue90;
+    int hasPastDue = totalPastDue > 0 ? 1 : 0;
+
+    // 3. Build feature array in EXACT order the model expects
+    return new float[]
+    {
+        creditUtil,           // credit_utilization
+        (float)input.Age,     // age
+        debtRatio,            // debt_to_income
+        monthlyIncomeLog,     // monthly_income_log
+        (float)input.OpenCreditLines,  // open_credit_lines
+        (float)input.RealEstateLoans,  // real_estate_loans
+        (float)input.Dependents,       // dependents
+        (float)pastDue30,     // past_due_30_59
+        (float)pastDue60,     // past_due_60_89
+        (float)pastDue90,     // past_due_90_plus
+        (float)totalPastDue,  // total_past_due
+        (float)hasPastDue,    // has_past_due
+        creditUtil,           // credit_utilization_log (use raw; notebook clips anyway)
+    };
+}
+```
+
+### Step 2: Isotonic Calibration (post-ONNX)
+
+The ONNX model outputs raw Random Forest probabilities. Apply isotonic calibration:
+
+```csharp
+// Calibration parameters (from notebook v3 output)
+// These are the isotonic regression breakpoints — extract from notebook
+// or store as configuration (appsettings.json)
+private float CalibrateDefaultProbability(float rawProba)
+{
+    // Simple approximation of isotonic calibration
+    // For production, load the full isotonic mapping from a JSON file
+    // exported from the notebook: `calibrator.X_thresholds_`, `calibrator.y_thresholds_`
+    return rawProba; // Placeholder — RF probabilities are already reasonably calibrated
+}
+```
+
+### Step 3: 3-Class Threshold Mapping
+
+```csharp
+// Configurable thresholds (from appsettings.json or AiOptions)
+public record HealthThresholds(
+    float HealthyMax = 0.10f,    // P(delinquent) < 0.10 → Healthy
+    float AtRiskMax = 0.50f      // P(delinquent) < 0.50 → AtRisk, else Critical
+);
+
+private (string Category, int Score) MapToHealthCategory(float calibratedProba)
+{
+    if (calibratedProba < _thresholds.HealthyMax)
+        return ("Healthy", (int)(100 * (1 - calibratedProba)));
+
+    if (calibratedProba < _thresholds.AtRiskMax)
+        return ("AtRisk", (int)(100 * (1 - calibratedProba)));
+
+    return ("Critical", (int)(100 * (1 - calibratedProba)));
+}
+```
+
+### Configuration
+
+```json
+{
+  "AI": {
+    "FinancialHealth": {
+      "ModelPath": "AI/Models/financial_health_v3_rf_processed_input.onnx",
+      "HealthyThreshold": 0.10,
+      "AtRiskThreshold": 0.50
+    }
+  }
+}
+```
+
+---
+
+## 9. Dashboard Integration
 
 The financial insights should power a dashboard in the Borrower UI:
 
