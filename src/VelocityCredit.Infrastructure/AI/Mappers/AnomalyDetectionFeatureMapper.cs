@@ -44,7 +44,7 @@ public sealed class AnomalyDetectionFeatureMapper
     /// Maps application channel codes to IEEE-CIS product codes.
     /// UPI→0, NEFT→1, IMPS→2, RTGS→3, Card→4 (matching training encoder).
     /// </summary>
-    internal static float MapChannel(int channelEncoded) => channelEncoded switch
+    public static float MapChannel(int channelEncoded) => channelEncoded switch
     {
         0 => 0f, // UPI → C (0)
         1 => 1f, // NEFT → H (1)
@@ -57,6 +57,6 @@ public sealed class AnomalyDetectionFeatureMapper
     /// <summary>
     /// Derives card type from channel: Card channels → credit(2), others → debit(3).
     /// </summary>
-    internal static float DeriveCardType(int channelEncoded) =>
+    public static float DeriveCardType(int channelEncoded) =>
         channelEncoded == 4 ? 2f : 3f;
 }

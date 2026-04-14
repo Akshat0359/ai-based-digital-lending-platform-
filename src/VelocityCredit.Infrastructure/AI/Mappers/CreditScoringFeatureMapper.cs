@@ -43,7 +43,7 @@ public sealed class CreditScoringFeatureMapper
     /// Maps employment tenure to stability band (matching notebook encoding).
     /// 0 = &lt;1 yr, 1 = 1-3 yr, 2 = 3-5 yr, 3 = 5-10 yr, 4 = 10+ yr.
     /// </summary>
-    internal static float CategorizeEmploymentStability(int years) => years switch
+    public static float CategorizeEmploymentStability(int years) => years switch
     {
         < 1 => 0f,
         < 3 => 1f,
@@ -56,7 +56,7 @@ public sealed class CreditScoringFeatureMapper
     /// Maps age to band (matching notebook encoding).
     /// 0 = &lt;25, 1 = 25-35, 2 = 35-45, 3 = 45-55, 4 = 55+.
     /// </summary>
-    internal static float CategorizeAge(int age) => age switch
+    public static float CategorizeAge(int age) => age switch
     {
         < 25 => 0f,
         < 35 => 1f,

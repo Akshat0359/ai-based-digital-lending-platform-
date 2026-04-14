@@ -100,7 +100,7 @@ public sealed class OnnxAnomalyDetectionService : IAnomalyDetectionService, IDis
     /// <summary>
     /// Generates heuristic SHAP-proxy explanations from feature values.
     /// </summary>
-    internal static string GenerateExplanation(
+    public static string GenerateExplanation(
         TransactionFeatures txn, float fraudProbability)
     {
         var reasons = new List<string>();

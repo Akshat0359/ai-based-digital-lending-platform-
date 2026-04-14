@@ -81,20 +81,14 @@ public sealed class OnnxCreditScoringService : ICreditScoringService, IDisposabl
     private static float ExtractDefaultProbability(IDisposableReadOnlyCollection<DisposableNamedOnnxValue> results)
     {
         var probResult = results.First(r => r.Name == "probabilities");
-        var seqMaps = probResult.AsEnumerable<DisposableNamedOnnxValue>();
-        var firstMap = seqMaps.First().AsEnumerable<DisposableNamedOnnxValue>();
 
-        // Navigate the map structure: key=1 (default class)
-        foreach (var kv in firstMap)
-        {
-            if (kv.Name == "1")
-                return kv.AsTensor<float>().First();
-        }
+        // LightGBM output: seq(map(int64, float)) → List of Dictionaries
+        var seqMaps = probResult.AsEnumerable<DisposableNamedOnnxValue>().ToList();
+        if (seqMaps.Count == 0) return 0.5f;
 
-        // Fallback: if map keys are 0-indexed
-        var mapDict = probResult.AsEnumerable<DisposableNamedOnnxValue>()
-            .First().AsDictionary<long, float>();
-        return mapDict.TryGetValue(1, out var prob) ? prob : 0.5f;
+        // First element is the map for the first sample
+        var firstMap = seqMaps[0].AsDictionary<long, float>();
+        return firstMap.TryGetValue(1, out var prob) ? prob : 0.5f;
     }
 
     private static string[] GetFeatureNames() =>
