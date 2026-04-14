@@ -97,3 +97,4 @@ public class ChatbotServiceTests
         result.ToolsUsed.Should().Contain("fallback_faq");
     }
 }
+
