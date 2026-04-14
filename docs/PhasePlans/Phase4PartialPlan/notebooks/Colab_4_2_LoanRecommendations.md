@@ -552,41 +552,96 @@ else:
 # ============================================================================
 # SHAP Explainability — Multi-Class Feature Attribution
 # ============================================================================
+# XGBoost multi-class: shap_values may be returned as either:
+#   - a list of 2D arrays (one per class) [older SHAP versions]
+#   - a single 3D numpy array of shape (n_samples, n_features, n_classes) [newer SHAP]
+# We handle both cases robustly.
+# ============================================================================
 
 explainer = shap.TreeExplainer(final_model)
 # Use a sample for SHAP (full test set may be too large)
-shap_sample = X_test[:5000] if len(X_test) > 5000 else X_test
+shap_sample_size = min(5000, len(X_test))
+if hasattr(X_test, 'iloc'):
+    shap_sample = X_test.iloc[:shap_sample_size]
+else:
+    shap_sample = X_test[:shap_sample_size]
 shap_values = explainer.shap_values(shap_sample)
 
-# Multi-class: shap_values is a list of arrays, one per class
-fig, axes = plt.subplots(2, 2, figsize=(16, 12))
+# ── Normalize to list-of-2D-arrays regardless of SHAP version ──
+if isinstance(shap_values, np.ndarray) and shap_values.ndim == 3:
+    # Shape: (n_samples, n_features, n_classes) → split into per-class 2D arrays
+    shap_values_per_class = [shap_values[:, :, c] for c in range(shap_values.shape[2])]
+    print(f"SHAP values: 3D array {shap_values.shape} → split into {len(shap_values_per_class)} per-class arrays")
+elif isinstance(shap_values, list):
+    shap_values_per_class = shap_values
+    print(f"SHAP values: list of {len(shap_values_per_class)} arrays, each {shap_values_per_class[0].shape}")
+else:
+    # Binary fallback — wrap in list
+    shap_values_per_class = [shap_values]
+    print(f"SHAP values: single array {shap_values.shape}")
+
+# Convert shap_sample to numpy for SHAP plotting (avoids DataFrame issues)
+if hasattr(shap_sample, 'values'):
+    shap_sample_np = shap_sample.values
+else:
+    shap_sample_np = np.array(shap_sample)
+
+# ── Per-Class SHAP Bar Plots ──
+# NOTE: shap.summary_plot() creates its own figure internally, so
+# plt.sca(ax) doesn't work — it draws on a hidden new figure while
+# the subplot grid stays empty. We use separate figures instead.
 class_names = ['Personal', 'Business', 'Education', 'Emergency']
 
-for idx, (ax, name) in enumerate(zip(axes.flat, class_names)):
-    plt.sca(ax)
-    if isinstance(shap_values, list) and idx < len(shap_values):
-        shap.summary_plot(shap_values[idx], shap_sample,
-                         feature_names=feature_columns,
-                         plot_type='bar', show=False)
-    ax.set_title(f'SHAP — {name}')
+for idx, name in enumerate(class_names):
+    if idx < len(shap_values_per_class):
+        plt.figure(figsize=(10, 6))
+        shap.summary_plot(
+            shap_values_per_class[idx],
+            shap_sample_np,
+            feature_names=feature_columns,
+            plot_type='bar',
+            show=False
+        )
+        plt.title(f'SHAP Feature Importance — {name} (Class {idx})')
+        plt.tight_layout()
+        plt.show()
 
+# ── Overall Beeswarm (all classes combined) ──
+# Stack all classes' SHAP values and tile the data to match
+all_shap_stacked = np.vstack(shap_values_per_class)
+all_data_stacked = np.tile(shap_sample_np, (len(shap_values_per_class), 1))
+
+plt.figure(figsize=(12, 8))
+shap.summary_plot(
+    all_shap_stacked,
+    all_data_stacked,
+    feature_names=feature_columns,
+    show=False
+)
+plt.title('SHAP Feature Importance — All Classes Combined (Beeswarm)')
 plt.tight_layout()
 plt.show()
 
-# Overall feature importance
-if isinstance(shap_values, list):
-    # Average absolute SHAP across all classes
-    all_shap = np.mean([np.abs(sv).mean(axis=0) for sv in shap_values], axis=0)
-else:
-    all_shap = np.abs(shap_values).mean(axis=0)
+# ── Overall Feature Importance Table ──
+# Average |SHAP| across all samples and all classes
+all_shap_mean = np.mean([np.abs(sv).mean(axis=0) for sv in shap_values_per_class], axis=0)
 
 feature_importance = pd.DataFrame({
     'feature': feature_columns,
-    'mean_shap': all_shap
+    'mean_shap': all_shap_mean
 }).sort_values('mean_shap', ascending=False)
 
-print("\nOverall Feature Importance (averaged across classes):")
+print("\nOverall Feature Importance (averaged across all classes):")
 print(feature_importance.to_string(index=False))
+
+# ── Per-Class Feature Importance Table ──
+print("\nPer-Class Feature Importance:")
+for idx, name in enumerate(class_names):
+    if idx < len(shap_values_per_class):
+        class_importance = np.abs(shap_values_per_class[idx]).mean(axis=0)
+        top_feat_idx = np.argsort(class_importance)[::-1][:3]
+        top_feats = ', '.join(f'{feature_columns[j]}({class_importance[j]:.4f})' for j in top_feat_idx)
+        print(f"  {name}: {top_feats}")
 ```
 
 ---
