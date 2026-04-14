@@ -277,6 +277,31 @@ public static class AdminPolicyNames
     }
 
     /// <summary>
+    /// AI administration policies.
+    /// Controls access to AI model dashboard, credit score overrides, and anomaly management.
+    /// </summary>
+    public static class AI
+    {
+        /// <summary>Policy for viewing AI dashboard and model metrics. Required Roles: Administrator, Manager.</summary>
+        public const string ViewDashboard = "Admin.AI.ViewDashboard";
+
+        /// <summary>Policy for viewing all credit assessments. Required Roles: Administrator, Manager.</summary>
+        public const string ViewCreditScores = "Admin.AI.ViewCreditScores";
+
+        /// <summary>Policy for overriding credit assessments. Required Roles: Administrator.</summary>
+        public const string OverrideCreditScore = "Admin.AI.OverrideCreditScore";
+
+        /// <summary>Policy for viewing and managing anomaly alerts. Required Roles: Administrator, Manager.</summary>
+        public const string ManageAnomalies = "Admin.AI.ManageAnomalies";
+
+        /// <summary>Policy for viewing financial health assessments. Required Roles: Administrator, Manager.</summary>
+        public const string ViewHealthAssessments = "Admin.AI.ViewHealthAssessments";
+
+        /// <summary>Policy for viewing chatbot usage statistics. Required Roles: Administrator, Manager.</summary>
+        public const string ViewChatbotUsage = "Admin.AI.ViewChatbotUsage";
+    }
+
+    /// <summary>
     /// Base admin access policy.
     /// Minimum requirement for accessing any admin endpoint.
     /// </summary>

@@ -42,7 +42,17 @@ VelocityCredit.Ui is a Razor Class Library that provides reusable Blazor compone
 | **Index** | `/` | Landing page (requires authentication) |
 | **Login** | `/login` | Email/password login form |
 | **Register** | `/register` | User registration form |
+| **Dashboard** | `/dashboard` | Borrower dashboard with KYC, loan, and EMI summaries |
 | **Products** | `/products` | Product catalog with CRUD operations (requires authentication) |
+| **LoanProducts** | `/loans` | Browse available loan products |
+| **EmiCalculator** | `/loans/calculator` | EMI calculation tool |
+| **LoanApply** | `/loans/apply` | Multi-step loan application wizard |
+| **MyLoans** | `/my-loans` | Borrower's active and past loans |
+| **CreditAssessment** | `/ai/credit-score` | AI credit score gauge, risk factors, improvement suggestions |
+| **LoanRecommendations** | `/ai/recommendations` | AI-recommended loan products with eligibility and match % |
+| **ChatbotPage** | `/ai/chat` | Full-page AI chatbot with conversation history sidebar |
+| **FinancialInsights** | `/ai/insights` | Financial health score, risk factor bars, anomaly alerts |
+| **AdminAiDashboard** | `/admin/ai-dashboard` | Admin AI model metrics, chatbot usage, alert summary |
 | **Counter** | `/counter` | Sample counter page for testing |
 | **FetchData** | `/fetchdata` | Sample weather forecast page |
 

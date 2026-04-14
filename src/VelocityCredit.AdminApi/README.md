@@ -529,3 +529,28 @@ VelocityCredit.AdminApi/
 | 3 | `DisburseLoan` policy excludes `Manager` role | Intentional — disbursing funds is Administrator-only |
 | 4 | `loanId` route param on document endpoints is for route clarity only | Ownership is validated in the handler via `DocumentId`, not `loanId` |
 
+## 🤖 AI Administration (Phase 4)
+
+Admin endpoints for AI model management, credit score overrides, and anomaly detection.
+
+### AI Admin Endpoints — `/api/v1/admin/ai`
+
+| Method | Endpoint | Policy | Description |
+|--------|----------|--------|-------------|
+| `GET` | `/api/v1/admin/ai/dashboard` | ViewDashboard | AI model performance dashboard |
+| `GET` | `/api/v1/admin/ai/credit-scores` | ViewCreditScores | List all credit assessments (paginated) |
+| `GET` | `/api/v1/admin/ai/credit-scores/{id}` | ViewCreditScores | Get a specific credit assessment |
+| `PUT` | `/api/v1/admin/ai/credit-scores/{id}/override` | OverrideCreditScore | Record an admin override with reason (Admin only) |
+| `POST` | `/api/v1/admin/ai/anomalies/run` | ManageAnomalies | Trigger anomaly detection for a borrower |
+
+### AI Admin Policies
+
+| Policy | Roles |
+|--------|-------|
+| `Admin.AI.ViewDashboard` | SuperAdmin, Administrator, Manager |
+| `Admin.AI.ViewCreditScores` | SuperAdmin, Administrator, Manager |
+| `Admin.AI.OverrideCreditScore` | SuperAdmin, Administrator |
+| `Admin.AI.ManageAnomalies` | SuperAdmin, Administrator, Manager |
+| `Admin.AI.ViewHealthAssessments` | SuperAdmin, Administrator, Manager |
+| `Admin.AI.ViewChatbotUsage` | SuperAdmin, Administrator, Manager |
+

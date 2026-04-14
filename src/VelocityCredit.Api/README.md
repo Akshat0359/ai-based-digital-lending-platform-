@@ -588,3 +588,29 @@ VelocityCredit.Api/
 | 3 | `413 PayloadTooLarge` is checked **before** the command — avoids wasted allocations | Handler also validates size as a defence-in-depth measure |
 | 4 | `SubmitLoanApplicationCommand(Guid ApplicationId)` — note param name is `ApplicationId`, not `Id` | Matches command record definition |
 
+## 🤖 AI & Chatbot API (Phase 4)
+
+AI-powered credit assessment, loan recommendations, anomaly detection, financial health, and chatbot endpoints.
+
+### AI Endpoints — `/api/v1/ai`
+
+All AI endpoints require authentication. Ownership checks are enforced in handlers.
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| `POST` | `/api/v1/ai/credit-score` | Run AI credit scoring for a borrower |
+| `GET` | `/api/v1/ai/credit-score/{borrowerId}` | Get latest credit assessment by borrower |
+| `GET` | `/api/v1/ai/credit-score/application/{applicationId}` | Get assessment for a loan application |
+| `GET` | `/api/v1/ai/recommendations/{borrowerId}` | Get AI loan recommendations |
+| `GET` | `/api/v1/ai/anomalies/{borrowerId}` | Get anomaly alerts (paginated) |
+| `POST` | `/api/v1/ai/anomalies/{alertId}/dismiss` | Dismiss an anomaly alert |
+| `GET` | `/api/v1/ai/financial-health/{borrowerId}` | Get financial health assessment |
+
+### Chatbot Endpoints — `/api/v1/chatbot`
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| `POST` | `/api/v1/chatbot/message` | Send a message to the AI chatbot |
+| `GET` | `/api/v1/chatbot/conversations` | List user's conversations (paginated) |
+| `GET` | `/api/v1/chatbot/conversations/{id}/messages` | Get messages in a conversation |
+

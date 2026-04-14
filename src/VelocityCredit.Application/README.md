@@ -914,6 +914,9 @@ AI/
 │   └── DismissAnomalyAlert/
 │       ├── DismissAnomalyAlertCommand.cs         # Dismiss an anomaly alert with reason
 │       └── DismissAnomalyAlertCommandHandler.cs  # Validates ownership before dismissal
+│   └── OverrideCreditAssessment/
+│       ├── OverrideCreditAssessmentCommand.cs    # Admin override with reason (Phase 4 API)
+│       └── OverrideCreditAssessmentCommandHandler.cs  # Validates admin identity, applies override
 ├── Queries/
 │   ├── GetCreditScore/
 │   │   ├── GetCreditScoreQuery.cs                # Request credit scoring for a borrower
@@ -939,6 +942,15 @@ AI/
 │   └── GetChatMessages/
 │       ├── GetChatMessagesQuery.cs               # Get messages for a conversation
 │       └── GetChatMessagesQueryHandler.cs        # Ownership validation via CurrentUser
+│   ├── GetAiDashboard/
+│   │   ├── GetAiDashboardQuery.cs                # Admin AI dashboard (Phase 4 API)
+│   │   └── GetAiDashboardQueryHandler.cs         # Returns model statuses, chatbot usage, alerts
+│   ├── GetAllCreditAssessments/
+│   │   ├── GetAllCreditAssessmentsQuery.cs       # Admin paginated credit assessments
+│   │   └── GetAllCreditAssessmentsQueryHandler.cs # No ownership check (admin)
+│   └── GetAdminCreditAssessment/
+│       ├── GetAdminCreditAssessmentQuery.cs      # Admin single assessment by ID
+│       └── GetAdminCreditAssessmentQueryHandler.cs # Full detail including SHAP
 └── Validators/
     ├── GetCreditScoreQueryValidator.cs
     ├── GetLoanRecommendationsQueryValidator.cs

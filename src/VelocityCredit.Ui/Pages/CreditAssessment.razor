@@ -1,0 +1,223 @@
+@page "/ai/credit-score"
+@attribute [Authorize]
+
+<MudContainer MaxWidth="MaxWidth.Large" Class="mt-6 mb-8">
+    <MudText Typo="Typo.h4" GutterBottom="true">
+        <MudIcon Icon="@Icons.Material.Filled.Psychology" Class="mr-2" Style="vertical-align: middle;" />
+        Credit Assessment
+    </MudText>
+    <MudText Typo="Typo.subtitle1" Color="Color.Secondary" Class="mb-6">
+        AI-powered credit scoring for your financial profile
+    </MudText>
+
+    @if (isLoadingAssessment)
+    {
+        <MudGrid>
+            <MudItem xs="12">
+                <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="220px" Class="rounded-lg mb-4" />
+            </MudItem>
+            <MudItem xs="12" md="6">
+                <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="160px" Class="rounded-lg" />
+            </MudItem>
+            <MudItem xs="12" md="6">
+                <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="160px" Class="rounded-lg" />
+            </MudItem>
+        </MudGrid>
+    }
+    else if (!string.IsNullOrEmpty(errorMessage))
+    {
+        <MudAlert Severity="Severity.Error" Class="mb-4" ShowCloseIcon="true"
+                  CloseIconClicked="() => errorMessage = null">
+            @errorMessage
+        </MudAlert>
+    }
+    else
+    {
+        @* ── Score Display Section ── *@
+        @if (HasScoreData)
+        {
+            <MudPaper Class="pa-6 mb-6 rounded-lg"
+                      Style="@($"background: linear-gradient(135deg, {GetGradientStart(DisplayRiskLevel)}, {GetGradientEnd(DisplayRiskLevel)}); color: white;")">
+                <MudGrid>
+                    <MudItem xs="12" md="4">
+                        <MudStack AlignItems="AlignItems.Center" Spacing="2">
+                            <MudText Typo="Typo.subtitle1" Style="color: rgba(255,255,255,0.85);">
+                                Your VelocityCredit Score
+                            </MudText>
+                            <div style="position: relative; width: 160px; height: 160px;">
+                                <MudProgressCircular Color="Color.Surface"
+                                                     Size="Size.Large"
+                                                     Value="@((DisplayScore / 10.0))"
+                                                     StrokeWidth="8"
+                                                     Style="width: 160px; height: 160px;" />
+                                <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center;">
+                                    <MudText Typo="Typo.h3" Style="font-weight: 800; color: white;">
+                                        @DisplayScore
+                                    </MudText>
+                                    <MudText Typo="Typo.caption" Style="color: rgba(255,255,255,0.7);">
+                                        / 1000
+                                    </MudText>
+                                </div>
+                            </div>
+                        </MudStack>
+                    </MudItem>
+                    <MudItem xs="12" md="8">
+                        <MudStack Spacing="3" Class="mt-2">
+                            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                                <MudIcon Icon="@GetRiskIcon(DisplayRiskLevel)" Style="color: white;" />
+                                <MudText Typo="Typo.h6" Style="color: white;">
+                                    Risk Level: @DisplayRiskLevel
+                                </MudText>
+                            </MudStack>
+                            @if (newScore?.ApprovalProbability is not null)
+                            {
+                                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                                    <MudIcon Icon="@Icons.Material.Filled.TrendingUp" Style="color: white;" />
+                                    <MudText Typo="Typo.body1" Style="color: white;">
+                                        Approval Probability: @($"{newScore.ApprovalProbability:P0}")
+                                    </MudText>
+                                </MudStack>
+                            }
+                            @if (newScore is not null)
+                            {
+                                <MudChip T="string" Size="Size.Small"
+                                         Style="color: rgba(255,255,255,0.9); background: rgba(255,255,255,0.2);">
+                                    Model: @newScore.ModelVersion
+                                </MudChip>
+                            }
+                        </MudStack>
+                    </MudItem>
+                </MudGrid>
+            </MudPaper>
+
+            @* ── Risk Factors & Suggestions ── *@
+            <MudGrid Class="mb-6">
+                <MudItem xs="12" md="6">
+                    <MudPaper Elevation="2" Class="pa-4 rounded-lg" Style="height: 100%;">
+                        <MudStack Row="true" AlignItems="AlignItems.Center" Class="mb-3">
+                            <MudIcon Icon="@Icons.Material.Filled.Warning" Color="Color.Warning" />
+                            <MudText Typo="Typo.h6">Risk Factors</MudText>
+                        </MudStack>
+                        @if (DisplayRiskFactors.Count == 0)
+                        {
+                            <MudText Color="Color.Secondary">No significant risk factors identified.</MudText>
+                        }
+                        else
+                        {
+                            <MudList T="string" Dense="true">
+                                @foreach (var factor in DisplayRiskFactors)
+                                {
+                                    <MudListItem T="string" Icon="@Icons.Material.Filled.FiberManualRecord"
+                                                 IconColor="Color.Warning" IconSize="Size.Small">
+                                        @factor
+                                    </MudListItem>
+                                }
+                            </MudList>
+                        }
+                    </MudPaper>
+                </MudItem>
+                <MudItem xs="12" md="6">
+                    <MudPaper Elevation="2" Class="pa-4 rounded-lg" Style="height: 100%;">
+                        <MudStack Row="true" AlignItems="AlignItems.Center" Class="mb-3">
+                            <MudIcon Icon="@Icons.Material.Filled.Lightbulb" Color="Color.Success" />
+                            <MudText Typo="Typo.h6">How to Improve</MudText>
+                        </MudStack>
+                        @if (DisplaySuggestions.Count == 0)
+                        {
+                            <MudText Color="Color.Secondary">Your profile looks great! Keep it up.</MudText>
+                        }
+                        else
+                        {
+                            <MudList T="string" Dense="true">
+                                @foreach (var suggestion in DisplaySuggestions)
+                                {
+                                    <MudListItem T="string" Icon="@Icons.Material.Filled.CheckCircle"
+                                                 IconColor="Color.Success" IconSize="Size.Small">
+                                        @suggestion
+                                    </MudListItem>
+                                }
+                            </MudList>
+                        }
+                    </MudPaper>
+                </MudItem>
+            </MudGrid>
+        }
+
+        @* ── Scoring Request Form ── *@
+        <MudPaper Elevation="2" Class="pa-6 rounded-lg">
+            <MudStack Row="true" AlignItems="AlignItems.Center" Class="mb-4">
+                <MudIcon Icon="@Icons.Material.Filled.Calculate" Color="Color.Primary" />
+                <MudText Typo="Typo.h6">Get Score for a Loan Application</MudText>
+            </MudStack>
+
+            @if (!string.IsNullOrEmpty(scoringError))
+            {
+                <MudAlert Severity="Severity.Error" Class="mb-4" ShowCloseIcon="true"
+                          CloseIconClicked="() => scoringError = null">
+                    @scoringError
+                </MudAlert>
+            }
+
+            <MudGrid>
+                <MudItem xs="12" sm="6" md="4">
+                    <MudSelect T="Guid" Label="Loan Product" @bind-Value="selectedProductId"
+                               Disabled="@(isLoadingProducts || products.Count == 0)"
+                               Variant="Variant.Outlined">
+                        @foreach (var product in products)
+                        {
+                            <MudSelectItem T="Guid" Value="@product.Id">@product.Name</MudSelectItem>
+                        }
+                    </MudSelect>
+                </MudItem>
+                <MudItem xs="12" sm="6" md="4">
+                    <MudNumericField T="decimal" Label="Loan Amount (₹)" @bind-Value="loanAmount"
+                                     Min="1000" Max="50_000_000"
+                                     Format="N0"
+                                     Variant="Variant.Outlined" />
+                </MudItem>
+                <MudItem xs="12" sm="6" md="4">
+                    <MudNumericField T="int" Label="Tenure (Months)" @bind-Value="tenureMonths"
+                                     Min="1" Max="360"
+                                     Variant="Variant.Outlined" />
+                </MudItem>
+            </MudGrid>
+
+            <MudStack Row="true" Justify="Justify.FlexEnd" Class="mt-4">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                           StartIcon="@Icons.Material.Filled.Psychology"
+                           OnClick="RequestCreditScoreAsync"
+                           Disabled="@(isScoring || borrowerId == Guid.Empty || selectedProductId == Guid.Empty)">
+                    @if (isScoring)
+                    {
+                        <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+                        <span>Analyzing...</span>
+                    }
+                    else
+                    {
+                        <span>Get AI Credit Score</span>
+                    }
+                </MudButton>
+            </MudStack>
+        </MudPaper>
+    }
+</MudContainer>
+
+@code {
+    private static string GetGradientStart(string riskLevel) => riskLevel switch
+    {
+        "Low" => "#2e7d32",
+        "Medium" => "#e65100",
+        "High" => "#c62828",
+        "VeryHigh" => "#880e4f",
+        _ => "#424242"
+    };
+
+    private static string GetGradientEnd(string riskLevel) => riskLevel switch
+    {
+        "Low" => "#43a047",
+        "Medium" => "#ef6c00",
+        "High" => "#e53935",
+        "VeryHigh" => "#ad1457",
+        _ => "#616161"
+    };
+}

@@ -1,0 +1,272 @@
+@page "/ai/insights"
+@attribute [Authorize]
+
+<MudContainer MaxWidth="MaxWidth.Large" Class="mt-6 mb-8">
+    <MudText Typo="Typo.h4" GutterBottom="true">
+        <MudIcon Icon="@Icons.Material.Filled.Insights" Class="mr-2" Style="vertical-align: middle;" />
+        Financial Insights
+    </MudText>
+    <MudText Typo="Typo.subtitle1" Color="Color.Secondary" Class="mb-6">
+        AI-powered health assessment and spending anomaly detection
+    </MudText>
+
+    @if (isLoadingHealth && isLoadingAlerts)
+    {
+        <MudGrid>
+            <MudItem xs="12">
+                <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="200px" Class="rounded-lg mb-4" />
+            </MudItem>
+            <MudItem xs="12">
+                <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="180px" Class="rounded-lg mb-4" />
+            </MudItem>
+            <MudItem xs="12">
+                <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="200px" Class="rounded-lg" />
+            </MudItem>
+        </MudGrid>
+    }
+    else if (!string.IsNullOrEmpty(errorMessage))
+    {
+        <MudAlert Severity="Severity.Error" Class="mb-4" ShowCloseIcon="true"
+                  CloseIconClicked="() => errorMessage = null">
+            @errorMessage
+        </MudAlert>
+    }
+    else
+    {
+        @* ── Financial Health Section ── *@
+        @if (health is not null)
+        {
+            <MudPaper Class="pa-6 mb-6 rounded-lg"
+                      Style="@($"background: linear-gradient(135deg, {GetHealthGradientStart(health.HealthScore)}, {GetHealthGradientEnd(health.HealthScore)}); color: white;")">
+                <MudGrid>
+                    <MudItem xs="12" md="4">
+                        <MudStack AlignItems="AlignItems.Center" Spacing="2">
+                            <MudText Typo="Typo.subtitle1" Style="color: rgba(255,255,255,0.85);">
+                                Your Financial Health
+                            </MudText>
+                            <div style="position: relative; width: 140px; height: 140px;">
+                                <MudProgressCircular Color="Color.Surface"
+                                                     Size="Size.Large"
+                                                     Value="@health.HealthScore"
+                                                     StrokeWidth="8"
+                                                     Style="width: 140px; height: 140px;" />
+                                <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center;">
+                                    <MudText Typo="Typo.h3" Style="font-weight: 800; color: white;">
+                                        @health.HealthScore
+                                    </MudText>
+                                    <MudText Typo="Typo.caption" Style="color: rgba(255,255,255,0.7);">
+                                        / 100
+                                    </MudText>
+                                </div>
+                            </div>
+                            <MudChip T="string" Style="background: rgba(255,255,255,0.2); color: white;">
+                                @GetHealthCategory(health.HealthScore)
+                            </MudChip>
+                        </MudStack>
+                    </MudItem>
+                    <MudItem xs="12" md="8">
+                        <MudStack Spacing="2" Class="mt-2">
+                            @if (health.SavingsRate.HasValue)
+                            {
+                                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                                    <MudIcon Icon="@Icons.Material.Filled.Savings" Style="color: white;" />
+                                    <MudText Style="color: white;">
+                                        Savings Rate: @($"{health.SavingsRate:P0}")
+                                    </MudText>
+                                </MudStack>
+                            }
+                            @if (health.DtiRatio.HasValue)
+                            {
+                                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                                    <MudIcon Icon="@Icons.Material.Filled.Balance" Style="color: white;" />
+                                    <MudText Style="color: white;">
+                                        Debt-to-Income Ratio: @($"{health.DtiRatio:P0}")
+                                    </MudText>
+                                </MudStack>
+                            }
+                            <MudText Typo="Typo.caption"
+                                     Style="color: rgba(255,255,255,0.7); margin-top: 8px;">
+                                Assessed @health.AssessedAt.ToString("MMM dd, yyyy · h:mm tt")
+                                · Model @health.ModelVersion
+                            </MudText>
+                        </MudStack>
+                    </MudItem>
+                </MudGrid>
+            </MudPaper>
+
+            @* ── Recommendations ── *@
+            @if (health.Recommendations.Count > 0)
+            {
+                <MudPaper Elevation="2" Class="pa-5 mb-6 rounded-lg">
+                    <MudStack Row="true" AlignItems="AlignItems.Center" Class="mb-3">
+                        <MudIcon Icon="@Icons.Material.Filled.Lightbulb" Color="Color.Warning" />
+                        <MudText Typo="Typo.h6">Recommendations</MudText>
+                    </MudStack>
+                    <MudList T="string" Dense="true">
+                        @foreach (var rec in health.Recommendations)
+                        {
+                            <MudListItem T="string" Icon="@Icons.Material.Filled.TipsAndUpdates"
+                                         IconColor="Color.Warning" IconSize="Size.Small">
+                                @rec
+                            </MudListItem>
+                        }
+                    </MudList>
+                </MudPaper>
+            }
+
+            @* ── Risk Factor Analysis ── *@
+            @if (health.TopRiskFactors.Count > 0)
+            {
+                <MudPaper Elevation="2" Class="pa-5 mb-6 rounded-lg">
+                    <MudStack Row="true" AlignItems="AlignItems.Center" Class="mb-4">
+                        <MudIcon Icon="@Icons.Material.Filled.Analytics" Color="Color.Error" />
+                        <MudText Typo="Typo.h6">Risk Factor Analysis</MudText>
+                    </MudStack>
+                    @foreach (var factor in health.TopRiskFactors)
+                    {
+                        <MudStack Spacing="1" Class="mb-3">
+                            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+                                <MudText Typo="Typo.body2">@factor.Description</MudText>
+                                <MudText Typo="Typo.body2" Style="font-weight: 600;">
+                                    @($"{Math.Abs(factor.Contribution):P0}")
+                                </MudText>
+                            </MudStack>
+                            <MudProgressLinear Value="@(Math.Abs(factor.Contribution) * 100)"
+                                               Color="@(factor.Contribution > 0.2f ? Color.Error : factor.Contribution > 0.1f ? Color.Warning : Color.Info)"
+                                               Rounded="true"
+                                               Size="Size.Medium" />
+                        </MudStack>
+                    }
+                </MudPaper>
+            }
+        }
+
+        @* ── Anomaly Alerts Section ── *@
+        <MudPaper Elevation="2" Class="pa-5 rounded-lg">
+            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-4">
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                    <MudIcon Icon="@Icons.Material.Filled.NotificationsActive" Color="Color.Warning" />
+                    <MudText Typo="Typo.h6">Spending Anomaly Alerts</MudText>
+                    @if (alerts.Count > 0)
+                    {
+                        <MudChip T="string" Color="Color.Warning" Size="Size.Small">
+                            @alerts.Count active
+                        </MudChip>
+                    }
+                </MudStack>
+            </MudStack>
+
+            @if (isLoadingAlerts)
+            {
+                <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="80px" Class="rounded mb-2" />
+                <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="80px" Class="rounded" />
+            }
+            else if (alerts.Count == 0)
+            {
+                <MudStack AlignItems="AlignItems.Center" Class="py-6">
+                    <MudIcon Icon="@Icons.Material.Filled.CheckCircle" Color="Color.Success" Size="Size.Large" />
+                    <MudText Typo="Typo.body1" Color="Color.Secondary" Class="mt-2">
+                        No anomalies detected — your spending looks normal!
+                    </MudText>
+                </MudStack>
+            }
+            else
+            {
+                @foreach (var alert in alerts)
+                {
+                    <MudPaper Elevation="0" Class="pa-4 mb-3 rounded-lg"
+                              Style="@($"border-left: 4px solid; border-color: var(--mud-palette-{GetSeverityColorCss(alert.Severity)}); background: var(--mud-palette-surface);")">
+                        <MudStack Row="true" AlignItems="AlignItems.Start" Justify="Justify.SpaceBetween">
+                            <MudStack Row="true" AlignItems="AlignItems.Start" Spacing="2" Style="flex: 1;">
+                                <MudIcon Icon="@GetSeverityIcon(alert.Severity)"
+                                         Color="@GetSeverityColor(alert.Severity)" Class="mt-1" />
+                                <MudStack Spacing="1">
+                                    <MudText Typo="Typo.body1" Style="font-weight: 600;">
+                                        @alert.Title
+                                    </MudText>
+                                    <MudText Typo="Typo.body2" Color="Color.Secondary">
+                                        @alert.Description
+                                    </MudText>
+                                    <MudStack Row="true" Spacing="2">
+                                        @if (alert.TransactionAmount.HasValue)
+                                        {
+                                            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">
+                                                ₹@alert.TransactionAmount.Value.ToString("N2")
+                                            </MudChip>
+                                        }
+                                        <MudText Typo="Typo.caption" Color="Color.Secondary">
+                                            @alert.DetectedAt.ToString("MMM dd, yyyy") · @alert.Severity severity
+                                        </MudText>
+                                    </MudStack>
+                                </MudStack>
+                            </MudStack>
+                            <MudButton Variant="Variant.Outlined" Size="Size.Small" Color="Color.Default"
+                                       OnClick="@(() => OpenDismissDialog(alert.Id))">
+                                Dismiss
+                            </MudButton>
+                        </MudStack>
+                    </MudPaper>
+                }
+            }
+        </MudPaper>
+    }
+</MudContainer>
+
+@* ── Dismiss Dialog ── *@
+<MudDialog @bind-Visible="showDismissDialog" Options="@(new DialogOptions { CloseButton = true, MaxWidth = MaxWidth.Small, FullWidth = true })">
+    <TitleContent>
+        <MudText Typo="Typo.h6">Dismiss Anomaly Alert</MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudText Typo="Typo.body2" Class="mb-4" Color="Color.Secondary">
+            Please provide a reason for dismissing this alert (minimum 10 characters).
+        </MudText>
+        <MudTextField T="string" @bind-Value="dismissReason"
+                      Label="Dismissal Reason"
+                      Variant="Variant.Outlined"
+                      Lines="3"
+                      Counter="500"
+                      MaxLength="500"
+                      HelperText="@(dismissReason.Length < 10 ? $"At least {10 - dismissReason.Length} more characters needed" : "✓ Ready to submit")" />
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="CloseDismissDialog">Cancel</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                   Disabled="@(isDismissing || dismissReason.Length < 10)"
+                   OnClick="ConfirmDismissAsync">
+            @if (isDismissing)
+            {
+                <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+                <span>Dismissing...</span>
+            }
+            else
+            {
+                <span>Dismiss Alert</span>
+            }
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private static string GetHealthGradientStart(int score) => score switch
+    {
+        >= 70 => "#1b5e20",
+        >= 40 => "#e65100",
+        _ => "#b71c1c"
+    };
+
+    private static string GetHealthGradientEnd(int score) => score switch
+    {
+        >= 70 => "#2e7d32",
+        >= 40 => "#ef6c00",
+        _ => "#c62828"
+    };
+
+    private static string GetSeverityColorCss(string severity) => severity switch
+    {
+        "High" => "error",
+        "Medium" => "warning",
+        "Low" => "info",
+        _ => "surface"
+    };
+}
