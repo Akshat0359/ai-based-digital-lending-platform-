@@ -1,0 +1,114 @@
+{
+  "$schema": "model_registry_schema",
+  "description": "Registry of ONNX models for VelocityCredit Phase 4 AI features",
+  "lastUpdated": "2026-04-14",
+  "models": [
+    {
+      "id": "credit_scoring",
+      "fileName": "credit_scoring_v1.onnx",
+      "version": "1.0",
+      "subPhase": "4.1",
+      "description": "Credit default probability prediction using LightGBM",
+      "framework": "LightGBM",
+      "converter": "onnxmltools 1.16.0",
+      "opset": 13,
+      "inputName": "input",
+      "inputShape": [ -1, 9 ],
+      "outputs": [ "label", "probabilities" ],
+      "featureColumns": [
+        "cibil_norm", "log_income", "dti", "emp_type", "age_band",
+        "has_emi", "lti", "tenure_norm", "product_type"
+      ],
+      "targetMetrics": {
+        "aucRoc": 0.78,
+        "precision": 0.70,
+        "recall": 0.65
+      },
+      "dotnetService": "OnnxCreditScoringService",
+      "configKeys": {
+        "path": "AI:ModelsPath",
+        "file": "AI:CreditScoringModel"
+      }
+    },
+    {
+      "id": "loan_recommendation",
+      "fileName": "loan_recommendation_v1.onnx",
+      "version": "1.0",
+      "subPhase": "4.2",
+      "description": "Multi-class loan product recommendation using XGBoost",
+      "framework": "XGBoost",
+      "converter": "onnxmltools 1.16.0",
+      "opset": 13,
+      "inputName": "input",
+      "outputs": [ "label", "probabilities" ],
+      "classes": {
+        "0": "Personal",
+        "1": "Business",
+        "2": "Education",
+        "3": "Emergency"
+      },
+      "targetMetrics": {
+        "accuracy": 0.75,
+        "mapAt3": 0.80,
+        "ndcgAt3": 0.85
+      },
+      "dotnetService": "OnnxLoanRecommendationService",
+      "configKeys": {
+        "path": "AI:ModelsPath",
+        "file": "AI:LoanRecommendationModel"
+      }
+    },
+    {
+      "id": "anomaly_detection",
+      "fileName": "anomaly_detection_v1.onnx",
+      "version": "1.0",
+      "subPhase": "4.4a",
+      "description": "Spending anomaly detection using Isolation Forest / XGBoost ensemble",
+      "framework": "IsolationForest / XGBoost",
+      "converter": "skl2onnx / onnxmltools 1.16.0",
+      "opset": 13,
+      "inputName": "input",
+      "featureColumns": [
+        "amount", "amount_zscore", "hour", "day_of_week", "is_weekend",
+        "is_night", "txn_count_24h", "category_encoded", "channel_encoded"
+      ],
+      "dotnetService": "OnnxAnomalyDetectionService",
+      "configKeys": {
+        "path": "AI:ModelsPath",
+        "file": "AI:AnomalyDetectionModel"
+      }
+    },
+    {
+      "id": "financial_health",
+      "fileName": "financial_health_v3_rf_processed_input.onnx",
+      "version": "3.0",
+      "subPhase": "4.4b",
+      "description": "Financial health classification (Healthy / AtRisk / Critical) using Random Forest",
+      "framework": "RandomForest (scikit-learn)",
+      "converter": "skl2onnx",
+      "opset": 13,
+      "inputName": "input",
+      "classes": {
+        "0": "Healthy",
+        "1": "AtRisk",
+        "2": "Critical"
+      },
+      "healthScoreRange": { "min": 0, "max": 100 },
+      "targetMetrics": {
+        "accuracy": 0.75,
+        "f1Macro": 0.70,
+        "cohenKappa": 0.60
+      },
+      "dotnetService": "OnnxFinancialHealthService",
+      "configKeys": {
+        "path": "AI:ModelsPath",
+        "file": "AI:FinancialHealthModel"
+      }
+    }
+  ],
+  "runtimeRequirements": {
+    "onnxRuntime": "Microsoft.ML.OnnxRuntime 1.24.4",
+    "targetFramework": "net10.0",
+    "minOpset": 13
+  }
+}
