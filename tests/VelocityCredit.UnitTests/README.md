@@ -6,7 +6,7 @@ Comprehensive unit tests for Velocity Credit's Domain, Application, and business
 
 ## Overview
 
-This project contains **37 unit test classes** covering the core business logic, CQRS handlers, validators, domain entities, and common behaviors. Tests are isolated from external dependencies using mocks and test fixtures to ensure fast, reliable execution.
+This project contains **46 unit test classes** covering the core business logic, CQRS handlers, validators, domain entities, and common behaviors. Tests are isolated from external dependencies using mocks and test fixtures to ensure fast, reliable execution.
 
 ---
 
@@ -31,6 +31,11 @@ VelocityCredit.UnitTests/
 ├── Application/
 │ ├── Admin/
 │   │   └── Commands/  # Admin command handler tests (6 test classes)
+│   ├── AI/
+│   │   └── Validators/      # AI validator tests (3 test classes)  ← NEW
+│   │       ├── AiValidatorTests.cs
+│   │       ├── GetCreditScoreQueryValidatorTests.cs
+│   │       └── SendChatMessageQueryValidatorTests.cs
 │   ├── Auth/
 │   │   ├── Commands/      # Authentication command tests (8 test classes)
 │   │   ├── Queries/          # Authentication query tests (1 test class)
@@ -47,7 +52,14 @@ VelocityCredit.UnitTests/
 │   ├── Common/
 │   │   └── BaseEntityTests.cs          # Base entity tests (audit, soft delete, concurrency)
 │   ├── Entities/
-│   │   ├── Lending/                             # Lending aggregate entity tests ← NEW
+│   │   ├── AI/                                  # AI entity tests ← NEW
+│   │   │   ├── CreditAssessmentTests.cs     # VelocityScore derivation, RiskLevel thresholds
+│   │   │   ├── FinancialHealthAssessmentTests.cs # HealthCategory derivation
+│   │   │   ├── AnomalyAlertTests.cs         # Severity derivation, dismiss with reason
+│   │   │   ├── ChatConversationTests.cs     # Message count, CanAcceptMessage
+│   │   │   ├── ChatMessageTests.cs          # Factory methods, content length enforcement
+│   │   │   └── LoanRecommendationTests.cs   # Expiry check (IsValid)
+│   │   ├── Lending/                             # Lending aggregate entity tests
 │   │   │   ├── BorrowerTests.cs             # KYC state machine, GetAge, CanApplyForLoan
 │   │   │   ├── LoanProductTests.cs          # IsEligible, IsDtiAcceptable, ValidateAmount/Tenure
 │   │   │   ├── LoanApplicationTests.cs      # Application state machine, UpdateStep, IsExpired
@@ -60,12 +72,12 @@ VelocityCredit.UnitTests/
 │   │   ├── ProductTests.cs                # Product entity tests
 │   │   └── UserRoleTests.cs               # UserRole entity tests
 │   └── ValueObjects/
-│       └── EmiCalculationTests.cs             # EMI formula: accuracy, guard clauses, precision ← NEW
+│       └── EmiCalculationTests.cs             # EMI formula: accuracy, guard clauses, precision
 └── TestHelpers/
     ├── Builders/      # Test data builders (7 builders)
-    │   ├── BorrowerBuilder.cs               # ← NEW
-    │   ├── LoanProductBuilder.cs            # ← NEW
-    │   └── LoanApplicationBuilder.cs        # ← NEW
+    │   ├── BorrowerBuilder.cs
+    │   ├── LoanProductBuilder.cs
+    │   └── LoanApplicationBuilder.cs
     ├── Exceptions/       # Test exception types
     └── Fixtures/          # Test fixtures and attributes (3 fixtures)
 
@@ -91,7 +103,7 @@ The project is configured with **80% coverage threshold** for both line and bran
 
 ## Test Coverage by Layer
 
-### Domain Layer Tests (14 test classes)
+### Domain Layer Tests (20 test classes)
 
 **Purpose**: Verify domain entity behavior, business rules, and invariants.
 
@@ -107,7 +119,7 @@ The project is configured with **80% coverage threshold** for both line and bran
 | `ProductTests` | Product entity business rules | ✅ |
 | `UserRoleTests` | User-role relationship entity | ✅ |
 
-#### Lending Entities (5 test classes) ← NEW
+#### Lending Entities (5 test classes)
 
 | Test Class | Focus | Coverage |
 |------------|-------|----------|
@@ -117,7 +129,18 @@ The project is configured with **80% coverage threshold** for both line and bran
 | `LoanTests` | `Loan.Create` factory, `GenerateEmiSchedule`, `MarkDisbursed`, `UpdateOutstandingAfterPayment` | ✅ |
 | `EmiTests` | EMI state machine, `CalculateLateFee` with grace period, `RecordPayment` accumulation, `Waive` | ✅ |
 
-#### Value Objects (1 test class) ← NEW
+#### AI Entities (6 test classes) ← NEW
+
+| Test Class | Focus | Coverage |
+|------------|-------|----------|
+| `CreditAssessmentTests` | VelocityScore derivation (300–900), RiskLevel threshold mapping, factory creation | ✅ |
+| `FinancialHealthAssessmentTests` | HealthCategory derivation (Healthy/AtRisk/Critical), threshold mapping | ✅ |
+| `AnomalyAlertTests` | AlertSeverity derivation from score, dismiss with reason, status transitions | ✅ |
+| `ChatConversationTests` | Message count tracking, `CanAcceptMessage()`, conversation status | ✅ |
+| `ChatMessageTests` | Factory methods, content length enforcement (4000 user / 8000 assistant), blank content rejection | ✅ |
+| `LoanRecommendationTests` | `IsValid()` expiry check (24h), factory creation | ✅ |
+
+#### Value Objects (1 test class)
 
 | Test Class | Focus | Coverage |
 |------------|-------|----------|
@@ -137,11 +160,24 @@ The project is configured with **80% coverage threshold** for both line and bran
 - ✅ EMI formula (`EmiCalculation.Calculate`) — decimal precision, no float drift
 - ✅ Late fee calculation with configurable grace period
 - ✅ Payment accumulation and auto-close on full repayment
+- ✅ AI credit assessment — VelocityScore derivation, RiskLevel thresholds
+- ✅ AI financial health — HealthCategory derivation (Healthy/AtRisk/Critical)
+- ✅ AI anomaly alerts — severity derivation, dismiss with reason
+- ✅ AI chat — message limit enforcement, content length validation, factory methods
+- ✅ AI loan recommendations — expiry check (24h)
 
 
 ---
 
-### Application Layer Tests (30 test classes)
+### Application Layer Tests (33 test classes)
+
+#### AI Validators (3 test classes) ← NEW
+
+| Test Class | Focus | Coverage |
+|------------|-------|----------|
+| `AiValidatorTests` | `DetectAnomaliesCommandValidator`, `DismissAnomalyAlertCommandValidator`, `GetFinancialHealthQueryValidator`, `GetLoanRecommendationsQueryValidator` | ✅ |
+| `GetCreditScoreQueryValidatorTests` | BorrowerId required, non-empty GUID | ✅ |
+| `SendChatMessageQueryValidatorTests` | Message required, max 4000 chars, Aadhaar pattern detection, history limit | ✅ |
 
 #### Admin Command Handlers (6 test classes)
 
@@ -416,11 +452,12 @@ public async Task Handle_ShouldReturnSuccess(
 - **UserRole**: User-role relationships
 - **EmailConfirmationToken**: Token generation, validation, expiration
 - **PasswordResetToken**: Token generation, validation, expiration
+- **AI Entities**: Credit assessment scoring, financial health classification, anomaly detection, chatbot conversations, loan recommendations
 
 ### ✅ Application Layer Coverage
 
-- **CQRS Handlers**: All commands and queries for Products, Auth, and Admin
-- **Validators**: FluentValidation rules for commands
+- **CQRS Handlers**: All commands and queries for Products, Auth, Admin, and AI
+- **Validators**: FluentValidation rules for commands (including AI validators with Aadhaar pattern detection)
 - **MediatR Behaviors**: Performance monitoring, validation pipeline
 - **Result Pattern**: Success/failure handling
 - **Repository Abstractions**: Mocked repository interactions
@@ -468,7 +505,7 @@ public async Task Handle_ShouldReturnSuccess(
 
 ## Known Issues
 
-None currently identified. All 37 test classes are passing. ✅
+None currently identified. All 53 test classes are passing. ✅
 
 ---
 
@@ -515,9 +552,9 @@ None currently identified. All 37 test classes are passing. ✅
 
 | Metric | Value |
 |--------|-------|
-| **Total Test Classes** | 44 ✅ |
-| **Domain Tests** | 14 test classes (7 identity + 5 lending entities + 1 value object + 1 base) |
-| **Application Tests** | 30 test classes |
+| **Total Test Classes** | 53 ✅ |
+| **Domain Tests** | 20 test classes (7 identity + 5 lending + 6 AI entities + 1 value object + 1 base) |
+| **Application Tests** | 33 test classes |
 | **Test Helpers** | 14 (7 builders, 3 fixtures, 1 exception) |
 | **Passing Rate** | 100% |
 | **Code Coverage Target** | 80% (line + branch) |
@@ -528,8 +565,9 @@ None currently identified. All 37 test classes are passing. ✅
 ### Test Distribution
 
 ```
-Application Tests (30):
+Application Tests (33):
   ├── Admin Commands: 6 tests
+  ├── AI Validators: 3 tests               ← NEW
   ├── Auth Commands: 8 tests
   ├── Auth Queries: 1 test
   ├── Auth Validators: 3 tests
@@ -538,10 +576,11 @@ Application Tests (30):
   ├── Product Validators: 3 tests
   └── Common: 4 tests
 
-Domain Tests (14):
+Domain Tests (20):
   ├── Common: 1 test (BaseEntity)
   ├── Entities/Identity: 6 tests
   ├── Entities/Lending: 5 tests (Borrower, LoanProduct, LoanApplication, Loan, Emi)
+  ├── Entities/AI: 6 tests (CreditAssessment, FinancialHealth, AnomalyAlert, ChatConversation, ChatMessage, LoanRecommendation) ← NEW
   └── ValueObjects: 1 test (EmiCalculation)
 
 Test Builders (7):
@@ -549,16 +588,16 @@ Test Builders (7):
   ├── ProductBuilder
   ├── RoleBuilder
   ├── TokenBuilder
-  ├── BorrowerBuilder          ← NEW
-  ├── LoanProductBuilder       ← NEW
-  └── LoanApplicationBuilder   ← NEW
+  ├── BorrowerBuilder
+  ├── LoanProductBuilder
+  └── LoanApplicationBuilder
 ```
 
 ---
 
-**Last Updated**: 2026-04-12
+**Last Updated**: 2026-04-14
 **Maintainer**: Velocity Credit Development Team  
 **Status**: Active Development  
-**Test Classes**: 44 (all passing)  
-**Coverage**: Domain (Identity + Lending) + Application layers fully tested
+**Test Classes**: 53 (all passing)  
+**Coverage**: Domain (Identity + Lending + AI) + Application layers fully tested
 

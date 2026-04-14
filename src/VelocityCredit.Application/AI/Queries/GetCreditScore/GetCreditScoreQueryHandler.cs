@@ -1,0 +1,114 @@
+using System.Text.Json;
+using MediatR;
+using Microsoft.Extensions.Logging;
+using VelocityCredit.Application.Abstractions;
+using VelocityCredit.Application.Abstractions.AI;
+using VelocityCredit.Application.Common;
+using VelocityCredit.Contracts.AI;
+using VelocityCredit.Domain.Entities.AI;
+using VelocityCredit.Domain.ValueObjects;
+
+namespace VelocityCredit.Application.AI.Queries.GetCreditScore;
+
+public class GetCreditScoreQueryHandler
+    : BaseCommandHandler, IRequestHandler<GetCreditScoreQuery, Result<CreditScoreResponseDto>>
+{
+    private readonly IUnitOfWork _unitOfWork;
+    private readonly ICreditScoringService _scoringService;
+
+    public GetCreditScoreQueryHandler(
+        IUnitOfWork unitOfWork,
+        ICreditScoringService scoringService,
+        ICurrentUser currentUser,
+        ILogger<GetCreditScoreQueryHandler> logger)
+        : base(currentUser, logger)
+    {
+        _unitOfWork = unitOfWork;
+        _scoringService = scoringService;
+    }
+
+    public async Task<Result<CreditScoreResponseDto>> Handle(
+        GetCreditScoreQuery request,
+        CancellationToken cancellationToken)
+    {
+        // 1. Authenticate and resolve borrower
+        var userId = GetCurrentUserId("get credit score");
+        var borrower = await _unitOfWork.Borrowers.GetByUserIdAsync(userId, cancellationToken);
+        if (borrower is null || borrower.Id != request.BorrowerId)
+            return Result<CreditScoreResponseDto>.Failure("Borrower not found.");
+
+        // 2. Validate CIBIL score
+        if (borrower.CibilScore is null)
+            return Result<CreditScoreResponseDto>.Failure(
+                "CIBIL score is not available. Please complete bureau check first.");
+
+        // 3. Load loan product
+        var product = await _unitOfWork.LoanProducts.GetByIdAsync(
+            request.LoanProductId, cancellationToken);
+        if (product is null)
+            return Result<CreditScoreResponseDto>.Failure("Loan product not found.");
+
+        // 4. Build features — DTI safe from divide-by-zero
+        var dtiRatio = borrower.MonthlyIncome == 0
+            ? 1.0m
+            : (borrower.ExistingEmiAmount + request.ProposedEmi) / borrower.MonthlyIncome;
+
+        var features = new CreditScoringFeatures(
+            MonthlyIncome: borrower.MonthlyIncome,
+            EmploymentTenureYears: 0,
+            DtiRatio: dtiRatio,
+            Age: borrower.GetAge(),
+            HasExistingEmi: borrower.ExistingEmiAmount > 0,
+            TimesPastDue30: 0,
+            TimesPastDue60: 0,
+            TimesDelinquent: 0,
+            ActiveTradeLines: 0,
+            TotalTradeLines: 0,
+            UnsecuredTradeLines: 0,
+            SecuredTradeLines: 0,
+            CreditProductTypeCount: 0,
+            TotalEnquiries: 0,
+            EducationLevel: 2,
+            MaritalStatus: 0,
+            Gender: 0);
+
+        // 5. Call ML service
+        var scoreResult = await _scoringService.PredictDefaultProbabilityAsync(
+            features, cancellationToken);
+
+        // 6. Create assessment entity
+        var assessment = new CreditAssessment
+        {
+            BorrowerId = request.BorrowerId,
+            LoanProductId = request.LoanProductId,
+            RequestedAmount = request.LoanAmount,
+            RequestedTenureMonths = request.TenureMonths,
+            ProposedEmi = request.ProposedEmi,
+            RiskFactors = "[]",
+            ImprovementSuggestions = "[]",
+            FeatureImportance = JsonSerializer.Serialize(scoreResult.FeatureImportance),
+            ModelVersion = "credit_scoring_v1",
+            ModelName = "LightGBM Binary Classifier",
+            AssessedAt = DateTimeOffset.UtcNow,
+            AssessedBySystem = true
+        };
+        assessment.SetScoringResult(scoreResult.DefaultProbability);
+
+        // 7. Persist
+        await _unitOfWork.CreditAssessments.AddAsync(assessment, cancellationToken);
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return Result<CreditScoreResponseDto>.Success(new CreditScoreResponseDto
+        {
+            AssessmentId = assessment.Id,
+            VelocityScore = assessment.VelocityScore,
+            RiskLevel = assessment.RiskLevel.ToString(),
+            DefaultProbability = assessment.DefaultProbability,
+            RiskFactors = [],
+            ImprovementSuggestions = [],
+            ApprovalProbability = assessment.ApprovalProbability,
+            ModelVersion = assessment.ModelVersion,
+            AssessedAt = assessment.AssessedAt
+        });
+    }
+}

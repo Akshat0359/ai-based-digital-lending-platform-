@@ -1,6 +1,7 @@
 using VelocityCredit.Application.Abstractions;
 using VelocityCredit.Domain.Abstractions;
 using VelocityCredit.Domain.Entities;
+using VelocityCredit.Domain.Entities.AI;
 using VelocityCredit.Domain.Entities.Identity;
 using VelocityCredit.Domain.Entities.Analytics;
 using VelocityCredit.Domain.Entities.Lending;
@@ -77,6 +78,14 @@ public class ApplicationDbContext : DbContext
 
     // Notification DbSets — Phase 3
     public DbSet<Notification> Notifications => Set<Notification>();
+
+    // AI DbSets — Phase 4
+    public DbSet<CreditAssessment> CreditAssessments => Set<CreditAssessment>();
+    public DbSet<LoanRecommendation> LoanRecommendations => Set<LoanRecommendation>();
+    public DbSet<ChatConversation> ChatConversations => Set<ChatConversation>();
+    public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
+    public DbSet<AnomalyAlert> AnomalyAlerts => Set<AnomalyAlert>();
+    public DbSet<FinancialHealthAssessment> FinancialHealthAssessments => Set<FinancialHealthAssessment>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

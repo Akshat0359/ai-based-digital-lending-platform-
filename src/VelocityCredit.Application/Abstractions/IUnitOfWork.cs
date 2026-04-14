@@ -1,4 +1,5 @@
 using VelocityCredit.Application.Abstractions.Repositories;
+using VelocityCredit.Application.Abstractions.Repositories.AI;
 using VelocityCredit.Application.Abstractions.Repositories.Analytics;
 using VelocityCredit.Application.Abstractions.Repositories.Lending;
 using VelocityCredit.Application.Abstractions.Repositories.Payments;
@@ -97,6 +98,23 @@ public interface IUnitOfWork : IDisposable
 
     /// <summary>Gets the notification repository.</summary>
     INotificationRepository Notifications { get; }
+
+    // ── Phase 4: AI ───────────────────────────────────────────────────────────
+
+    /// <summary>Gets the credit assessment repository.</summary>
+    ICreditAssessmentRepository CreditAssessments { get; }
+
+    /// <summary>Gets the loan recommendation repository.</summary>
+    ILoanRecommendationRepository LoanRecommendations { get; }
+
+    /// <summary>Gets the chat conversation repository.</summary>
+    IChatConversationRepository ChatConversations { get; }
+
+    /// <summary>Gets the anomaly alert repository.</summary>
+    IAnomalyAlertRepository AnomalyAlerts { get; }
+
+    /// <summary>Gets the financial health assessment repository.</summary>
+    IFinancialHealthAssessmentRepository FinancialHealthAssessments { get; }
 
     // ── Transaction & Persistence ─────────────────────────────────────────────
 

@@ -10,7 +10,7 @@
 [![EF Core 10](https://img.shields.io/badge/EF_Core-10.0-00897B?style=flat-square)](docs/DATABASE_GUIDE.md)
 [![OpenTelemetry](https://img.shields.io/badge/OpenTelemetry-Enabled-F5A623?style=flat-square)](docs/SYSTEM_ARCHITECTURE_OVERVIEW.md)
 
-**Phase 1 ✅ Complete &nbsp;|&nbsp; Phase 2 🔨 In Progress &nbsp;|&nbsp; Phase 3 📋 Planned**
+**Phase 1 ✅ Complete &nbsp;|&nbsp; Phase 2 ✅ Complete &nbsp;|&nbsp; Phase 3 ✅ Complete &nbsp;|&nbsp; Phase 4 🔨 In Progress**
 
 *A production-grade digital lending platform managing the full loan lifecycle — from KYC onboarding and loan origination to Razorpay-powered EMI payments and AI-driven credit assessment. Built with a zero-compromise approach to architecture, testing, and observability.*
 
@@ -67,15 +67,18 @@ Complete Blazor WebAssembly frontend across 9 modules — all screens planned an
 
 ---
 
-## 🔥 Current Focus — Phase 2: Core Lending
+## 🔥 Current Focus — Phase 4: AI Features
 
-> **What's planned next in Phase 2:**
+> **What's in progress in Phase 4:**
 
-- 📋 **Domain Model** — Introduce entities: `LoanApplication`, `Loan`, `EMI`, `Borrower`, `Document`, `Guarantor` with full state machine transitions
-- 📋 **EMI Calculation** — Implement reducing-balance schedule generation: `EMI = P × r × (1+r)^n / ((1+r)^n - 1)`
-- 📋 **CQRS Layer** — 9 commands + 9 queries for the complete lending workflow
-- 📋 **Application Wizard** — 4-step MudStepper UI (Personal → Financial → Documents → Review)
-- 📋 **Admin Review Queue** — Approve / Reject / Request More Info workflows
+- ✅ **AI Domain Model** — 6 entities (`CreditAssessment`, `LoanRecommendation`, `AnomalyAlert`, `FinancialHealthAssessment`, `ChatConversation`, `ChatMessage`) with derived scores, severity, and category
+- ✅ **CQRS Handlers** — 10 handlers across 5 AI features (credit scoring, loan recommendations, anomaly detection, financial health, chatbot)
+- ✅ **Service Abstractions** — `ICreditScoringService`, `ILoanRecommendationService`, `IAnomalyDetectionService`, `IFinancialHealthService`, `IChatbotService`
+- ✅ **Validators** — 6 FluentValidation validators with Aadhaar pattern detection
+- ✅ **AI Repositories** — 5 repository implementations with EF Core configurations and `AsNoTracking()` for reads
+- ✅ **Security** — All handlers enforce borrower/user ownership via `ICurrentUser`; no client-supplied identity accepted
+- 📋 **ML Model Integration** — ONNX model inference via ML.NET (planned)
+- 📋 **Semantic Kernel Chatbot** — OpenAI integration with MediatR tools (planned)
 
 See **[docs/PROJECT_ROADMAP.md](docs/PROJECT_ROADMAP.md)** for the full 6-phase delivery plan.
 
@@ -168,16 +171,16 @@ The **Aspire Dashboard** opens automatically — click the service links for rea
 ## 🗺️ Project Roadmap
 
 ```
-Phase 1 ✅  →  Phase 2 🔨  →  Phase 3 📋  →  Phase 4 🔮  →  Phase 5 📋  →  Phase 6 📋
+Phase 1 ✅  →  Phase 2 ✅  →  Phase 3 ✅  →  Phase 4 🔨  →  Phase 5 📋  →  Phase 6 📋
 Foundation     Lending        Payments       AI Features    Admin           Profile
 ```
 
 | Phase | Status | Scope | Effort |
 |-------|--------|-------|--------|
 | **Phase 1 — Foundation** | ✅ Complete | Clean Architecture, Aspire, Auth, CQRS, Tests | Done |
-| **Phase 2 — Core Lending** | 🔨 In Progress | Loan lifecycle, EMI engine, KYC, admin review | 6–8 weeks |
-| **Phase 3 — Payments** | 📋 Planned | Razorpay integration, payment orchestration pipeline, log analyzer | 4–6 weeks |
-| **Phase 4 — AI Features** | 🔮 Future | Credit scoring, ML model, Semantic Kernel chatbot | 4–6 weeks |
+| **Phase 2 — Core Lending** | ✅ Complete | Loan lifecycle, EMI engine, KYC, admin review | Done |
+| **Phase 3 — Payments** | ✅ Complete | Razorpay integration, payment orchestration pipeline, log analyzer | Done |
+| **Phase 4 — AI Features** | 🔨 In Progress | Credit scoring, anomaly detection, financial health, loan recommendations, chatbot | 4–6 weeks |
 | **Phase 5 — Admin** | 📋 Planned | Reconciliation engine, audit trail, loan officer workflow | 3–4 weeks |
 | **Phase 6 — Profile** | 📋 Planned | TOTP 2FA, document vault, notification preferences | 2–3 weeks |
 
@@ -210,8 +213,8 @@ Foundation     Lending        Payments       AI Features    Admin           Prof
 | **Charts** | MudBlazor Charts / Chart.js | 📋 Planned |
 | **File Storage** | Azure Blob Storage / Local FS | 📋 Planned |
 | **Notifications** | SendGrid (email) / Twilio (SMS) | 📋 Planned |
-| **AI / ML** | ML.NET / Azure AI / External Bureau API | 🔮 Future |
-| **Chatbot** | Semantic Kernel SDK + OpenAI | 🔮 Future |
+| **AI / ML** | ML.NET / ONNX Runtime | 🔨 In Progress |
+| **Chatbot** | Semantic Kernel SDK + OpenAI | 🔨 In Progress |
 
 </details>
 
@@ -235,7 +238,7 @@ Foundation     Lending        Payments       AI Features    Admin           Prof
 | Loan Management | 4 | 📋 Planned | Phase 2 |
 | Razorpay Payments | 7 | 📋 Planned | Phase 3 |
 | Log Analyzer & Smart Statement | 6 | 📋 Planned | Phase 3 |
-| AI Features | 5 | 🔮 Future | Phase 4 |
+| AI Features | 5 | 🔨 In Progress | Phase 4 |
 | Admin Panel | 7 | 📋 Planned | Phase 5 |
 | Profile & Settings | 4 | 📋 Planned | Phase 6 |
 | **Total** | **48 screens** | | |
@@ -379,6 +382,6 @@ dotnet publish --os linux --arch x64 -p:PublishProfile=DefaultContainer
 
 <div align="center">
 
-**Maintained by**: Velocity Credit Development Team &nbsp;|&nbsp; **Last Updated**: 2026-04-12
+**Maintained by**: Velocity Credit Development Team &nbsp;|&nbsp; **Last Updated**: 2026-04-14
 
 </div>
