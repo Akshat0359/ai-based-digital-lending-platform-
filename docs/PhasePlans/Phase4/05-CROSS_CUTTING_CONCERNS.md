@@ -532,12 +532,12 @@ Download ONNX files → Place in `src/VelocityCredit.Api/AI/Models/` → Verify 
 This five-document plan covers every aspect needed to implement Phase 4: AI Features. The documents should be read in order (01 → 05) and referenced during implementation.
 
 **Key implementation file counts:**
-- Domain entities: 5 new (CreditAssessment, LoanRecommendation, ChatConversation, ChatMessage, AnomalyAlert, FinancialHealthAssessment)
-- Enums: 6 new (RiskLevel, HealthCategory, AnomalyAlertType, AlertSeverity, AlertStatus, ConversationStatus, ChatRole)
+- Domain entities: 6 new (CreditAssessment, LoanRecommendation, ChatConversation, ChatMessage, AnomalyAlert, FinancialHealthAssessment)
+- Enums: 7 new (RiskLevel, HealthCategory, AnomalyAlertType, AlertSeverity, AlertStatus, ConversationStatus, ChatRole)
 - Value objects: 3 new (CreditScoringFeatures, TransactionFeatures, FinancialHealthFeatures)
 - Service interfaces: 5 new (ICreditScoring, ILoanRecommendation, IAnomalyDetection, IFinancialHealth, IChatbot)
 - Infrastructure services: 5 new (4 ONNX + 1 Semantic Kernel)
-- Feature mappers: 3 new
+- Feature mappers: 4 new
 - CQRS handlers: 8+ new (queries + commands)
 - Repositories: 5 new
 - API controllers: 2 new (AiController, ChatbotController) + 1 admin (AdminAiController)
