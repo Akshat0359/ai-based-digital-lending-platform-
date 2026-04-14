@@ -1,0 +1,192 @@
+@page "/ai/chat"
+@attribute [Authorize]
+
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="mt-4 mb-4" Style="height: calc(100vh - 120px);">
+    <MudGrid Style="height: 100%;">
+        @* ── Conversation Sidebar ── *@
+        <MudItem xs="12" md="3" Class="@($"d-none d-md-block {(showMobileSidebar ? "d-block" : "")}")"
+                 Style="height: 100%;">
+            <MudPaper Elevation="2" Class="pa-3 rounded-lg" Style="height: 100%; display: flex; flex-direction: column;">
+                <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-3">
+                    <MudText Typo="Typo.h6">Conversations</MudText>
+                    <MudIconButton Icon="@Icons.Material.Filled.Add"
+                                   Color="Color.Primary"
+                                   Size="Size.Small"
+                                   OnClick="StartNewConversation"
+                                   aria-label="New conversation" />
+                </MudStack>
+
+                @if (isLoadingConversations)
+                {
+                    @for (var i = 0; i < 3; i++)
+                    {
+                        <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="48px" Class="rounded mb-2" />
+                    }
+                }
+                else if (conversations.Count == 0)
+                {
+                    <MudText Typo="Typo.body2" Color="Color.Secondary" Align="Align.Center" Class="mt-4">
+                        No conversations yet. Start chatting!
+                    </MudText>
+                }
+                else
+                {
+                    <div style="overflow-y: auto; flex: 1;">
+                        <MudList T="Guid" Dense="true" SelectedValue="@(activeConversationId ?? Guid.Empty)"
+                                 SelectedValueChanged="@(id => SelectConversationAsync(id))">
+                            @foreach (var conv in conversations)
+                            {
+                                <MudListItem T="Guid" Value="@conv.Id"
+                                             Style="@(conv.Id == activeConversationId
+                                                        ? "background: var(--mud-palette-primary-lighten); border-radius: 8px;"
+                                                        : "border-radius: 8px;")">
+                                    <MudStack Spacing="0">
+                                        <MudText Typo="Typo.body2" Style="font-weight: 600;">
+                                            @(string.IsNullOrEmpty(conv.Title) ? "New Conversation" : conv.Title)
+                                        </MudText>
+                                        <MudText Typo="Typo.caption" Color="Color.Secondary">
+                                            @conv.LastMessageAt.ToString("MMM dd · h:mm tt") · @conv.MessageCount msgs
+                                        </MudText>
+                                    </MudStack>
+                                </MudListItem>
+                            }
+                        </MudList>
+                    </div>
+                }
+            </MudPaper>
+        </MudItem>
+
+        @* ── Chat Area ── *@
+        <MudItem xs="12" md="9" Style="height: 100%;">
+            <MudPaper Elevation="2" Class="rounded-lg" Style="height: 100%; display: flex; flex-direction: column;">
+                @* Chat Header *@
+                <MudStack Row="true" AlignItems="AlignItems.Center" Class="pa-3"
+                          Style="border-bottom: 1px solid var(--mud-palette-lines-default);">
+                    <MudIconButton Icon="@Icons.Material.Filled.Menu"
+                                   Class="d-md-none"
+                                   OnClick="ToggleMobileSidebar"
+                                   aria-label="Toggle conversations" />
+                    <MudIcon Icon="@Icons.Material.Filled.SmartToy" Color="Color.Primary" />
+                    <MudText Typo="Typo.h6" Class="ml-2">VeloBot AI Assistant</MudText>
+                    <MudSpacer />
+                    <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small"
+                               StartIcon="@Icons.Material.Filled.Add"
+                               OnClick="StartNewConversation">
+                        New Chat
+                    </MudButton>
+                </MudStack>
+
+                @* Messages Area *@
+                <div style="flex: 1; overflow-y: auto; padding: 16px;">
+                    @if (!string.IsNullOrEmpty(errorMessage))
+                    {
+                        <MudAlert Severity="Severity.Error" Class="mb-3" ShowCloseIcon="true"
+                                  CloseIconClicked="() => errorMessage = null">
+                            @errorMessage
+                        </MudAlert>
+                    }
+
+                    @if (isLoadingMessages)
+                    {
+                        <MudStack AlignItems="AlignItems.Center" Justify="Justify.Center" Class="mt-8">
+                            <MudProgressCircular Indeterminate="true" Color="Color.Primary" />
+                            <MudText Color="Color.Secondary">Loading messages...</MudText>
+                        </MudStack>
+                    }
+                    else if (messages.Count == 0)
+                    {
+                        <MudStack AlignItems="AlignItems.Center" Justify="Justify.Center"
+                                  Spacing="3" Class="mt-8" Style="height: 100%;">
+                            <MudIcon Icon="@Icons.Material.Filled.SmartToy"
+                                     Style="font-size: 4rem; color: var(--mud-palette-primary-lighten);" />
+                            <MudText Typo="Typo.h5" Color="Color.Secondary">Hi! I'm VeloBot</MudText>
+                            <MudText Typo="Typo.body1" Color="Color.Secondary" Align="Align.Center">
+                                I can help you with loan products, EMI calculations,<br />
+                                eligibility checks, and application FAQs.
+                            </MudText>
+                            <MudStack Row="true" Spacing="2" Class="mt-2">
+                                <MudChip T="string" Color="Color.Primary" Variant="Variant.Outlined"
+                                         OnClick="@(() => { messageText = "What loan products do you offer?"; })">
+                                    💰 Loan products
+                                </MudChip>
+                                <MudChip T="string" Color="Color.Primary" Variant="Variant.Outlined"
+                                         OnClick="@(() => { messageText = "Calculate EMI for a 5 lakh loan at 12% for 24 months"; })">
+                                    🧮 EMI calculator
+                                </MudChip>
+                                <MudChip T="string" Color="Color.Primary" Variant="Variant.Outlined"
+                                         OnClick="@(() => { messageText = "Am I eligible for a personal loan?"; })">
+                                    ✅ Eligibility
+                                </MudChip>
+                            </MudStack>
+                        </MudStack>
+                    }
+                    else
+                    {
+                        @foreach (var msg in messages)
+                        {
+                            var isUser = msg.Role == "user";
+                            <div style="@($"display: flex; justify-content: {(isUser ? "flex-end" : "flex-start")}; margin-bottom: 12px;")">
+                                <div style="@($"max-width: 75%; padding: 12px 16px; border-radius: {(isUser ? "16px 16px 4px 16px" : "16px 16px 16px 4px")}; background: {(isUser ? "var(--mud-palette-primary)" : "var(--mud-palette-surface)")};  color: {(isUser ? "white" : "inherit")}; box-shadow: 0 1px 3px rgba(0,0,0,0.1);")">
+                                    @if (!isUser)
+                                    {
+                                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1" Class="mb-1">
+                                            <MudIcon Icon="@Icons.Material.Filled.SmartToy" Size="Size.Small" Color="Color.Primary" />
+                                            <MudText Typo="Typo.caption" Style="font-weight: 600;" Color="Color.Primary">VeloBot</MudText>
+                                        </MudStack>
+                                    }
+                                    <MudText Typo="Typo.body2" Style="white-space: pre-wrap;">@msg.Content</MudText>
+                                    @if (msg.ToolsUsed is { Count: > 0 })
+                                    {
+                                        <MudStack Row="true" Spacing="1" Class="mt-1">
+                                            @foreach (var tool in msg.ToolsUsed)
+                                            {
+                                                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined"
+                                                         Style="font-size: 0.7rem;">
+                                                    📊 @tool
+                                                </MudChip>
+                                            }
+                                        </MudStack>
+                                    }
+                                    <MudText Typo="Typo.caption" Style="@($"opacity: 0.6; margin-top: 4px; text-align: {(isUser ? "right" : "left")};")">
+                                        @msg.SentAt.ToString("h:mm tt")
+                                    </MudText>
+                                </div>
+                            </div>
+                        }
+
+                        @if (isSending)
+                        {
+                            <div style="display: flex; justify-content: flex-start; margin-bottom: 12px;">
+                                <div style="padding: 12px 16px; border-radius: 16px 16px 16px 4px; background: var(--mud-palette-surface); box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
+                                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
+                                        <MudIcon Icon="@Icons.Material.Filled.SmartToy" Size="Size.Small" Color="Color.Primary" />
+                                        <MudProgressCircular Size="Size.Small" Indeterminate="true" Color="Color.Primary" />
+                                        <MudText Typo="Typo.caption" Color="Color.Secondary">VeloBot is thinking...</MudText>
+                                    </MudStack>
+                                </div>
+                            </div>
+                        }
+                    }
+                </div>
+
+                @* Input Area *@
+                <div style="border-top: 1px solid var(--mud-palette-lines-default); padding: 12px 16px;">
+                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                        <MudTextField T="string" @bind-Value="messageText"
+                                      Placeholder="Type a message..."
+                                      Variant="Variant.Outlined"
+                                      FullWidth="true"
+                                      Lines="1"
+                                      Disabled="@isSending"
+                                      Immediate="true"
+                                      OnKeyDown="HandleKeyPress"
+                                      Adornment="Adornment.End"
+                                      AdornmentIcon="@Icons.Material.Filled.Send"
+                                      AdornmentColor="@(string.IsNullOrWhiteSpace(messageText) ? Color.Default : Color.Primary)"
+                                      OnAdornmentClick="SendMessageAsync" />
+                    </MudStack>
+                </div>
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+</MudContainer>

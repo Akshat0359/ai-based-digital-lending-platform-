@@ -1,0 +1,198 @@
+@page "/admin/ai-dashboard"
+@attribute [Authorize]
+
+<MudContainer MaxWidth="MaxWidth.Large" Class="mt-6 mb-8">
+    <MudText Typo="Typo.h4" GutterBottom="true">
+        <MudIcon Icon="@Icons.Material.Filled.Dashboard" Class="mr-2" Style="vertical-align: middle;" />
+        Admin AI Dashboard
+    </MudText>
+    <MudText Typo="Typo.subtitle1" Color="Color.Secondary" Class="mb-6">
+        Monitor AI model performance, chatbot usage, and anomaly alerts
+    </MudText>
+
+    @if (isLoading)
+    {
+        <MudGrid>
+            @for (var i = 0; i < 4; i++)
+            {
+                <MudItem xs="12" sm="6" md="3">
+                    <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="100px" Class="rounded-lg" />
+                </MudItem>
+            }
+            <MudItem xs="12">
+                <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="250px" Class="rounded-lg" />
+            </MudItem>
+        </MudGrid>
+    }
+    else if (!string.IsNullOrEmpty(errorMessage) && dashboard is null)
+    {
+        <MudAlert Severity="Severity.Error" Class="mb-4">@errorMessage</MudAlert>
+    }
+    else if (dashboard is not null)
+    {
+        @if (!string.IsNullOrEmpty(errorMessage))
+        {
+            <MudAlert Severity="Severity.Info" Class="mb-4">@errorMessage</MudAlert>
+        }
+
+        @* ── Summary Cards ── *@
+        <MudGrid Class="mb-6">
+            <MudItem xs="12" sm="6" md="3">
+                <MudPaper Elevation="2" Class="pa-4 rounded-lg" Style="height: 100px;">
+                    <MudStack>
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">AI MODELS</MudText>
+                        <MudText Typo="Typo.h4" Style="font-weight: 700;">@dashboard.Models.Count</MudText>
+                    </MudStack>
+                </MudPaper>
+            </MudItem>
+            <MudItem xs="12" sm="6" md="3">
+                <MudPaper Elevation="2" Class="pa-4 rounded-lg" Style="height: 100px;">
+                    <MudStack>
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">CONVERSATIONS</MudText>
+                        <MudText Typo="Typo.h4" Style="font-weight: 700;">
+                            @dashboard.ChatbotUsage.TotalConversations.ToString("N0")
+                        </MudText>
+                    </MudStack>
+                </MudPaper>
+            </MudItem>
+            <MudItem xs="12" sm="6" md="3">
+                <MudPaper Elevation="2" Class="pa-4 rounded-lg" Style="height: 100px;">
+                    <MudStack>
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">MONTHLY COST</MudText>
+                        <MudText Typo="Typo.h4" Style="font-weight: 700;">
+                            $@dashboard.ChatbotUsage.EstimatedMonthlyCost.ToString("N0")
+                        </MudText>
+                    </MudStack>
+                </MudPaper>
+            </MudItem>
+            <MudItem xs="12" sm="6" md="3">
+                <MudPaper Elevation="2" Class="pa-4 rounded-lg" Style="height: 100px;">
+                    <MudStack>
+                        <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">ALERTS</MudText>
+                            @if (dashboard.RecentAlerts.HighSeverity > 0)
+                            {
+                                <MudChip T="string" Color="Color.Error" Size="Size.Small">
+                                    @dashboard.RecentAlerts.HighSeverity 🔴
+                                </MudChip>
+                            }
+                        </MudStack>
+                        <MudText Typo="Typo.h4" Style="font-weight: 700;">
+                            @dashboard.RecentAlerts.TotalActiveAlerts
+                        </MudText>
+                    </MudStack>
+                </MudPaper>
+            </MudItem>
+        </MudGrid>
+
+        @* ── Model Performance Table ── *@
+        <MudPaper Elevation="2" Class="pa-5 mb-6 rounded-lg">
+            <MudStack Row="true" AlignItems="AlignItems.Center" Class="mb-4">
+                <MudIcon Icon="@Icons.Material.Filled.Memory" Color="Color.Primary" />
+                <MudText Typo="Typo.h6">Model Performance</MudText>
+            </MudStack>
+
+            @if (dashboard.Models.Count == 0)
+            {
+                <MudText Color="Color.Secondary">No model data available yet.</MudText>
+            }
+            else
+            {
+                <MudSimpleTable Hover="true" Dense="true">
+                    <thead>
+                        <tr>
+                            <th>Model</th>
+                            <th>Version</th>
+                            <th>Status</th>
+                            <th style="text-align: right;">Predictions</th>
+                            <th style="text-align: right;">Avg Latency</th>
+                            <th>Last Used</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var model in dashboard.Models)
+                        {
+                            <tr>
+                                <td>
+                                    <MudText Typo="Typo.body2" Style="font-weight: 600;">@model.Name</MudText>
+                                </td>
+                                <td>@model.Version</td>
+                                <td>
+                                    <MudChip T="string" Color="@GetModelStatusColor(model.Status)" Size="Size.Small">
+                                        <MudIcon Icon="@GetModelStatusIcon(model.Status)" Size="Size.Small" Class="mr-1" />
+                                        @model.Status
+                                    </MudChip>
+                                </td>
+                                <td style="text-align: right;">@model.TotalPredictions.ToString("N0")</td>
+                                <td style="text-align: right;">@($"{model.AverageInferenceMs:F1}") ms</td>
+                                <td>@(model.LastUsed?.ToString("MMM dd, h:mm tt") ?? "—")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+            }
+        </MudPaper>
+
+        @* ── Chatbot Usage ── *@
+        @if (dashboard.ChatbotUsage.MostUsedTools.Count > 0)
+        {
+            <MudPaper Elevation="2" Class="pa-5 mb-6 rounded-lg">
+                <MudStack Row="true" AlignItems="AlignItems.Center" Class="mb-4">
+                    <MudIcon Icon="@Icons.Material.Filled.SmartToy" Color="Color.Primary" />
+                    <MudText Typo="Typo.h6">Chatbot Usage (Top Tools)</MudText>
+                </MudStack>
+
+                @{
+                    var maxToolCount = dashboard.ChatbotUsage.MostUsedTools
+                        .Select(t => t.Count).DefaultIfEmpty(1).Max();
+                }
+
+                @foreach (var tool in dashboard.ChatbotUsage.MostUsedTools)
+                {
+                    <MudStack Spacing="1" Class="mb-2">
+                        <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+                            <MudText Typo="Typo.body2">@tool.Tool</MudText>
+                            <MudText Typo="Typo.body2" Style="font-weight: 600;">@tool.Count.ToString("N0")</MudText>
+                        </MudStack>
+                        <MudProgressLinear Value="@((double)tool.Count / maxToolCount * 100)"
+                                           Color="Color.Primary" Rounded="true" Size="Size.Medium" />
+                    </MudStack>
+                }
+            </MudPaper>
+        }
+
+        @* ── Alert Summary ── *@
+        <MudPaper Elevation="2" Class="pa-5 rounded-lg">
+            <MudStack Row="true" AlignItems="AlignItems.Center" Class="mb-4">
+                <MudIcon Icon="@Icons.Material.Filled.NotificationsActive" Color="Color.Warning" />
+                <MudText Typo="Typo.h6">Alert Summary</MudText>
+            </MudStack>
+            <MudGrid>
+                <MudItem xs="4">
+                    <MudStack AlignItems="AlignItems.Center">
+                        <MudText Typo="Typo.h5" Color="Color.Error" Style="font-weight: 700;">
+                            @dashboard.RecentAlerts.HighSeverity
+                        </MudText>
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">High</MudText>
+                    </MudStack>
+                </MudItem>
+                <MudItem xs="4">
+                    <MudStack AlignItems="AlignItems.Center">
+                        <MudText Typo="Typo.h5" Color="Color.Warning" Style="font-weight: 700;">
+                            @dashboard.RecentAlerts.MediumSeverity
+                        </MudText>
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">Medium</MudText>
+                    </MudStack>
+                </MudItem>
+                <MudItem xs="4">
+                    <MudStack AlignItems="AlignItems.Center">
+                        <MudText Typo="Typo.h5" Color="Color.Info" Style="font-weight: 700;">
+                            @dashboard.RecentAlerts.LowSeverity
+                        </MudText>
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">Low</MudText>
+                    </MudStack>
+                </MudItem>
+            </MudGrid>
+        </MudPaper>
+    }
+</MudContainer>

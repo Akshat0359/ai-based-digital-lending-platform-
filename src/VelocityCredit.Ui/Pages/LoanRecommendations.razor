@@ -1,0 +1,149 @@
+@page "/ai/recommendations"
+@attribute [Authorize]
+
+<MudContainer MaxWidth="MaxWidth.Large" Class="mt-6 mb-8">
+    <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-2">
+        <MudStack>
+            <MudText Typo="Typo.h4" GutterBottom="true">
+                <MudIcon Icon="@Icons.Material.Filled.Recommend" Class="mr-2" Style="vertical-align: middle;" />
+                AI Loan Recommendations
+            </MudText>
+            <MudText Typo="Typo.subtitle1" Color="Color.Secondary">
+                Personalized loan products based on your financial profile
+            </MudText>
+        </MudStack>
+        @if (recommendations is not null)
+        {
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary"
+                       StartIcon="@Icons.Material.Filled.Refresh"
+                       OnClick="RefreshRecommendationsAsync"
+                       Disabled="@isLoading">
+                Refresh
+            </MudButton>
+        }
+    </MudStack>
+
+    @if (isLoading)
+    {
+        <MudGrid Class="mt-4">
+            @for (var i = 0; i < 4; i++)
+            {
+                <MudItem xs="12" sm="6">
+                    <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="260px" Class="rounded-lg" />
+                </MudItem>
+            }
+        </MudGrid>
+    }
+    else if (!string.IsNullOrEmpty(errorMessage))
+    {
+        <MudAlert Severity="Severity.Error" Class="mb-4 mt-4" ShowCloseIcon="true"
+                  CloseIconClicked="() => errorMessage = null">
+            @errorMessage
+        </MudAlert>
+    }
+    else if (recommendations is not null)
+    {
+        @if (recommendations.Recommendations.Count == 0)
+        {
+            <MudPaper Elevation="1" Class="pa-8 mt-4 rounded-lg" Style="text-align: center;">
+                <MudIcon Icon="@Icons.Material.Filled.SearchOff" Size="Size.Large" Color="Color.Secondary" />
+                <MudText Typo="Typo.h6" Class="mt-4" Color="Color.Secondary">
+                    No recommendations available yet
+                </MudText>
+                <MudText Typo="Typo.body2" Color="Color.Secondary">
+                    Complete your borrower profile and upload transaction data for personalized recommendations.
+                </MudText>
+            </MudPaper>
+        }
+        else
+        {
+            <MudGrid Class="mt-4">
+                @{ var rank = 0; }
+                @foreach (var rec in recommendations.Recommendations.OrderByDescending(r => r.Probability))
+                {
+                    rank++;
+                    <MudItem xs="12" sm="6">
+                        <MudPaper Elevation="@(rank == 1 ? 4 : 2)"
+                                  Class="@($"pa-5 rounded-lg vc-card-hover {(rank == 1 ? "vc-top-pick" : "")}")"
+                                  Style="height: 100%; position: relative;">
+                            @if (rank == 1)
+                            {
+                                <MudChip T="string" Color="Color.Primary" Size="Size.Small"
+                                         Style="position: absolute; top: -10px; left: 16px;">
+                                    ⭐ Top Pick
+                                </MudChip>
+                            }
+
+                            <MudStack Spacing="3">
+                                <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+                                    <MudText Typo="Typo.h6">
+                                        #@rank @rec.ProductName
+                                    </MudText>
+                                    <MudChip T="string" Color="@GetMatchColor(rec.Probability)" Size="Size.Small">
+                                        @($"{rec.Probability:P0}") Match
+                                    </MudChip>
+                                </MudStack>
+
+                                <MudStack Spacing="1">
+                                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
+                                        <MudIcon Icon="@Icons.Material.Filled.CurrencyRupee" Size="Size.Small" Color="Color.Secondary" />
+                                        <MudText Typo="Typo.body2" Color="Color.Secondary">
+                                            ₹@rec.MinAmount.ToString("N0") – ₹@rec.MaxAmount.ToString("N0")
+                                        </MudText>
+                                    </MudStack>
+                                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
+                                        <MudIcon Icon="@Icons.Material.Filled.Percent" Size="Size.Small" Color="Color.Secondary" />
+                                        <MudText Typo="Typo.body2" Color="Color.Secondary">
+                                            @rec.InterestRateRange p.a.
+                                        </MudText>
+                                    </MudStack>
+                                </MudStack>
+
+                                @* Eligibility Badge *@
+                                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
+                                    <MudIcon Icon="@GetMatchIcon(rec.IsEligible)"
+                                             Color="@GetEligibilityColor(rec.IsEligible)" Size="Size.Small" />
+                                    <MudText Color="@GetEligibilityColor(rec.IsEligible)" Typo="Typo.body2">
+                                        @(rec.IsEligible ? "You're eligible!" : rec.IneligibilityReason ?? "Not eligible")
+                                    </MudText>
+                                </MudStack>
+
+                                @if (!string.IsNullOrEmpty(rec.Reasoning))
+                                {
+                                    <MudText Typo="Typo.caption" Color="Color.Secondary" Style="font-style: italic;">
+                                        @rec.Reasoning
+                                    </MudText>
+                                }
+
+                                <MudStack Row="true" Spacing="2" Class="mt-2">
+                                    @if (rec.IsEligible)
+                                    {
+                                        <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small"
+                                                   OnClick="@(() => ApplyForProduct(rec.LoanProductId))">
+                                            Apply Now
+                                        </MudButton>
+                                    }
+                                    <MudButton Variant="Variant.Outlined" Color="Color.Default" Size="Size.Small"
+                                               OnClick="@(() => ViewProductDetails(rec.LoanProductId))">
+                                        View Details
+                                    </MudButton>
+                                </MudStack>
+                            </MudStack>
+                        </MudPaper>
+                    </MudItem>
+                }
+            </MudGrid>
+
+            @* Expiry notice *@
+            <MudPaper Elevation="0" Class="pa-3 mt-4 rounded-lg"
+                      Style="background: var(--mud-palette-background-grey);">
+                <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.Center" Spacing="1">
+                    <MudIcon Icon="@Icons.Material.Filled.Schedule" Size="Size.Small" Color="Color.Secondary" />
+                    <MudText Typo="Typo.body2" Color="Color.Secondary">
+                        @GetExpiryCountdown()
+                    </MudText>
+                </MudStack>
+            </MudPaper>
+        }
+    }
+</MudContainer>

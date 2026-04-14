@@ -26,6 +26,13 @@
 
                 <MudNavLink Href="/onboarding/kyc" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.VerifiedUser" TabIndex="0">KYC Verification</MudNavLink>
 
+                <MudNavGroup Title="AI Insights" Icon="@Icons.Material.Filled.Psychology" Expanded="false">
+                    <MudNavLink Href="/ai/credit-score" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Score" TabIndex="0">Credit Assessment</MudNavLink>
+                    <MudNavLink Href="/ai/recommendations" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Recommend" TabIndex="0">Loan Recommendations</MudNavLink>
+                    <MudNavLink Href="/ai/insights" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Insights" TabIndex="0">Financial Insights</MudNavLink>
+                    <MudNavLink Href="/ai/chat" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.SmartToy" TabIndex="0">AI Chat</MudNavLink>
+                </MudNavGroup>
+
                 <Authorized Permission="@PermissionNames.Products.Read">
                     <MudNavLink Href="/products" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.ShoppingCart" TabIndex="0">Products</MudNavLink>
                 </Authorized>
@@ -43,6 +50,7 @@
                         <Authorized Permission="@PermissionNames.Roles.Read">
                             <MudNavLink Href="/admin/roles" Icon="@Icons.Material.Filled.Security" TabIndex="0">Roles</MudNavLink>
                         </Authorized>
+                        <MudNavLink Href="/admin/ai-dashboard" Icon="@Icons.Material.Filled.Psychology" TabIndex="0">AI Dashboard</MudNavLink>
                     </MudNavGroup>
                 </Authorized>
             </Authorized>
