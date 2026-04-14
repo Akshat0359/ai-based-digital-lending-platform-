@@ -192,11 +192,7 @@ Response (200 OK):
         "borrowerId": "guid",
         "healthCategory": "AtRisk",
         "healthScore": 62,
-        "classProbabilities": {
-            "healthy": 0.25,
-            "atRisk": 0.55,
-            "critical": 0.20
-        },
+        "delinquencyProbability": 0.38,
         "recommendations": [
             "Your savings rate is below recommended levels. Aim for 20% of monthly income.",
             "Reduce credit card utilization to below 30%.",
@@ -217,7 +213,11 @@ Response (200 OK):
         "savingsRate": 0.08,
         "dtiRatio": 0.45,
         "assessedAt": "2026-04-14T08:00:00Z",
-        "modelVersion": "financial_health_v3"
+        "modelVersion": "financial_health_v3",
+        "thresholdsUsed": {
+            "healthyMax": 0.10,
+            "atRiskMax": 0.50
+        }
     }
 }
 ```
@@ -541,7 +541,7 @@ If an ONNX model file is missing or corrupted:
 │ │          │  │                               │ │
 │ │          │  │ 🤖 Checking your eligibility...│ │
 │ │          │  │    ✅ You're eligible!          │ │
-│ │          │  │    Your CIBIL: 720 (min: 650) │ │
+│ │          │  │    VelocityScore: 720 (Good)   │ │
 │ │          │  │    DTI: 35% (max: 50%)        │ │
 │ │          │  │                               │ │
 │ │          │  │ ┌──────────────────────────┐  │ │

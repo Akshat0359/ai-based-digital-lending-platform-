@@ -25,8 +25,8 @@
 
 | Concern | Mitigation |
 |---|---|
-| **Aadhaar numbers** must never be sent to LLM | Regex filter (`[2-9]\d{11}`) strips Aadhaar patterns from chat messages BEFORE sending to OpenAI |
-| **PAN numbers** must not be in chat history | Regex filter (`[A-Z]{3}[PCHABGJLFT][A-Z]\d{4}[A-Z]`) strips PAN patterns |
+| **Aadhaar numbers** must never be sent to LLM | Regex filter (`\b[2-9]\d{3}\s?\d{4}\s?\d{4}\b`) strips Aadhaar patterns from chat messages BEFORE sending to OpenAI. Supports space-separated formatting (e.g., "2345 6789 0123"). Matches are replaced with `[REDACTED_AADHAAR]` for user transparency. Word boundaries reduce false positives on unrelated 12-digit sequences |
+| **PAN numbers** must not be in chat history | Regex filter (`\b[A-Z]{3}[PCHABGJLFT][A-Z]\d{4}[A-Z]\b`) strips PAN patterns. Matches are replaced with `[REDACTED_PAN]` |
 | **CIBIL score** is sensitive PII | Show `VelocityScore` (0–1000) to borrowers, never raw P(default) or CIBIL score via the AI endpoints |
 | **Chat messages** may contain PII | Store encrypted at rest (SQL Server Transparent Data Encryption). Do NOT log message content — only log metadata (conversationId, timestamp, toolsUsed) |
 | **SHAP values** expose model internals | Store raw SHAP in `FeatureImportance` column (JSON). Expose to ADMIN only. Convert to human-readable risk factors for borrowers |
@@ -38,7 +38,7 @@
 | Input | Validation Rule | Why |
 |---|---|---|
 | Chat messages | Max 4000 chars, HTML-encoded, PII-stripped | Prevent prompt injection, XSS, and data leakage |
-| Feature values (ONNX input) | Type-checked float[], NaN/Inf rejected | NaN/Inf inputs can cause ONNX to produce NaN outputs silently |
+| Feature values (ONNX input) | Type-checked `float[]`; sanitize non-finite values before inference (`NaN` → `0`, `+Inf` → `float.MaxValue`, `-Inf` → `float.MinValue`). Log warning with feature index when sanitization occurs. Request is still treated as successful. | NaN/Inf inputs can cause ONNX to produce NaN outputs silently; sanitization preserves service availability while making the behavior explicit and auditable |
 | BorrowerId in AI requests | Must match authenticated user's borrower profile | Prevent IDOR (one borrower accessing another's credit score) |
 | Admin override reason | Min 20 chars, HTML-encoded | Ensure audit trail has meaningful justification |
 | Dismissal reason | Min 10 chars, HTML-encoded | Ensure anomaly dismissals are documented |
@@ -57,7 +57,7 @@ The chatbot uses Semantic Kernel's function calling, which is inherently more re
 
 | Risk | Mitigation |
 |---|---|
-| **Model poisoning** (tampered ONNX file) | Compute SHA-256 hash of ONNX files at startup, compare against expected hashes in `model_registry.json` |
+| **Model poisoning** (tampered ONNX file) | Compute SHA-256 hash of ONNX files at startup and verify against expected `sha256` values stored per model in `model_registry.json` |
 | **Adversarial inputs** | Feature clipping and bounds checking prevent extreme inputs from exploiting model behavior |
 | **Model inversion** (inferring training data) | ONNX models output only probabilities, not training examples. SHAP values show feature contributions, not raw data |
 | **Feature manipulation** | Feature values are computed server-side from authenticated data sources (Borrower entity), not from client input |
@@ -84,8 +84,8 @@ The chatbot uses Semantic Kernel's function calling, which is inherently more re
 - Predict_HighRiskFeatures_ReturnsHighRiskLevel
   → Known high-risk input → assert RiskLevel = High/VeryHigh
 
-- Predict_NaNFeature_ThrowsArgumentException
-  → NaN in input should be caught before ONNX inference
+- Predict_NaNFeature_SanitizesAndLogsWarning
+  → NaN in input is replaced with 0 before ONNX inference, warning logged
 ```
 
 **OnnxAnomalyDetectionServiceTests:**
@@ -535,7 +535,7 @@ This five-document plan covers every aspect needed to implement Phase 4: AI Feat
 - Domain entities: 6 new (CreditAssessment, LoanRecommendation, ChatConversation, ChatMessage, AnomalyAlert, FinancialHealthAssessment)
 - Enums: 7 new (RiskLevel, HealthCategory, AnomalyAlertType, AlertSeverity, AlertStatus, ConversationStatus, ChatRole)
 - Value objects: 3 new (CreditScoringFeatures, TransactionFeatures, FinancialHealthFeatures)
-- Service interfaces: 5 new (ICreditScoring, ILoanRecommendation, IAnomalyDetection, IFinancialHealth, IChatbot)
+- Service interfaces: 5 new (ICreditScoringService, ILoanRecommendationService, IAnomalyDetectionService, IFinancialHealthService, IChatbotService)
 - Infrastructure services: 5 new (4 ONNX + 1 Semantic Kernel)
 - Feature mappers: 4 new
 - CQRS handlers: 8+ new (queries + commands)

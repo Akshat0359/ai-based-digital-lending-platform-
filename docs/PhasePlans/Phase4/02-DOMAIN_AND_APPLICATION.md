@@ -198,8 +198,9 @@ FinancialHealthAssessment
 ├── ── Model Output ──
 ├── HealthCategory: HealthCategory (enum: Healthy, AtRisk, Critical)
 ├── HealthScore: int (0–100)
-├── DefaultProbability: decimal (0.0–1.0, calibrated)
-├── ClassProbabilities: string (JSON: {Healthy: float, AtRisk: float, Critical: float})
+├── DefaultProbability: decimal (0.0–1.0, calibrated P(delinquent) from ONNX)
+│   // HealthCategory and HealthScore are derived from DefaultProbability via
+│   // configurable thresholds: Healthy < 0.10, AtRisk [0.10, 0.50), Critical ≥ 0.50
 │
 ├── ── Explanations ──
 ├── Recommendations: string (JSON array of actionable recommendation strings)
@@ -564,10 +565,14 @@ public interface IFinancialHealthService
 
 public record FinancialHealthResult(
     string Category,                 // "Healthy", "AtRisk", "Critical"
-    int HealthScore,                 // 0–100
-    float[] ClassProbabilities,      // [P(Healthy), P(AtRisk), P(Critical)]
+    int HealthScore,                 // 0–100, computed as (int)(100 * (1 - DelinquencyProbability))
+    float DelinquencyProbability,    // Raw P(delinquent) from ONNX [0.0–1.0]
     List<string> Recommendations     // Actionable insights
 );
+// Category is derived from DelinquencyProbability via configurable thresholds:
+//   Healthy:  P(delinquent) < 0.10
+//   AtRisk:   0.10 <= P(delinquent) < 0.50
+//   Critical: P(delinquent) >= 0.50
 ```
 
 ### 4.5 IChatbotService
@@ -904,21 +909,21 @@ DismissAnomalyAlertRequest {
 ```
 FinancialHealthResponseDto {
     BorrowerId: Guid
-    HealthCategory: string            // "Healthy", "AtRisk", "Critical"
-    HealthScore: int                  // 0–100
-    ClassProbabilities: HealthProbabilitiesDto
+    HealthCategory: string            // "Healthy", "AtRisk", "Critical" (derived from DelinquencyProbability)
+    HealthScore: int                  // 0–100, computed as (int)(100 * (1 - DelinquencyProbability))
+    DelinquencyProbability: float     // Raw P(delinquent) from ONNX binary classifier [0.0–1.0]
     Recommendations: List<string>
     TopRiskFactors: List<RiskFactorDto>
     SavingsRate: decimal?             // From FinancialStatement (if available)
     DtiRatio: decimal?
     AssessedAt: DateTimeOffset
     ModelVersion: string
+    ThresholdsUsed: ThresholdsDto     // The thresholds used for category derivation
 }
 
-HealthProbabilitiesDto {
-    Healthy: float
-    AtRisk: float
-    Critical: float
+ThresholdsDto {
+    HealthyMax: float                 // Default: 0.10 — P(delinquent) < this → Healthy
+    AtRiskMax: float                  // Default: 0.50 — P(delinquent) < this → AtRisk, else Critical
 }
 
 RiskFactorDto {

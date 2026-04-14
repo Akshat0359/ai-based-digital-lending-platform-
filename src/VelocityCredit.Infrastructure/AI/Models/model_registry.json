@@ -16,7 +16,7 @@
       "inputShape": [ -1, 14 ],
       "inputType": "tensor(float)",
       "outputs": [
-        { "name": "label", "shape": [1], "type": "tensor(int64)" },
+        { "name": "label", "shape": [-1], "type": "tensor(int64)", "note": "LightGBM converter reports [1] in ONNX metadata but produces batch-sized output at runtime" },
         { "name": "probabilities", "type": "seq(map(int64,tensor(float)))" }
       ],
       "featureColumns": [
@@ -44,6 +44,7 @@
         "defaultRate": 0.2597
       },
       "notes": "Credit_Score column intentionally excluded to prevent data leakage. Sentinel values (-99999) replaced with median.",
+      "sha256": "045c1cb3923216be8b58d3534b7d9f4c04db32000a61f23e5acdc67949c34779",
       "dotnetService": "OnnxCreditScoringService",
       "configKeys": {
         "path": "AI:ModelsPath",
@@ -92,6 +93,7 @@
         "macroRecall": 0.3530
       },
       "notes": "Extreme natural imbalance: Personal ~97.6%. Target is proxy label (loan purpose → product type). Retrain on real Indian lending data for production.",
+      "sha256": "062060bd31538b2417a48166b53d7702a3ab145282dbc38f023f484ebee48869",
       "dotnetService": "OnnxLoanRecommendationService",
       "configKeys": {
         "path": "AI:ModelsPath",
@@ -150,6 +152,7 @@
         "fraudRate": 0.0289
       },
       "notes": "IEEE-CIS data is US-based. Model architecture and feature engineering are transferable to Indian UPI/NEFT data. In .NET, set iso_score=0 (Option A) since IF model is not separately exported.",
+      "sha256": "2aff3f9f7aaff200430239f7d741753a7eb05b83985e98adc461e9b03b72f8a5",
       "dotnetService": "OnnxAnomalyDetectionService",
       "configKeys": {
         "path": "AI:ModelsPath",
@@ -214,6 +217,7 @@
         "delinquencyRate": 0.0668
       },
       "notes": "ONNX model expects PREPROCESSED input (imputation + clipping + derived features already applied). Preprocessing pipeline is NOT included in ONNX — must be replicated in .NET.",
+      "sha256": "550f85eaec74ca8bcc0a138948ad3082d72fee44e6d25b356d481cae1ec5e027",
       "dotnetService": "OnnxFinancialHealthService",
       "configKeys": {
         "path": "AI:ModelsPath",

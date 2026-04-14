@@ -37,9 +37,10 @@
    - If neither exists: throw `FileNotFoundException` with clear message
 
 2. **Session Options:**
-   - `InterOpNumThreads = Environment.ProcessorCount`
-   - `IntraOpNumThreads = Environment.ProcessorCount`
+   - `InterOpNumThreads = 1` (safer default to avoid CPU oversubscription under concurrent load)
+   - `IntraOpNumThreads = Environment.ProcessorCount` (or make configurable via `AI:IntraOpThreads` setting)
    - `GraphOptimizationLevel = ORT_ENABLE_ALL` (folds constants, eliminates dead nodes)
+   - Thread counts should be validated with load testing and tuned per deployment host size
 
 3. **Feature Vector Construction:**
    Must match EXACT column order from training notebook. For the CIBIL dataset (14 features):
@@ -456,7 +457,7 @@ For local development without OpenAI API costs:
 }
 ```
 
-The factory switches to `Microsoft.SemanticKernel.Connectors.Ollama` when `Provider = "Ollama"`.
+The factory switches to Ollama for local development. Since Ollama exposes an OpenAI-compatible API endpoint, the implementation uses `Microsoft.SemanticKernel.Connectors.OpenAI` with a custom base URL pointing to Ollama's endpoint (`http://localhost:11434/v1`). No additional `Connectors.Ollama` NuGet package is required — the existing `Microsoft.SemanticKernel.Connectors.OpenAI` connector works with Ollama's OpenAI-compatible API when configured with the Ollama endpoint and a placeholder API key.
 
 ---
 
@@ -728,10 +729,9 @@ FK: BorrowerId → Borrowers, FinancialStatementId → FinancialStatements (opti
 Indexes:
   - IX_FinancialHealthAssessment_BorrowerId_AssessedAt (non-unique, DESC)
 Properties:
-  - HealthCategory: nvarchar(20) (enum → string)
-  - HealthScore: int
   - DefaultProbability: decimal(18,6)
-  - ClassProbabilities: nvarchar(500) (JSON)
+  - HealthCategory: nvarchar(20) (enum → string, derived from DefaultProbability via thresholds)
+  - HealthScore: int (computed as (int)(100 * (1 - DefaultProbability)))
   - Recommendations: nvarchar(max) (JSON)
   - ShapValues: nvarchar(max) (JSON)
   - ThresholdsUsed: nvarchar(200) (JSON)
