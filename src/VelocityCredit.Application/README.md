@@ -1002,3 +1002,16 @@ AI/
 | Anomaly detection requires ≥ 10 transactions | `DetectAnomaliesCommandHandler` |
 | Max 100 active alerts per borrower | `DetectAnomaliesCommandHandler` |
 
+### 🔒 PII Sanitization (`Common/PiiSanitizer.cs`)
+
+Static utility for stripping Indian financial PII from text before logging, LLM calls, or persistence:
+
+| Method | Description | Replacement |
+|--------|-------------|-------------|
+| `RedactAadhaar(string?)` | Strips 12-digit Aadhaar numbers (space/hyphen separated) | `[REDACTED_AADHAAR]` |
+| `RedactPan(string?)` | Strips 10-char PAN numbers | `[REDACTED_PAN]` |
+| `SanitizeAll(string?)` | Applies both Aadhaar and PAN redaction | Combined |
+| `ContainsPii(string?)` | Fast boolean check without allocation | `true`/`false` |
+
+Uses `[GeneratedRegex]` for compile-time optimized pattern matching. Call `SanitizeAll()` before sending user text to external AI services (Section 22.1 of Phase 4 plan).
+
