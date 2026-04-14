@@ -24,8 +24,12 @@ public class GetChatConversationsQueryHandler
         GetChatConversationsQuery request,
         CancellationToken cancellationToken)
     {
+        var userId = CurrentUser.UserId;
+        if (string.IsNullOrEmpty(userId))
+            return [];
+
         var conversations = await _unitOfWork.ChatConversations
-            .GetByUserIdAsync(request.UserId, request.Page, request.PageSize, cancellationToken);
+            .GetByUserIdAsync(userId, request.Page, request.PageSize, cancellationToken);
 
         return conversations.Select(c => new ChatConversationDto
         {

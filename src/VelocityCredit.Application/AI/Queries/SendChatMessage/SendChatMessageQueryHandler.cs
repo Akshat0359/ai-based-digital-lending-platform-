@@ -5,6 +5,7 @@ using VelocityCredit.Application.Abstractions.AI;
 using VelocityCredit.Application.Common;
 using VelocityCredit.Contracts.AI;
 using VelocityCredit.Domain.Entities.AI;
+using VelocityCredit.Domain.Enums;
 
 namespace VelocityCredit.Application.AI.Queries.SendChatMessage;
 
@@ -29,6 +30,10 @@ public class SendChatMessageQueryHandler
         SendChatMessageQuery request,
         CancellationToken cancellationToken)
     {
+        var userId = CurrentUser.UserId;
+        if (string.IsNullOrEmpty(userId))
+            return Result<ChatResponseDto>.Failure("User not authenticated.");
+
         ChatConversation conversation;
 
         // 1. Load or create conversation
@@ -38,9 +43,13 @@ public class SendChatMessageQueryHandler
                 .GetByIdAsync(request.ConversationId.Value, cancellationToken);
             if (existing is null)
                 return Result<ChatResponseDto>.Failure("Conversation not found.");
-            if (existing.UserId != request.UserId)
+            if (existing.UserId != userId)
                 return Result<ChatResponseDto>.Failure("Access denied.");
-            if (!existing.CanAcceptMessage())
+            if (existing.Status == ConversationStatus.Archived)
+                return Result<ChatResponseDto>.Failure(
+                    "Cannot send messages to an archived conversation.");
+            // Each turn adds 2 messages (user + assistant), check capacity for both
+            if (!existing.CanAcceptMessage(maxMessages: 98))
                 return Result<ChatResponseDto>.Failure(
                     "Conversation has reached the maximum message limit. Please start a new conversation.");
             conversation = existing;
@@ -49,12 +58,12 @@ public class SendChatMessageQueryHandler
         {
             // Check active conversation limit
             var activeCount = await _unitOfWork.ChatConversations
-                .GetActiveCountByUserIdAsync(request.UserId, cancellationToken);
+                .GetActiveCountByUserIdAsync(userId, cancellationToken);
             if (activeCount >= 50)
                 return Result<ChatResponseDto>.Failure(
                     "Maximum active conversations reached. Please archive an existing conversation first.");
 
-            conversation = ChatConversation.Create(request.UserId, request.Message);
+            conversation = ChatConversation.Create(userId, request.Message);
             await _unitOfWork.ChatConversations.AddAsync(conversation, cancellationToken);
         }
 
@@ -62,15 +71,15 @@ public class SendChatMessageQueryHandler
         var history = request.History?.Select(h =>
             new Application.Abstractions.AI.ChatMessageDto(h.Role, h.Content)).ToList();
 
-        ChatBotResponse chatResponse;
+        ChatbotResponse chatResponse;
         try
         {
             chatResponse = await _chatbotService.ChatAsync(
-                request.UserId, request.Message, history, cancellationToken);
+                userId, request.Message, history, cancellationToken);
         }
         catch (Exception ex)
         {
-            Logger.LogError(ex, "Chatbot service failed for user {UserId}", request.UserId);
+            Logger.LogError(ex, "Chatbot service failed for user {UserId}", userId);
             return Result<ChatResponseDto>.Failure(
                 "I'm temporarily unavailable. Please try again in a moment, or contact support@velocitycredit.com.");
         }

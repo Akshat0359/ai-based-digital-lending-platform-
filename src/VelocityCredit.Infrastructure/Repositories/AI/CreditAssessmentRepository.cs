@@ -10,17 +10,17 @@ public class CreditAssessmentRepository : BaseRepository<CreditAssessment>, ICre
     public CreditAssessmentRepository(ApplicationDbContext context) : base(context) { }
 
     public async Task<CreditAssessment?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
-        await DbSet.FirstOrDefaultAsync(a => a.Id == id, cancellationToken);
+        await DbSet.AsNoTracking().FirstOrDefaultAsync(a => a.Id == id, cancellationToken);
 
     public async Task<CreditAssessment?> GetLatestByBorrowerIdAsync(
         Guid borrowerId, CancellationToken cancellationToken = default) =>
-        await DbSet.Where(a => a.BorrowerId == borrowerId)
+        await DbSet.AsNoTracking().Where(a => a.BorrowerId == borrowerId)
             .OrderByDescending(a => a.AssessedAt)
             .FirstOrDefaultAsync(cancellationToken);
 
     public async Task<CreditAssessment?> GetByLoanApplicationIdAsync(
         Guid loanApplicationId, CancellationToken cancellationToken = default) =>
-        await DbSet.Where(a => a.LoanApplicationId == loanApplicationId)
+        await DbSet.AsNoTracking().Where(a => a.LoanApplicationId == loanApplicationId)
             .OrderByDescending(a => a.AssessedAt)
             .FirstOrDefaultAsync(cancellationToken);
 

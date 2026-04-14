@@ -12,7 +12,7 @@ public class AnomalyAlertRepository : BaseRepository<AnomalyAlert>, IAnomalyAler
 
     public async Task<AnomalyAlert?> GetByIdAsync(
         Guid id, CancellationToken cancellationToken = default) =>
-        await DbSet.FirstOrDefaultAsync(a => a.Id == id, cancellationToken);
+        await DbSet.AsNoTracking().FirstOrDefaultAsync(a => a.Id == id, cancellationToken);
 
     public async Task<List<AnomalyAlert>> GetByBorrowerIdAsync(
         Guid borrowerId, AlertStatus? statusFilter, int page, int pageSize,

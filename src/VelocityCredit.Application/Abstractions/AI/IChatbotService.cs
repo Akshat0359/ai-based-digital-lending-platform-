@@ -9,7 +9,7 @@ public interface IChatbotService
     /// <summary>
     /// Send a message to the AI chatbot and receive a response.
     /// </summary>
-    Task<ChatBotResponse> ChatAsync(
+    Task<ChatbotResponse> ChatAsync(
         string userId,
         string message,
         List<ChatMessageDto>? history = null,
@@ -17,7 +17,7 @@ public interface IChatbotService
 }
 
 /// <summary>Response from the chatbot.</summary>
-public record ChatBotResponse(
+public record ChatbotResponse(
     string Message,
     List<string> ToolsUsed      // Names of Semantic Kernel functions invoked
 );

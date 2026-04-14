@@ -9,9 +9,6 @@ public partial class SendChatMessageQueryValidator : AbstractValidator<SendChatM
 {
     public SendChatMessageQueryValidator()
     {
-        RuleFor(x => x.UserId)
-            .NotEmpty().WithMessage("UserId is required.");
-
         RuleFor(x => x.Message)
             .NotEmpty().WithMessage("Message is required.")
             .MaximumLength(4000).WithMessage("Message cannot exceed 4000 characters.")

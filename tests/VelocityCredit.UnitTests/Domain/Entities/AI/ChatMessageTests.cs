@@ -35,6 +35,23 @@ public class ChatMessageTests
         act.Should().Throw<ArgumentException>();
     }
 
+    [Fact]
+    public void CreateUserMessage_ExceedingMaxLength_Throws()
+    {
+        var longContent = new string('A', ChatMessage.MaxUserContentLength + 1);
+        var act = () => ChatMessage.CreateUserMessage(Guid.NewGuid(), longContent);
+        act.Should().Throw<ArgumentException>()
+            .WithMessage("*4000*");
+    }
+
+    [Fact]
+    public void CreateUserMessage_AtMaxLength_Succeeds()
+    {
+        var content = new string('A', ChatMessage.MaxUserContentLength);
+        var message = ChatMessage.CreateUserMessage(Guid.NewGuid(), content);
+        message.Content.Length.Should().Be(ChatMessage.MaxUserContentLength);
+    }
+
     // ── CreateAssistantMessage ────────────────────────────────────────────────
 
     [Fact]
@@ -59,5 +76,31 @@ public class ChatMessageTests
 
         message.ToolsUsed.Should().BeNull();
         message.TokensUsed.Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void CreateAssistantMessage_WithBlankContent_Throws(string content)
+    {
+        var act = () => ChatMessage.CreateAssistantMessage(Guid.NewGuid(), content);
+        act.Should().Throw<ArgumentException>();
+    }
+
+    [Fact]
+    public void CreateAssistantMessage_ExceedingMaxLength_Throws()
+    {
+        var longContent = new string('A', ChatMessage.MaxAssistantContentLength + 1);
+        var act = () => ChatMessage.CreateAssistantMessage(Guid.NewGuid(), longContent);
+        act.Should().Throw<ArgumentException>()
+            .WithMessage("*8000*");
+    }
+
+    [Fact]
+    public void CreateAssistantMessage_AtMaxLength_Succeeds()
+    {
+        var content = new string('A', ChatMessage.MaxAssistantContentLength);
+        var message = ChatMessage.CreateAssistantMessage(Guid.NewGuid(), content);
+        message.Content.Length.Should().Be(ChatMessage.MaxAssistantContentLength);
     }
 }

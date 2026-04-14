@@ -31,6 +31,12 @@ public class GetLoanRecommendationsQueryHandler
         GetLoanRecommendationsQuery request,
         CancellationToken cancellationToken)
     {
+        // Authenticate and resolve borrower
+        var userId = GetCurrentUserId("get loan recommendations");
+        var borrower = await _unitOfWork.Borrowers.GetByUserIdAsync(userId, cancellationToken);
+        if (borrower is null || borrower.Id != request.BorrowerId)
+            return Result<LoanRecommendationResponseDto>.Failure("Borrower not found.");
+
         // 1. Check for cached valid recommendations
         var existing = await _unitOfWork.LoanRecommendations
             .GetLatestByBorrowerIdAsync(request.BorrowerId, cancellationToken);
@@ -41,13 +47,7 @@ public class GetLoanRecommendationsQueryHandler
                 MapToResponse(existing));
         }
 
-        // 2. Load borrower
-        var borrower = await _unitOfWork.Borrowers.GetByIdAsync(
-            request.BorrowerId, cancellationToken);
-        if (borrower is null)
-            return Result<LoanRecommendationResponseDto>.Failure("Borrower not found.");
-
-        // 3. Build features
+        // 2. Build features
         var dtiRatio = borrower.MonthlyIncome == 0
             ? 1.0f
             : (float)((borrower.ExistingEmiAmount) / borrower.MonthlyIncome);

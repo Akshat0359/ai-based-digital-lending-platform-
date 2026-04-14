@@ -10,6 +10,9 @@ namespace VelocityCredit.Domain.Entities.AI;
 /// </summary>
 public class ChatMessage : BaseEntity
 {
+    public const int MaxUserContentLength = 4000;
+    public const int MaxAssistantContentLength = 8000;
+
     public Guid ConversationId { get; set; }
     public ChatRole Role { get; set; }
 
@@ -29,10 +32,14 @@ public class ChatMessage : BaseEntity
 
     // ── Factory Methods ───────────────────────────────────────────────────────
 
-    /// <summary>Creates a user message.</summary>
+    /// <summary>Creates a user message. Content must be non-empty and ≤ 4000 chars.</summary>
     public static ChatMessage CreateUserMessage(Guid conversationId, string content)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(content);
+        if (content.Length > MaxUserContentLength)
+            throw new ArgumentException(
+                $"User message content cannot exceed {MaxUserContentLength} characters.",
+                nameof(content));
 
         return new ChatMessage
         {
@@ -43,13 +50,19 @@ public class ChatMessage : BaseEntity
         };
     }
 
-    /// <summary>Creates an assistant response message.</summary>
+    /// <summary>Creates an assistant response message. Content must be non-empty and ≤ 8000 chars.</summary>
     public static ChatMessage CreateAssistantMessage(
         Guid conversationId,
         string content,
         string? toolsUsed = null,
         int? tokensUsed = null)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(content);
+        if (content.Length > MaxAssistantContentLength)
+            throw new ArgumentException(
+                $"Assistant message content cannot exceed {MaxAssistantContentLength} characters.",
+                nameof(content));
+
         return new ChatMessage
         {
             ConversationId = conversationId,

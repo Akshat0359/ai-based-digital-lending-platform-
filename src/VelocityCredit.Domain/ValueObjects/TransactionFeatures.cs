@@ -2,7 +2,7 @@ namespace VelocityCredit.Domain.ValueObjects;
 
 /// <summary>
 /// Input to the anomaly detection model.
-/// Provides application-level transaction data; FeatureMapper converts to float[16].
+/// Provides application-level transaction data; FeatureMapper converts to float[8].
 /// </summary>
 public record TransactionFeatures(
     decimal Amount,

@@ -26,6 +26,10 @@ public class GetCreditAssessmentQueryHandler
         GetCreditAssessmentQuery request,
         CancellationToken cancellationToken)
     {
+        // Authenticate and resolve borrower for ownership check
+        var userId = GetCurrentUserId("get credit assessment");
+        var borrower = await _unitOfWork.Borrowers.GetByUserIdAsync(userId, cancellationToken);
+
         CreditAssessment? assessment;
 
         if (request.LoanApplicationId.HasValue)
@@ -46,6 +50,10 @@ public class GetCreditAssessmentQueryHandler
 
         if (assessment is null)
             return Result<CreditAssessmentDto?>.Success(null);
+
+        // Validate ownership — the assessment's borrower must belong to the current user
+        if (borrower is null || assessment.BorrowerId != borrower.Id)
+            return Result<CreditAssessmentDto?>.Failure("Access denied.");
 
         var riskFactors = DeserializeJsonArray(assessment.RiskFactors);
         var suggestions = DeserializeJsonArray(assessment.ImprovementSuggestions);

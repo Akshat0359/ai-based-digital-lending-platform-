@@ -12,13 +12,13 @@ public class FinancialHealthAssessmentRepository
 
     public async Task<FinancialHealthAssessment?> GetLatestByBorrowerIdAsync(
         Guid borrowerId, CancellationToken cancellationToken = default) =>
-        await DbSet.Where(a => a.BorrowerId == borrowerId)
+        await DbSet.AsNoTracking().Where(a => a.BorrowerId == borrowerId)
             .OrderByDescending(a => a.AssessedAt)
             .FirstOrDefaultAsync(cancellationToken);
 
     public async Task<FinancialHealthAssessment?> GetByFinancialStatementIdAsync(
         Guid financialStatementId, CancellationToken cancellationToken = default) =>
-        await DbSet.FirstOrDefaultAsync(
+        await DbSet.AsNoTracking().FirstOrDefaultAsync(
             a => a.FinancialStatementId == financialStatementId, cancellationToken);
 
     public Task<FinancialHealthAssessment> AddAsync(

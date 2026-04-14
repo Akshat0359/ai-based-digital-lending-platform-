@@ -26,6 +26,12 @@ public class GetAnomalyAlertsQueryHandler
         GetAnomalyAlertsQuery request,
         CancellationToken cancellationToken)
     {
+        // Authenticate and resolve borrower
+        var userId = GetCurrentUserId("get anomaly alerts");
+        var borrower = await _unitOfWork.Borrowers.GetByUserIdAsync(userId, cancellationToken);
+        if (borrower is null || borrower.Id != request.BorrowerId)
+            return Result<List<AnomalyAlertDto>>.Failure("Borrower not found.");
+
         AlertStatus? statusFilter = null;
         if (!string.IsNullOrEmpty(request.StatusFilter) &&
             Enum.TryParse<AlertStatus>(request.StatusFilter, true, out var parsed))

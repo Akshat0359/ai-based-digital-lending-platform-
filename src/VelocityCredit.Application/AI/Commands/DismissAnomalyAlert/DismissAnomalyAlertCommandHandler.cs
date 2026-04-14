@@ -29,11 +29,13 @@ public class DismissAnomalyAlertCommandHandler
         if (alert is null)
             return Result.Failure("Alert not found.");
 
-        var userId = CurrentUser.UserId;
-        if (string.IsNullOrEmpty(userId))
-            return Result.Failure("User not authenticated.");
+        // Validate ownership — the alert's borrower must belong to the current user
+        var userId = GetCurrentUserId("dismiss anomaly alert");
+        var borrower = await _unitOfWork.Borrowers.GetByUserIdAsync(userId, cancellationToken);
+        if (borrower is null || alert.BorrowerId != borrower.Id)
+            return Result.Failure("Access denied.");
 
-        alert.Dismiss(userId, request.DismissalReason);
+        alert.Dismiss(userId.ToString(), request.DismissalReason);
 
         await _unitOfWork.AnomalyAlerts.UpdateAsync(alert, cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);

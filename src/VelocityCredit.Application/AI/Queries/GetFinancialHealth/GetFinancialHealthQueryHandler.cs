@@ -32,6 +32,12 @@ public class GetFinancialHealthQueryHandler
         GetFinancialHealthQuery request,
         CancellationToken cancellationToken)
     {
+        // Authenticate and resolve borrower
+        var userId = GetCurrentUserId("get financial health");
+        var borrower = await _unitOfWork.Borrowers.GetByUserIdAsync(userId, cancellationToken);
+        if (borrower is null || borrower.Id != request.BorrowerId)
+            return Result<FinancialHealthResponseDto>.Failure("Borrower not found.");
+
         // 1. Check for cached assessment (< 7 days old)
         var existing = await _unitOfWork.FinancialHealthAssessments
             .GetLatestByBorrowerIdAsync(request.BorrowerId, cancellationToken);
@@ -42,13 +48,7 @@ public class GetFinancialHealthQueryHandler
             return Result<FinancialHealthResponseDto>.Success(MapToResponse(existing));
         }
 
-        // 2. Load borrower
-        var borrower = await _unitOfWork.Borrowers.GetByIdAsync(
-            request.BorrowerId, cancellationToken);
-        if (borrower is null)
-            return Result<FinancialHealthResponseDto>.Failure("Borrower not found.");
-
-        // 3. Build features
+        // 2. Build features
         var dtiRatio = borrower.MonthlyIncome == 0
             ? 1.0f
             : (float)(borrower.ExistingEmiAmount / borrower.MonthlyIncome);

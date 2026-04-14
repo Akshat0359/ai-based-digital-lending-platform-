@@ -17,25 +17,16 @@ public class SendChatMessageQueryValidatorTests
     [Fact]
     public void Valid_Query_PassesValidation()
     {
-        var query = new SendChatMessageQuery("user-1", "Hello, world!", null, null);
+        var query = new SendChatMessageQuery("Hello, world!", null, null);
 
         var result = _validator.TestValidate(query);
         result.ShouldNotHaveAnyValidationErrors();
     }
 
     [Fact]
-    public void Empty_UserId_Fails()
-    {
-        var query = new SendChatMessageQuery("", "Hello", null, null);
-
-        var result = _validator.TestValidate(query);
-        result.ShouldHaveValidationErrorFor(x => x.UserId);
-    }
-
-    [Fact]
     public void Empty_Message_Fails()
     {
-        var query = new SendChatMessageQuery("user-1", "", null, null);
+        var query = new SendChatMessageQuery("", null, null);
 
         var result = _validator.TestValidate(query);
         result.ShouldHaveValidationErrorFor(x => x.Message);
@@ -45,7 +36,7 @@ public class SendChatMessageQueryValidatorTests
     public void Message_ExceedsMaxLength_Fails()
     {
         var longMessage = new string('A', 4001);
-        var query = new SendChatMessageQuery("user-1", longMessage, null, null);
+        var query = new SendChatMessageQuery(longMessage, null, null);
 
         var result = _validator.TestValidate(query);
         result.ShouldHaveValidationErrorFor(x => x.Message);
@@ -55,7 +46,7 @@ public class SendChatMessageQueryValidatorTests
     public void Message_AtMaxLength_Passes()
     {
         var message = new string('A', 4000);
-        var query = new SendChatMessageQuery("user-1", message, null, null);
+        var query = new SendChatMessageQuery(message, null, null);
 
         var result = _validator.TestValidate(query);
         result.ShouldNotHaveValidationErrorFor(x => x.Message);
@@ -66,7 +57,7 @@ public class SendChatMessageQueryValidatorTests
     [InlineData("Number: 912345678901")]
     public void Message_ContainingAadhaarPattern_Fails(string message)
     {
-        var query = new SendChatMessageQuery("user-1", message, null, null);
+        var query = new SendChatMessageQuery(message, null, null);
 
         var result = _validator.TestValidate(query);
         result.ShouldHaveValidationErrorFor(x => x.Message)
@@ -78,7 +69,7 @@ public class SendChatMessageQueryValidatorTests
     [InlineData("Some regular message about loans")]
     public void Message_WithoutAadhaarPattern_Passes(string message)
     {
-        var query = new SendChatMessageQuery("user-1", message, null, null);
+        var query = new SendChatMessageQuery(message, null, null);
 
         var result = _validator.TestValidate(query);
         result.ShouldNotHaveValidationErrorFor(x => x.Message);
@@ -90,7 +81,7 @@ public class SendChatMessageQueryValidatorTests
         var history = Enumerable.Range(0, 101)
             .Select(i => new ChatHistoryItem { Role = "user", Content = $"msg {i}" })
             .ToList();
-        var query = new SendChatMessageQuery("user-1", "Hello", null, history);
+        var query = new SendChatMessageQuery("Hello", null, history);
 
         var result = _validator.TestValidate(query);
         result.ShouldHaveValidationErrorFor(x => x.History);
@@ -102,7 +93,7 @@ public class SendChatMessageQueryValidatorTests
         var history = Enumerable.Range(0, 100)
             .Select(i => new ChatHistoryItem { Role = "user", Content = $"msg {i}" })
             .ToList();
-        var query = new SendChatMessageQuery("user-1", "Hello", null, history);
+        var query = new SendChatMessageQuery("Hello", null, history);
 
         var result = _validator.TestValidate(query);
         result.ShouldNotHaveValidationErrorFor(x => x.History);
@@ -111,7 +102,7 @@ public class SendChatMessageQueryValidatorTests
     [Fact]
     public void NullHistory_Passes()
     {
-        var query = new SendChatMessageQuery("user-1", "Hello", null, null);
+        var query = new SendChatMessageQuery("Hello", null, null);
 
         var result = _validator.TestValidate(query);
         result.ShouldNotHaveValidationErrorFor(x => x.History);

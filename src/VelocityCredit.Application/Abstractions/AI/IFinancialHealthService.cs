@@ -18,8 +18,6 @@ public interface IFinancialHealthService
 
 /// <summary>Result from financial health classification.</summary>
 public record FinancialHealthResult(
-    string Category,                 // "Healthy", "AtRisk", "Critical"
-    int HealthScore,                 // 0–100
     float DelinquencyProbability,    // Raw P(delinquent) from ONNX [0.0–1.0]
     List<string> Recommendations     // Actionable insights
 );

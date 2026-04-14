@@ -25,12 +25,20 @@ public class GetChatMessagesQueryHandler
         GetChatMessagesQuery request,
         CancellationToken cancellationToken)
     {
-        // Validate ownership
+        var userId = CurrentUser.UserId;
+        if (string.IsNullOrEmpty(userId))
+            return [];
+
+        // Validate ownership using the authenticated user
         var conversation = await _unitOfWork.ChatConversations
             .GetByIdAsync(request.ConversationId, cancellationToken);
 
-        if (conversation is null || conversation.UserId != request.UserId)
+        if (conversation is null)
             return [];
+
+        if (conversation.UserId != userId)
+            throw new UnauthorizedAccessException(
+                "You are not authorized to access this conversation.");
 
         var messages = await _unitOfWork.ChatConversations
             .GetMessagesAsync(request.ConversationId, request.Page, request.PageSize,

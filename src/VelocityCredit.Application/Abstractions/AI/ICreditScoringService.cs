@@ -19,6 +19,5 @@ public interface ICreditScoringService
 /// <summary>Result from the credit scoring model.</summary>
 public record CreditScoreResult(
     decimal DefaultProbability,                    // 0.0–1.0
-    string RiskCategory,                           // "Low", "Medium", "High", "VeryHigh"
     Dictionary<string, float> FeatureImportance    // SHAP values
 );

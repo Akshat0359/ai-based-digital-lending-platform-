@@ -31,10 +31,10 @@ public class GetCreditScoreQueryHandler
         GetCreditScoreQuery request,
         CancellationToken cancellationToken)
     {
-        // 1. Load borrower
-        var borrower = await _unitOfWork.Borrowers.GetByIdAsync(
-            request.BorrowerId, cancellationToken);
-        if (borrower is null)
+        // 1. Authenticate and resolve borrower
+        var userId = GetCurrentUserId("get credit score");
+        var borrower = await _unitOfWork.Borrowers.GetByUserIdAsync(userId, cancellationToken);
+        if (borrower is null || borrower.Id != request.BorrowerId)
             return Result<CreditScoreResponseDto>.Failure("Borrower not found.");
 
         // 2. Validate CIBIL score

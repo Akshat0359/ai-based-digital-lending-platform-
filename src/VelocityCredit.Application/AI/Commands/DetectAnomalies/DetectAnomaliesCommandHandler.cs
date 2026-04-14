@@ -5,6 +5,7 @@ using VelocityCredit.Application.Abstractions.AI;
 using VelocityCredit.Application.Common;
 using VelocityCredit.Contracts.AI;
 using VelocityCredit.Domain.Entities.AI;
+using VelocityCredit.Domain.Entities.Analytics;
 using VelocityCredit.Domain.Enums;
 using VelocityCredit.Domain.ValueObjects;
 
@@ -32,23 +33,24 @@ public class DetectAnomaliesCommandHandler
         DetectAnomaliesCommand request,
         CancellationToken cancellationToken)
     {
-        // 1. Validate borrower exists
-        var borrower = await _unitOfWork.Borrowers.GetByIdAsync(
-            request.BorrowerId, cancellationToken);
-        if (borrower is null)
+        // 1. Authenticate and resolve borrower
+        var userId = GetCurrentUserId("detect anomalies");
+        var borrower = await _unitOfWork.Borrowers.GetByUserIdAsync(userId, cancellationToken);
+        if (borrower is null || borrower.Id != request.BorrowerId)
             return Result<AnomalyDetectionResponseDto>.Failure("Borrower not found.");
 
-        // 2. Build placeholder features (real implementation would load transactions)
-        var transactions = new List<TransactionFeatures>();
+        // 2. Load transaction records
+        var transactionFeatures = await LoadTransactionFeaturesAsync(
+            request.BorrowerId, request.TransactionLogId, cancellationToken);
 
-        // If insufficient data, return message
-        if (transactions.Count < 10)
+        // If insufficient data, return informative response
+        if (transactionFeatures.Count < 10)
         {
             return Result<AnomalyDetectionResponseDto>.Success(
                 new AnomalyDetectionResponseDto
                 {
                     BorrowerId = request.BorrowerId,
-                    TotalTransactionsAnalyzed = transactions.Count,
+                    TotalTransactionsAnalyzed = transactionFeatures.Count,
                     AnomaliesDetected = 0,
                     AnomalyRate = 0,
                     Alerts = []
@@ -57,7 +59,7 @@ public class DetectAnomaliesCommandHandler
 
         // 3. Call ML service
         var result = await _anomalyService.DetectAnomaliesAsync(
-            transactions, cancellationToken);
+            transactionFeatures, cancellationToken);
 
         // 4. Check active alert limit
         var activeAlertCount = await _unitOfWork.AnomalyAlerts
@@ -107,5 +109,51 @@ public class DetectAnomaliesCommandHandler
                     DetectedAt = a.DetectedAt
                 }).ToList()
             });
+    }
+
+    private async Task<List<TransactionFeatures>> LoadTransactionFeaturesAsync(
+        Guid borrowerId,
+        Guid? transactionLogId,
+        CancellationToken cancellationToken)
+    {
+        if (!transactionLogId.HasValue)
+            return [];
+
+        var log = await _unitOfWork.TransactionLogs
+            .GetByIdWithRecordsAsync(transactionLogId.Value, cancellationToken);
+
+        if (log is null)
+            return [];
+
+        return MapToTransactionFeatures(log.TransactionRecords);
+    }
+
+    private static List<TransactionFeatures> MapToTransactionFeatures(
+        IEnumerable<TransactionRecord> records)
+    {
+        var recordList = records.ToList();
+        if (recordList.Count == 0) return [];
+
+        var avgAmount = recordList.Average(r => (double)r.Amount);
+        var stdDev = recordList.Count > 1
+            ? Math.Sqrt(recordList.Sum(r => Math.Pow((double)r.Amount - avgAmount, 2))
+                        / (recordList.Count - 1))
+            : 1.0;
+
+        var firstDate = recordList.Min(r => r.TransactionDate);
+
+        return recordList.Select(r => new TransactionFeatures(
+            Amount: r.Amount,
+            AmountZScore: stdDev > 0
+                ? (float)(((double)r.Amount - avgAmount) / stdDev)
+                : 0f,
+            Hour: 12,
+            DayOfWeek: (int)r.TransactionDate.DayOfWeek,
+            IsNight: false,
+            TransactionCount24h: recordList.Count(other =>
+                other.TransactionDate == r.TransactionDate),
+            ChannelEncoded: 0,
+            DaysSinceFirstTransaction: r.TransactionDate.DayNumber - firstDate.DayNumber
+        )).ToList();
     }
 }

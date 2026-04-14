@@ -6,7 +6,6 @@ namespace VelocityCredit.Domain.Entities.AI;
 /// <summary>
 /// Stores AI-generated loan product recommendations for a borrower.
 /// Recommendations expire after a configurable period (default 24 hours).
-/// Maximum 4 recommendations (one per product type), sorted by probability descending.
 /// </summary>
 public class LoanRecommendation : BaseEntity
 {

@@ -1,7 +1,7 @@
 namespace VelocityCredit.Domain.ValueObjects;
 
 /// <summary>
-/// Input to the financial health model (13 features).
+/// Input to the financial health model (10 raw features + 3 derived by mapper = 13 total).
 /// Provides raw data; FeatureMapper applies clipping, log transforms, and derived features.
 /// </summary>
 public record FinancialHealthFeatures(

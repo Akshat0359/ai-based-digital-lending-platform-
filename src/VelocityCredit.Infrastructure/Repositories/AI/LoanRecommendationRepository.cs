@@ -11,7 +11,7 @@ public class LoanRecommendationRepository : BaseRepository<LoanRecommendation>, 
 
     public async Task<LoanRecommendation?> GetLatestByBorrowerIdAsync(
         Guid borrowerId, CancellationToken cancellationToken = default) =>
-        await DbSet.Where(r => r.BorrowerId == borrowerId)
+        await DbSet.AsNoTracking().Where(r => r.BorrowerId == borrowerId)
             .OrderByDescending(r => r.GeneratedAt)
             .FirstOrDefaultAsync(cancellationToken);
 
