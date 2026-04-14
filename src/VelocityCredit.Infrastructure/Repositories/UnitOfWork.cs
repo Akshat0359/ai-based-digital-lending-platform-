@@ -1,9 +1,11 @@
 using VelocityCredit.Application.Abstractions;
 using VelocityCredit.Application.Abstractions.Repositories;
+using VelocityCredit.Application.Abstractions.Repositories.AI;
 using VelocityCredit.Application.Abstractions.Repositories.Analytics;
 using VelocityCredit.Application.Abstractions.Repositories.Lending;
 using VelocityCredit.Application.Abstractions.Repositories.Payments;
 using VelocityCredit.Infrastructure.Persistence;
+using VelocityCredit.Infrastructure.Repositories.AI;
 using VelocityCredit.Infrastructure.Repositories.Analytics;
 using VelocityCredit.Infrastructure.Repositories.Lending;
 using VelocityCredit.Infrastructure.Repositories.Payments;
@@ -53,6 +55,13 @@ public class UnitOfWork : IUnitOfWork
     private ITransactionRecordRepository? _transactionRecordRepository;
     private IFinancialStatementRepository? _financialStatementRepository;
     private INotificationRepository? _notificationRepository;
+
+    // Phase 4 repositories (lazy-initialized)
+    private ICreditAssessmentRepository? _creditAssessmentRepository;
+    private ILoanRecommendationRepository? _loanRecommendationRepository;
+    private IChatConversationRepository? _chatConversationRepository;
+    private IAnomalyAlertRepository? _anomalyAlertRepository;
+    private IFinancialHealthAssessmentRepository? _financialHealthAssessmentRepository;
 
     public UnitOfWork(
         ApplicationDbContext context,
@@ -138,6 +147,23 @@ public class UnitOfWork : IUnitOfWork
 
     public INotificationRepository Notifications =>
         _notificationRepository ??= new NotificationRepository(_context);
+
+    // ── Phase 4 Properties ────────────────────────────────────────────────────
+
+    public ICreditAssessmentRepository CreditAssessments =>
+        _creditAssessmentRepository ??= new CreditAssessmentRepository(_context);
+
+    public ILoanRecommendationRepository LoanRecommendations =>
+        _loanRecommendationRepository ??= new LoanRecommendationRepository(_context);
+
+    public IChatConversationRepository ChatConversations =>
+        _chatConversationRepository ??= new ChatConversationRepository(_context);
+
+    public IAnomalyAlertRepository AnomalyAlerts =>
+        _anomalyAlertRepository ??= new AnomalyAlertRepository(_context);
+
+    public IFinancialHealthAssessmentRepository FinancialHealthAssessments =>
+        _financialHealthAssessmentRepository ??= new FinancialHealthAssessmentRepository(_context);
 
     // ── Transaction & Persistence ─────────────────────────────────────────────
 

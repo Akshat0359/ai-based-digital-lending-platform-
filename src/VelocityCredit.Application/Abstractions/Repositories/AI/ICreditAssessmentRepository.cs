@@ -1,0 +1,20 @@
+using VelocityCredit.Domain.Entities.AI;
+
+namespace VelocityCredit.Application.Abstractions.Repositories.AI;
+
+/// <summary>Repository for credit assessment data access.</summary>
+public interface ICreditAssessmentRepository
+{
+    Task<CreditAssessment?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
+
+    Task<CreditAssessment?> GetLatestByBorrowerIdAsync(
+        Guid borrowerId, CancellationToken cancellationToken = default);
+
+    Task<CreditAssessment?> GetByLoanApplicationIdAsync(
+        Guid loanApplicationId, CancellationToken cancellationToken = default);
+
+    Task<CreditAssessment> AddAsync(
+        CreditAssessment assessment, CancellationToken cancellationToken = default);
+
+    Task UpdateAsync(CreditAssessment assessment, CancellationToken cancellationToken = default);
+}
