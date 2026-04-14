@@ -663,10 +663,38 @@ public sealed class ProductDto
 | Version | Date | Changes |
 |---------|------|---------|
 | 1.0.0 | 2025-01-24 | Initial contracts documentation |
+| 2.0.0 | 2026-04-14 | Phase 4: AI contracts (5 feature DTOs) |
 
 ---
 
 **Maintained by**: Velocity Credit Development Team  
+
+---
+
+## 🤖 AI Contracts (Phase 4)
+
+The `AI/` folder contains all DTOs and response models for the five AI features.
+
+### 📂 AI Contract Files
+
+| File | Purpose |
+|------|---------|
+| `AI/CreditScoringContracts.cs` | `CreditScoreResponseDto`, `CreditAssessmentDto` — credit scoring results |
+| `AI/LoanRecommendationContracts.cs` | `LoanRecommendationResponseDto`, `RecommendationItemDto` — loan product recommendations |
+| `AI/AnomalyDetectionContracts.cs` | `AnomalyDetectionResponseDto`, `AnomalyAlertDto` — anomaly detection results and alerts |
+| `AI/FinancialHealthContracts.cs` | `FinancialHealthResponseDto` — financial health assessment results |
+| `AI/ChatbotContracts.cs` | `ChatMessageDto`, `ChatConversationDto`, `ChatHistoryItem` — chatbot conversation DTOs |
+
+### Key AI DTOs
+
+| DTO | Key Fields |
+|-----|------------|
+| `CreditScoreResponseDto` | `VelocityScore` (300–900), `RiskLevel`, `ApprovalProbability`, `ModelVersion` |
+| `LoanRecommendationResponseDto` | `Recommendations` (list of `RecommendationItemDto`), `GeneratedAt`, `ExpiresAt` |
+| `AnomalyAlertDto` | `AlertType`, `Severity`, `AnomalyScore`, `Status`, `DetectedAt` |
+| `FinancialHealthResponseDto` | `HealthCategory`, `HealthScore`, `DefaultProbability`, `Recommendations` |
+| `ChatMessageDto` | `Role`, `Content`, `ToolsUsed`, `SentAt` |
+| `ChatConversationDto` | `Title`, `Status`, `MessageCount`, `LastMessageAt` |
 
 ---
 

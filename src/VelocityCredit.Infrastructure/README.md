@@ -493,6 +493,7 @@ When adding infrastructure features:
 | 1.1.0 | 2026-04-12 | Added Lending aggregate persistence (7 entities, 2 migrations, UoW, document storage) |
 | 2.0.0 | 2026-04-13 | Phase 3: Payments, Analytics, Notifications (Razorpay, CSV parser, background jobs, 8 repositories) |
 | 2.1.0 | 2026-04-13 | Phase 3 Cross-Cutting: Health checks (Razorpay, notification queue, stale payments), OTel metrics, input sanitization |
+| 3.0.0 | 2026-04-14 | Phase 4: AI persistence (6 EF configs, 5 repositories, DbSets in ApplicationDbContext) |
 
 ---
 
@@ -561,7 +562,58 @@ public MyHandler(IBorrowerRepository repo) { ... }
 ---
 
 **Maintained by**: Velocity Credit Development Team  
-**Last Updated**: 2026-04-13
+**Last Updated**: 2026-04-14
+
+---
+
+## 🤖 Phase 4: AI Persistence
+
+### AI Entity Configurations
+
+| Entity | Configuration File | Notes |
+|--------|-------------------|-------|
+| `CreditAssessment` | `Configurations/AI/CreditAssessmentConfiguration.cs` | BorrowerId FK, AssessedAt index |
+| `LoanRecommendation` | `Configurations/AI/LoanRecommendationConfiguration.cs` | BorrowerId FK, GeneratedAt index |
+| `AnomalyAlert` | `Configurations/AI/AnomalyAlertConfiguration.cs` | BorrowerId FK, Status + DetectedAt index |
+| `FinancialHealthAssessment` | `Configurations/AI/FinancialHealthAssessmentConfiguration.cs` | BorrowerId FK, AssessedAt index |
+| `ChatConversation` | `Configurations/AI/ChatConversationConfiguration.cs` | UserId index, Status column |
+| `ChatMessage` | `Configurations/AI/ChatMessageConfiguration.cs` | ConversationId FK, SentAt index |
+
+### AI Repository Implementations
+
+| Repository | Interface | Pattern |
+|------------|-----------|---------|
+| `CreditAssessmentRepository` | `ICreditAssessmentRepository` | Extends `BaseRepository<CreditAssessment>` with `AsNoTracking()` reads |
+| `LoanRecommendationRepository` | `ILoanRecommendationRepository` | Extends `BaseRepository<LoanRecommendation>` with `AsNoTracking()` reads |
+| `AnomalyAlertRepository` | `IAnomalyAlertRepository` | Extends `BaseRepository<AnomalyAlert>` with `AsNoTracking()` reads |
+| `FinancialHealthAssessmentRepository` | `IFinancialHealthAssessmentRepository` | Extends `BaseRepository<FinancialHealthAssessment>` with `AsNoTracking()` reads |
+| `ChatConversationRepository` | `IChatConversationRepository` | Extends `BaseRepository<ChatConversation>` with pagination |
+
+### ApplicationDbContext Changes
+
+Six new `DbSet<>` properties added to `ApplicationDbContext`:
+
+```csharp
+public DbSet<CreditAssessment> CreditAssessments => Set<CreditAssessment>();
+public DbSet<LoanRecommendation> LoanRecommendations => Set<LoanRecommendation>();
+public DbSet<AnomalyAlert> AnomalyAlerts => Set<AnomalyAlert>();
+public DbSet<FinancialHealthAssessment> FinancialHealthAssessments => Set<FinancialHealthAssessment>();
+public DbSet<ChatConversation> ChatConversations => Set<ChatConversation>();
+public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
+```
+
+### Unit of Work
+
+`UnitOfWork` exposes all AI repositories via lazy-initialized properties, following the same pattern as Lending:
+
+```csharp
+// ✅ Correct — via UoW
+await _unitOfWork.CreditAssessments.GetLatestByBorrowerIdAsync(borrowerId);
+await _unitOfWork.AnomalyAlerts.GetByBorrowerIdAsync(borrowerId, status);
+
+// ❌ Wrong — direct DI injection of individual repo
+public MyHandler(ICreditAssessmentRepository repo) { ... }
+```
 
 ---
 

@@ -709,6 +709,7 @@ When adding new use cases:
 | 1.0.0 | 2025-01-24 | Initial release with CQRS pattern |
 | 2.0.0 | 2026-04-13 | Phase 3: Payments, Analytics, Notifications (CQRS, pipeline behaviors, validators) |
 | 2.1.0 | 2026-04-13 | Phase 3 Cross-Cutting: InputSanitizer (Razorpay ID, file name, category, IFSC validation) |
+| 3.0.0 | 2026-04-14 | Phase 4: AI features (5 service interfaces, 10 CQRS handlers, 6 validators) |
 
 ---
 
@@ -895,4 +896,97 @@ No manual registration needed — `AbstractValidator<T>` implementations are aut
 4. **`AddGuarantorCommand`** has 9 parameters including `EmploymentType?` and `DocumentId?` — always supply all when constructing in tests.
 5. **`EmiCalculationDto` and `EligibilityResultDto`** are `sealed class` (not records) — use object initializer syntax, not positional constructors.
 6. **`KycStatus` enum**: Values are `Pending=0, Submitted=1, Verified=2, Rejected=3`. There is no `NotStarted`.
+
+---
+
+## 🤖 Phase 4: AI Features
+
+The AI feature set adds five ML-driven capabilities: credit scoring, loan recommendations, anomaly detection, financial health assessment, and a chatbot. All handlers enforce borrower/user ownership via `ICurrentUser` — no client-supplied identity is accepted.
+
+### 📂 AI Folder Structure
+
+```
+AI/
+├── Commands/
+│   ├── DetectAnomalies/
+│   │   ├── DetectAnomaliesCommand.cs             # Trigger anomaly detection for a borrower
+│   │   └── DetectAnomaliesCommandHandler.cs      # Loads transactions, calls ML service, creates alerts
+│   └── DismissAnomalyAlert/
+│       ├── DismissAnomalyAlertCommand.cs         # Dismiss an anomaly alert with reason
+│       └── DismissAnomalyAlertCommandHandler.cs  # Validates ownership before dismissal
+├── Queries/
+│   ├── GetCreditScore/
+│   │   ├── GetCreditScoreQuery.cs                # Request credit scoring for a borrower
+│   │   └── GetCreditScoreQueryHandler.cs         # Builds features, calls ML, persists CreditAssessment
+│   ├── GetCreditAssessment/
+│   │   ├── GetCreditAssessmentQuery.cs           # Retrieve latest assessment
+│   │   └── GetCreditAssessmentQueryHandler.cs    # Ownership check + read
+│   ├── GetLoanRecommendations/
+│   │   ├── GetLoanRecommendationsQuery.cs        # Get recommendations (24h cache)
+│   │   └── GetLoanRecommendationsQueryHandler.cs # Cache check → ML service → persist
+│   ├── GetAnomalyAlerts/
+│   │   ├── GetAnomalyAlertsQuery.cs              # List alerts for a borrower
+│   │   └── GetAnomalyAlertsQueryHandler.cs       # Ownership check + filtered read
+│   ├── GetFinancialHealth/
+│   │   ├── GetFinancialHealthQuery.cs            # Get health assessment (7-day cache)
+│   │   └── GetFinancialHealthQueryHandler.cs     # Cache check → ML service → persist
+│   ├── SendChatMessage/
+│   │   ├── SendChatMessageQuery.cs               # Send message (no client UserId)
+│   │   └── SendChatMessageQueryHandler.cs        # Creates/continues conversation, calls chatbot
+│   ├── GetChatConversations/
+│   │   ├── GetChatConversationsQuery.cs          # Paginated conversation list (uses CurrentUser)
+│   │   └── GetChatConversationsQueryHandler.cs
+│   └── GetChatMessages/
+│       ├── GetChatMessagesQuery.cs               # Get messages for a conversation
+│       └── GetChatMessagesQueryHandler.cs        # Ownership validation via CurrentUser
+└── Validators/
+    ├── GetCreditScoreQueryValidator.cs
+    ├── GetLoanRecommendationsQueryValidator.cs
+    ├── GetFinancialHealthQueryValidator.cs
+    ├── DetectAnomaliesCommandValidator.cs
+    ├── DismissAnomalyAlertCommandValidator.cs
+    └── SendChatMessageQueryValidator.cs           # Aadhaar pattern detection, 4000-char limit
+```
+
+### AI Service Abstractions (`Abstractions/AI/`)
+
+| Interface | Purpose |
+|-----------|---------|
+| `ICreditScoringService` | ONNX credit scoring model inference |
+| `ILoanRecommendationService` | Loan product recommendation engine |
+| `IAnomalyDetectionService` | Transaction anomaly detection |
+| `IFinancialHealthService` | Financial health classification |
+| `IChatbotService` | Semantic Kernel chatbot integration |
+
+### AI Repository Abstractions (`Abstractions/Repositories/AI/`)
+
+| Interface | Purpose |
+|-----------|---------|
+| `ICreditAssessmentRepository` | CRUD for `CreditAssessment` entities |
+| `ILoanRecommendationRepository` | CRUD for `LoanRecommendation` entities |
+| `IAnomalyAlertRepository` | CRUD for `AnomalyAlert` entities |
+| `IFinancialHealthAssessmentRepository` | CRUD for `FinancialHealthAssessment` entities |
+| `IChatConversationRepository` | CRUD for `ChatConversation` entities (with pagination) |
+
+### 🛡️ Security Design
+
+| Concern | How Handled |
+|---------|------------|
+| Borrower ownership | All borrower-scoped handlers derive borrower from `GetCurrentUserId()` + `GetByUserIdAsync()` |
+| Chat ownership | All chat handlers derive UserId from `CurrentUser.UserId` — no client-supplied UserId |
+| Alert dismissal | `DismissAnomalyAlertCommandHandler` validates `alert.BorrowerId` matches current user's borrower |
+| Archived conversations | `SendChatMessageQueryHandler` blocks sends to archived conversations |
+| Message capacity | `CanAcceptMessage(maxMessages: 98)` reserves capacity for user + assistant message pair |
+| Aadhaar detection | `SendChatMessageQueryValidator` rejects messages containing Aadhaar-like 12-digit patterns |
+
+### 🔑 Key Business Rules
+
+| Rule | Where Enforced |
+|------|---------------|
+| Credit assessment uses domain entity as single source of truth for RiskLevel | `GetCreditScoreQueryHandler` — domain `SetCreditResult()` derives RiskLevel |
+| Financial health uses domain entity as single source of truth for HealthCategory | `GetFinancialHealthQueryHandler` — domain `SetHealthResult()` derives category |
+| Loan recommendations expire after 24 hours | `LoanRecommendation.IsValid()` |
+| Financial health assessments cached for 7 days | `GetFinancialHealthQueryHandler` |
+| Anomaly detection requires ≥ 10 transactions | `DetectAnomaliesCommandHandler` |
+| Max 100 active alerts per borrower | `DetectAnomaliesCommandHandler` |
 

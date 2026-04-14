@@ -936,9 +936,59 @@ var (isEligible, reasons) = product.IsEligible(borrower);
 |---------|------|---------|
 | 1.0.0 | 2025-01-24 | Initial domain documentation |
 | 1.1.0 | 2026-04-12 | Added Lending aggregate (7 entities, 9 enums, 1 value object) |
+| 2.0.0 | 2026-04-14 | Phase 4: AI domain (6 entities, 7 enums, 3 value objects) |
+
+---
+
+## 🤖 AI Domain (Phase 4)
+
+The AI aggregate provides persisted outputs for five ML-driven features — credit scoring, loan recommendations, anomaly detection, financial health assessment, and chatbot conversations.
+
+### AI Entities
+
+| Entity | File | Role |
+|--------|------|------|
+| `CreditAssessment` | `Entities/AI/CreditAssessment.cs` | AI credit scoring result with derived VelocityScore (300–900) and RiskLevel |
+| `LoanRecommendation` | `Entities/AI/LoanRecommendation.cs` | Cached loan product recommendations with 24h expiry |
+| `AnomalyAlert` | `Entities/AI/AnomalyAlert.cs` | Spending anomaly alerts with derived severity from anomaly score |
+| `FinancialHealthAssessment` | `Entities/AI/FinancialHealthAssessment.cs` | Financial health classification with derived HealthCategory |
+| `ChatConversation` | `Entities/AI/ChatConversation.cs` | Chatbot conversation with message limit enforcement |
+| `ChatMessage` | `Entities/AI/ChatMessage.cs` | Individual chat message with content length limits (4000 user / 8000 assistant) |
+
+### AI Enumerations
+
+| Enum | Values | Purpose |
+|------|--------|---------|
+| `RiskLevel` | `Low, Medium, High, VeryHigh` | Credit scoring risk classification |
+| `HealthCategory` | `Healthy, AtRisk, Critical` | Financial health classification |
+| `AnomalyAlertType` | `SpendingAnomaly, IncomeAnomaly, BalanceAnomaly` | Type of detected anomaly |
+| `AlertSeverity` | `Low, Medium, High, Critical` | Anomaly alert severity level |
+| `AlertStatus` | `Active, Acknowledged, Dismissed, Resolved` | Alert lifecycle state |
+| `ConversationStatus` | `Active, Archived` | Chat conversation state |
+| `ChatRole` | `User, Assistant, System` | Message sender role |
+
+### AI Value Objects
+
+| Value Object | File | Purpose |
+|--------------|------|---------|
+| `CreditScoringFeatures` | `ValueObjects/CreditScoringFeatures.cs` | 14 features for credit scoring model input |
+| `TransactionFeatures` | `ValueObjects/TransactionFeatures.cs` | 8 features for anomaly detection model input |
+| `FinancialHealthFeatures` | `ValueObjects/FinancialHealthFeatures.cs` | 10 raw features (+ 3 derived by mapper) for financial health model |
+
+### Key Domain Rules
+
+| Rule | Where Enforced |
+|------|---------------|
+| VelocityScore derived from DefaultProbability: `900 − (prob × 600)` | `CreditAssessment.SetCreditResult()` |
+| RiskLevel derived from DefaultProbability thresholds | `CreditAssessment.SetCreditResult()` |
+| HealthCategory derived from DefaultProbability thresholds | `FinancialHealthAssessment.SetHealthResult()` |
+| AlertSeverity derived from anomaly score thresholds | `AnomalyAlert.SetAnomalyScore()` |
+| ChatMessage user content ≤ 4000 chars, assistant ≤ 8000 chars | `ChatMessage.CreateUserMessage()` / `CreateAssistantMessage()` |
+| Conversation `CanAcceptMessage()` enforces max message limit | `ChatConversation.CanAcceptMessage()` |
+| LoanRecommendation `IsValid()` checks 24h expiry | `LoanRecommendation.IsValid()` |
 
 ---
 
 **Maintained by**: Velocity Credit Development Team  
-**Last Updated**: 2026-04-12
+**Last Updated**: 2026-04-14
 
