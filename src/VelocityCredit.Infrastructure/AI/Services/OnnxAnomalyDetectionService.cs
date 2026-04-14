@@ -12,7 +12,8 @@ namespace VelocityCredit.Infrastructure.AI.Services;
 /// <summary>
 /// ONNX-based anomaly detection service.
 /// XGBoost binary classifier with Isolation Forest score as feature (Option A: iso_score=0).
-/// Processes transactions in batch and returns per-transaction anomaly scores.
+/// Processes transactions in a single batched ONNX inference call.
+/// Converts P(fraud) to IF-style anomaly scores for downstream severity derivation.
 /// </summary>
 public sealed class OnnxAnomalyDetectionService : IAnomalyDetectionService, IDisposable
 {
@@ -48,37 +49,41 @@ public sealed class OnnxAnomalyDetectionService : IAnomalyDetectionService, IDis
         CancellationToken cancellationToken = default)
     {
         if (transactions.Count == 0)
-        {
             return Task.FromResult(new AnomalyDetectionResult([], 0, 0f));
-        }
 
-        var anomalies = new List<TransactionAnomaly>();
+        var featureCount = AnomalyDetectionFeatureMapper.FeatureCount;
+        var batchData = new float[transactions.Count * featureCount];
 
         for (var i = 0; i < transactions.Count; i++)
         {
             var featureVector = _mapper.Map(transactions[i]);
-            var tensor = new DenseTensor<float>(
-                featureVector, [1, AnomalyDetectionFeatureMapper.FeatureCount]);
-
-            var inputs = new List<NamedOnnxValue>
-            {
-                NamedOnnxValue.CreateFromTensor(_inputName, tensor)
-            };
-
-            using var results = _session.Run(inputs);
-            var (fraudProbability, isAnomaly) = ExtractResult(results);
-
-            if (isAnomaly)
-            {
-                var reason = GenerateExplanation(transactions[i], fraudProbability);
-                anomalies.Add(new TransactionAnomaly(
-                    i, fraudProbability, true, reason));
-            }
+            Array.Copy(featureVector, 0, batchData, i * featureCount, featureCount);
         }
 
-        var anomalyRate = transactions.Count > 0
-            ? (float)anomalies.Count / transactions.Count * 100f
-            : 0f;
+        var tensor = new DenseTensor<float>(
+            batchData, [transactions.Count, featureCount]);
+
+        var inputs = new List<NamedOnnxValue>
+        {
+            NamedOnnxValue.CreateFromTensor(_inputName, tensor)
+        };
+
+        using var results = _session.Run(inputs);
+        var probabilities = ExtractBatchProbabilities(results, transactions.Count);
+
+        var anomalies = new List<TransactionAnomaly>();
+        for (var i = 0; i < transactions.Count; i++)
+        {
+            var fraudProb = probabilities[i];
+            if (fraudProb < _options.AnomalyProbabilityThreshold)
+                continue;
+
+            var anomalyScore = ConvertToAnomalyScore(fraudProb);
+            var reason = GenerateExplanation(transactions[i], fraudProb);
+            anomalies.Add(new TransactionAnomaly(i, anomalyScore, true, reason));
+        }
+
+        var anomalyRate = (float)anomalies.Count / transactions.Count * 100f;
 
         _logger.LogDebug(
             "Anomaly detection: {AnomalyCount}/{Total} flagged ({Rate:F1}%)",
@@ -88,17 +93,34 @@ public sealed class OnnxAnomalyDetectionService : IAnomalyDetectionService, IDis
             anomalies, transactions.Count, anomalyRate));
     }
 
-    private (float fraudProbability, bool isAnomaly) ExtractResult(
-        IDisposableReadOnlyCollection<DisposableNamedOnnxValue> results)
+    /// <summary>
+    /// Extracts P(fraud=1) for each row from the batched XGBoost output tensor.
+    /// Output shape: [batch_size, 2] where column 1 = P(fraud=1).
+    /// </summary>
+    private static float[] ExtractBatchProbabilities(
+        IDisposableReadOnlyCollection<DisposableNamedOnnxValue> results, int batchSize)
     {
         var probResult = results.First(r => r.Name == "probabilities");
-        var tensor = probResult.AsTensor<float>();
-        var fraudProb = tensor[0, 1]; // P(fraud=1)
-        return (fraudProb, fraudProb >= _options.AnomalyProbabilityThreshold);
+        var outputTensor = probResult.AsTensor<float>();
+        var probs = new float[batchSize];
+
+        for (var i = 0; i < batchSize; i++)
+            probs[i] = outputTensor[i, 1]; // P(fraud=1)
+
+        return probs;
     }
 
     /// <summary>
-    /// Generates heuristic SHAP-proxy explanations from feature values.
+    /// Converts P(fraud) (0..1) to Isolation-Forest-style anomaly score
+    /// compatible with <see cref="Domain.Entities.AI.AnomalyAlert.SetAnomalyScore"/>.
+    /// Mapping: P(fraud) 0.5 → 0.0, P(fraud) 0.75 → -0.5, P(fraud) 1.0 → -1.0.
+    /// Lower score = more anomalous, matching IF semantics.
+    /// </summary>
+    public static float ConvertToAnomalyScore(float fraudProbability) =>
+        -2f * (fraudProbability - 0.5f);
+
+    /// <summary>
+    /// Generates heuristic explanations from transaction feature values.
     /// </summary>
     public static string GenerateExplanation(
         TransactionFeatures txn, float fraudProbability)
@@ -114,12 +136,12 @@ public sealed class OnnxAnomalyDetectionService : IAnomalyDetectionService, IDis
         if (txn.TransactionCount24h > 20)
             reasons.Add($"High transaction frequency ({txn.TransactionCount24h} in 24h)");
 
-        if (txn.Amount % 100 == 0 && txn.Amount > 10_000)
+        if (txn.Amount % 100m == 0m && txn.Amount > 10_000m)
             reasons.Add($"Large round-number transaction (₹{txn.Amount:N0})");
 
         return reasons.Count > 0
             ? string.Join("; ", reasons)
-            : $"Anomaly score {fraudProbability:F3} exceeds threshold";
+            : $"Fraud probability {fraudProbability:F3} exceeds threshold";
     }
 
     private static SessionOptions CreateSessionOptions()

@@ -2,7 +2,7 @@ namespace VelocityCredit.Infrastructure.AI.Services;
 
 /// <summary>
 /// Resolves ONNX model file paths from the configured models directory.
-/// Checks AppContext.BaseDirectory first (deployed), then ContentRootPath (dev).
+/// Checks AppContext.BaseDirectory first (deployed), then Directory.GetCurrentDirectory() (dev).
 /// </summary>
 internal static class OnnxModelPathResolver
 {

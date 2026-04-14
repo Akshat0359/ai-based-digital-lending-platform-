@@ -51,6 +51,13 @@ public sealed class SemanticKernelChatbotService : IChatbotService
         List<ChatMessageDto>? history = null,
         CancellationToken cancellationToken = default)
     {
+        if (!_kernelFactory.IsChatCompletionConfigured)
+        {
+            _logger.LogDebug(
+                "Chat completion not configured, using FAQ fallback for user {UserId}", userId);
+            return CreateFallbackResponse(message);
+        }
+
         try
         {
             var kernel = _kernelFactory.CreateKernel();

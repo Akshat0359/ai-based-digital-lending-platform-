@@ -25,8 +25,19 @@ public sealed class ChatbotKernelFactory
     }
 
     /// <summary>
+    /// Returns true when chat completion is properly configured (Ollama endpoint or OpenAI key).
+    /// </summary>
+    public bool IsChatCompletionConfigured =>
+        (_options.Provider.Equals("Ollama", StringComparison.OrdinalIgnoreCase)
+         && !string.IsNullOrEmpty(_options.OllamaEndpoint))
+        || !string.IsNullOrEmpty(_options.ApiKey);
+
+    /// <summary>
     /// Creates a configured Semantic Kernel instance with plugins registered.
     /// </summary>
+    /// <exception cref="InvalidOperationException">
+    /// Thrown when chat completion is not configured. Check <see cref="IsChatCompletionConfigured"/> first.
+    /// </exception>
     public Kernel CreateKernel()
     {
         var builder = Kernel.CreateBuilder();
@@ -54,22 +65,21 @@ public sealed class ChatbotKernelFactory
 
             _logger.LogInformation(
                 "Chatbot configured for Ollama at {Endpoint}", _options.OllamaEndpoint);
+            return;
         }
-        else
+
+        var apiKey = _options.ApiKey;
+        if (string.IsNullOrEmpty(apiKey))
         {
-            var apiKey = _options.ApiKey;
-            if (string.IsNullOrEmpty(apiKey))
-            {
-                _logger.LogWarning(
-                    "OpenAI API key not configured. Chatbot will use fallback responses.");
-                return;
-            }
-
-            builder.AddOpenAIChatCompletion(
-                modelId: _options.ModelId,
-                apiKey: apiKey);
-
-            _logger.LogInformation("Chatbot configured for OpenAI model {ModelId}", _options.ModelId);
+            _logger.LogWarning(
+                "OpenAI API key not configured. Chatbot will use FAQ fallback responses.");
+            return;
         }
+
+        builder.AddOpenAIChatCompletion(
+            modelId: _options.ModelId,
+            apiKey: apiKey);
+
+        _logger.LogInformation("Chatbot configured for OpenAI model {ModelId}", _options.ModelId);
     }
 }

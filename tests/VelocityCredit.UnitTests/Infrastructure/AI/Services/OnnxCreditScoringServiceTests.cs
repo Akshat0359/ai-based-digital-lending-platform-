@@ -35,14 +35,13 @@ public class OnnxCreditScoringServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task PredictDefaultProbability_ReturnsFeatureImportance()
+    public async Task PredictDefaultProbability_ReturnsEmptyFeatureImportance()
     {
         var features = CreateTypicalBorrower();
         var result = await _service.PredictDefaultProbabilityAsync(features);
 
-        result.FeatureImportance.Should().HaveCount(14);
-        result.FeatureImportance.Should().ContainKey("log_monthly_income");
-        result.FeatureImportance.Should().ContainKey("estimated_dti");
+        // ONNX model does not export SHAP values; importance is empty
+        result.FeatureImportance.Should().BeEmpty();
     }
 
     [Fact]

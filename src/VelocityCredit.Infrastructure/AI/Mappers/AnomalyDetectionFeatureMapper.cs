@@ -23,7 +23,7 @@ public sealed class AnomalyDetectionFeatureMapper
         [
             MathF.Log(1 + (float)f.Amount),       // amount_log
             f.AmountZScore > 2.0f ? 1f : 0f,      // is_high_amount
-            (float)f.Amount % 100 == 0 ? 1f : 0f, // is_round_amount
+            f.Amount % 100m == 0m ? 1f : 0f,      // is_round_amount
             f.Hour,                                 // hour (0–23)
             f.DayOfWeek,                            // day_of_week (0–6)
             f.IsNight ? 1f : 0f,                   // is_night

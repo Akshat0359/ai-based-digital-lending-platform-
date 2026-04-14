@@ -1,6 +1,8 @@
 using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using VelocityCredit.Domain.Entities.AI;
+using VelocityCredit.Domain.Enums;
 using VelocityCredit.Domain.ValueObjects;
 using VelocityCredit.Infrastructure.AI.Mappers;
 using VelocityCredit.Infrastructure.AI.Services;
@@ -77,9 +79,41 @@ public class OnnxAnomalyDetectionServiceTests : IDisposable
         {
             anomaly.Reason.Should().NotBeNullOrEmpty();
             anomaly.IsAnomaly.Should().BeTrue();
-            anomaly.AnomalyScore.Should().BeInRange(0f, 1f);
+            // AnomalyScore is IF-style: ≤ 0 means flagged anomaly
+            anomaly.AnomalyScore.Should().BeLessThanOrEqualTo(0f);
         }
     }
+
+    // ── ConvertToAnomalyScore ─────────────────────────────────────────────────
+
+    [Theory]
+    [InlineData(0.5f, 0.0f)]     // Threshold boundary → exactly 0
+    [InlineData(0.75f, -0.5f)]   // → -0.5 (High severity threshold)
+    [InlineData(1.0f, -1.0f)]    // Maximum fraud → -1.0
+    [InlineData(0.6f, -0.2f)]    // Moderate probability
+    public void ConvertToAnomalyScore_MapsCorrectly(float fraudProb, float expected)
+    {
+        OnnxAnomalyDetectionService.ConvertToAnomalyScore(fraudProb)
+            .Should().BeApproximately(expected, 0.001f);
+    }
+
+    [Fact]
+    public void ConvertToAnomalyScore_AlignWithAlertSeverityThresholds()
+    {
+        // High severity: score < -0.5 ← fraudProb > 0.75
+        var highScore = OnnxAnomalyDetectionService.ConvertToAnomalyScore(0.85f);
+        AnomalyAlert.DeriveSeverity(highScore).Should().Be(AlertSeverity.High);
+
+        // Medium severity: -0.5 <= score < 0 ← 0.5 < fraudProb <= 0.75
+        var mediumScore = OnnxAnomalyDetectionService.ConvertToAnomalyScore(0.65f);
+        AnomalyAlert.DeriveSeverity(mediumScore).Should().Be(AlertSeverity.Medium);
+
+        // Low severity: score >= 0 ← fraudProb <= 0.5
+        var lowScore = OnnxAnomalyDetectionService.ConvertToAnomalyScore(0.45f);
+        AnomalyAlert.DeriveSeverity(lowScore).Should().Be(AlertSeverity.Low);
+    }
+
+    // ── GenerateExplanation ───────────────────────────────────────────────────
 
     [Fact]
     public void GenerateExplanation_HighAmount_ExplainsAmount()

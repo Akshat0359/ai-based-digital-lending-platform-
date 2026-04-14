@@ -653,7 +653,7 @@ All ONNX services are registered as **Singleton** — `InferenceSession` is expe
 |---------|-----------|-------|----------|--------|
 | `OnnxCreditScoringService` | `ICreditScoringService` | `credit_scoring_v1.onnx` (LightGBM) | 14 features | P(default), feature importance |
 | `OnnxLoanRecommendationService` | `ILoanRecommendationService` | `loan_recommendation_v1.onnx` (XGBoost) | 8 features | 4-class probabilities (Personal/Business/Education/Emergency) |
-| `OnnxAnomalyDetectionService` | `IAnomalyDetectionService` | `anomaly_detection_v1.onnx` (XGBoost) | 16 features | Per-transaction anomaly scores + explanations |
+| `OnnxAnomalyDetectionService` | `IAnomalyDetectionService` | `anomaly_detection_v1.onnx` (XGBoost) | 16 features | Batched inference, P(fraud) → IF-style anomaly scores, explanations |
 | `OnnxFinancialHealthService` | `IFinancialHealthService` | `financial_health_v3_rf_processed_input.onnx` (RF) | 13 features | P(delinquent), health recommendations |
 
 ### Feature Mappers

@@ -59,13 +59,10 @@ public sealed class OnnxCreditScoringService : ICreditScoringService, IDisposabl
         using var results = _session.Run(inputs);
         var defaultProbability = ExtractDefaultProbability(results);
 
-        // Build feature importance proxy from input values
-        var featureNames = GetFeatureNames();
+        // Note: ONNX model does not export per-prediction SHAP values.
+        // Feature importance is not available from this inference path.
+        // Consumers should not interpret these as SHAP attributions.
         var importance = new Dictionary<string, float>();
-        for (var i = 0; i < featureVector.Length; i++)
-        {
-            importance[featureNames[i]] = featureVector[i];
-        }
 
         _logger.LogDebug(
             "Credit score prediction: P(default)={Probability:F4}", defaultProbability);
@@ -90,15 +87,6 @@ public sealed class OnnxCreditScoringService : ICreditScoringService, IDisposabl
         var firstMap = seqMaps[0].AsDictionary<long, float>();
         return firstMap.TryGetValue(1, out var prob) ? prob : 0.5f;
     }
-
-    private static string[] GetFeatureNames() =>
-    [
-        "log_monthly_income", "employment_stability", "estimated_dti",
-        "age_band", "has_existing_emi", "total_delinquencies",
-        "has_delinquency", "active_ratio", "unsecured_ratio",
-        "credit_mix_count", "log_total_inquiries", "education_encoded",
-        "marital_encoded", "gender_encoded"
-    ];
 
     private static SessionOptions CreateSessionOptions()
     {
