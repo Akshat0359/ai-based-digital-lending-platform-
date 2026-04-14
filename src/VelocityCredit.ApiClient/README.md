@@ -513,7 +513,11 @@ VelocityCredit.ApiClient/
 │   ├── IProductsApiClient.cs            # Products API client interface
 │   ├── ProductsApiClient.cs        # Products API client implementation
 │   ├── IAuthenticationApiClient.cs      # Authentication API client interface
-│   └── AuthenticationApiClient.cs       # Authentication API client implementation
+│   ├── AuthenticationApiClient.cs       # Authentication API client implementation
+│   ├── IAiApiClient.cs                  # AI credit scoring & anomaly client interface
+│   ├── AiApiClient.cs                   # AI credit scoring & anomaly client implementation
+│   ├── IChatbotApiClient.cs             # Chatbot client interface
+│   └── ChatbotApiClient.cs             # Chatbot client implementation
 ├── Examples/
 │   └── ProductServiceExample.cs      # Usage examples
 ├── RESILIENCE.md      # Resilience documentation
