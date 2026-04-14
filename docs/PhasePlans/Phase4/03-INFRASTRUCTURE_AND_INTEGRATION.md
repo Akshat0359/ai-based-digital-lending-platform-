@@ -128,9 +128,10 @@ float[8]: [
 ```
 
 **Output Parsing:**
-- XGBoost multi-class: `probabilities` is a list of dicts: `[{0: P(Personal), 1: P(Business), 2: P(Education), 3: P(Emergency)}]`
+- XGBoost multi-class: `probabilities` is a 2D tensor `float[N, 4]` where columns are `[P(Personal), P(Business), P(Education), P(Emergency)]`
+- In .NET, read as `ReadOnlySpan<float>` from `OrtValue`, index: `probabilities[0..4]` for first sample
 - Sort by probability descending
-- Map class IDs to `LoanProductType` enum names
+- Map class indices to `LoanProductType` enum names
 - Return top-3 (or all 4) recommendations
 
 ### 9.2 Grade Encoding from CIBIL Score
@@ -519,7 +520,7 @@ public class RiskThresholdOptions
 
 public class FinancialHealthOptions
 {
-    public string ModelPath { get; set; } = "AI/Models/financial_health_v3.onnx";
+    public string ModelPath { get; set; } = "AI/Models/financial_health_v3_rf_processed_input.onnx";
     public decimal HealthyThreshold { get; set; } = 0.10m;
     public decimal AtRiskThreshold { get; set; } = 0.50m;
 }
@@ -580,7 +581,7 @@ src/VelocityCredit.Api/
 │       ├── credit_scoring_v1.onnx
 │       ├── loan_recommendation_v1.onnx
 │       ├── anomaly_detection_v1.onnx
-│       ├── financial_health_v3.onnx
+│       ├── financial_health_v3_rf_processed_input.onnx
 │       └── model_registry.json
 ```
 
@@ -776,16 +777,18 @@ Tables created: CreditAssessments, LoanRecommendations, ChatConversations, ChatM
       "file": "credit_scoring_v1.onnx",
       "trainedOn": "2026-04-14",
       "dataset": "CreditRiskModelling-CIBIL",
-      "records": 50000,
+      "records": 51336,
       "metrics": {
-        "auc_roc": 0.78,
-        "f1_default": 0.55,
+        "auc_roc": 0.8196,
+        "f1_default": 0.60,
         "precision_default": 0.50,
-        "recall_default": 0.60
+        "recall_default": 0.74
       },
       "features": 14,
       "inputName": "input",
-      "outputNames": ["label", "probabilities"]
+      "inputShape": [-1, 14],
+      "outputNames": ["label", "probabilities"],
+      "outputFormat": "label=tensor(int64), probabilities=seq(map(int64,tensor(float)))"
     },
     {
       "name": "loan_recommendation",
@@ -793,15 +796,19 @@ Tables created: CreditAssessments, LoanRecommendations, ChatConversations, ChatM
       "file": "loan_recommendation_v1.onnx",
       "trainedOn": "2026-04-14",
       "dataset": "LendingClub-IndiaPreprocessed",
-      "records": 2260000,
+      "records": 2260664,
       "metrics": {
-        "macro_f1": 0.40,
-        "balanced_accuracy": 0.50
+        "accuracy": 0.9244,
+        "balanced_accuracy": 0.3530,
+        "macro_f1": 0.2839,
+        "weighted_f1": 0.9399
       },
       "features": 8,
       "inputName": "input",
+      "inputShape": [-1, 8],
       "outputNames": ["label", "probabilities"],
-      "note": "Prototype — proxy labels from US data"
+      "outputFormat": "label=tensor(int64), probabilities=tensor(float)[N,4]",
+      "note": "Prototype — proxy labels from US data; retrain on real Indian data for production"
     },
     {
       "name": "anomaly_detection",
@@ -809,36 +816,41 @@ Tables created: CreditAssessments, LoanRecommendations, ChatConversations, ChatM
       "file": "anomaly_detection_v1.onnx",
       "trainedOn": "2026-04-14",
       "dataset": "IEEE-CIS-FraudDetection",
-      "records": 590540,
+      "records": 183286,
       "metrics": {
-        "auc_roc": 0.92,
-        "pr_auc": 0.50,
-        "f1": 0.60,
-        "precision": 0.70,
-        "recall": 0.60
+        "roc_auc": 0.8420,
+        "pr_auc": 0.4541,
+        "precision": 0.1733,
+        "recall": 0.6324,
+        "f1": 0.2720
       },
       "features": 16,
       "inputName": "input",
-      "outputNames": ["label", "probabilities"]
+      "inputShape": [-1, 16],
+      "outputNames": ["label", "probabilities"],
+      "outputFormat": "label=tensor(int64), probabilities=tensor(float)[N,2]"
     },
     {
       "name": "financial_health",
       "version": "v3",
-      "file": "financial_health_v3.onnx",
+      "file": "financial_health_v3_rf_processed_input.onnx",
       "trainedOn": "2026-04-14",
       "dataset": "GiveMeSomeCredit",
       "records": 150000,
       "metrics": {
-        "auc_roc": 0.86,
-        "pr_auc": 0.40,
-        "accuracy": 0.80,
-        "f1_delinquent": 0.35,
-        "recall_delinquent": 0.60
+        "roc_auc": 0.8645,
+        "pr_auc": 0.3871,
+        "brier_score": 0.0496,
+        "precision_delinquent_t021": 0.3882,
+        "recall_delinquent_t021": 0.4928,
+        "f1_delinquent_t021": 0.4343
       },
       "features": 13,
-      "inputName": "X",
-      "outputNames": ["output_label", "output_probability"],
-      "postProcessing": "isotonic_calibration + 3-class threshold mapping"
+      "inputName": "float_input",
+      "inputShape": [-1, 13],
+      "outputNames": ["label", "probabilities"],
+      "outputFormat": "label=tensor(int64), probabilities=tensor(float)[N,2] where [P(non-delinquent), P(delinquent)]",
+      "postProcessing": "isotonic_calibration (optional) + 3-class threshold mapping (Healthy<0.10, AtRisk<0.50, Critical≥0.50)"
     }
   ]
 }
@@ -848,12 +860,12 @@ Tables created: CreditAssessments, LoanRecommendations, ChatConversations, ChatM
 
 ```
 AI/Models/
-├── credit_scoring_v1.onnx         ← Current production
-├── credit_scoring_v2.onnx         ← Candidate (A/B test)
+├── credit_scoring_v1.onnx                      ← Current production
+├── credit_scoring_v2.onnx                      ← Candidate (A/B test)
 ├── loan_recommendation_v1.onnx
 ├── anomaly_detection_v1.onnx
-├── financial_health_v3.onnx
-└── model_registry.json            ← Metadata + metrics
+├── financial_health_v3_rf_processed_input.onnx
+└── model_registry.json                         ← Metadata + metrics
 ```
 
 **Versioning rules:**

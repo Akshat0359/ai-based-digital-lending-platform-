@@ -86,7 +86,7 @@ Phase 4: AI Features
 │        (Function calling plugins, in-memory FAQ RAG)
 ├── 4.4a Anomaly Detection      → anomaly_detection_v1.onnx
 │        (Isolation Forest + XGBoost ensemble, IEEE-CIS Fraud Detection dataset)
-└── 4.4b Financial Health       → financial_health_v3.onnx
+└── 4.4b Financial Health       → financial_health_v3_rf_processed_input.onnx
          (Random Forest + isotonic calibration, Give Me Some Credit dataset)
 ```
 
@@ -122,10 +122,10 @@ Predict the probability that a borrower will default on a loan, producing a Velo
 | Property | Value |
 |----------|-------|
 | **Source** | [kaggle.com/datasets/heydido/creditriskmodelling-cibil-dataset](https://www.kaggle.com/datasets/heydido/creditriskmodelling-cibil-dataset) |
-| **Records** | ~50,000 credit records (two `.xlsx` files merged on `PROSPECTID`) |
+| **Records** | ~51,336 credit records (two `.xlsx` files merged on `PROSPECTID`) |
 | **Origin** | India-native CIBIL bureau data — no currency/score conversion needed |
 | **Target** | `Approved_Flag`: P1/P2 = non-default (0), P3/P4 = default (1) |
-| **Default Rate** | Derived from P3/P4 distribution |
+| **Default Rate** | 25.97% (13,334 default / 51,336 total) |
 | **Key Features** | `NETMONTHLYINCOME`, `AGE`, `Time_With_Curr_Empr`, `num_times_30p_dpd`, `num_times_60p_dpd`, `num_times_delinquent`, `Tot_Active_TL`, `Unsecured_TL`, `Secured_TL`, `CC_TL`, `PL_TL`, `EDUCATION`, `MARITALSTATUS`, `GENDER`, trade line features |
 | **License** | Kaggle (open for research) |
 
@@ -201,8 +201,8 @@ Several columns use `-99999` as a missing indicator (e.g., `Age_Oldest_TL`, `tim
 ### 3.6 Output → CreditAssessment Entity
 
 The ONNX model outputs:
-- `label`: Predicted class (0 = non-default, 1 = default)
-- `probabilities`: `[{0: P(non-default), 1: P(default)}]`
+- `label`: Predicted class (0 = non-default, 1 = default) as `tensor(int64)`
+- `probabilities`: `seq(map(int64, tensor(float)))` — extract `probabilities[0][1]` for P(default)
 
 .NET post-processing:
 ```
@@ -249,11 +249,13 @@ Purpose Mapping:
 
 #### Class Weights Instead of SMOTE
 
-The raw dataset is extremely imbalanced (~97.8% Personal). SMOTE would generate millions of synthetic copies from hundreds of originals — a recipe for overfitting. Instead:
+The raw dataset is extremely imbalanced (~97.6% Personal). The notebook uses Optuna to search the hyperparameter space, including whether to apply SMOTE or rely on class weights alone:
 
-- **Class weights**: Inverse-frequency via `sklearn.utils.class_weight.compute_sample_weight('balanced', y)` — each sample's weight = `n_samples / (n_classes × n_class_samples)`
-- **No synthetic data generation** — the model sees only real samples
-- **No SMOTE information leakage** between CV folds
+- **Best approach (from Optuna)**: SMOTE (capped at 10× minority class size) + class weights
+- **SMOTE inside CV folds** — prevents information leakage between training and validation
+- **Inverse-frequency class weights**: `sklearn.utils.class_weight.compute_sample_weight('balanced', y)` — each sample's weight = `n_samples / (n_classes × n_class_samples)`
+
+> **Note:** Despite the balancing strategies, the extreme class imbalance (Education: 0.02% = 424 samples) means minority classes remain difficult to learn. The pipeline is sound; better data is the path to better results.
 
 #### Rejected Data Exclusion
 
@@ -305,8 +307,8 @@ Applied to Lending Club data before model training:
 ### 4.7 Output → LoanRecommendation DTO
 
 The ONNX model outputs:
-- `label`: Predicted class (0–3)
-- `probabilities`: `[{0: P(Personal), 1: P(Business), 2: P(Education), 3: P(Emergency)}]`
+- `label`: Predicted class (0–3) as `tensor(int64)`
+- `probabilities`: 2D tensor `float[N, 4]` where columns are `[P(Personal), P(Business), P(Education), P(Emergency)]`
 
 .NET post-processing:
 - Sort products by probability descending
@@ -387,9 +389,9 @@ Detect anomalous transactions in a borrower's spending patterns, flagging potent
 | Property | Value |
 |----------|-------|
 | **Source** | [kaggle.com/competitions/ieee-fraud-detection](https://www.kaggle.com/competitions/ieee-fraud-detection/data) |
-| **Records** | ~590,540 transactions (training set) |
+| **Records** | ~183,286 transactions after merge (training: 146,629, test: 36,657) |
 | **Origin** | Real-world card transactions (Vesta Corporation + IEEE CIS partnership) |
-| **Fraud Rate** | ~3.5% (realistic class imbalance) |
+| **Fraud Rate** | 2.89% (5,289 fraud / 183,286 total) |
 | **Tables** | `train_transaction.csv` (394 cols) + `train_identity.csv` (41 cols), merged on `TransactionID` |
 | **Benchmark** | [FDB paper (arXiv 2208.14417)](https://arxiv.org/abs/2208.14417): raw-feature AUC-ROC 0.921–0.923 with RF/CatBoost/LightGBM |
 | **License** | Kaggle Competition (open for research) |
@@ -668,9 +670,9 @@ pip install optuna shap             # Tuning + explainability
 
 | Model | Library | Export Function | Notes |
 |---|---|---|---|
-| LightGBM (4.1) | `onnxmltools` | `convert_lightgbm(model, initial_types, target_opset=13)` | Output: `label` + `probabilities` dict |
-| XGBoost (4.2, 4.4a) | `onnxmltools` | `convert_xgboost(model, initial_types, target_opset=13)` | Multi-class: dict per class |
-| Random Forest (4.4b) | `skl2onnx` | `to_onnx(model, X_sample, target_opset=13)` | Binary classification |
+| LightGBM (4.1) | `onnxmltools` | `convert_lightgbm(model, initial_types, target_opset=13)` | Output: `label` + `probabilities` as `seq(map(int64,tensor(float)))` |
+| XGBoost (4.2, 4.4a) | `onnxmltools` | `convert_xgboost(model, initial_types, target_opset=13)` | Output: `label` + `probabilities` as `tensor(float)` 2D array |
+| Random Forest (4.4b) | `skl2onnx` | `to_onnx(model, X_sample, target_opset=13)` | Input name: `float_input`. Output: `label` + `probabilities` as `tensor(float)` 2D array |
 
 ### 9.3 Common Gotchas
 
@@ -678,8 +680,9 @@ pip install optuna shap             # Tuning + explainability
 |---|---|
 | `onnxmltools` version mismatch | Use `onnxmltools >= 1.16.0` for LightGBM 4.x+ |
 | ONNX opset too low | Set `target_opset=13` for OnnxRuntime 1.24.4 |
-| LightGBM probability output format | Output `probabilities` is a list of dicts: `probabilities[i][1]` for class-1 |
-| XGBoost multi-class output | Output `probabilities` is a list of dicts with class keys (0, 1, 2, 3) |
+| LightGBM probability output format | Output `probabilities` is `seq(map(int64,tensor(float)))`: extract `probabilities[0][1]` for P(default) |
+| XGBoost output format varies | Multi-class (4.2): `tensor(float)[N, 4]`. Binary (4.4a): `tensor(float)[N, 2]`. Index columns directly. |
+| sklearn RF input name | `skl2onnx` names the input `float_input`, NOT `input` — verify in .NET code |
 | Input name mismatch in .NET | Verify with `session.get_inputs()[0].name` — must match in C# code |
 | Float32 requirement | Cast from float64 before ONNX inference — ONNX requires float32 |
 | Categorical features | Must be encoded BEFORE ONNX conversion — no native categorical in ONNX |
@@ -700,45 +703,55 @@ pip install optuna shap             # Tuning + explainability
 
 ### 10.1 Credit Scoring (4.1)
 
-| Metric | Target | Notes |
-|---|---|---|
-| **AUC-ROC** | ≥ 0.78 | India-native CIBIL dataset (without Credit_Score leakage) |
-| **F1 (default class)** | ≥ 0.55 | Imbalanced dataset — F1 more informative than accuracy |
-| **Precision (default)** | ≥ 0.50 | Minimize false positives (wrongly rejected applicants) |
-| **Recall (default)** | ≥ 0.60 | Catch most actual defaults |
+| Metric | Target | Achieved | Notes |
+|---|---|---|---|
+| **AUC-ROC** | ≥ 0.78 | **0.8196** ✅ | India-native CIBIL dataset (without Credit_Score leakage) |
+| **F1 (default class)** | ≥ 0.55 | **0.60** ✅ | Imbalanced dataset — F1 more informative than accuracy |
+| **Precision (default)** | ≥ 0.50 | **0.50** ✅ | Minimize false positives (wrongly rejected applicants) |
+| **Recall (default)** | ≥ 0.60 | **0.74** ✅ | Catch most actual defaults |
+
+> **Dataset:** CreditRiskModelling CIBIL (~51,336 records). Default rate: 25.97%. Features: 14 (Credit_Score excluded to prevent leakage).
 
 ### 10.2 Loan Recommendations (4.2)
 
-| Metric | Target | Notes |
-|---|---|---|
-| **Macro F1** | ≥ 0.40 | Extremely imbalanced (97.8% Personal) — macro F1 is harsh |
-| **Balanced Accuracy** | ≥ 0.50 | Better metric for imbalanced multi-class |
-| **Per-class PR curves** | ✅ | Evaluate each product type independently |
+| Metric | Target | Achieved | Notes |
+|---|---|---|---|
+| **Macro F1** | ≥ 0.40 | **0.2839** ❌ | Extremely imbalanced (97.6% Personal) — macro F1 is harsh |
+| **Balanced Accuracy** | ≥ 0.50 | **0.3530** ❌ | Better metric for imbalanced multi-class |
+| **Accuracy** | — | **0.9244** | High due to majority-class dominance |
+| **Weighted F1** | — | **0.9399** | Useful for overall experience quality |
+| **Per-class PR curves** | ✅ | ✅ | Evaluate each product type independently |
 
-> **Honest assessment:** With proxy labels from US data and 97.8% class imbalance, this model is a proof-of-concept. Production accuracy will depend on Indian lending data with real product recommendation outcomes.
+> **Honest assessment:** With proxy labels from US data and 97.6% class imbalance, this model is a proof-of-concept. Neither macro F1 nor balanced accuracy targets were met — the minority classes (Business: 1.16%, Education: 0.02%, Emergency: 1.22%) have too few meaningful samples. Production accuracy will depend on Indian lending data with real product recommendation outcomes. The model pipeline and architecture are sound; the labels and data are the bottleneck.
 
 ### 10.3 Anomaly Detection (4.4a)
 
-| Metric | Target | Notes |
-|---|---|---|
-| **ROC-AUC** | ≥ 0.90 | Benchmark: 0.921–0.923 (FDB paper) |
-| **PR-AUC** | ≥ 0.50 | More informative than ROC for 3.5% fraud rate |
-| **Precision@k** | ≥ 0.70 | Of flagged anomalies, ≥70% are true anomalies |
-| **Recall** | ≥ 0.60 | Catch ≥60% of actual anomalies |
-| **F1-Score** | ≥ 0.60 | Balanced measure |
-| **SHAP** | ✅ TreeExplainer | Per-transaction attribution for RBI compliance |
+| Metric | Target | Achieved | Notes |
+|---|---|---|---|
+| **ROC-AUC** | ≥ 0.90 | **0.8420** ❌ | Benchmark: 0.921–0.923 (FDB paper, with all 400+ features incl. V-cols) |
+| **PR-AUC** | ≥ 0.50 | **0.4541** ❌ | More informative than ROC for 2.89% fraud rate |
+| **Precision** | ≥ 0.70 | **0.1733** ❌ | Low precision is typical for interpretable features (15 vs 400+) |
+| **Recall** | ≥ 0.60 | **0.6324** ✅ | Catch ≥60% of actual anomalies |
+| **F1-Score** | ≥ 0.60 | **0.2720** ❌ | Low due to precision/recall imbalance |
+| **SHAP** | ✅ TreeExplainer | ✅ | Per-transaction attribution for RBI compliance |
+
+> **Why targets were not met:** The notebook intentionally uses only 15 interpretable features (+ iso_score) out of 400+ available IEEE-CIS features. The anonymous V1–V339 columns achieve much higher AUC but are not interpretable — violating RBI explainability requirements. The model prioritizes recall (catching fraud) over precision. In production, retrain on Indian UPI/NEFT data with additional interpretable features.
 
 ### 10.4 Financial Health (4.4b)
 
-| Metric | Target | Notes |
-|---|---|---|
-| **ROC-AUC** | ≥ 0.85 | Benchmark: 0.855–0.866 (FDB paper) |
-| **PR-AUC** | ≥ 0.40 | Binary task on ~6.7% delinquency |
-| **Accuracy (t=0.5)** | ≥ 0.80 | Overall classification |
-| **F1 (delinquent, t=0.5)** | ≥ 0.35 | Minority class detection |
-| **Recall (delinquent)** | ≥ 0.60 | Catch most at-risk borrowers |
-| **SHAP** | ✅ TreeExplainer | Per-borrower attribution for RBI compliance |
+| Metric | Target | Achieved | Notes |
+|---|---|---|---|
+| **ROC-AUC** | ≥ 0.85 | **0.8645** ✅ | Benchmark: 0.855–0.866 (FDB paper) |
+| **PR-AUC** | ≥ 0.40 | **0.3871** ❌ | Binary task on ~6.7% delinquency (marginal miss) |
+| **Brier Score** | — | **0.0496** | Well-calibrated probabilities |
+| **Precision (delinquent, t=0.21)** | — | **0.3882** | At chosen operating threshold |
+| **Recall (delinquent, t=0.21)** | ≥ 0.60 | **0.4928** ❌ | Tunable via operating threshold |
+| **F1 (delinquent, t=0.21)** | ≥ 0.35 | **0.4343** ✅ | Minority class detection |
+| **Specificity (t=0.21)** | — | **0.9444** | Low false positive rate |
+| **SHAP** | ✅ TreeExplainer | ✅ | Per-borrower attribution for RBI compliance |
 
+> **Operating threshold:** 0.21 (not the default 0.50). This was tuned to balance recall and precision. The threshold is configurable in `appsettings.json` and should be tuned on production data.
+>
 > **Note on FDB benchmark comparison:** FDB paper reports AUC-ROC 0.855–0.866. Exact comparison requires identical preprocessing, missing-value handling, and evaluation protocol. Our comparison is approximate.
 
 ---

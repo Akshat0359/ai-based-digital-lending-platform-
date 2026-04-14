@@ -385,7 +385,7 @@ Thresholds MUST be configurable (not hard-coded) via `appsettings.json`:
       }
     },
     "FinancialHealth": {
-      "ModelPath": "AI/Models/financial_health_v3.onnx",
+      "ModelPath": "AI/Models/financial_health_v3_rf_processed_input.onnx",
       "HealthyThreshold": 0.10,
       "AtRiskThreshold": 0.50
     },

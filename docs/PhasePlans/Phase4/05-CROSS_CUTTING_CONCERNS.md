@@ -186,7 +186,7 @@ Run in Google Colab as part of model training pipeline:
 
 ```
 - ONNX output matches Python model predictions (atol=1e-5)
-- Input name matches expected ("input" for LightGBM/XGBoost, "X" for sklearn)
+- Input name matches expected ("input" for LightGBM/XGBoost, "float_input" for sklearn RF)
 - Output names match expected ("label", "probabilities")
 - Model file size < 50MB
 - Feature count matches .NET service expectation
@@ -435,13 +435,13 @@ Phase 3 (completed)
 The notebooks should be run BEFORE .NET implementation (to produce ONNX files):
 
 ```
-1. Colab_4_1_CreditScoring.ipynb    → credit_scoring_v1.onnx
-2. Colab_4_2_LoanRecommendations.ipynb → loan_recommendation_v1.onnx
-3. Colab_4_4a_AnomalyDetection.ipynb → anomaly_detection_v1.onnx
-4. Colab_4_4b_FinancialHealth_v3.ipynb → financial_health_v3.onnx
+1. Phase_4_1_Credit_Scoring_Model_Training.ipynb → credit_scoring_v1.onnx
+2. Phase_4_2_Loan_Recommendation_Model_Training.ipynb → loan_recommendation_v1.onnx
+3. Phase_4_4a_Spending_Anomaly_Detection.ipynb → anomaly_detection_v1.onnx
+4. Colab_4_4b_FinancialHealth_v3.ipynb → financial_health_v3_rf_processed_input.onnx
 ```
 
-Download ONNX files → Place in `src/VelocityCredit.Api/AI/Models/` → Verify with integration tests.
+Download ONNX files → Place in `src/VelocityCredit.Infrastructure/AI/Models/` → Verify with integration tests.
 
 ---
 
