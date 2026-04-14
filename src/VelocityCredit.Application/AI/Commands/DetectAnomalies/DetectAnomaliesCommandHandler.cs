@@ -142,6 +142,8 @@ public class DetectAnomaliesCommandHandler
 
         var firstDate = recordList.Min(r => r.TransactionDate);
 
+        // TransactionRecord has date and amount but not time-of-day or channel,
+        // so those features use defaults (Hour=12, IsNight=false, ChannelEncoded=0).
         return recordList.Select(r => new TransactionFeatures(
             Amount: r.Amount,
             AmountZScore: stdDev > 0
