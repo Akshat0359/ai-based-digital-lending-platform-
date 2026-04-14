@@ -540,7 +540,7 @@ Admin endpoints for AI model management, credit score overrides, and anomaly det
 | `GET` | `/api/v1/admin/ai/dashboard` | ViewDashboard | AI model performance dashboard |
 | `GET` | `/api/v1/admin/ai/credit-scores` | ViewCreditScores | List all credit assessments (paginated) |
 | `GET` | `/api/v1/admin/ai/credit-scores/{id}` | ViewCreditScores | Get a specific credit assessment |
-| `PUT` | `/api/v1/admin/ai/credit-scores/{id}/override` | OverrideCreditScore | Override a credit assessment (Admin only) |
+| `PUT` | `/api/v1/admin/ai/credit-scores/{id}/override` | OverrideCreditScore | Record an admin override with reason (Admin only) |
 | `POST` | `/api/v1/admin/ai/anomalies/run` | ManageAnomalies | Trigger anomaly detection for a borrower |
 
 ### AI Admin Policies
