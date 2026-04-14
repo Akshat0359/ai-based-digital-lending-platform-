@@ -25,7 +25,7 @@
 
 | Concern | Mitigation |
 |---|---|
-| **Aadhaar numbers** must never be sent to LLM | Regex filter (`\b[2-9]\d{3}\s?\d{4}\s?\d{4}\b`) strips Aadhaar patterns from chat messages BEFORE sending to OpenAI. Supports space-separated formatting (e.g., "2345 6789 0123"). Matches are replaced with `[REDACTED_AADHAAR]` for user transparency. Word boundaries reduce false positives on unrelated 12-digit sequences |
+| **Aadhaar numbers** must never be sent to LLM | Regex filter (`\b[2-9]\d{3}[\s-]?\d{4}[\s-]?\d{4}\b`) strips Aadhaar patterns from chat messages BEFORE sending to OpenAI. Supports space-separated (e.g., "2345 6789 0123") and hyphen-separated (e.g., "2345-6789-0123") formatting. Matches are replaced with `[REDACTED_AADHAAR]` for user transparency. Word boundaries reduce false positives on unrelated 12-digit sequences |
 | **PAN numbers** must not be in chat history | Regex filter (`\b[A-Z]{3}[PCHABGJLFT][A-Z]\d{4}[A-Z]\b`) strips PAN patterns. Matches are replaced with `[REDACTED_PAN]` |
 | **CIBIL score** is sensitive PII | Show `VelocityScore` (0–1000) to borrowers, never raw P(default) or CIBIL score via the AI endpoints |
 | **Chat messages** may contain PII | Store encrypted at rest (SQL Server Transparent Data Encryption). Do NOT log message content — only log metadata (conversationId, timestamp, toolsUsed) |
@@ -38,7 +38,7 @@
 | Input | Validation Rule | Why |
 |---|---|---|
 | Chat messages | Max 4000 chars, HTML-encoded, PII-stripped | Prevent prompt injection, XSS, and data leakage |
-| Feature values (ONNX input) | Type-checked `float[]`; sanitize non-finite values before inference (`NaN` → `0`, `+Inf` → `float.MaxValue`, `-Inf` → `float.MinValue`). Log warning with feature index when sanitization occurs. Request is still treated as successful. | NaN/Inf inputs can cause ONNX to produce NaN outputs silently; sanitization preserves service availability while making the behavior explicit and auditable |
+| Feature values (ONNX input) | Type-checked `float[]`; sanitize non-finite values before inference: `NaN` → feature's training median (from `model_registry.json`), `+Inf` → feature's training max, `-Inf` → feature's training min. Log warning with feature name and original value when sanitization occurs. Request is still treated as successful. | NaN/Inf inputs can cause ONNX to produce NaN outputs silently; using training medians (rather than 0, which has semantic meaning for financial features) preserves model behavior while making sanitization explicit and auditable |
 | BorrowerId in AI requests | Must match authenticated user's borrower profile | Prevent IDOR (one borrower accessing another's credit score) |
 | Admin override reason | Min 20 chars, HTML-encoded | Ensure audit trail has meaningful justification |
 | Dismissal reason | Min 10 chars, HTML-encoded | Ensure anomaly dismissals are documented |
@@ -325,7 +325,7 @@ Alerts:
 | **Very high DPD** (100+) | `NumberOfTimes90DaysLate > 20` | Clip to 20 (matching notebook OutlierClipper) |
 | **No transactions** for anomaly detection | `transactions.Count < 10` | Skip detection, return: "Insufficient data for anomaly analysis (need 10+ transactions)" |
 | **Single transaction** for anomaly detection | `transactions.Count == 1` | Z-score computation not possible — use global baseline or skip |
-| **NaN/Inf in feature vector** | Pre-inference validation | Replace NaN with 0, Inf with max float. Log warning |
+| **NaN/Inf in feature vector** | Pre-inference validation | Replace NaN with feature's training median, Inf with feature's training max/min (from model registry). Log warning with feature name |
 
 ### 26.2 Model Output Issues
 
