@@ -1,37 +1,30 @@
-# Colab Notebook: Phase 4.2 — Loan Recommendation Model Training (v2 — Fixed)
-
-> **Google Colab Notebook Outline**  
-> **Last Updated:** 14 April 2026  
-> **Output:** `loan_recommendation_v1.onnx`  
-> **Dataset:** Lending Club (2.26M accepted + 27.6M rejected, US → India preprocessed)
-
-### Key Fixes (v2)
-- **SMOTE class balancing** applied (was: no balancing → degenerate majority-class classifier)
-- **Rejected data concatenated** into training set (was: preprocessed but never used)
-- **Employment type mapping fixed** (was: always returning 0 for all records)
-- **Macro F1 as primary metric** (was: accuracy only → 97.6% was misleading)
-- **Per-class evaluation** and normalized confusion matrix added
-- **SHAP per-class** feature importance added
-
 # Colab Notebook: Phase 4.2 — Loan Product Recommendation
+
+> ⚠️ **Synthetic Prototype** — This notebook uses US Lending Club data adapted
+> to Indian lending context via PPP scaling and heuristic mappings. The target
+> labels are proxy labels derived from loan purpose, not true product
+> recommendations. Results should be interpreted as a proof-of-concept pipeline,
+> not a production-ready model.
 
 > **Google Colab Notebook Outline**
 > **Last Updated:** 14 April 2026
 > **Output:** `loan_recommendation_v1.onnx`
-> **Dataset:** Lending Club (2.26M accepted + 27.6M rejected, US → India preprocessed)
+> **Dataset:** Lending Club (2.26M accepted loans, US → India preprocessed)
 > **Model:** XGBoost Multi-Class Classifier (4 classes)
 > **Target:** LoanProductType (Personal=0, Business=1, Education=2, Emergency=3)
 
 ### Key Design Decisions
-- **Class balancing with SMOTE**: The raw dataset is extremely imbalanced (97.6% Personal).
-  Without balancing, the model degenerates into a majority-class classifier. We use SMOTE
-  to synthetically oversample minority classes to achieve near-equal class representation.
-- **Rejected data integration**: 200K rejected applications are preprocessed and concatenated
-  into the training set as high-risk "Personal" loans (with a `rejected` flag feature).
-- **Employment type fix**: The original `emp_length` field doesn't contain "self" or "business"
-  substrings. We use `home_ownership` and business/self-employment heuristics instead.
-- **Macro F1 as primary metric**: Accuracy is misleading with imbalanced classes. We optimize
-  for macro F1 to ensure all product types are predicted, not just Personal.
+- **Class weights instead of SMOTE**: The raw dataset is extremely imbalanced (97.8% Personal).
+  Instead of SMOTE (which would generate millions of synthetic samples from hundreds of originals),
+  we use inverse-frequency class weights via XGBoost's `sample_weight` parameter.
+- **No rejected data**: Rejected applications lack ground-truth product types. Assigning them
+  all to Personal inflates the majority class and adds noise. They are excluded.
+- **SMOTE inside CV folds** (optional trial): When SMOTE is tested, it is applied inside each
+  CV fold to prevent information leakage between folds.
+- **Macro F1 + balanced accuracy**: Primary metrics that account for class imbalance.
+- **Per-class PR curves**: Evaluate each product type independently.
+- **Proxy labels**: The target is derived from `purpose` field mapping, not true lender
+  recommendations. This is acknowledged as a prototype limitation.
 
 ---
 
@@ -213,91 +206,54 @@ print(f"Monthly income (INR): ₹{df['monthly_income_inr'].median():,.0f} median
 
 ---
 
-## Cell 4: Process Rejected Data & Concatenate
+## Cell 4: Rejected Data — Decision
 
-**CRITICAL FIX**: In the previous version, rejected data was preprocessed but never actually
-concatenated into the training set. Now we properly merge it.
+**EXCLUDED from training.** Rejected applications lack ground-truth product type labels.
+In the previous version, all 200K rejected apps were assigned `product_type = Personal`,
+which inflated the already-dominant majority class from 97.8% to ~99%. This distorted
+training without adding useful signal (the `rejected` flag wasn't even in the feature set).
+
+For production with Indian lending data, rejected applications should be modeled via
+**reject inference** techniques, not by assigning fake labels.
 
 ```python
 # ============================================================================
-# Process Rejected Data — adds negative risk signal
+# Rejected Data — EXCLUDED from Training
+# ============================================================================
+# Rejected applications are excluded because:
+#   1. No ground-truth product_type — assigning all to Personal inflated
+#      the majority class from 97.8% to ~99%, adding noise not signal.
+#   2. Features are sparse (no grade, default income/interest, etc.)
+#   3. The 'rejected' flag was not in the feature set, so the model had
+#      no way to distinguish real vs synthetic Personal samples.
+#
+# For production: use reject inference (e.g., Heckman correction or
+# semi-supervised learning) rather than fake label assignment.
 # ============================================================================
 
-df_rejected = pd.read_csv(
-    '/content/rejected_2007_to_2018q4.csv/rejected_2007_to_2018Q4.csv',
-    low_memory=False
-)
-print(f"Rejected applications: {df_rejected.shape}")
+print("ℹ️ Rejected data excluded from training")
+print("  Rationale: No valid product_type labels for rejected applications")
+print("  Previous approach (assign all to Personal) inflated majority class")
+print()
 
-# Sample 200K rejected applications
-df_rej_sample = df_rejected.sample(n=min(200000, len(df_rejected)), random_state=42).copy()
+# We work with accepted data only
+df_combined = df.copy()
 
-# Parse DTI from rejected data
-if 'Debt-To-Income Ratio' in df_rej_sample.columns:
-    df_rej_sample['dti'] = (
-        df_rej_sample['Debt-To-Income Ratio']
-        .astype(str).str.strip().str.rstrip('%')
-        .replace(['', 'nan'], np.nan)
-        .astype(float)
-    )
-
-# Map rejected data to feature space
-REJECTED_DEFAULT_INCOME_INR = 50000
-REJECTED_DEFAULT_INT_RATE = 22.0
-
-df_rej_features = pd.DataFrame({
-    'monthly_income_inr': REJECTED_DEFAULT_INCOME_INR,
-    'loan_amount_inr': (df_rej_sample['Amount Requested'].fillna(10000) * PPP_FACTOR).clip(10000, 5000000),
-    'cibil_score': (df_rej_sample['Risk_Score'].fillna(600).clip(300, 850)
-                    .apply(lambda x: int(300 + (x - 300) * 600 / 550))),
-    'int_rate_india': REJECTED_DEFAULT_INT_RATE,
-    'dti_india': (df_rej_sample.get('dti', pd.Series([0.6]*len(df_rej_sample)))
-                  .fillna(0.6).clip(0, 100) / 100),
-    'employment_type': 0,  # Default to Salaried
-    'product_type': 0,     # Rejected → default to Personal (conservative)
-    'rejected': 1,         # Flag: this was a rejected application
-    # Also need grade-like feature
-    'grade': 'E',
-    'revol_bal': 0,
-    'home_ownership': 'RENT',
-    'emp_length': '< 1 year',
-})
-
-# Add rejection flag to accepted data
-df['rejected'] = 0
-
-# ── CRITICAL FIX: Actually concatenate rejected data ────────────────
-# Previous version preprocessed rejected data but NEVER used it in training.
-# Now we properly merge both accepted and rejected into the training dataframe.
-print(f"\nBefore concatenation: accepted={len(df):,}")
-print(f"Rejected samples to add: {len(df_rej_features):,}")
-
-# Align columns — add missing columns to rejected data
-for col in ['monthly_income_inr', 'loan_amount_inr', 'cibil_score',
-            'int_rate_india', 'dti_india', 'employment_type', 'product_type', 'rejected']:
-    if col not in df_rej_features.columns:
-        df_rej_features[col] = 0
-
-# Only take the columns we need for feature engineering
-shared_cols = ['monthly_income_inr', 'loan_amount_inr', 'cibil_score',
-               'int_rate_india', 'dti_india', 'employment_type', 'product_type', 'rejected',
-               'revol_bal']
-
-df_combined = pd.concat([
-    df[shared_cols],
-    df_rej_features[shared_cols]
-], ignore_index=True)
-
-print(f"After concatenation: {len(df_combined):,}")
-print(f"\nCombined product type distribution:")
+print(f"Training data: {len(df_combined):,} accepted loans")
+print(f"\nProduct type distribution:")
 for i, name in enumerate(['Personal', 'Business', 'Education', 'Emergency']):
     count = (df_combined['product_type'] == i).sum()
-    print(f"  {name}: {count:,} ({count/len(df_combined):.1%})")
+    print(f"  {name}: {count:,} ({count/len(df_combined):.2%})")
 ```
 
 ---
 
 ## Cell 5: Feature Engineering
+
+> **Note on proxy labels**: The target `product_type` is derived from the `purpose` field
+> (e.g., debt_consolidation → Personal, small_business → Business). This is a proxy, not a
+> true lender recommendation. The model learns to predict stated loan purpose category, which
+> can serve as an initial recommendation signal but should not be treated as ground truth.
 
 ```python
 # ============================================================================
@@ -310,14 +266,9 @@ df_combined['log_income'] = np.log1p(df_combined['monthly_income_inr'])
 df_combined['loan_to_income'] = df_combined['loan_amount_inr'] / (df_combined['monthly_income_inr'] * 12)
 df_combined['has_existing_debt'] = (df_combined['revol_bal'].fillna(0) > 0).astype(int)
 
-# Grade encoding (for accepted data)
-# Rejected data doesn't have grades, default to 2 (mid-low)
-if 'grade' in df.columns:
-    grade_map = {g: 6-i for i, g in enumerate('ABCDEFG')}
-    df['grade_encoded'] = df['grade'].map(grade_map).fillna(3)
-    # Merge grade_encoded into combined
-    df_combined['grade_encoded'] = 3  # default for rejected
-    df_combined.loc[:len(df)-1, 'grade_encoded'] = df['grade_encoded'].values
+# Grade encoding
+grade_map = {g: 6-i for i, g in enumerate('ABCDEFG')}
+df_combined['grade_encoded'] = df_combined['grade'].map(grade_map).fillna(3)
 
 feature_columns = [
     'cibil_normalized',     # Borrower.CibilScore / 900
@@ -334,74 +285,98 @@ X = df_combined[feature_columns].fillna(0).astype(np.float32)
 y = df_combined['product_type'].values
 
 print(f"X shape: {X.shape}")
-print(f"\nTarget distribution (combined, before SMOTE):")
+print(f"Features: {feature_columns}")
+print(f"\nTarget distribution (before any balancing):")
 for i, name in enumerate(['Personal', 'Business', 'Education', 'Emergency']):
     count = (y == i).sum()
-    print(f"  {name}: {count:,} ({count/len(y):.1%})")
+    print(f"  {name}: {count:,} ({count/len(y):.2%})")
+
+# Show how extreme the imbalance is
+majority_pct = (y == 0).sum() / len(y)
+print(f"\n⚠️ Class imbalance: Personal = {majority_pct:.1%} of all samples")
+print("  → Using class weights (not SMOTE) to handle this")
 ```
 
 ---
 
-## Cell 6: Class Balancing (SMOTE) & Train/Test Split
+## Cell 6: Train/Test Split & Class Weight Computation
 
-### Why SMOTE is Critical
+### Why Class Weights Instead of SMOTE
 
-Without class balancing, the model degenerates into a majority-class classifier:
-- Personal: 97.6% → model predicts "Personal" for everything
-- Business: 1.2%, Education: 0.02%, Emergency: 1.2% → effectively invisible
+The previous version used SMOTE to upsample minority classes to match the majority
+(~1.9M samples each). With only 424 Education samples, this meant generating
+**4,500x synthetic copies** — a recipe for overfitting on noise.
 
-**SMOTE** (Synthetic Minority Over-sampling Technique) creates synthetic samples for
-underrepresented classes, giving the model enough examples to learn each class's pattern.
+**Class weights** provide a cleaner alternative:
+- Each sample gets a weight inversely proportional to its class frequency
+- Minority class samples count more in the loss function
+- No synthetic data generation — the model sees only real samples
+- No risk of SMOTE information leakage between CV folds
 
-We apply SMOTE **only to the training set** (not test) to prevent data leakage.
+We use `sklearn.utils.class_weight.compute_sample_weight('balanced', y)` which sets
+weight = n_samples / (n_classes × n_class_samples).
 
 ```python
 # ============================================================================
-# Balance Classes with SMOTE and Split Data
+# Train/Test Split & Class Weight Computation
 # ============================================================================
+from sklearn.utils.class_weight import compute_sample_weight, compute_class_weight
 
-# Stratified split FIRST, then SMOTE on training only
+# Stratified split — test set reflects real-world distribution
 X_train, X_test, y_train, y_test = train_test_split(
     X, y, test_size=0.2, random_state=42, stratify=y
 )
 
-print(f"Before SMOTE — Training set class distribution:")
+# ── Compute class weights (inverse frequency) ──
+class_weights_dict = dict(zip(
+    np.unique(y_train),
+    compute_class_weight('balanced', classes=np.unique(y_train), y=y_train)
+))
+sample_weights_train = compute_sample_weight('balanced', y_train)
+
+print("Class weights (inverse frequency):")
+for cls_id, weight in class_weights_dict.items():
+    name = ['Personal', 'Business', 'Education', 'Emergency'][cls_id]
+    count = (y_train == cls_id).sum()
+    print(f"  {name} (class {cls_id}): weight={weight:.2f}, n={count:,}")
+
+print(f"\nTraining set: {len(y_train):,} samples")
+print(f"Test set:     {len(y_test):,} samples (untouched, real distribution)")
+
+# ── Training set class distribution ──
+print(f"\nTraining set class distribution:")
 for i, name in enumerate(['Personal', 'Business', 'Education', 'Emergency']):
     count = (y_train == i).sum()
-    print(f"  {name}: {count:,} ({count/len(y_train):.1%})")
+    print(f"  {name}: {count:,} ({count/len(y_train):.2%})")
 
-# ── Apply SMOTE to training set only ────────────────────────────────
-# This creates synthetic minority samples to balance classes
-smote = SMOTE(
-    random_state=42,
-    k_neighbors=5,
-    sampling_strategy='auto'  # Balance all classes to majority size
-)
-
-X_train_balanced, y_train_balanced = smote.fit_resample(X_train, y_train)
-
-print(f"\nAfter SMOTE — Training set class distribution:")
-for i, name in enumerate(['Personal', 'Business', 'Education', 'Emergency']):
-    count = (y_train_balanced == i).sum()
-    print(f"  {name}: {count:,} ({count/len(y_train_balanced):.1%})")
-print(f"\nTotal training samples: {len(y_train_balanced):,} (was {len(y_train):,})")
-
-# Test set remains UNTOUCHED (reflects real-world distribution)
-print(f"\nTest set (unchanged):")
+print(f"\nTest set class distribution:")
 for i, name in enumerate(['Personal', 'Business', 'Education', 'Emergency']):
     count = (y_test == i).sum()
-    print(f"  {name}: {count:,} ({count/len(y_test):.1%})")
+    print(f"  {name}: {count:,} ({count/len(y_test):.2%})")
 ```
 
 ---
 
 ## Cell 7: Hyperparameter Tuning (Optuna, 30 Trials)
 
-**Primary metric: Macro F1** — not accuracy. Accuracy is misleading with imbalanced test data.
+**Primary metric: Macro F1** — not accuracy.
+
+**SMOTE inside CV folds**: When testing SMOTE as a balancing strategy, it is applied
+**inside each CV fold** to prevent information leakage. The previous version applied SMOTE
+once on the full training set before CV, which leaked information between folds and
+inflated CV scores (CV macro F1: 0.96 vs test macro F1: 0.27).
+
+The Optuna study tests both:
+- Class weights only (via `sample_weight`)
+- Class weights + mild SMOTE inside each fold (capped at 10× minority size)
 
 ```python
 # ============================================================================
 # Optuna Hyperparameter Tuning (30 trials) — Optimize for Macro F1
+# ============================================================================
+# Key fix: SMOTE is applied INSIDE each CV fold (not before CV).
+# This prevents information leakage between validation and training folds.
+# We also test class-weight-only as an alternative to SMOTE.
 # ============================================================================
 
 def objective(trial):
@@ -425,19 +400,57 @@ def objective(trial):
     else:
         params['device'] = 'cpu'
 
+    # Trial: whether to use mild SMOTE inside folds or class weights only
+    use_smote = trial.suggest_categorical('use_smote', [True, False])
+
     model = xgb.XGBClassifier(**params)
 
-    # Use SMOTE-balanced training data for CV
     skf = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
     f1_scores = []
-    for train_idx, val_idx in skf.split(X_train_balanced, y_train_balanced):
-        model.fit(
-            X_train_balanced.iloc[train_idx] if hasattr(X_train_balanced, 'iloc') else X_train_balanced[train_idx],
-            y_train_balanced[train_idx]
-        )
-        X_val = X_train_balanced.iloc[val_idx] if hasattr(X_train_balanced, 'iloc') else X_train_balanced[val_idx]
-        pred = model.predict(X_val)
-        f1_scores.append(f1_score(y_train_balanced[val_idx], pred, average='macro'))
+
+    for train_idx, val_idx in skf.split(X_train, y_train):
+        # Extract fold data
+        if hasattr(X_train, 'iloc'):
+            X_fold_train = X_train.iloc[train_idx]
+            X_fold_val = X_train.iloc[val_idx]
+        else:
+            X_fold_train = X_train[train_idx]
+            X_fold_val = X_train[val_idx]
+        y_fold_train = y_train[train_idx]
+        y_fold_val = y_train[val_idx]
+
+        if use_smote:
+            # ── SMOTE inside fold with cap ──
+            # Cap minority classes at 10x their original count (not matching majority)
+            class_counts = pd.Series(y_fold_train).value_counts()
+            max_count = class_counts.max()
+            sampling_strategy = {}
+            for cls_id, count in class_counts.items():
+                # Cap at 10x original or majority count, whichever is smaller
+                target = min(count * 10, max_count)
+                if target > count:
+                    sampling_strategy[cls_id] = target
+
+            if sampling_strategy:
+                min_class_count = class_counts.min()
+                k = min(5, min_class_count - 1) if min_class_count > 1 else 1
+                smote = SMOTE(
+                    sampling_strategy=sampling_strategy,
+                    k_neighbors=k,
+                    random_state=42
+                )
+                X_fold_train, y_fold_train = smote.fit_resample(X_fold_train, y_fold_train)
+
+            # Compute sample weights for the (possibly resampled) fold
+            fold_weights = compute_sample_weight('balanced', y_fold_train)
+            model.fit(X_fold_train, y_fold_train, sample_weight=fold_weights)
+        else:
+            # ── Class weights only (no SMOTE) ──
+            fold_weights = compute_sample_weight('balanced', y_fold_train)
+            model.fit(X_fold_train, y_fold_train, sample_weight=fold_weights)
+
+        pred = model.predict(X_fold_val)
+        f1_scores.append(f1_score(y_fold_val, pred, average='macro'))
 
     return np.mean(f1_scores)
 
@@ -446,18 +459,32 @@ study.optimize(objective, n_trials=30, show_progress_bar=True)
 
 print(f"\nBest Macro F1 (CV): {study.best_value:.4f}")
 print(f"Best params: {study.best_params}")
+best_use_smote = study.best_params.get('use_smote', False)
+print(f"Best balancing strategy: {'SMOTE (capped) + class weights' if best_use_smote else 'Class weights only'}")
 ```
 
 ---
 
-## Cell 8: Train Final Model & Evaluate
+## Cell 8: Train Final Model & Comprehensive Evaluation
+
+Evaluation includes:
+- **Balanced accuracy** (accounts for class imbalance)
+- **Macro F1, macro precision, macro recall**
+- **Per-class precision-recall curves** with average precision (AP) scores
+- **Confusion matrix** (raw + normalized)
+- **Comparison to majority-class baseline**
 
 ```python
 # ============================================================================
-# Train Final Model on SMOTE-balanced data, Evaluate on original test set
+# Train Final Model — Class Weights + Optional Mild SMOTE
+# Evaluate on ORIGINAL (unbalanced) test set
 # ============================================================================
+from sklearn.metrics import (
+    balanced_accuracy_score, precision_score, recall_score,
+    precision_recall_curve, average_precision_score
+)
 
-best_params = study.best_params
+best_params = {k: v for k, v in study.best_params.items() if k != 'use_smote'}
 best_params.update({
     'objective': 'multi:softprob',
     'num_class': 4,
@@ -471,31 +498,72 @@ if USE_GPU:
 else:
     best_params['device'] = 'cpu'
 
-final_model = xgb.XGBClassifier(**best_params)
-final_model.fit(X_train_balanced, y_train_balanced)
+# ── Prepare training data ──
+X_train_final = X_train
+y_train_final = y_train
 
-# Evaluate on ORIGINAL (unbalanced) test set
+if best_use_smote:
+    # Apply mild SMOTE (capped at 10x minority) on full training set
+    class_counts = pd.Series(y_train).value_counts()
+    max_count = class_counts.max()
+    sampling_strategy = {}
+    for cls_id, count in class_counts.items():
+        target = min(count * 10, max_count)
+        if target > count:
+            sampling_strategy[cls_id] = target
+
+    if sampling_strategy:
+        min_class_count = class_counts.min()
+        k = min(5, min_class_count - 1) if min_class_count > 1 else 1
+        smote = SMOTE(
+            sampling_strategy=sampling_strategy,
+            k_neighbors=k,
+            random_state=42
+        )
+        X_train_final, y_train_final = smote.fit_resample(X_train, y_train)
+        print(f"Training with mild SMOTE (capped at 10x):")
+        for i, name in enumerate(['Personal', 'Business', 'Education', 'Emergency']):
+            orig = (y_train == i).sum()
+            after = (y_train_final == i).sum()
+            print(f"  {name}: {orig:,} → {after:,} ({after/orig:.1f}x)")
+    print()
+
+# Compute sample weights for training
+train_weights = compute_sample_weight('balanced', y_train_final)
+
+final_model = xgb.XGBClassifier(**best_params)
+final_model.fit(X_train_final, y_train_final, sample_weight=train_weights)
+
+# ── Evaluate on ORIGINAL (unbalanced) test set ──
 y_pred = final_model.predict(X_test)
 y_proba = final_model.predict_proba(X_test)
 
 accuracy = accuracy_score(y_test, y_pred)
+balanced_acc = balanced_accuracy_score(y_test, y_pred)
 macro_f1 = f1_score(y_test, y_pred, average='macro')
 weighted_f1 = f1_score(y_test, y_pred, average='weighted')
+macro_precision = precision_score(y_test, y_pred, average='macro', zero_division=0)
+macro_recall = recall_score(y_test, y_pred, average='macro', zero_division=0)
 
 print(f"{'='*60}")
 print(f"FINAL MODEL EVALUATION (Held-Out Test Set)")
 print(f"{'='*60}")
-print(f"Accuracy:    {accuracy:.4f}")
-print(f"Macro F1:    {macro_f1:.4f}  ← PRIMARY METRIC")
-print(f"Weighted F1: {weighted_f1:.4f}")
+print(f"Accuracy:           {accuracy:.4f}")
+print(f"Balanced Accuracy:  {balanced_acc:.4f}  ← accounts for class imbalance")
+print(f"Macro F1:           {macro_f1:.4f}  ← PRIMARY METRIC")
+print(f"Macro Precision:    {macro_precision:.4f}")
+print(f"Macro Recall:       {macro_recall:.4f}")
+print(f"Weighted F1:        {weighted_f1:.4f}")
+print(f"\nBalancing strategy: {'SMOTE (capped) + class weights' if best_use_smote else 'Class weights only'}")
 print(f"\nClassification Report:")
 print(classification_report(
     y_test, y_pred,
-    target_names=['Personal', 'Business', 'Education', 'Emergency']
+    target_names=['Personal', 'Business', 'Education', 'Emergency'],
+    zero_division=0
 ))
 
-# Per-class evaluation
-print(f"\nPer-class metrics:")
+# ── Per-class metrics table ──
+print(f"Per-class metrics:")
 for i, name in enumerate(['Personal', 'Business', 'Education', 'Emergency']):
     mask = y_test == i
     if mask.sum() > 0:
@@ -509,7 +577,7 @@ for i, name in enumerate(['Personal', 'Business', 'Education', 'Emergency']):
         f1 = 2 * prec * rec / (prec + rec) if (prec + rec) > 0 else 0
         print(f"  {name}: Precision={prec:.3f}, Recall={rec:.3f}, F1={f1:.3f}, Support={mask.sum():,}")
 
-# Confusion matrix
+# ── Confusion Matrix ──
 cm = confusion_matrix(y_test, y_pred)
 fig, axes = plt.subplots(1, 2, figsize=(16, 6))
 
@@ -521,7 +589,6 @@ axes[0].set_title('Confusion Matrix — Loan Recommendation')
 axes[0].set_xlabel('Predicted')
 axes[0].set_ylabel('Actual')
 
-# Normalized confusion matrix (row-normalized = recall per class)
 cm_norm = cm.astype('float') / cm.sum(axis=1)[:, np.newaxis]
 sns.heatmap(cm_norm, annot=True, fmt='.2f', cmap='YlOrRd',
             xticklabels=['Personal', 'Business', 'Education', 'Emergency'],
@@ -534,14 +601,57 @@ axes[1].set_ylabel('Actual')
 plt.tight_layout()
 plt.show()
 
-# Validate improvement over majority-class baseline
+# ── Per-Class Precision-Recall Curves ──
+fig, axes = plt.subplots(2, 2, figsize=(14, 10))
+class_names = ['Personal', 'Business', 'Education', 'Emergency']
+
+for i, (ax, name) in enumerate(zip(axes.flat, class_names)):
+    if i < y_proba.shape[1]:
+        y_binary = (y_test == i).astype(int)
+        if y_binary.sum() > 0 and y_binary.sum() < len(y_binary):
+            prec_curve, rec_curve, _ = precision_recall_curve(y_binary, y_proba[:, i])
+            ap = average_precision_score(y_binary, y_proba[:, i])
+            ax.plot(rec_curve, prec_curve, linewidth=2, label=f'AP = {ap:.3f}')
+            ax.fill_between(rec_curve, prec_curve, alpha=0.1)
+            ax.set_xlabel('Recall')
+            ax.set_ylabel('Precision')
+            ax.set_title(f'PR Curve — {name} (AP={ap:.3f})')
+            ax.legend(loc='lower left')
+            ax.set_xlim([0, 1])
+            ax.set_ylim([0, 1.05])
+            ax.grid(True, alpha=0.3)
+        else:
+            ax.set_title(f'PR Curve — {name} (insufficient data)')
+            ax.text(0.5, 0.5, f'Support: {y_binary.sum()}', ha='center', va='center')
+
+plt.suptitle('Per-Class Precision-Recall Curves', fontsize=14, fontweight='bold')
+plt.tight_layout()
+plt.show()
+
+# ── Baseline comparison ──
 majority_f1 = f1_score(y_test, np.zeros_like(y_test), average='macro')
-print(f"\nBaseline (all-Personal) macro F1: {majority_f1:.4f}")
-print(f"Our model macro F1:               {macro_f1:.4f}")
+majority_balanced = balanced_accuracy_score(y_test, np.zeros_like(y_test))
+print(f"\nBaseline (all-Personal):")
+print(f"  Macro F1:          {majority_f1:.4f}")
+print(f"  Balanced Accuracy:  {majority_balanced:.4f}")
+print(f"Our model:")
+print(f"  Macro F1:          {macro_f1:.4f} (Δ = {macro_f1 - majority_f1:+.4f})")
+print(f"  Balanced Accuracy:  {balanced_acc:.4f} (Δ = {balanced_acc - majority_balanced:+.4f})")
 if macro_f1 > majority_f1:
-    print(f"✅ Model improves over majority-class baseline by {macro_f1 - majority_f1:.4f}")
+    print(f"\n✅ Model improves over majority-class baseline")
 else:
-    print("⚠️ Model does not improve over baseline — review class balancing")
+    print(f"\n⚠️ Model does not improve over baseline — this is expected given")
+    print(f"    the extreme class imbalance and proxy label limitations")
+
+print(f"\n{'='*60}")
+print("⚠️ PROTOTYPE LIMITATIONS:")
+print("  1. Target labels are proxies (loan purpose → product type)")
+print("  2. Data is US Lending Club adapted to India via PPP/heuristics")
+print("  3. Extreme natural imbalance (97.8% Personal)")
+print("  4. Minority classes have very few real samples (Education: ~424)")
+print("  For production: retrain on real Indian lending data with true")
+print("  product recommendation labels from domain experts.")
+print(f"{'='*60}")
 ```
 
 ---
@@ -642,6 +752,7 @@ for idx, name in enumerate(class_names):
         top_feat_idx = np.argsort(class_importance)[::-1][:3]
         top_feats = ', '.join(f'{feature_columns[j]}({class_importance[j]:.4f})' for j in top_feat_idx)
         print(f"  {name}: {top_feats}")
+
 ```
 
 ---
@@ -714,24 +825,37 @@ files.download('loan_recommendation_v1.onnx')
 
 print(f"""
 {'='*60}
-MODEL SUMMARY — Loan Recommendation v1
+MODEL SUMMARY — Loan Recommendation v1 (Synthetic Prototype)
 {'='*60}
-Model:          XGBoost Multi-Class (softprob, 4 classes)
-File:           loan_recommendation_v1.onnx
-Size:           {file_size_kb:.1f} KB
-Accuracy:       {accuracy:.4f}
-Macro F1:       {macro_f1:.4f}  ← PRIMARY METRIC
-Weighted F1:    {weighted_f1:.4f}
-Features:       {num_features} ({', '.join(feature_columns)})
-Datasets:       Accepted (2.26M) + Rejected (200K) from Lending Club
-SMOTE:          Applied to training set for class balancing
+⚠️ STATUS: PROTOTYPE — NOT PRODUCTION-READY
+   This model uses proxy labels and adapted US data.
+   Retrain on real Indian lending data for production use.
 
-KEY FIXES vs PREVIOUS VERSION:
-  ✅ SMOTE class balancing (was: no balancing → degenerate majority-class classifier)
-  ✅ Rejected data actually concatenated (was: preprocessed but never used)
-  ✅ Employment type mapping fixed (was: always returning 0)
-  ✅ Macro F1 as primary metric (was: accuracy only → 97.6% was misleading)
-  ✅ Per-class evaluation (was: only overall metrics)
+Model:              XGBoost Multi-Class (softprob, 4 classes)
+File:               loan_recommendation_v1.onnx
+Size:               {file_size_kb:.1f} KB
+Balancing:          {'SMOTE (capped 10x) + class weights' if best_use_smote else 'Class weights only (no SMOTE)'}
+Accuracy:           {accuracy:.4f}
+Balanced Accuracy:  {balanced_acc:.4f}
+Macro F1:           {macro_f1:.4f}  ← PRIMARY METRIC
+Macro Precision:    {macro_precision:.4f}
+Macro Recall:       {macro_recall:.4f}
+Weighted F1:        {weighted_f1:.4f}
+Features:           {num_features} ({', '.join(feature_columns)})
+Dataset:            Lending Club accepted loans only (rejected excluded)
+
+METHODOLOGY FIXES vs PREVIOUS VERSION:
+  ✅ Rejected data excluded (was: 200K fake Personal labels inflating majority class)
+  ✅ Class weights replace SMOTE (was: 424 → 1.9M synthetic samples)
+  ✅ SMOTE inside CV folds when used (was: SMOTE before CV → leaked validation info)
+  ✅ Balanced accuracy + per-class PR curves added
+  ✅ Synthetic prototype clearly labeled
+
+KNOWN LIMITATIONS:
+  ⚠️ Target is proxy label (loan purpose → product type), not true recommendation
+  ⚠️ Data is US Lending Club adapted to India (PPP scaling, FICO→CIBIL mapping)
+  ⚠️ Extreme natural imbalance: Personal ~97.8% of samples
+  ⚠️ Minority classes (Education: ~424 samples) too small for robust learning
 
 .NET PREPROCESSING (for OnnxLoanRecommendationService):
   1. cibil_normalized = CibilScore / 900.0
