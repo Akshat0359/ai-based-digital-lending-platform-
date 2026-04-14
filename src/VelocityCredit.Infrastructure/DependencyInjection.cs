@@ -339,6 +339,9 @@ public static class DependencyInjection
         // Configuration
         services.Configure<AiOptions>(configuration.GetSection(AiOptions.SectionName));
 
+        // Feature Vector Sanitizer — Singleton (stateless)
+        services.AddSingleton<FeatureVectorSanitizer>();
+
         // Feature Mappers — Singleton (stateless)
         services.AddSingleton<CreditScoringFeatureMapper>();
         services.AddSingleton<LoanRecommendationFeatureMapper>();
