@@ -54,14 +54,18 @@ public class GetAdminCreditAssessmentQueryHandler
         });
     }
 
-    private static List<string> DeserializeJsonArray(string json)
+    private List<string> DeserializeJsonArray(string json)
     {
         try
         {
             return JsonSerializer.Deserialize<List<string>>(json) ?? [];
         }
-        catch
+        catch (JsonException ex)
         {
+            _logger.LogWarning(
+                ex,
+                "Failed to deserialize JSON array for admin credit assessment view: {Json}",
+                json.Length > 200 ? json[..200] + "…" : json);
             return [];
         }
     }
