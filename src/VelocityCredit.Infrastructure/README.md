@@ -17,6 +17,7 @@ The Infrastructure layer is responsible for:
 - **Repository Implementations**: Concrete implementations of repository interfaces
 - **Authentication**: JWT token generation, password hashing, and validation
 - **External Services**: Time providers, HTTP context access, and other infrastructure concerns
+- **AI/ML Services**: ONNX Runtime model inference, feature mapping, and Semantic Kernel chatbot
 
 ## 🏗️ Architecture Principle
 
@@ -66,6 +67,30 @@ VelocityCredit.Infrastructure/
 │   └── UnitOfWork.cs
 ├── Time/   # Time provider implementation
 │   └── SystemTimeProvider.cs
+├── AI/                         # Phase 4: AI infrastructure
+│   ├── Models/                 # ONNX model files
+│   │   ├── credit_scoring_v1.onnx
+│   │   ├── loan_recommendation_v1.onnx
+│   │   ├── anomaly_detection_v1.onnx
+│   │   ├── financial_health_v3_rf_processed_input.onnx
+│   │   └── model_registry.json
+│   ├── Services/               # ONNX inference services
+│   │   ├── OnnxCreditScoringService.cs
+│   │   ├── OnnxLoanRecommendationService.cs
+│   │   ├── OnnxAnomalyDetectionService.cs
+│   │   ├── OnnxFinancialHealthService.cs
+│   │   └── OnnxModelPathResolver.cs
+│   ├── Mappers/                # Feature vector mappers
+│   │   ├── CreditScoringFeatureMapper.cs
+│   │   ├── LoanRecommendationFeatureMapper.cs
+│   │   ├── AnomalyDetectionFeatureMapper.cs
+│   │   └── FinancialHealthFeatureMapper.cs
+│   └── Chatbot/                # Semantic Kernel chatbot
+│       ├── ChatbotKernelFactory.cs
+│       ├── SemanticKernelChatbotService.cs
+│       └── Plugins/
+│           ├── EmiCalculatorPlugin.cs
+│           └── FaqPlugin.cs
 └── DependencyInjection.cs   # Service registration
 ```
 
@@ -494,6 +519,7 @@ When adding infrastructure features:
 | 2.0.0 | 2026-04-13 | Phase 3: Payments, Analytics, Notifications (Razorpay, CSV parser, background jobs, 8 repositories) |
 | 2.1.0 | 2026-04-13 | Phase 3 Cross-Cutting: Health checks (Razorpay, notification queue, stale payments), OTel metrics, input sanitization |
 | 3.0.0 | 2026-04-14 | Phase 4: AI persistence (6 EF configs, 5 repositories, DbSets in ApplicationDbContext) |
+| 3.1.0 | 2026-04-14 | Phase 4: AI Infrastructure (4 ONNX services, 4 feature mappers, Semantic Kernel chatbot, DI registration) |
 
 ---
 
@@ -617,7 +643,57 @@ public MyHandler(ICreditAssessmentRepository repo) { ... }
 
 ---
 
-## 💳 Phase 3: Payments, Analytics & Notifications
+## 🧠 Phase 4: AI Infrastructure & Integration
+
+### ONNX Runtime Services
+
+All ONNX services are registered as **Singleton** — `InferenceSession` is expensive to create (~100ms) but thread-safe for concurrent `Run()` calls.
+
+| Service | Interface | Model | Features | Output |
+|---------|-----------|-------|----------|--------|
+| `OnnxCreditScoringService` | `ICreditScoringService` | `credit_scoring_v1.onnx` (LightGBM) | 14 features | P(default), feature importance |
+| `OnnxLoanRecommendationService` | `ILoanRecommendationService` | `loan_recommendation_v1.onnx` (XGBoost) | 8 features | 4-class probabilities (Personal/Business/Education/Emergency) |
+| `OnnxAnomalyDetectionService` | `IAnomalyDetectionService` | `anomaly_detection_v1.onnx` (XGBoost) | 16 features | Batched inference, P(fraud) → IF-style anomaly scores, explanations |
+| `OnnxFinancialHealthService` | `IFinancialHealthService` | `financial_health_v3_rf_processed_input.onnx` (RF) | 13 features | P(delinquent), health recommendations |
+
+### Feature Mappers
+
+Stateless singleton classes that transform domain value objects to ONNX-compatible float arrays:
+
+| Mapper | Input | Output | Key Transformations |
+|--------|-------|--------|---------------------|
+| `CreditScoringFeatureMapper` | `CreditScoringFeatures` | `float[14]` | log1p(income), age bands, employment stability, trade line ratios |
+| `LoanRecommendationFeatureMapper` | `LoanRecommendationFeatures` | `float[8]` | CIBIL normalization, grade encoding, log income |
+| `AnomalyDetectionFeatureMapper` | `TransactionFeatures` | `float[16]` | Channel mapping, night flag, z-score thresholds, iso_score=0 (Option A) |
+| `FinancialHealthFeatureMapper` | `FinancialHealthFeatures` | `float[13]` | Outlier clipping, derived features (log income, total past due) |
+
+### Semantic Kernel Chatbot
+
+| Component | Purpose |
+|-----------|---------|
+| `ChatbotKernelFactory` | Creates Semantic Kernel instances with OpenAI/Ollama provider |
+| `SemanticKernelChatbotService` | Implements `IChatbotService` with function-calling plugins |
+| `EmiCalculatorPlugin` | Pure-math EMI calculation (P × r × (1+r)^n / ((1+r)^n - 1)) |
+| `FaqPlugin` | In-memory keyword-matching FAQ with 15+ VelocityCredit entries |
+
+### Configuration
+
+All AI options are bound from `appsettings.json` section `"AI"`:
+
+```json
+{
+  "AI": {
+    "ModelsPath": "AI/Models",
+    "CreditScoring": { "ModelFileName": "credit_scoring_v1.onnx" },
+    "FinancialHealth": { "ModelFileName": "financial_health_v3_rf_processed_input.onnx" },
+    "AnomalyDetection": { "ModelFileName": "anomaly_detection_v1.onnx" },
+    "LoanRecommendation": { "ModelFileName": "loan_recommendation_v1.onnx" },
+    "Chatbot": { "Provider": "Ollama", "OllamaEndpoint": "http://localhost:11434" }
+  }
+}
+```
+
+---
 
 ### Razorpay Integration
 

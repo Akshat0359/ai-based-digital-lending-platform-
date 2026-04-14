@@ -110,6 +110,11 @@ dotnet test tests/VelocityCredit.Ui.Tests
 - 📋 **Log Analyzer** — file upload, transaction parsing, financial statement generation
 - 🔮 **AI Credit Assessment** — mock AI service responses, credit score calculation *(Future)*
 
+**Phase 4 AI Infrastructure Tests (Unit):**
+- ✅ **Feature Mappers** — CreditScoring (14-feat), LoanRecommendation (8-feat), AnomalyDetection (16-feat), FinancialHealth (13-feat)
+- ✅ **ONNX Services** — Real model loading, inference with sample inputs, output shape/range validation
+- ✅ **Chatbot Plugins** — EmiCalculator (valid/invalid inputs, known EMI values), FAQ (keyword matching, fallback)
+
 **Technology Stack:**
 - WebApplicationFactory — in-memory API hosting
 - Testcontainers — real SQL Server 2022 container

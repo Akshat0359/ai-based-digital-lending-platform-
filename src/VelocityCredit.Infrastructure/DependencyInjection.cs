@@ -15,6 +15,10 @@ using VelocityCredit.Infrastructure.Services;
 using VelocityCredit.Infrastructure.Storage;
 using VelocityCredit.Infrastructure.Time;
 
+using VelocityCredit.Application.Abstractions.AI;
+using VelocityCredit.Infrastructure.AI.Chatbot;
+using VelocityCredit.Infrastructure.AI.Mappers;
+using VelocityCredit.Infrastructure.AI.Services;
 using VelocityCredit.Infrastructure.HealthChecks;
 using VelocityCredit.Infrastructure.Telemetry;
 
@@ -67,6 +71,9 @@ public static class DependencyInjection
 
         // Add Phase 3 services
         services.AddPhase3Services(configuration, environment, enableBackgroundJobs);
+
+        // Add Phase 4 AI services
+        services.AddPhase4AiServices(configuration);
 
         // Add health checks
         services.AddPhase3HealthChecks();
@@ -315,6 +322,38 @@ public static class DependencyInjection
         services.AddSingleton<PaymentMetrics>();
         services.AddSingleton<AnalyticsMetrics>();
         services.AddSingleton<NotificationMetrics>();
+
+        return services;
+    }
+
+    /// <summary>
+    /// Registers Phase 4 AI services: ONNX inference engines, feature mappers, and chatbot.
+    /// ONNX services are Singleton (InferenceSession is expensive to create, thread-safe for concurrent Run()).
+    /// Feature mappers are Singleton (stateless).
+    /// Chatbot service is Scoped (per-request conversation context).
+    /// </summary>
+    internal static IServiceCollection AddPhase4AiServices(
+        this IServiceCollection services,
+        IConfiguration configuration)
+    {
+        // Configuration
+        services.Configure<AiOptions>(configuration.GetSection(AiOptions.SectionName));
+
+        // Feature Mappers — Singleton (stateless)
+        services.AddSingleton<CreditScoringFeatureMapper>();
+        services.AddSingleton<LoanRecommendationFeatureMapper>();
+        services.AddSingleton<AnomalyDetectionFeatureMapper>();
+        services.AddSingleton<FinancialHealthFeatureMapper>();
+
+        // ONNX Services — Singleton (InferenceSession thread-safe)
+        services.AddSingleton<ICreditScoringService, OnnxCreditScoringService>();
+        services.AddSingleton<ILoanRecommendationService, OnnxLoanRecommendationService>();
+        services.AddSingleton<IAnomalyDetectionService, OnnxAnomalyDetectionService>();
+        services.AddSingleton<IFinancialHealthService, OnnxFinancialHealthService>();
+
+        // Chatbot — Scoped (per-request conversation context)
+        services.AddSingleton<ChatbotKernelFactory>();
+        services.AddScoped<IChatbotService, SemanticKernelChatbotService>();
 
         return services;
     }

@@ -27,6 +27,9 @@
     <PackageReference Include="System.IdentityModel.Tokens.Jwt" />
     <!-- Fix for GHSA-vh55-786g-wjwj vulnerability -->
     <PackageReference Include="System.Security.Cryptography.Xml" />
+    <!-- AI / ML -->
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" />
+    <PackageReference Include="Microsoft.SemanticKernel" />
   </ItemGroup>
 
   <ItemGroup>
