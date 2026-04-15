@@ -137,7 +137,7 @@ public class ReconciliationEngine : IReconciliationEngine
     /// into the domain when the tolerance needs to be configurable at runtime.
     /// Returns reconciliation items and aggregate statistics.
     /// </summary>
-    private (List<ReconciliationItem> Items, ReconciliationStats Stats) MatchSettlementsToPayments(
+    private static (List<ReconciliationItem> Items, ReconciliationStats Stats) MatchSettlementsToPayments(
         Guid reportId,
         IReadOnlyList<RazorpaySettlementEntry> settlements,
         IReadOnlyList<Payment> dbPayments)

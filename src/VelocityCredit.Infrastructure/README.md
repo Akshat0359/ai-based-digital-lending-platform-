@@ -864,11 +864,11 @@ Individual model warmup failures are logged as warnings but don't prevent app st
 
 | Service | Location | Purpose |
 |---------|----------|---------|
-| `ReconciliationEngine` | `Services/` | Three-pass matching algorithm (Razorpay ↔ DB payments) |
-| `RazorpaySettlementService` | `Services/` | Stub for Razorpay Settlements API (returns empty data) |
-| `DashboardAggregationService` | `Services/` | EF Core LINQ queries for dashboard KPI computation |
-| `StateSnapshotService` | `Services/` | Captures entity state as JSON for audit logging |
-| `CorrelationIdProvider` | `Services/` | Extracts/generates X-Correlation-ID per request |
+| `ReconciliationEngine` | `Services/` | Three-pass matching algorithm (Razorpay ↔ DB payments). **Note:** `FetchCapturedPaymentsAsync` returns empty until `IPaymentRepository.GetCapturedInRangeAsync` is added. |
+| `RazorpaySettlementService` | `Services/` | **Stub** for Razorpay Settlements API (returns empty data). Replace with real API integration before production. |
+| `DashboardAggregationService` | `Services/` | EF Core LINQ queries for dashboard KPI computation. All metrics are windowed consistently. |
+| `StateSnapshotService` | `Services/` | Captures entity state as JSON for audit logging. Entity types must match registered snapshot strategies. |
+| `CorrelationIdProvider` | `Services/` | Extracts/generates X-Correlation-ID per request. Caches generated ID when HttpContext is null (background jobs). |
 
 ### Background Jobs
 
@@ -877,10 +877,16 @@ Individual model warmup failures are logged as warnings but don't prevent app st
 | `DashboardSnapshotJob` | Daily 1:00 AM IST | Pre-computes dashboard metrics |
 | `ReconciliationJob` | Daily 2:00 AM IST | Reconciles yesterday's payments with Razorpay |
 | `NpaClassificationJob` | Daily 3:00 AM IST | Classifies 90+ DPD loans as NPA per RBI guidelines |
-| `AdminAlertJob` | Every 15 minutes | Checks alert conditions and notifies admins |
+| `AdminAlertJob` | Every 15 minutes | Checks high-risk applications, reconciliation mismatches, and disbursement failures |
 | `AuditLogArchiveJob` | Monthly 1st at 5:00 AM IST | Archives audit logs older than 12 months |
 
 > **IST Scheduling:** All jobs use `JobSchedulingHelper` for IST (UTC+5:30) time calculations.
+
+### Repository Safety
+
+- **Pagination guards:** `ReconciliationReportRepository` and `ReconciliationItemRepository` clamp `pageNumber`/`pageSize` to minimum 1 to prevent EF `Skip()` errors.
+- **Upsert safety:** `DashboardSnapshotRepository.UpsertAsync` and `AdminNotificationPreferenceRepository.UpsertAsync` preserve `Id` and `RowVersion` when updating existing rows, preventing PK/concurrency corruption from `SetValues()`.
+- **Read-only queries:** `GetByIdWithItemsAsync` uses `AsNoTracking()` to avoid change-tracker side effects.
 
 ### DI Registration
 

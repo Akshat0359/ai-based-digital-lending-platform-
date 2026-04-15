@@ -1064,7 +1064,9 @@ Validation → Idempotency → Transaction → AdminAudit → Performance → Ha
 ```
 
 - Intercepts commands implementing `IAuditableAdminCommand`
-- Captures before/after state via `IStateSnapshotService`
+- **Skips audit** (with warning) when `ICurrentUser.UserId` is not a valid GUID
+- Captures before/after state via `IStateSnapshotService` (skips previous-state capture when `TargetEntityId == Guid.Empty`)
+- For **create operations** where `TargetEntityId == Guid.Empty`, extracts the entity ID from `Result<Guid>` responses
 - Creates `AdminAuditLog` entries on success
-- On failure, uses `IServiceScopeFactory` to persist failure logs in a separate DI scope (survives transaction rollback)
+- On failure, uses `IServiceScopeFactory` to persist failure logs in a separate DI scope with `CancellationToken.None` (survives both transaction rollback and request cancellation)
 
