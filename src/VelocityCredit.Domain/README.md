@@ -57,25 +57,42 @@ VelocityCredit.Domain/
 │   │   └── IRoleService.cs
 │   ├── IAuditable.cs
 │   └── ISoftDeletable.cs
-├── Common/# Base classes
-│   └── BaseEntity.cs
-├── Constants/   # Domain constants
+├── Common/            # Base classes & value objects
+│   ├── AuditLogEntity.cs
+│   ├── BaseEntity.cs
+│   ├── ChartDataPoint.cs
+│   ├── DateRange.cs
+│   └── MoneyConstants.cs
+├── Constants/         # Domain constants
 │   ├── CustomClaimTypes.cs
 │   ├── PermissionNames.cs
 │   ├── RoleNames.cs
 │   ├── RolePermissions.cs
 │   └── RolePermissionClaims.cs
 ├── Entities/          # Domain entities
+│   ├── Admin/
+│   │   ├── AdminAuditLog.cs
+│   │   ├── AdminNotificationPreference.cs
+│   │   ├── DashboardSnapshot.cs
+│   │   ├── ReconciliationItem.cs
+│   │   └── ReconciliationReport.cs
+│   ├── AI/
+│   ├── Analytics/
 │   ├── Identity/
-│   │   ├── ApplicationRole.cs
-│ │   ├── ApplicationUser.cs
-│   │   ├── UserRole.cs
-│   │   └── UserTokens.cs
+│   ├── Lending/
+│   ├── Notifications/
+│   ├── Payments/
 │   └── Product.cs
 ├── Enums/             # Domain enumerations
-│   ├── Permission.cs
-│   └── SystemRole.cs
-├── Extensions/      # Domain extension methods
+│   ├── AdminAction.cs
+│   ├── AdminAlertChannel.cs
+│   ├── ChartPeriod.cs
+│   ├── DashboardChartMetric.cs
+│   ├── ReconciliationMatchStatus.cs
+│   ├── ReconciliationReportStatus.cs
+│   ├── ReconciliationResolution.cs
+│   └── ... (existing enums)
+├── Extensions/        # Domain extension methods
 │   └── PermissionExtensions.cs
 └── ValueObjects/      # Value objects
     └── PasswordPolicyOptions.cs
@@ -991,4 +1008,68 @@ The AI aggregate provides persisted outputs for five ML-driven features — cred
 
 **Maintained by**: Velocity Credit Development Team  
 **Last Updated**: 2026-04-14
+
+---
+
+## 🛡️ Admin Domain (Phase 5)
+
+Phase 5 introduces the Admin Panel Enhancement domain — immutable audit trails, reconciliation engine entities, dashboard KPI snapshots, and admin notification preferences.
+
+### Admin Entities
+
+| Entity | File | Base Class | Purpose |
+|--------|------|------------|---------|
+| `AdminAuditLog` | `Entities/Admin/AdminAuditLog.cs` | `AuditLogEntity` | Immutable, append-only record of every admin action. No soft-delete. |
+| `ReconciliationReport` | `Entities/Admin/ReconciliationReport.cs` | `BaseEntity` | Stores results of Razorpay ↔ DB payment matching for a date range |
+| `ReconciliationItem` | `Entities/Admin/ReconciliationItem.cs` | `BaseEntity` | Individual payment line item in a reconciliation report |
+| `DashboardSnapshot` | `Entities/Admin/DashboardSnapshot.cs` | `BaseEntity` | Pre-computed daily dashboard metrics (one snapshot per date) |
+| `AdminNotificationPreference` | `Entities/Admin/AdminNotificationPreference.cs` | `BaseEntity` | Per-admin alert thresholds and notification channel settings |
+
+### Admin Enumerations
+
+| Enum | File | Purpose |
+|------|------|---------|
+| `AdminAction` | `Enums/AdminAction.cs` | Categorises admin actions for audit trail |
+| `ReconciliationReportStatus` | `Enums/ReconciliationReportStatus.cs` | Lifecycle: Pending → InProgress → Completed / Failed |
+| `ReconciliationMatchStatus` | `Enums/ReconciliationMatchStatus.cs` | Matched, AmountMismatch, UnmatchedInRazorpay, MissingInRazorpay |
+| `ReconciliationResolution` | `Enums/ReconciliationResolution.cs` | Pending, ManuallyVerified, RefundInitiated, Ignored, Escalated |
+| `AdminAlertChannel` | `Enums/AdminAlertChannel.cs` | InApp, Email, Both |
+| `ChartPeriod` | `Enums/ChartPeriod.cs` | Daily, Weekly, Monthly, Quarterly, Yearly |
+| `DashboardChartMetric` | `Enums/DashboardChartMetric.cs` | Chart types: ApplicationFunnel, MonthlyDisbursement, etc. |
+
+### Admin Value Objects
+
+| Value Object | File | Purpose |
+|--------------|------|---------|
+| `DateRange` | `Common/DateRange.cs` | Inclusive date range with India FY support |
+| `ChartDataPoint` | `Common/ChartDataPoint.cs` | Labelled metric value for dashboard charts |
+
+### Enhanced Entities (Phase 5)
+
+| Entity | New Fields / Methods | Purpose |
+|--------|---------------------|---------|
+| `Payment` | `ReconciliationReportId`, `ReconciledAt`, `ReconciledBy`, updated `SetReconciliation()` | Links payments to reconciliation reports |
+| `DisbursementTransfer` | `RetryCount`, `MaxRetries`, `LastRetryAt`, `LastRetryBy`, `RetryReason`, `CanRetry()`, `IncrementRetry()` | Admin-initiated disbursement retries |
+| `Notification` | `RetryInitiatedBy`, `RetryReason` | Admin-initiated notification retries |
+
+### Key Domain Rules (Phase 5)
+
+| Rule | Where Enforced |
+|------|---------------|
+| AdminAuditLog is immutable (no updates, no deletes) | `AdminAuditLog` — private setters, `AuditLogEntity` base class |
+| AdminAuditLog sets `CreatedAtUtc` at creation time | `AdminAuditLog.Create()` / `CreateFailure()` factory methods |
+| Reconciliation period max 90 inclusive days | `ReconciliationReport.Create()` |
+| Amount mismatch tolerance ₹1.00 | `ReconciliationItem.CreateMatched()` |
+| Resolved items cannot be re-resolved | `ReconciliationItem.Resolve()` |
+| Pending is not a valid resolution outcome | `ReconciliationItem.Resolve()` rejects `ReconciliationResolution.Pending` |
+| Resolution notes required for non-ManuallyVerified | `ReconciliationItem.Resolve()` |
+| Resolver user ID must not be empty | `ReconciliationItem.Resolve()` validates `resolvedBy` |
+| DefaultRate is independent of EMI expected amount | `DashboardSnapshot.UpdateMetrics()` — always uses `metrics.DefaultRate` |
+| CollectionEfficiency = 0 when EmiExpected = 0 (no NaN) | `DashboardSnapshot.UpdateMetrics()` |
+| DisbursementTransfer retry only when Failed + retries remain | `DisbursementTransfer.CanRetry()` / `IncrementRetry()` |
+| NPA/model thresholds must be 0–100% | `AdminNotificationPreference.Update()` |
+
+---
+
+**Last Updated**: 2026-04-15
 

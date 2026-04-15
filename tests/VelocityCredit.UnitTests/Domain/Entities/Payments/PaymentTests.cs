@@ -184,10 +184,15 @@ public class PaymentTests
     public void SetReconciliation_WhenCapturedOrRefunded_UpdatesStatus(PaymentStatus status)
     {
         var payment = CreatePayment(status);
-        payment.SetReconciliation(ReconciliationStatus.Matched, "Auto-matched");
+        var reportId = Guid.NewGuid();
+        var reconciledBy = Guid.NewGuid();
+        payment.SetReconciliation(ReconciliationStatus.Matched, reportId, reconciledBy, "Auto-matched");
 
         payment.ReconciliationStatus.Should().Be(ReconciliationStatus.Matched);
         payment.ReconciliationNotes.Should().Be("Auto-matched");
+        payment.ReconciliationReportId.Should().Be(reportId);
+        payment.ReconciledBy.Should().Be(reconciledBy);
+        payment.ReconciledAt.Should().NotBeNull();
     }
 
     [Theory]
@@ -197,7 +202,7 @@ public class PaymentTests
     public void SetReconciliation_WhenNotCapturedOrRefunded_ThrowsInvalidOperation(PaymentStatus status)
     {
         var payment = CreatePayment(status);
-        var act = () => payment.SetReconciliation(ReconciliationStatus.Matched, null);
+        var act = () => payment.SetReconciliation(ReconciliationStatus.Matched, null, null, null);
         act.Should().Throw<InvalidOperationException>();
     }
 

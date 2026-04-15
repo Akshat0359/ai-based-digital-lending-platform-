@@ -56,6 +56,15 @@ public class Payment : BaseEntity
     public ReconciliationStatus ReconciliationStatus { get; set; } = ReconciliationStatus.Pending;
     public string? ReconciliationNotes { get; set; }
 
+    /// <summary>Links payment to the reconciliation report that last processed it.</summary>
+    public Guid? ReconciliationReportId { get; set; }
+
+    /// <summary>When the payment was last reconciled.</summary>
+    public DateTimeOffset? ReconciledAt { get; set; }
+
+    /// <summary>Admin user who performed/confirmed reconciliation.</summary>
+    public Guid? ReconciledBy { get; set; }
+
     // ── Tracing ───────────────────────────────────────────────────────────────
     public Guid CorrelationId { get; set; } = Guid.NewGuid();
 
@@ -153,13 +162,17 @@ public class Payment : BaseEntity
     }
 
     /// <summary>Updates reconciliation status. Only allowed on Captured or Refunded payments.</summary>
-    public void SetReconciliation(ReconciliationStatus status, string? notes)
+    public void SetReconciliation(
+        ReconciliationStatus status, Guid? reportId, Guid? reconciledBy, string? notes)
     {
         if (Status != PaymentStatus.Captured && Status != PaymentStatus.Refunded)
             throw new InvalidOperationException(
                 $"Cannot reconcile payment in status '{Status}'.");
 
         ReconciliationStatus = status;
+        ReconciliationReportId = reportId;
+        ReconciledBy = reconciledBy;
+        ReconciledAt = DateTimeOffset.UtcNow;
         ReconciliationNotes = notes;
     }
 

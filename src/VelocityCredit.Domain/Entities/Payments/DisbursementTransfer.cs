@@ -34,6 +34,22 @@ public class DisbursementTransfer : BaseEntity
     // ── Failure ───────────────────────────────────────────────────────────────
     public string? FailureReason { get; set; }
 
+    // ── Retry ─────────────────────────────────────────────────────────────────
+    /// <summary>Number of retry attempts made.</summary>
+    public int RetryCount { get; set; }
+
+    /// <summary>Maximum allowed retries (configurable, default 3).</summary>
+    public int MaxRetries { get; set; } = 3;
+
+    /// <summary>When the last retry was attempted.</summary>
+    public DateTimeOffset? LastRetryAt { get; set; }
+
+    /// <summary>Admin user who initiated the retry.</summary>
+    public Guid? LastRetryBy { get; set; }
+
+    /// <summary>Admin-provided reason for retry.</summary>
+    public string? RetryReason { get; set; }
+
     // ── Timestamps ────────────────────────────────────────────────────────────
     public DateTime InitiatedAt { get; set; }
     public DateTime? CompletedAt { get; set; }
@@ -94,5 +110,28 @@ public class DisbursementTransfer : BaseEntity
 
         Status = DisbursementStatus.Reversed;
         FailureReason = reason;
+    }
+
+    /// <summary>Returns true if the disbursement is Failed and retries remain.</summary>
+    public bool CanRetry() => Status == DisbursementStatus.Failed && RetryCount < MaxRetries;
+
+    /// <summary>
+    /// Increments retry counter and resets status to Initiated for a new attempt.
+    /// Only allowed when CanRetry() is true.
+    /// </summary>
+    public void IncrementRetry(Guid adminUserId, string reason)
+    {
+        if (!CanRetry())
+            throw new InvalidOperationException(
+                $"Cannot retry disbursement — Status: '{Status}', RetryCount: {RetryCount}/{MaxRetries}.");
+
+        ArgumentException.ThrowIfNullOrWhiteSpace(reason);
+
+        RetryCount++;
+        LastRetryAt = DateTimeOffset.UtcNow;
+        LastRetryBy = adminUserId;
+        RetryReason = reason;
+        Status = DisbursementStatus.Initiated;
+        FailureReason = null;
     }
 }

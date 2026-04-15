@@ -115,6 +115,16 @@ dotnet test tests/VelocityCredit.Ui.Tests
 - ✅ **ONNX Services** — Real model loading, inference with sample inputs, output shape/range validation
 - ✅ **Chatbot Plugins** — EmiCalculator (valid/invalid inputs, known EMI values), FAQ (keyword matching, fallback)
 
+**Phase 5 Admin Domain Tests (Unit):**
+- ✅ **AdminAuditLog** — Create success/failure entries, validation (empty IDs/types), SetDuration
+- ✅ **ReconciliationReport** — Create with validation (date range, 90-day max, future dates), state transitions (Pending→InProgress→Completed/Failed)
+- ✅ **ReconciliationItem** — CreateMatched (within/beyond tolerance), CreateUnmatchedInRazorpay, CreateMissingInRazorpay, Resolve with notes requirements
+- ✅ **DashboardSnapshot** — Create empty, UpdateMetrics with CollectionEfficiency calc, zero-EMI edge case, monetary rounding
+- ✅ **AdminNotificationPreference** — CreateDefault, Update with threshold validation (0–100%), boundary values
+- ✅ **DateRange** — Constructor validation, Contains, OverlapsWith, DurationDays, ThisMonth/ThisQuarter/ThisFinancialYear (India FY)
+- ✅ **DisbursementTransfer (enhanced)** — CanRetry, IncrementRetry, full retry flow, retry limit enforcement
+- ✅ **Payment (enhanced)** — Updated SetReconciliation with report/user tracking
+
 **Technology Stack:**
 - WebApplicationFactory — in-memory API hosting
 - Testcontainers — real SQL Server 2022 container
