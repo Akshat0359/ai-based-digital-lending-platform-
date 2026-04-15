@@ -64,11 +64,15 @@ public sealed class FeatureVectorSanitizer
 
         if (sanitizedIndices.Count > 0)
         {
+            var displayIndices = sanitizedIndices.Count <= 10
+                ? string.Join(", ", sanitizedIndices)
+                : $"{string.Join(", ", sanitizedIndices.Take(10))} ...and {sanitizedIndices.Count - 10} more";
+
             _logger.LogWarning(
                 "Model {ModelName}: sanitized {Count} feature(s) at indices [{Indices}]",
                 modelName,
                 sanitizedIndices.Count,
-                string.Join(", ", sanitizedIndices));
+                displayIndices);
         }
 
         return sanitized;
