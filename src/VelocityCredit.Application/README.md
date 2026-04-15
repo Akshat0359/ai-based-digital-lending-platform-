@@ -1015,3 +1015,56 @@ Static utility for stripping Indian financial PII from text before logging, LLM 
 
 Uses `[GeneratedRegex]` for compile-time optimized pattern matching. Call `SanitizeAll()` before sending user text to external AI services (Section 22.1 of Phase 4 plan).
 
+## 📋 Phase 5: Admin Application Layer
+
+### Admin Commands (`Admin/Commands/`)
+
+| Directory | Command | Auditable | Transactional | Purpose |
+|-----------|---------|-----------|---------------|---------|
+| `Reconciliation/` | `RunReconciliationReportCommand` | ✅ | ✅ | Run 3-pass reconciliation for a date range |
+| `Reconciliation/` | `ResolveReconciliationItemCommand` | ✅ | ✅ | Resolve a mismatched reconciliation item |
+| `Reconciliation/` | `ReconcilePaymentCommand` | ✅ | ✅ | Manually reconcile a payment |
+| `Retry/` | `RetryDisbursementCommand` | ✅ | ✅ | Retry a failed disbursement transfer |
+| `Retry/` | `RetryNotificationCommand` | ✅ | — | Retry a failed notification |
+| `Dashboard/` | `RefreshDashboardSnapshotCommand` | ✅ | — | Force-refresh dashboard metrics |
+| `Dashboard/` | `UpdateAdminNotificationPreferenceCommand` | — | — | Update admin notification preferences |
+| `Application/` | `BatchReviewApplicationsCommand` | — | ✅ | Batch approve/reject loan applications |
+| `Application/` | `AssignApplicationToReviewerCommand` | ✅ | — | Assign reviewer to an application |
+| `Export/` | `ExportReconciliationReportCommand` | — | — | Export reconciliation report (CSV/Excel) |
+| `Export/` | `ExportAdminAuditLogCommand` | — | — | Export audit log (CSV/Excel) |
+| `UserManagement/` | `ToggleUserStatusCommand` | ✅ | — | Enable/disable admin user account |
+
+### Admin Abstractions
+
+| Interface | Purpose |
+|-----------|---------|
+| `IAuditableAdminCommand` | Marker for commands that generate automatic audit logs |
+| `IStateSnapshotService` | Captures entity state as JSON for before/after audit snapshots |
+| `ICorrelationIdProvider` | Provides per-request correlation ID for audit log linking |
+| `IReconciliationEngine` | Orchestrates 3-pass Razorpay reconciliation algorithm |
+| `IRazorpaySettlementService` | Fetches Razorpay settlement data for reconciliation |
+| `IDashboardAggregationService` | Computes dashboard KPI metrics via aggregation queries |
+
+### Admin Repository Interfaces (`Abstractions/Repositories/Admin/`)
+
+| Interface | Purpose |
+|-----------|---------|
+| `IAdminAuditLogRepository` | Append-only audit log CRUD (no update/delete) |
+| `IReconciliationReportRepository` | Reconciliation report CRUD with paged items |
+| `IReconciliationItemRepository` | Reconciliation item CRUD with bulk operations |
+| `IDashboardSnapshotRepository` | Dashboard snapshot upsert by date |
+| `IAdminNotificationPreferenceRepository` | Notification preference upsert by admin user |
+
+### AdminAuditBehaviour Pipeline
+
+MediatR `IPipelineBehavior` registered in AdminApi between Transaction and Performance behaviors:
+
+```
+Validation → Idempotency → Transaction → AdminAudit → Performance → Handler
+```
+
+- Intercepts commands implementing `IAuditableAdminCommand`
+- Captures before/after state via `IStateSnapshotService`
+- Creates `AdminAuditLog` entries on success
+- On failure, uses `IServiceScopeFactory` to persist failure logs in a separate DI scope (survives transaction rollback)
+

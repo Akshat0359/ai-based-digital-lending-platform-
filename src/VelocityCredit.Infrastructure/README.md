@@ -838,4 +838,51 @@ Individual model warmup failures are logged as warnings but don't prevent app st
 | `velocity.ai.chatbot_fallbacks_total` | Counter | — |
 | `velocity.ai.pii_detections_total` | Counter | `pii_type` |
 
+## 📋 Phase 5: Admin Infrastructure
+
+### Admin Repository Implementations (`Repositories/Admin/`)
+
+| Repository | Base Class | Key Features |
+|-----------|-----------|-------------|
+| `AdminAuditLogRepository` | Standalone (AuditLogEntity base) | Append-only — Add + paged/filtered reads. No update/delete. |
+| `ReconciliationReportRepository` | `BaseRepository<ReconciliationReport>` | Paged queries, include items, optimistic concurrency |
+| `ReconciliationItemRepository` | `BaseRepository<ReconciliationItem>` | Filtered paging by report/status, bulk AddRange |
+| `DashboardSnapshotRepository` | `BaseRepository<DashboardSnapshot>` | Upsert by SnapshotDate |
+| `AdminNotificationPreferenceRepository` | `BaseRepository<AdminNotificationPreference>` | Upsert by AdminUserId |
+
+### EF Core Configurations (`Persistence/Configurations/Admin/`)
+
+| Configuration | Key Features |
+|--------------|-------------|
+| `AdminAuditLogConfiguration` | No soft-delete (AuditLogEntity), 5 named indexes, enums as int |
+| `ReconciliationReportConfiguration` | RowVersion, cascade delete to Items, decimal(18,2) for amounts |
+| `ReconciliationItemConfiguration` | Filtered index on nullable PaymentId, decimal(18,4) for fees |
+| `DashboardSnapshotConfiguration` | Unique SnapshotDate, JSON as nvarchar(2000), decimal(5,2) for rates |
+| `AdminNotificationPreferenceConfiguration` | Unique AdminUserId, decimal(5,2) for thresholds |
+
+### Services
+
+| Service | Location | Purpose |
+|---------|----------|---------|
+| `ReconciliationEngine` | `Services/` | Three-pass matching algorithm (Razorpay ↔ DB payments) |
+| `RazorpaySettlementService` | `Services/` | Stub for Razorpay Settlements API (returns empty data) |
+| `DashboardAggregationService` | `Services/` | EF Core LINQ queries for dashboard KPI computation |
+| `StateSnapshotService` | `Services/` | Captures entity state as JSON for audit logging |
+| `CorrelationIdProvider` | `Services/` | Extracts/generates X-Correlation-ID per request |
+
+### Background Jobs
+
+| Job | Schedule | Purpose |
+|-----|----------|---------|
+| `DashboardSnapshotJob` | Daily 1:00 AM IST | Pre-computes dashboard metrics |
+| `ReconciliationJob` | Daily 2:00 AM IST | Reconciles yesterday's payments with Razorpay |
+| `NpaClassificationJob` | Daily 3:00 AM IST | Classifies 90+ DPD loans as NPA per RBI guidelines |
+| `AdminAlertJob` | Every 15 minutes | Checks alert conditions and notifies admins |
+| `AuditLogArchiveJob` | Monthly 1st at 5:00 AM IST | Archives audit logs older than 12 months |
+
+> **IST Scheduling:** All jobs use `JobSchedulingHelper` for IST (UTC+5:30) time calculations.
+
+### DI Registration
+
+Phase 5 admin services registered via `AddPhase5AdminServices()` in `DependencyInjection.cs`. Background jobs are conditionally registered based on `enableBackgroundJobs` parameter.
 
