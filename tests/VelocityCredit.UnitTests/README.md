@@ -592,6 +592,13 @@ Infrastructure Cross-Cutting Tests (NEW — Phase 4):
   ├── HealthChecks/AiModelHealthCheckTests: 6 tests         ← AI service resolution checks
   └── Telemetry/AiMetricsTests: 8 tests                    ← OpenTelemetry AI instruments
 
+Infrastructure Cross-Cutting Tests (Phase 5):
+  ├── HealthChecks/DashboardSnapshotFreshnessCheckTests     ← Dashboard snapshot age monitoring
+  ├── HealthChecks/AuditLogTableGrowthCheckTests            ← Audit log table size monitoring
+  ├── HealthChecks/ReconciliationJobHealthCheckTests         ← Reconciliation job status monitoring
+  ├── Telemetry/AdminMetricsTests: 15 tests                 ← OpenTelemetry admin instruments
+  └── Services/ReconciliationEngineTests: 3 tests           ← Settlement matching engine
+
 Test Builders (7):
   ├── UserBuilder
   ├── ProductBuilder
@@ -604,9 +611,9 @@ Test Builders (7):
 
 ---
 
-**Last Updated**: 2026-04-14
+**Last Updated**: 2026-04-15
 **Maintainer**: Velocity Credit Development Team  
 **Status**: Active Development  
-**Test Classes**: 59 (all passing)  
-**Coverage**: Domain (Identity + Lending + AI) + Application + Infrastructure cross-cutting layers fully tested
+**Test Classes**: 64+ (all passing)  
+**Coverage**: Domain (Identity + Lending + AI + Admin) + Application + Infrastructure cross-cutting layers fully tested
 
