@@ -1,0 +1,77 @@
+@using MudBlazor
+
+<MudDialog>
+    <DialogContent>
+        <MudText Typo="Typo.body1" Class="mb-4">
+            Upload a Razorpay settlement CSV file for reconciliation.
+        </MudText>
+        <MudFileUpload T="IBrowserFile" @bind-Files="file" Accept=".csv">
+            <ActivatorContent>
+                <MudButton Variant="Variant.Outlined"
+                           Color="Color.Primary"
+                           StartIcon="@Icons.Material.Filled.AttachFile">
+                    @(file is not null ? file.Name : "Select CSV File")
+                </MudButton>
+            </ActivatorContent>
+        </MudFileUpload>
+        <MudDatePicker @bind-Date="settlementDate"
+                       Label="Settlement Date"
+                       Variant="Variant.Outlined"
+                       MaxDate="DateTime.Today"
+                       Placeholder="Select settlement date"
+                       Class="mt-4" />
+        @if (validationError is not null)
+        {
+            <MudAlert Severity="Severity.Warning" Dense="true" Class="mt-2">
+                @validationError
+            </MudAlert>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Cancel" Variant="Variant.Text">Cancel</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Submit"
+                   Disabled="@(file is null || settlementDate is null)">
+            Upload
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    private IBrowserFile? file;
+    private DateTime? settlementDate = DateTime.Today;
+    private string? validationError;
+
+    private void Cancel() => MudDialog.Cancel();
+
+    private void Submit()
+    {
+        validationError = null;
+
+        if (file is null)
+        {
+            validationError = "Please select a CSV file.";
+            return;
+        }
+
+        if (settlementDate is null)
+        {
+            validationError = "Please select a settlement date.";
+            return;
+        }
+
+        if (!file.Name.EndsWith(".csv", StringComparison.OrdinalIgnoreCase))
+        {
+            validationError = "Only CSV files are accepted.";
+            return;
+        }
+
+        MudDialog.Close(DialogResult.Ok(new UploadSettlementDialogResult
+        {
+            File = file,
+            SettlementDate = DateOnly.FromDateTime(settlementDate.Value)
+        }));
+    }
+}

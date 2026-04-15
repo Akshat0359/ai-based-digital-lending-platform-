@@ -1,0 +1,44 @@
+@using MudBlazor
+
+<MudDialog>
+    <DialogContent>
+        <MudText Typo="Typo.body1" Class="mb-4">
+            Confirm <strong>@ResolutionLabel</strong> resolution for this item.
+        </MudText>
+        <MudTextField @bind-Value="notes"
+                      Label="Notes (optional)"
+                      Variant="Variant.Outlined"
+                      Lines="3"
+                      Placeholder="Add context or reason for this resolution" />
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Cancel" Variant="Variant.Text">Cancel</MudButton>
+        <MudButton Color="@GetButtonColor()" Variant="Variant.Filled" OnClick="Submit">
+            @ResolutionLabel
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    [Parameter] public Guid ItemId { get; set; }
+    [Parameter] public ReconciliationResolution ResolutionType { get; set; }
+    [Parameter] public string ResolutionLabel { get; set; } = "Resolve";
+
+    private string? notes;
+
+    private void Cancel() => MudDialog.Cancel();
+
+    private void Submit() => MudDialog.Close(DialogResult.Ok(notes));
+
+    private Color GetButtonColor() => ResolutionType switch
+    {
+        ReconciliationResolution.ManuallyVerified => Color.Success,
+        ReconciliationResolution.Ignored => Color.Default,
+        ReconciliationResolution.Escalated => Color.Warning,
+        ReconciliationResolution.RefundInitiated => Color.Error,
+        _ => Color.Primary
+    };
+}

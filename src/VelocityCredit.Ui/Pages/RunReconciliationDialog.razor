@@ -1,0 +1,70 @@
+@using MudBlazor
+
+<MudDialog>
+    <DialogContent>
+        <MudText Typo="Typo.body1" Class="mb-4">
+            Select the period to reconcile Razorpay payments against internal records.
+        </MudText>
+        <MudDateRangePicker @bind-DateRange="dateRange"
+                            Label="Reconciliation Period"
+                            Variant="Variant.Outlined"
+                            Placeholder="Select date range"
+                            MaxDate="DateTime.Today"
+                            Class="mb-3" />
+        @if (validationError is not null)
+        {
+            <MudAlert Severity="Severity.Warning" Dense="true" Class="mt-2">
+                @validationError
+            </MudAlert>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Cancel" Variant="Variant.Text">Cancel</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Submit"
+                   Disabled="@(dateRange?.Start is null || dateRange?.End is null)">
+            Run Reconciliation
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    private DateRange? dateRange = new(DateTime.Today.AddDays(-30), DateTime.Today);
+    private string? validationError;
+
+    private void Cancel() => MudDialog.Cancel();
+
+    private void Submit()
+    {
+        validationError = null;
+
+        if (dateRange?.Start is null || dateRange.End is null)
+        {
+            validationError = "Please select both start and end dates.";
+            return;
+        }
+
+        var days = (dateRange.End.Value - dateRange.Start.Value).Days;
+        if (days > 90)
+        {
+            validationError = $"Period cannot exceed 90 days. Selected range is {days} days.";
+            return;
+        }
+
+        if (dateRange.End.Value > DateTime.Today)
+        {
+            validationError = "End date cannot be in the future.";
+            return;
+        }
+
+        var result = new RunReconciliationDialogResult
+        {
+            PeriodStart = DateOnly.FromDateTime(dateRange.Start.Value),
+            PeriodEnd = DateOnly.FromDateTime(dateRange.End.Value)
+        };
+
+        MudDialog.Close(DialogResult.Ok(result));
+    }
+}
