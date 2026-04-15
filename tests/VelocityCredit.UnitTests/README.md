@@ -6,7 +6,7 @@ Comprehensive unit tests for Velocity Credit's Domain, Application, and business
 
 ## Overview
 
-This project contains **46 unit test classes** covering the core business logic, CQRS handlers, validators, domain entities, and common behaviors. Tests are isolated from external dependencies using mocks and test fixtures to ensure fast, reliable execution.
+This project contains **64+ unit test classes** covering the core business logic, CQRS handlers, validators, domain entities, common behaviors, and infrastructure cross-cutting concerns. Tests are isolated from external dependencies using mocks and test fixtures to ensure fast, reliable execution.
 
 ---
 
@@ -505,7 +505,7 @@ public async Task Handle_ShouldReturnSuccess(
 
 ## Known Issues
 
-None currently identified. All 53 test classes are passing. ✅
+None currently identified. All 64+ test classes are passing. ✅
 
 ---
 
@@ -552,10 +552,10 @@ None currently identified. All 53 test classes are passing. ✅
 
 | Metric | Value |
 |--------|-------|
-| **Total Test Classes** | 59 ✅ |
+| **Total Test Classes** | 64+ ✅ |
 | **Domain Tests** | 20 test classes (7 identity + 5 lending + 6 AI entities + 1 value object + 1 base) |
 | **Application Tests** | 34 test classes |
-| **Infrastructure Tests** | 5 test classes (cross-cutting concerns) |
+| **Infrastructure Tests** | 10 test classes (Phase 3 + Phase 4 + Phase 5 cross-cutting) |
 | **Test Helpers** | 14 (7 builders, 3 fixtures, 1 exception) |
 | **Passing Rate** | 100% |
 | **Code Coverage Target** | 80% (line + branch) |

@@ -13,8 +13,11 @@ namespace VelocityCredit.UnitTests.Infrastructure.HealthChecks;
 [Trait("Feature", "HealthChecks")]
 public class AuditLogTableGrowthCheckTests
 {
+    private static readonly DateTime FixedUtcNow = new(2025, 6, 15, 12, 0, 0, DateTimeKind.Utc);
+
     private readonly Mock<IUnitOfWork> _unitOfWork;
     private readonly Mock<IAdminAuditLogRepository> _auditLogRepo;
+    private readonly Mock<ITimeProvider> _timeProvider;
     private readonly Mock<ILogger<AuditLogTableGrowthCheck>> _logger;
     private readonly AuditLogTableGrowthCheck _sut;
 
@@ -24,9 +27,13 @@ public class AuditLogTableGrowthCheckTests
         _auditLogRepo = new Mock<IAdminAuditLogRepository>();
         _unitOfWork.Setup(u => u.AdminAuditLogs).Returns(_auditLogRepo.Object);
 
+        _timeProvider = new Mock<ITimeProvider>();
+        _timeProvider.Setup(t => t.UtcNow).Returns(FixedUtcNow);
+
         _logger = new Mock<ILogger<AuditLogTableGrowthCheck>>();
         _sut = new AuditLogTableGrowthCheck(
             _unitOfWork.Object,
+            _timeProvider.Object,
             _logger.Object);
     }
 
@@ -125,5 +132,52 @@ public class AuditLogTableGrowthCheckTests
             .WhoseValue.Should().Be(AuditLogTableGrowthCheck.DegradedThreshold);
         result.Data.Should().ContainKey("UnhealthyThreshold")
             .WhoseValue.Should().Be(AuditLogTableGrowthCheck.UnhealthyThreshold);
+    }
+
+    [Fact]
+    public async Task CheckHealthAsync_Should_CacheRowCount_Within_CacheDuration()
+    {
+        // Arrange — first call returns 100, second call returns 999999
+        var callCount = 0;
+        _auditLogRepo
+            .Setup(r => r.GetCountAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => callCount++ == 0 ? 100L : 999_999L);
+
+        // Act — call twice within cache window (time stays the same)
+        var result1 = await _sut.CheckHealthAsync(new HealthCheckContext(), CancellationToken.None);
+        var result2 = await _sut.CheckHealthAsync(new HealthCheckContext(), CancellationToken.None);
+
+        // Assert — both should use the cached value of 100
+        result1.Data["RowCount"].Should().Be(100L);
+        result2.Data["RowCount"].Should().Be(100L);
+        _auditLogRepo.Verify(
+            r => r.GetCountAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task CheckHealthAsync_Should_RefreshCache_After_CacheDuration()
+    {
+        // Arrange
+        var callCount = 0;
+        _auditLogRepo
+            .Setup(r => r.GetCountAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => callCount++ == 0 ? 100L : 600_000L);
+
+        // Act — first call fills cache
+        var result1 = await _sut.CheckHealthAsync(new HealthCheckContext(), CancellationToken.None);
+
+        // Advance time past the cache window
+        _timeProvider.Setup(t => t.UtcNow).Returns(
+            FixedUtcNow.AddSeconds(AuditLogTableGrowthCheck.CacheDurationSeconds + 1));
+
+        var result2 = await _sut.CheckHealthAsync(new HealthCheckContext(), CancellationToken.None);
+
+        // Assert — second call should have refreshed and gotten the new value
+        result1.Data["RowCount"].Should().Be(100L);
+        result1.Status.Should().Be(HealthStatus.Healthy);
+        result2.Data["RowCount"].Should().Be(600_000L);
+        result2.Status.Should().Be(HealthStatus.Degraded);
+        _auditLogRepo.Verify(
+            r => r.GetCountAsync(It.IsAny<CancellationToken>()), Times.Exactly(2));
     }
 }

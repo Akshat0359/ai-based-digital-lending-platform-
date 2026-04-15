@@ -191,7 +191,9 @@ if (builder.Environment.IsProduction())
        .AddMeter(
            "VelocityCredit.Payments",
            "VelocityCredit.Analytics",
-           "VelocityCredit.Notifications");
+           "VelocityCredit.Notifications",
+           "VelocityCredit.AI",
+           "VelocityCredit.Admin");
    ```
 
 3. **Configures tracing:**

@@ -60,7 +60,7 @@ public sealed class ReconciliationJobHealthCheck : IHealthCheck
             }
 
             var completedAt = latestCompleted.CompletedAt!.Value;
-            var ageHours = (_timeProvider.UtcNow - completedAt).TotalHours;
+            var ageHours = (_timeProvider.UtcNow - completedAt.UtcDateTime).TotalHours;
 
             data["HasCompletedReport"] = true;
             data["LastCompletedAt"] = completedAt.ToString("O");

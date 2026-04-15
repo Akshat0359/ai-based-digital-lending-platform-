@@ -24,8 +24,8 @@ public static class RolePermissions
 
     /// <summary>
     /// Gets the default permissions for the Manager role.
-    /// Manager is read-mostly: can view all data but cannot modify, run, or resolve
-    /// anything except assign reviewers and update own preferences.
+    /// Manager has full CRUD on standard resources, can export data,
+    /// and can view both system and admin audit logs.
     /// </summary>
     public static Permission ManagerPermissions =>
         Permission.Read |
@@ -34,7 +34,7 @@ public static class RolePermissions
         Permission.Delete |
         Permission.ExportData |
         Permission.ViewAuditLogs |
-        Permission.ViewAuditLog;
+        Permission.ViewAdminAuditLog;
 
     /// <summary>
     /// Gets the default permissions for the Administrator role.
@@ -51,7 +51,7 @@ public static class RolePermissions
         Permission.ImportData |
         Permission.ViewAuditLogs |
         Permission.ManageReconciliation |
-        Permission.ViewAuditLog |
+        Permission.ViewAdminAuditLog |
         Permission.ManageDashboard |
         Permission.BatchReviewApplications;
 

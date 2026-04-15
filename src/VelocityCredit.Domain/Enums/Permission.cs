@@ -89,13 +89,15 @@ public enum Permission
 
     /// <summary>
     /// Permission to view admin audit log entries.
+    /// Named "ViewAdminAuditLog" (not "ViewAuditLog") to avoid confusion with the
+    /// existing <see cref="ViewAuditLogs"/> flag which gates system-level audit logs.
     /// </summary>
-    ViewAuditLog = 1 << 21,  // 2097152
+    ViewAdminAuditLog = 1 << 21,  // 2097152
 
     /// <summary>
     /// Permission to export admin audit log (SuperAdmin only).
     /// </summary>
-    ExportAuditLog = 1 << 22,  // 4194304
+    ExportAdminAuditLog = 1 << 22,  // 4194304
 
     /// <summary>
     /// Permission to force dashboard snapshot refresh.
@@ -113,6 +115,6 @@ public enum Permission
     All = Read | Create | Update | Delete | ManageUsers | ManageRoles | 
           SystemConfiguration | ViewAuditLogs | ExportData | ImportData |
           ManagePayments | ManageDisbursements | ManageAnalytics | ManageNotifications |
-          ManageReconciliation | ViewAuditLog | ExportAuditLog | ManageDashboard |
+          ManageReconciliation | ViewAdminAuditLog | ExportAdminAuditLog | ManageDashboard |
           BatchReviewApplications
 }

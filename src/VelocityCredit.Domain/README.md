@@ -445,12 +445,10 @@ public enum Permission
 
     // Phase 5 – Admin Panel (bits 20–24)
     ManageReconciliation     = 1 << 20,
-    ViewAuditLog             = 1 << 21,
-    ExportAuditLog           = 1 << 22,
+    ViewAdminAuditLog        = 1 << 21,
+    ExportAdminAuditLog      = 1 << 22,
     ManageDashboard          = 1 << 23,
-    BatchReviewApplications  = 1 << 24,
-
-    All = /* all flags combined */
+    BatchReviewApplications  = 1 << 24
 }
 ```
 

@@ -8,10 +8,13 @@ namespace VelocityCredit.Infrastructure.HealthChecks;
 /// Health check that monitors admin audit log table growth.
 /// Reports degraded health if the table exceeds 500K rows (without archival configured),
 /// indicating potential performance degradation on query operations.
+/// Row count is cached for <see cref="CacheDurationSeconds"/> seconds to avoid
+/// running an expensive COUNT(*) on every health probe.
 /// </summary>
 public sealed class AuditLogTableGrowthCheck : IHealthCheck
 {
     private readonly IUnitOfWork _unitOfWork;
+    private readonly ITimeProvider _timeProvider;
     private readonly ILogger<AuditLogTableGrowthCheck> _logger;
 
     /// <summary>
@@ -24,11 +27,21 @@ public sealed class AuditLogTableGrowthCheck : IHealthCheck
     /// </summary>
     public const long UnhealthyThreshold = 1_000_000;
 
+    /// <summary>
+    /// Duration in seconds to cache the row count between health probes.
+    /// </summary>
+    public const int CacheDurationSeconds = 300;
+
+    private long _cachedRowCount;
+    private DateTime _cacheExpiry = DateTime.MinValue;
+
     public AuditLogTableGrowthCheck(
         IUnitOfWork unitOfWork,
+        ITimeProvider timeProvider,
         ILogger<AuditLogTableGrowthCheck> logger)
     {
         _unitOfWork = unitOfWork;
+        _timeProvider = timeProvider;
         _logger = logger;
     }
 
@@ -38,8 +51,15 @@ public sealed class AuditLogTableGrowthCheck : IHealthCheck
     {
         try
         {
-            var rowCount = await _unitOfWork.AdminAuditLogs
-                .GetCountAsync(cancellationToken);
+            var now = _timeProvider.UtcNow;
+            if (now >= _cacheExpiry)
+            {
+                _cachedRowCount = await _unitOfWork.AdminAuditLogs
+                    .GetCountAsync(cancellationToken);
+                _cacheExpiry = now.AddSeconds(CacheDurationSeconds);
+            }
+
+            var rowCount = _cachedRowCount;
 
             var data = new Dictionary<string, object>
             {

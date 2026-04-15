@@ -37,7 +37,7 @@ public static partial class DependencyInjection
         services.AddScoped<IDashboardAggregationService, DashboardAggregationService>();
 
         // Background jobs — only registered when enableBackgroundJobs is true.
-        // AdminApi should set enableBackgroundJobs = true to run admin-specific jobs.
+        // The host intended to execute these admin-specific jobs should set enableBackgroundJobs = true.
         if (enableBackgroundJobs)
         {
             services.AddHostedService<Jobs.DashboardSnapshotJob>();

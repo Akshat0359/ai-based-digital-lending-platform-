@@ -900,6 +900,8 @@ Registered via `AddPhase5HealthChecks()` and exposed at `/health` alongside Phas
 |-------|------|--------------------|---------------------|
 | `DashboardSnapshotFreshnessCheck` | `internal`, `admin` | Snapshot > 24h old or missing | Snapshot > 72h old |
 | `AuditLogTableGrowthCheck` | `internal`, `admin` | ≥ 500K rows | ≥ 1M rows |
+
+> **Note**: `AuditLogTableGrowthCheck` caches the row count for 5 minutes to avoid running an expensive `COUNT(*)` on every health probe.
 | `ReconciliationJobHealthCheck` | `internal`, `admin` | No completed report or > 48h since last | > 96h since last completed |
 
 ### Phase 5 Admin Metrics
