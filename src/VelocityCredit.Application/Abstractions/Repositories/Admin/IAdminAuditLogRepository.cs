@@ -37,4 +37,7 @@ public interface IAdminAuditLogRepository
         AdminAction? action,
         string? targetEntityType,
         CancellationToken ct = default);
+
+    /// <summary>Gets the total count of audit log entries.</summary>
+    Task<long> GetCountAsync(CancellationToken ct = default);
 }

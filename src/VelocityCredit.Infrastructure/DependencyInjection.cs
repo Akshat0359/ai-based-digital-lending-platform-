@@ -82,9 +82,11 @@ public static class DependencyInjection
         // Add health checks
         services.AddPhase3HealthChecks();
         services.AddPhase4HealthChecks();
+        services.AddPhase5HealthChecks();
 
         // Add OpenTelemetry metrics
         services.AddPhase3Metrics();
+        services.AddPhase5Metrics();
 
         return services;
     }
@@ -421,6 +423,33 @@ public static class DependencyInjection
             services.AddHostedService<Jobs.AdminAlertJob>();
             services.AddHostedService<Jobs.AuditLogArchiveJob>();
         }
+
+        return services;
+    }
+
+    /// <summary>
+    /// Registers Phase 5 health checks for dashboard snapshot freshness,
+    /// audit log table growth, and reconciliation job status.
+    /// </summary>
+    private static IServiceCollection AddPhase5HealthChecks(this IServiceCollection services)
+    {
+        services.AddHealthChecks()
+            .AddCheck<DashboardSnapshotFreshnessCheck>(
+                "dashboard-snapshot", tags: ["internal", "admin"])
+            .AddCheck<AuditLogTableGrowthCheck>(
+                "audit-log-growth", tags: ["internal", "admin"])
+            .AddCheck<ReconciliationJobHealthCheck>(
+                "reconciliation-job", tags: ["internal", "admin"]);
+
+        return services;
+    }
+
+    /// <summary>
+    /// Registers Phase 5 admin OpenTelemetry metrics instrumentation.
+    /// </summary>
+    private static IServiceCollection AddPhase5Metrics(this IServiceCollection services)
+    {
+        services.AddSingleton<AdminMetrics>();
 
         return services;
     }

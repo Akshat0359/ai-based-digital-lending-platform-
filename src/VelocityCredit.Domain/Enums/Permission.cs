@@ -83,9 +83,36 @@ public enum Permission
     ManageNotifications = 1 << 19,  // 524288
 
     /// <summary>
+    /// Permission to run reconciliation reports and resolve items.
+    /// </summary>
+    ManageReconciliation = 1 << 20,  // 1048576
+
+    /// <summary>
+    /// Permission to view admin audit log entries.
+    /// </summary>
+    ViewAuditLog = 1 << 21,  // 2097152
+
+    /// <summary>
+    /// Permission to export admin audit log (SuperAdmin only).
+    /// </summary>
+    ExportAuditLog = 1 << 22,  // 4194304
+
+    /// <summary>
+    /// Permission to force dashboard snapshot refresh.
+    /// </summary>
+    ManageDashboard = 1 << 23,  // 8388608
+
+    /// <summary>
+    /// Permission to batch approve/reject loan applications.
+    /// </summary>
+    BatchReviewApplications = 1 << 24,  // 16777216
+
+    /// <summary>
     /// All permissions combined.
     /// </summary>
     All = Read | Create | Update | Delete | ManageUsers | ManageRoles | 
           SystemConfiguration | ViewAuditLogs | ExportData | ImportData |
-          ManagePayments | ManageDisbursements | ManageAnalytics | ManageNotifications
+          ManagePayments | ManageDisbursements | ManageAnalytics | ManageNotifications |
+          ManageReconciliation | ViewAuditLog | ExportAuditLog | ManageDashboard |
+          BatchReviewApplications
 }

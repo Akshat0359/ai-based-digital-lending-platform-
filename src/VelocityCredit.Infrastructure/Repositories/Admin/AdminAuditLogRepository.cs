@@ -100,4 +100,9 @@ public class AdminAuditLogRepository : IAdminAuditLogRepository
             .OrderByDescending(a => a.CreatedAtUtc)
             .ToListAsync(ct);
     }
+
+    public async Task<long> GetCountAsync(CancellationToken ct = default)
+    {
+        return await _dbSet.AsNoTracking().LongCountAsync(ct);
+    }
 }
