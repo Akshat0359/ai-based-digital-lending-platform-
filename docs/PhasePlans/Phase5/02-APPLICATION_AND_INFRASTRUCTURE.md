@@ -1954,6 +1954,9 @@ private async Task ArchiveOldLogsAsync(CancellationToken ct)
         await WriteToArchiveStorageAsync(oldRecords, ct);
 
         // Step 3: Verify archive integrity before removing from primary table
+        // Verification includes: (a) record count match, (b) checksum comparison of
+        // serialised archive vs source records, (c) sample read-back of 10 random records
+        // from archive storage to confirm deserialisation succeeds.
         var verificationPassed = await VerifyArchiveIntegrityAsync(oldRecords, ct);
         if (!verificationPassed)
         {
