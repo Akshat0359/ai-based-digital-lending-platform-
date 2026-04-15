@@ -1,5 +1,6 @@
 using VelocityCredit.Contracts.Common;
 using VelocityCredit.Contracts.Lending;
+using VelocityCredit.Domain.Enums;
 using Microsoft.Extensions.Logging;
 
 namespace VelocityCredit.ApiClient.Services;
@@ -19,6 +20,43 @@ public sealed class LoanApplicationsApiClient : ApiClientServiceBase, ILoanAppli
 
     /// <inheritdoc/>
     protected override string BasePath => "api/v1/loan-applications";
+
+    /// <inheritdoc/>
+    public Task<ApiResponse<PagedResult<LoanApplicationSummaryDto>>> GetApplicationsAsync(
+        ApplicationStatus? status = null,
+        DateTime? dateFrom = null,
+        DateTime? dateTo = null,
+        decimal? minAmount = null,
+        decimal? maxAmount = null,
+        string? sortBy = null,
+        bool ascending = true,
+        int pageNumber = 1,
+        int pageSize = 10,
+        CancellationToken cancellationToken = default)
+    {
+        var queryParams = new List<string>
+        {
+            $"pageNumber={pageNumber}",
+            $"pageSize={pageSize}",
+            $"ascending={ascending}"
+        };
+
+        if (status.HasValue)
+            queryParams.Add($"status={status.Value}");
+        if (dateFrom.HasValue)
+            queryParams.Add($"dateFrom={dateFrom.Value:O}");
+        if (dateTo.HasValue)
+            queryParams.Add($"dateTo={dateTo.Value:O}");
+        if (minAmount.HasValue)
+            queryParams.Add($"minAmount={minAmount.Value}");
+        if (maxAmount.HasValue)
+            queryParams.Add($"maxAmount={maxAmount.Value}");
+        if (!string.IsNullOrWhiteSpace(sortBy))
+            queryParams.Add($"sortBy={Uri.EscapeDataString(sortBy)}");
+
+        var query = string.Join("&", queryParams);
+        return GetAsync<PagedResult<LoanApplicationSummaryDto>>($"?{query}", cancellationToken);
+    }
 
     /// <inheritdoc/>
     public Task<ApiResponse<PagedResult<LoanApplicationSummaryDto>>> GetMyApplicationsAsync(
