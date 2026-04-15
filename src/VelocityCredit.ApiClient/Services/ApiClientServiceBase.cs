@@ -374,15 +374,28 @@ public abstract class ApiClientServiceBase
             errorMessage,
             errors != null ? string.Join(", ", errors) : "None");
 
+        // Extract error code from errors list (Phase 5 error codes like RECON_IN_PROGRESS)
+        var errorCode = errors?.FirstOrDefault(e =>
+            e.All(c => char.IsUpper(c) || c == '_'));
+
+        // Parse Retry-After header for rate limit responses
+        int? retryAfterSeconds = null;
+        if (response.StatusCode == HttpStatusCode.TooManyRequests &&
+            response.Headers.RetryAfter?.Delta is { } retryDelta)
+        {
+            retryAfterSeconds = (int)retryDelta.TotalSeconds;
+        }
+
         throw response.StatusCode switch
         {
             HttpStatusCode.BadRequest => new ValidationException(errorMessage, errors),
             HttpStatusCode.Unauthorized => new AuthorizationException(errorMessage, 401),
             HttpStatusCode.Forbidden => new AuthorizationException(errorMessage, 403),
             HttpStatusCode.NotFound => new ResourceNotFoundException(errorMessage),
-            HttpStatusCode.Conflict => new ApiClientException(errorMessage, statusCode, errors),
+            HttpStatusCode.Conflict => new ConflictException(errorMessage, errorCode, errors),
             HttpStatusCode.UnprocessableEntity => new ValidationException(errorMessage, errors),
-            HttpStatusCode.TooManyRequests => new ApiClientException("Rate limit exceeded", statusCode, errors),
+            HttpStatusCode.TooManyRequests => new RateLimitExceededException(
+                errorMessage, retryAfterSeconds, errorCode, errors),
             >= HttpStatusCode.InternalServerError => new ServerException(errorMessage, statusCode, errors),
             _ => new ApiClientException(errorMessage, statusCode, errors)
         };
