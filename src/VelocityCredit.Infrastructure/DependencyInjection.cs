@@ -18,6 +18,7 @@ using VelocityCredit.Infrastructure.Time;
 using VelocityCredit.Application.Abstractions.AI;
 using VelocityCredit.Infrastructure.AI.Chatbot;
 using VelocityCredit.Infrastructure.AI.Mappers;
+using VelocityCredit.Infrastructure.AI.Security;
 using VelocityCredit.Infrastructure.AI.Services;
 using VelocityCredit.Infrastructure.HealthChecks;
 using VelocityCredit.Infrastructure.Telemetry;
@@ -77,6 +78,7 @@ public static class DependencyInjection
 
         // Add health checks
         services.AddPhase3HealthChecks();
+        services.AddPhase4HealthChecks();
 
         // Add OpenTelemetry metrics
         services.AddPhase3Metrics();
@@ -327,10 +329,8 @@ public static class DependencyInjection
     }
 
     /// <summary>
-    /// Registers Phase 4 AI services: ONNX inference engines, feature mappers, and chatbot.
-    /// ONNX services are Singleton (InferenceSession is expensive to create, thread-safe for concurrent Run()).
-    /// Feature mappers are Singleton (stateless).
-    /// Chatbot service is Scoped (per-request conversation context).
+    /// Registers Phase 4 AI services: ONNX inference engines, feature mappers, chatbot,
+    /// cross-cutting concerns (security, telemetry, warmup, health checks).
     /// </summary>
     internal static IServiceCollection AddPhase4AiServices(
         this IServiceCollection services,
@@ -338,6 +338,12 @@ public static class DependencyInjection
     {
         // Configuration
         services.Configure<AiOptions>(configuration.GetSection(AiOptions.SectionName));
+
+        // Security — Model integrity verification
+        services.AddSingleton<ModelIntegrityVerifier>();
+
+        // Feature Vector Sanitizer — Singleton (stateless)
+        services.AddSingleton<FeatureVectorSanitizer>();
 
         // Feature Mappers — Singleton (stateless)
         services.AddSingleton<CreditScoringFeatureMapper>();
@@ -354,6 +360,28 @@ public static class DependencyInjection
         // Chatbot — Scoped (per-request conversation context)
         services.AddSingleton<ChatbotKernelFactory>();
         services.AddScoped<IChatbotService, SemanticKernelChatbotService>();
+
+        // Telemetry — AI-specific metrics
+        services.AddSingleton<AiMetrics>();
+
+        // Warmup — Pre-warms ONNX sessions and verifies model integrity at startup.
+        // Disabled via AI:EnableWarmup = false for hosts that don't serve AI endpoints.
+        var enableWarmup = configuration.GetValue<bool?>($"{AiOptions.SectionName}:EnableWarmup") ?? true;
+        if (enableWarmup)
+        {
+            services.AddHostedService<AiModelWarmupService>();
+        }
+
+        return services;
+    }
+
+    /// <summary>
+    /// Registers Phase 4 AI model health checks.
+    /// </summary>
+    private static IServiceCollection AddPhase4HealthChecks(this IServiceCollection services)
+    {
+        services.AddHealthChecks()
+            .AddCheck<AiModelHealthCheck>("ai-models", tags: ["internal", "ai"]);
 
         return services;
     }

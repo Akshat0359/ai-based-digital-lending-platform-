@@ -552,9 +552,10 @@ None currently identified. All 53 test classes are passing. ✅
 
 | Metric | Value |
 |--------|-------|
-| **Total Test Classes** | 53 ✅ |
+| **Total Test Classes** | 59 ✅ |
 | **Domain Tests** | 20 test classes (7 identity + 5 lending + 6 AI entities + 1 value object + 1 base) |
-| **Application Tests** | 33 test classes |
+| **Application Tests** | 34 test classes |
+| **Infrastructure Tests** | 5 test classes (cross-cutting concerns) |
 | **Test Helpers** | 14 (7 builders, 3 fixtures, 1 exception) |
 | **Passing Rate** | 100% |
 | **Code Coverage Target** | 80% (line + branch) |
@@ -565,23 +566,31 @@ None currently identified. All 53 test classes are passing. ✅
 ### Test Distribution
 
 ```
-Application Tests (33):
+Application Tests (34):
   ├── Admin Commands: 6 tests
-  ├── AI Validators: 3 tests               ← NEW
+  ├── AI Validators: 3 tests
   ├── Auth Commands: 8 tests
   ├── Auth Queries: 1 test
   ├── Auth Validators: 3 tests
   ├── Product Commands: 3 tests
   ├── Product Queries: 2 tests
   ├── Product Validators: 3 tests
-  └── Common: 4 tests
+  ├── Common: 4 tests
+  └── Common/PiiSanitizerTests: 1 test (24 test cases)     ← NEW (Phase 4 Cross-Cutting)
 
 Domain Tests (20):
   ├── Common: 1 test (BaseEntity)
   ├── Entities/Identity: 6 tests
   ├── Entities/Lending: 5 tests (Borrower, LoanProduct, LoanApplication, Loan, Emi)
-  ├── Entities/AI: 6 tests (CreditAssessment, FinancialHealth, AnomalyAlert, ChatConversation, ChatMessage, LoanRecommendation) ← NEW
+  ├── Entities/AI: 6 tests (CreditAssessment, FinancialHealth, AnomalyAlert, ChatConversation, ChatMessage, LoanRecommendation)
   └── ValueObjects: 1 test (EmiCalculation)
+
+Infrastructure Cross-Cutting Tests (NEW — Phase 4):
+  ├── AI/Security/ModelIntegrityVerifierTests: 8 tests      ← SHA-256 model + config/registry verification
+  ├── AI/Services/AiModelWarmupServiceTests: 5 tests        ← Startup warmup + cancellation propagation
+  ├── AI/Services/FeatureVectorSanitizerTests: 13 tests     ← NaN/Inf input sanitization
+  ├── HealthChecks/AiModelHealthCheckTests: 6 tests         ← AI service resolution checks
+  └── Telemetry/AiMetricsTests: 8 tests                    ← OpenTelemetry AI instruments
 
 Test Builders (7):
   ├── UserBuilder
@@ -598,6 +607,6 @@ Test Builders (7):
 **Last Updated**: 2026-04-14
 **Maintainer**: Velocity Credit Development Team  
 **Status**: Active Development  
-**Test Classes**: 53 (all passing)  
-**Coverage**: Domain (Identity + Lending + AI) + Application layers fully tested
+**Test Classes**: 59 (all passing)  
+**Coverage**: Domain (Identity + Lending + AI) + Application + Infrastructure cross-cutting layers fully tested
 

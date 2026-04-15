@@ -798,4 +798,44 @@ Custom meters are registered as singletons via `AddPhase3Metrics()` and subscrib
 
 > **Thread safety**: `NotificationMetrics.UpdateQueueDepth` uses `Interlocked.Exchange` for safe cross-thread gauge updates.
 
+## 🔐 Phase 4: AI Cross-Cutting Concerns
+
+### Model Security
+
+**`ModelIntegrityVerifier`** (`AI/Security/`): Computes SHA-256 hashes of ONNX model files at startup and verifies against expected values in `model_registry.json`. Also cross-checks that every model filename in `AiOptions` (e.g., `AI:CreditScoring:ModelFileName`) has a matching registry entry — config overrides cannot bypass verification. Fails fast on mismatch to prevent tampered or corrupted models from loading.
+
+**`FeatureVectorSanitizer`** (`AI/Services/`): Validates ONNX input feature vectors before inference — replaces `NaN` → `0f`, `+Infinity` → `float.MaxValue`, `-Infinity` → `float.MinValue`. Logs a single aggregated warning per call with sanitized indices. Also validates model outputs are finite.
+
+### AI Model Warmup
+
+**`AiModelWarmupService`** (`AI/Services/`): `IHostedService` that runs at startup to:
+1. Verify model integrity via `ModelIntegrityVerifier` (including config/registry consistency)
+2. Execute dummy inference on all 4 ONNX models to warm JIT and eliminate cold-start latency
+
+Individual model warmup failures are logged as warnings but don't prevent app startup. `OperationCanceledException` is always propagated to honor startup cancellation. Integrity verification failures are fatal. Gated behind `AI:EnableWarmup` (default: `true`); set to `false` for hosts that don't serve AI endpoints.
+
+### AI Health Checks
+
+**`AiModelHealthCheck`** (`HealthChecks/`): Registered with tag `ai` at `/health`. Verifies all 4 ONNX AI services (`ICreditScoringService`, `ILoanRecommendationService`, `IAnomalyDetectionService`, `IFinancialHealthService`) are resolvable from DI. Uses `Debug` log level to avoid log spam on frequent health check polls:
+
+| Status | Condition |
+|--------|-----------|
+| Healthy | All 4 services resolve |
+| Degraded | Some services unavailable |
+| Unhealthy | No services available |
+
+### AI Telemetry
+
+**`AiMetrics`** (`Telemetry/`): OpenTelemetry metrics for AI operations. Meter `VelocityCredit.AI` is subscribed in `ServiceDefaults/Extensions.cs`:
+
+| Meter: `VelocityCredit.AI` | Type | Labels |
+|-----------------------------|------|--------|
+| `velocity.ai.inferences_total` | Counter | `model_name` |
+| `velocity.ai.inference_errors_total` | Counter | `model_name` |
+| `velocity.ai.inference_duration_ms` | Histogram | `model_name` |
+| `velocity.ai.chatbot_messages_total` | Counter | `direction` |
+| `velocity.ai.chatbot_tool_invocations` | Counter | `tool_name` |
+| `velocity.ai.chatbot_fallbacks_total` | Counter | — |
+| `velocity.ai.pii_detections_total` | Counter | `pii_type` |
+
 

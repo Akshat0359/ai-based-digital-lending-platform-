@@ -60,7 +60,8 @@ public static class Extensions
                     .AddMeter(
                         "VelocityCredit.Payments",
                         "VelocityCredit.Analytics",
-                        "VelocityCredit.Notifications");
+                        "VelocityCredit.Notifications",
+                        "VelocityCredit.AI");
             })
             .WithTracing(tracing =>
             {
