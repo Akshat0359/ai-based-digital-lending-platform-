@@ -1,0 +1,368 @@
+@page "/admin"
+@attribute [Authorize]
+
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="mt-6 mb-8">
+
+    @* ── Page Header ── *@
+    <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-6">
+        <MudStack Spacing="0">
+            <MudStack Row="true" AlignItems="AlignItems.Center">
+                <MudIcon Icon="@Icons.Material.Filled.AdminPanelSettings" Color="Color.Primary"
+                         Style="font-size: 2rem;" />
+                <MudText Typo="Typo.h4" Style="font-weight: 700;">Admin Dashboard</MudText>
+            </MudStack>
+            <MudText Typo="Typo.subtitle1" Color="Color.Secondary">
+                Real-time overview of platform health, financials &amp; operations
+            </MudText>
+        </MudStack>
+        <MudIconButton Icon="@Icons.Material.Filled.Refresh"
+                       Color="Color.Primary"
+                       Variant="Variant.Filled"
+                       Size="Size.Medium"
+                       Disabled="@isRefreshing"
+                       OnClick="@HandleRefreshAsync"
+                       Title="Refresh dashboard data" />
+    </MudStack>
+
+    @* ── Loading Skeleton ── *@
+    @if (isLoading)
+    {
+        <MudGrid Class="mb-6">
+            @for (var i = 0; i < 6; i++)
+            {
+                <MudItem xs="12" sm="6" md="4" lg="2">
+                    <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="130px" Class="rounded-lg" />
+                </MudItem>
+            }
+        </MudGrid>
+        <MudGrid>
+            @for (var i = 0; i < 4; i++)
+            {
+                <MudItem xs="12" md="6">
+                    <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="300px" Class="rounded-lg" />
+                </MudItem>
+            }
+        </MudGrid>
+    }
+    else if (!string.IsNullOrEmpty(errorMessage) && stats is null)
+    {
+        <MudAlert Severity="Severity.Error" Class="mb-4">@errorMessage</MudAlert>
+    }
+    else if (stats is not null)
+    {
+        @if (!string.IsNullOrEmpty(errorMessage))
+        {
+            <MudAlert Severity="Severity.Info" Class="mb-4">@errorMessage</MudAlert>
+        }
+
+        @if (stats.IsCachedData)
+        {
+            <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true" Class="mb-4"
+                      Icon="@Icons.Material.Filled.Cached">
+                Showing cached data from @stats.SnapshotGeneratedAt.ToString("dd MMM yyyy, h:mm tt") UTC
+            </MudAlert>
+        }
+
+        @* ── KPI Cards ── *@
+        <MudGrid Class="mb-6">
+            @* Users *@
+            <MudItem xs="12" sm="6" md="4" lg="2">
+                <MudPaper Elevation="2" Class="pa-4 rounded-lg"
+                          Style="height: 130px; border-left: 4px solid var(--mud-palette-primary);">
+                    <MudStack>
+                        <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">USERS</MudText>
+                            <MudIcon Icon="@Icons.Material.Filled.People" Color="Color.Primary" Size="Size.Small" />
+                        </MudStack>
+                        <MudText Typo="Typo.h4" Style="font-weight: 700;">
+                            @stats.TotalRegisteredUsers.ToString("N0")
+                        </MudText>
+                        <MudText Typo="Typo.caption" Color="Color.Success">
+                            <MudIcon Icon="@Icons.Material.Filled.VerifiedUser" Size="Size.Small"
+                                     Style="font-size: 0.85rem; vertical-align: text-bottom;" />
+                            @stats.TotalKycVerifiedUsers.ToString("N0") KYC verified
+                        </MudText>
+                    </MudStack>
+                </MudPaper>
+            </MudItem>
+
+            @* Active Loans *@
+            <MudItem xs="12" sm="6" md="4" lg="2">
+                <MudPaper Elevation="2" Class="pa-4 rounded-lg"
+                          Style="height: 130px; border-left: 4px solid var(--mud-palette-info);">
+                    <MudStack>
+                        <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">ACTIVE LOANS</MudText>
+                            <MudIcon Icon="@Icons.Material.Filled.AccountBalance" Color="Color.Info"
+                                     Size="Size.Small" />
+                        </MudStack>
+                        <MudText Typo="Typo.h4" Style="font-weight: 700;">
+                            @stats.ActiveLoansCount.ToString("N0")
+                        </MudText>
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">
+                            @FormatIndianCurrency(stats.TotalDisbursedAmount) total disbursed
+                        </MudText>
+                    </MudStack>
+                </MudPaper>
+            </MudItem>
+
+            @* Monthly Disbursement *@
+            <MudItem xs="12" sm="6" md="4" lg="2">
+                <MudPaper Elevation="2" Class="pa-4 rounded-lg"
+                          Style="height: 130px; border-left: 4px solid var(--mud-palette-success);">
+                    <MudStack>
+                        <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">MONTHLY DISBURSEMENT</MudText>
+                            <MudIcon Icon="@Icons.Material.Filled.TrendingUp" Color="Color.Success"
+                                     Size="Size.Small" />
+                        </MudStack>
+                        <MudText Typo="Typo.h4" Style="font-weight: 700;">
+                            @FormatIndianCurrency(stats.MonthlyDisbursedAmount)
+                        </MudText>
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">This month</MudText>
+                    </MudStack>
+                </MudPaper>
+            </MudItem>
+
+            @* Collection Rate *@
+            <MudItem xs="12" sm="6" md="4" lg="2">
+                <MudPaper Elevation="2" Class="pa-4 rounded-lg"
+                          Style="@($"height: 130px; border-left: 4px solid {GetCollectionRateColor(stats.CollectionEfficiency)};")">
+                    <MudStack>
+                        <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">COLLECTION RATE</MudText>
+                            <MudIcon Icon="@Icons.Material.Filled.Receipt" Size="Size.Small"
+                                     Style="@($"color: {GetCollectionRateColor(stats.CollectionEfficiency)};")" />
+                        </MudStack>
+                        <MudText Typo="Typo.h4"
+                                 Style="@($"font-weight: 700; color: {GetCollectionRateColor(stats.CollectionEfficiency)};")">
+                            @stats.CollectionEfficiency.ToString("F1")%
+                        </MudText>
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">
+                            @FormatIndianCurrency(stats.EmiCollectedThisMonth) of @FormatIndianCurrency(stats.EmiExpectedThisMonth)
+                        </MudText>
+                    </MudStack>
+                </MudPaper>
+            </MudItem>
+
+            @* Default Rate *@
+            <MudItem xs="12" sm="6" md="4" lg="2">
+                <MudPaper Elevation="2" Class="pa-4 rounded-lg"
+                          Style="@($"height: 130px; border-left: 4px solid {GetDefaultRateColor(stats.DefaultRate)};")">
+                    <MudStack>
+                        <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">DEFAULT RATE</MudText>
+                            <MudIcon Icon="@Icons.Material.Filled.Warning" Size="Size.Small"
+                                     Style="@($"color: {GetDefaultRateColor(stats.DefaultRate)};")" />
+                        </MudStack>
+                        <MudText Typo="Typo.h4"
+                                 Style="@($"font-weight: 700; color: {GetDefaultRateColor(stats.DefaultRate)};")">
+                            @stats.DefaultRate.ToString("F2")%
+                        </MudText>
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">
+                            @(stats.DefaultRate > 3m ? "⚠ Above threshold" : "✓ Within limits")
+                        </MudText>
+                    </MudStack>
+                </MudPaper>
+            </MudItem>
+
+            @* Revenue This Month *@
+            <MudItem xs="12" sm="6" md="4" lg="2">
+                <MudPaper Elevation="2" Class="pa-4 rounded-lg"
+                          Style="height: 130px; border-left: 4px solid var(--mud-palette-tertiary);">
+                    <MudStack>
+                        <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">REVENUE (MONTH)</MudText>
+                            <MudIcon Icon="@Icons.Material.Filled.CurrencyRupee" Color="Color.Tertiary"
+                                     Size="Size.Small" />
+                        </MudStack>
+                        <MudText Typo="Typo.h4" Style="font-weight: 700;">
+                            @FormatIndianCurrency(stats.RevenueThisMonth)
+                        </MudText>
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">
+                            QTR @FormatIndianCurrency(stats.RevenueThisQuarter) · YR @FormatIndianCurrency(stats.RevenueThisYear)
+                        </MudText>
+                    </MudStack>
+                </MudPaper>
+            </MudItem>
+        </MudGrid>
+
+        @* ── Charts Section ── *@
+        <MudGrid Class="mb-6">
+            @* Application Funnel (Bar) *@
+            <MudItem xs="12" md="6">
+                <MudPaper Elevation="2" Class="pa-5 rounded-lg" Style="height: 360px;">
+                    <MudStack Row="true" AlignItems="AlignItems.Center" Class="mb-3">
+                        <MudIcon Icon="@Icons.Material.Filled.FilterAlt" Color="Color.Primary" />
+                        <MudText Typo="Typo.h6">Application Funnel</MudText>
+                    </MudStack>
+                    @if (chartData[0] is not null)
+                    {
+                        <MudChart ChartType="ChartType.Bar"
+                                  ChartSeries="@GetChartSeries(chartData[0]!)"
+                                  XAxisLabels="@chartData[0]!.Labels"
+                                  Width="100%" Height="260px" />
+                    }
+                    else
+                    {
+                        <MudText Color="Color.Secondary" Class="mt-8" Align="Align.Center">
+                            Chart data unavailable
+                        </MudText>
+                    }
+                </MudPaper>
+            </MudItem>
+
+            @* Monthly Disbursement Trend (Line) *@
+            <MudItem xs="12" md="6">
+                <MudPaper Elevation="2" Class="pa-5 rounded-lg" Style="height: 360px;">
+                    <MudStack Row="true" AlignItems="AlignItems.Center" Class="mb-3">
+                        <MudIcon Icon="@Icons.Material.Filled.ShowChart" Color="Color.Success" />
+                        <MudText Typo="Typo.h6">Monthly Disbursement Trend</MudText>
+                    </MudStack>
+                    @if (chartData[1] is not null)
+                    {
+                        <MudChart ChartType="ChartType.Line"
+                                  ChartSeries="@GetChartSeries(chartData[1]!)"
+                                  XAxisLabels="@chartData[1]!.Labels"
+                                  Width="100%" Height="260px" />
+                    }
+                    else
+                    {
+                        <MudText Color="Color.Secondary" Class="mt-8" Align="Align.Center">
+                            Chart data unavailable
+                        </MudText>
+                    }
+                </MudPaper>
+            </MudItem>
+
+            @* Portfolio Breakdown (Pie) *@
+            <MudItem xs="12" md="6">
+                <MudPaper Elevation="2" Class="pa-5 rounded-lg" Style="height: 360px;">
+                    <MudStack Row="true" AlignItems="AlignItems.Center" Class="mb-3">
+                        <MudIcon Icon="@Icons.Material.Filled.PieChart" Color="Color.Warning" />
+                        <MudText Typo="Typo.h6">Portfolio Breakdown</MudText>
+                    </MudStack>
+                    @if (stats.PortfolioBreakdown is not null)
+                    {
+                        <MudChart ChartType="ChartType.Pie"
+                                  InputData="@GetPortfolioData()"
+                                  InputLabels="@PortfolioLabels"
+                                  Width="260px" Height="260px" />
+                    }
+                    else
+                    {
+                        <MudText Color="Color.Secondary" Class="mt-8" Align="Align.Center">
+                            Portfolio data unavailable
+                        </MudText>
+                    }
+                </MudPaper>
+            </MudItem>
+
+            @* Collection Efficiency (Line) *@
+            <MudItem xs="12" md="6">
+                <MudPaper Elevation="2" Class="pa-5 rounded-lg" Style="height: 360px;">
+                    <MudStack Row="true" AlignItems="AlignItems.Center" Class="mb-3">
+                        <MudIcon Icon="@Icons.Material.Filled.BarChart" Color="Color.Info" />
+                        <MudText Typo="Typo.h6">Collection Efficiency Trend</MudText>
+                    </MudStack>
+                    @if (chartData[3] is not null)
+                    {
+                        <MudChart ChartType="ChartType.Line"
+                                  ChartSeries="@GetChartSeries(chartData[3]!)"
+                                  XAxisLabels="@chartData[3]!.Labels"
+                                  Width="100%" Height="260px" />
+                    }
+                    else
+                    {
+                        <MudText Color="Color.Secondary" Class="mt-8" Align="Align.Center">
+                            Chart data unavailable
+                        </MudText>
+                    }
+                </MudPaper>
+            </MudItem>
+        </MudGrid>
+
+        @* ── Quick Actions ── *@
+        <MudText Typo="Typo.h6" Class="mb-3">
+            <MudIcon Icon="@Icons.Material.Filled.FlashOn" Size="Size.Small" Class="mr-1"
+                     Style="vertical-align: text-bottom;" />
+            Quick Actions
+        </MudText>
+        <MudGrid Class="mb-6">
+            <MudItem xs="12" sm="6" md="4">
+                <MudPaper Elevation="2" Class="pa-5 rounded-lg"
+                          Style="border-left: 4px solid var(--mud-palette-info);">
+                    <MudStack>
+                        <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+                            <MudText Typo="Typo.subtitle2" Color="Color.Secondary">Pending Applications</MudText>
+                            <MudChip T="string" Color="Color.Info" Size="Size.Small">
+                                @(stats.ApplicationsPipeline?.Submitted ?? 0)
+                            </MudChip>
+                        </MudStack>
+                        <MudText Typo="Typo.h5" Style="font-weight: 700;" Class="my-2">
+                            @(stats.ApplicationsPipeline?.Submitted ?? 0) awaiting review
+                        </MudText>
+                        <MudButton Variant="Variant.Text" Color="Color.Primary" EndIcon="@Icons.Material.Filled.ArrowForward"
+                                   Href="/admin/applications" Size="Size.Small">
+                            View Queue
+                        </MudButton>
+                    </MudStack>
+                </MudPaper>
+            </MudItem>
+
+            <MudItem xs="12" sm="6" md="4">
+                <MudPaper Elevation="2" Class="pa-5 rounded-lg"
+                          Style="border-left: 4px solid var(--mud-palette-error);">
+                    <MudStack>
+                        <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+                            <MudText Typo="Typo.subtitle2" Color="Color.Secondary">High Risk Applications</MudText>
+                            <MudChip T="string" Color="Color.Error" Size="Size.Small">
+                                @stats.HighRiskApplicationsCount
+                            </MudChip>
+                        </MudStack>
+                        <MudText Typo="Typo.h5" Style="font-weight: 700;" Class="my-2">
+                            @stats.HighRiskApplicationsCount flagged
+                        </MudText>
+                        <MudButton Variant="Variant.Text" Color="Color.Error" EndIcon="@Icons.Material.Filled.ArrowForward"
+                                   Href="/admin/applications" Size="Size.Small">
+                            Review Now
+                        </MudButton>
+                    </MudStack>
+                </MudPaper>
+            </MudItem>
+
+            <MudItem xs="12" sm="6" md="4">
+                <MudPaper Elevation="2" Class="pa-5 rounded-lg"
+                          Style="border-left: 4px solid var(--mud-palette-warning);">
+                    <MudStack>
+                        <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+                            <MudText Typo="Typo.subtitle2" Color="Color.Secondary">Overdue EMIs</MudText>
+                            <MudChip T="string" Color="Color.Warning" Size="Size.Small">Overdue</MudChip>
+                        </MudStack>
+                        <MudText Typo="Typo.h5" Style="font-weight: 700;" Class="my-2">
+                            @FormatIndianCurrency(stats.EmiOverdueAmount)
+                        </MudText>
+                        <MudButton Variant="Variant.Text" Color="Color.Warning" EndIcon="@Icons.Material.Filled.ArrowForward"
+                                   Href="/admin/payments" Size="Size.Small">
+                            View Overdue
+                        </MudButton>
+                    </MudStack>
+                </MudPaper>
+            </MudItem>
+        </MudGrid>
+
+        @* ── Footer ── *@
+        <MudDivider Class="mb-3" />
+        <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+            <MudText Typo="Typo.caption" Color="Color.Secondary">
+                <MudIcon Icon="@Icons.Material.Filled.Schedule" Size="Size.Small"
+                         Style="font-size: 0.85rem; vertical-align: text-bottom;" Class="mr-1" />
+                Last updated: @stats.SnapshotGeneratedAt.ToString("dd MMM yyyy, h:mm:ss tt") UTC
+            </MudText>
+            <MudChip T="string" Size="Size.Small" Color="Color.Default" Variant="Variant.Outlined"
+                     Icon="@Icons.Material.Filled.Autorenew">
+                Auto-refresh: 5 min
+            </MudChip>
+        </MudStack>
+    }
+</MudContainer>
