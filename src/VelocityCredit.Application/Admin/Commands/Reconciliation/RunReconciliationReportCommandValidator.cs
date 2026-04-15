@@ -25,7 +25,7 @@ public sealed class RunReconciliationReportCommandValidator
             .WithMessage("Period end must be on or after period start");
 
         RuleFor(c => c)
-            .Must(c => c.PeriodEnd.DayNumber - c.PeriodStart.DayNumber <= MaxPeriodDays)
+            .Must(c => c.PeriodEnd.DayNumber - c.PeriodStart.DayNumber < MaxPeriodDays)
             .WithMessage("Reconciliation period must not exceed 90 days");
 
         RuleFor(c => c.PeriodEnd)

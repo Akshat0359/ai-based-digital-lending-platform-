@@ -5,7 +5,12 @@ namespace VelocityCredit.Infrastructure.Services;
 
 /// <summary>
 /// Stub implementation of the Razorpay settlement service.
-/// Returns empty results — actual implementation would call the Razorpay Settlements API.
+/// Returns empty results — actual implementation should call the Razorpay Settlements API.
+/// <para>
+/// <b>Production note:</b> This stub causes every reconciliation run to compare against zero
+/// Razorpay records, producing misleading "clean" reports. Replace with a real
+/// Razorpay API integration before enabling scheduled reconciliation in production.
+/// </para>
 /// </summary>
 public class RazorpaySettlementService : IRazorpaySettlementService
 {

@@ -4,8 +4,8 @@ using VelocityCredit.Domain.Enums;
 namespace VelocityCredit.Application.Abstractions;
 
 /// <summary>
-/// Computes dashboard metrics and chart data via aggregation queries.
-/// Implementation uses raw SQL for performance.
+/// Computes dashboard metrics and chart data via EF Core LINQ aggregation queries.
+/// All reads use AsNoTracking for performance.
 /// </summary>
 public interface IDashboardAggregationService
 {

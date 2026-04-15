@@ -36,7 +36,15 @@ public class AdminNotificationPreferenceRepository
         }
         else
         {
+            // Preserve identity and concurrency properties before bulk-copying.
+            var preservedId = existing.Id;
+            var preservedRowVersion = existing.RowVersion;
+
             Context.Entry(existing).CurrentValues.SetValues(preference);
+
+            // Restore immutable identity/concurrency properties
+            existing.Id = preservedId;
+            existing.RowVersion = preservedRowVersion;
         }
     }
 }

@@ -17,18 +17,22 @@ public class ReconciliationReportRepository : BaseRepository<ReconciliationRepor
     public async Task<ReconciliationReport?> GetByIdWithItemsAsync(
         Guid id, int itemPage, int itemPageSize, CancellationToken ct = default)
     {
-        var report = await DbSet.FirstOrDefaultAsync(r => r.Id == id, ct);
+        if (itemPage < 1) itemPage = 1;
+        if (itemPageSize < 1) itemPageSize = 10;
+
+        var report = await DbSet.AsNoTracking().FirstOrDefaultAsync(r => r.Id == id, ct);
         if (report is null)
             return null;
 
         var items = await Context.Set<ReconciliationItem>()
+            .AsNoTracking()
             .Where(i => i.ReportId == id)
             .OrderBy(i => i.CreatedAtUtc)
             .Skip((itemPage - 1) * itemPageSize)
             .Take(itemPageSize)
             .ToListAsync(ct);
 
-        // Load items into the navigation property via EF change tracker
+        // Populate the navigation property on the detached entity for caller convenience
         foreach (var item in items)
         {
             report.Items.Add(item);
@@ -45,6 +49,9 @@ public class ReconciliationReportRepository : BaseRepository<ReconciliationRepor
         int pageSize,
         CancellationToken ct = default)
     {
+        if (pageNumber < 1) pageNumber = 1;
+        if (pageSize < 1) pageSize = 10;
+
         var query = DbSet.AsNoTracking().AsQueryable();
 
         if (status.HasValue)

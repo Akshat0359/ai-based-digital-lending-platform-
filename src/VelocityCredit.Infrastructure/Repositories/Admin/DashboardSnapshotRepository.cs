@@ -34,7 +34,20 @@ public class DashboardSnapshotRepository : BaseRepository<DashboardSnapshot>, ID
         }
         else
         {
+            // Preserve identity and concurrency properties before bulk-copying metric values.
+            var preservedId = existing.Id;
+            var preservedRowVersion = existing.RowVersion;
+            var preservedSnapshotDate = existing.SnapshotDate;
+
             Context.Entry(existing).CurrentValues.SetValues(snapshot);
+
+            // Restore immutable identity/concurrency properties
+            existing.Id = preservedId;
+            existing.RowVersion = preservedRowVersion;
+            // SnapshotDate has private set, so SetValues won't overwrite it
+            // (the value is the same since we queried by it), but be explicit:
+            Context.Entry(existing).Property(nameof(DashboardSnapshot.SnapshotDate))
+                .CurrentValue = preservedSnapshotDate;
         }
     }
 }

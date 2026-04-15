@@ -99,7 +99,7 @@ public class DashboardAggregationService : IDashboardAggregationService
             underReview = Get(ApplicationStatus.UnderReview),
             approved = Get(ApplicationStatus.Approved),
             rejected = Get(ApplicationStatus.Rejected),
-            disbursed = Get(ApplicationStatus.Cancelled),
+            cancelled = Get(ApplicationStatus.Cancelled),
         };
 
         return System.Text.Json.JsonSerializer.Serialize(pipeline);
@@ -158,8 +158,10 @@ public class DashboardAggregationService : IDashboardAggregationService
                         && (e.Status == EmiStatus.Paid || e.Status == EmiStatus.PartiallyPaid))
             .SumAsync(e => e.PaidAmount, ct);
 
+        // Filter overdue by the same month window for consistency
         var overdue = await emis
-            .Where(e => e.Status == EmiStatus.Overdue)
+            .Where(e => e.DueDate >= monthStart && e.DueDate <= monthEnd
+                        && e.Status == EmiStatus.Overdue)
             .SumAsync(e => e.TotalAmount - e.PaidAmount, ct);
 
         return (MoneyConstants.Round(expected),
@@ -219,8 +221,10 @@ public class DashboardAggregationService : IDashboardAggregationService
         var predictions = await _context.CreditAssessments.AsNoTracking()
             .CountAsync(a => a.CreatedAtUtc >= todayStart && a.CreatedAtUtc <= asOf, ct);
 
+        // Constrain high-risk count to the same date window as predictions
         var highRisk = await _context.CreditAssessments.AsNoTracking()
-            .CountAsync(a => a.RiskLevel == RiskLevel.High || a.RiskLevel == RiskLevel.VeryHigh, ct);
+            .CountAsync(a => a.CreatedAtUtc >= todayStart && a.CreatedAtUtc <= asOf
+                && (a.RiskLevel == RiskLevel.High || a.RiskLevel == RiskLevel.VeryHigh), ct);
 
         return (predictions, highRisk);
     }
@@ -230,7 +234,11 @@ public class DashboardAggregationService : IDashboardAggregationService
     public async Task<IReadOnlyList<ChartDataPoint>> GetApplicationFunnelAsync(
         ChartPeriod period, DateRange range, CancellationToken ct = default)
     {
+        var startDt = range.Start.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+        var endDt = range.End.ToDateTime(TimeOnly.MaxValue, DateTimeKind.Utc);
+
         var counts = await _context.LoanApplications.AsNoTracking()
+            .Where(a => a.CreatedAtUtc >= startDt && a.CreatedAtUtc <= endDt)
             .GroupBy(a => a.Status)
             .Select(g => new ChartDataPoint(g.Key.ToString(), g.Count()))
             .ToListAsync(ct);

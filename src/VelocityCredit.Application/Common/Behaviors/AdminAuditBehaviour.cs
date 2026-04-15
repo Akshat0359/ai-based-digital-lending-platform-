@@ -53,27 +53,39 @@ public class AdminAuditBehaviour<TRequest, TResponse> : IPipelineBehavior<TReque
 
         var requestName = typeof(TRequest).Name;
         var correlationId = _correlationIdProvider.CorrelationId;
-
-        _ = Guid.TryParse(_currentUser.UserId, out var adminUserId);
         var adminUserName = _currentUser.UserId ?? "Unknown";
+
+        if (!Guid.TryParse(_currentUser.UserId, out var adminUserId))
+        {
+            _logger.LogWarning(
+                "Skipping admin audit for {RequestName} on {EntityType}/{EntityId} because the current user ID is not a valid GUID. UserId={UserId} [CorrelationId={CorrelationId}]",
+                requestName, auditableCommand.TargetEntityType, auditableCommand.TargetEntityId,
+                _currentUser.UserId, correlationId);
+
+            return await next(cancellationToken).ConfigureAwait(false);
+        }
 
         _logger.LogDebug(
             "Admin audit: {RequestName} by {AdminUser} on {EntityType}/{EntityId} [CorrelationId={CorrelationId}]",
             requestName, adminUserName, auditableCommand.TargetEntityType,
             auditableCommand.TargetEntityId, correlationId);
 
-        // Capture previous state before the command executes
+        // For create operations the target entity ID may not be known until after execution.
+        // Only capture previous state when a real entity ID is provided.
         string? previousState = null;
-        try
+        if (auditableCommand.TargetEntityId != Guid.Empty)
         {
-            previousState = await _stateSnapshotService
-                .CaptureStateAsync(auditableCommand.TargetEntityType, auditableCommand.TargetEntityId, cancellationToken)
-                .ConfigureAwait(false);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Failed to capture previous state for {EntityType}/{EntityId}",
-                auditableCommand.TargetEntityType, auditableCommand.TargetEntityId);
+            try
+            {
+                previousState = await _stateSnapshotService
+                    .CaptureStateAsync(auditableCommand.TargetEntityType, auditableCommand.TargetEntityId, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Failed to capture previous state for {EntityType}/{EntityId}",
+                    auditableCommand.TargetEntityType, auditableCommand.TargetEntityId);
+            }
         }
 
         var stopwatch = Stopwatch.StartNew();
@@ -83,18 +95,26 @@ public class AdminAuditBehaviour<TRequest, TResponse> : IPipelineBehavior<TReque
             var response = await next(cancellationToken).ConfigureAwait(false);
             stopwatch.Stop();
 
+            // Resolve the effective entity ID: for create operations where the command
+            // has TargetEntityId == Guid.Empty, attempt to extract the created entity
+            // ID from a Result<Guid> response.
+            var effectiveEntityId = ResolveEntityId(auditableCommand.TargetEntityId, response);
+
             // Capture new state after successful execution
             string? newState = null;
-            try
+            if (effectiveEntityId != Guid.Empty)
             {
-                newState = await _stateSnapshotService
-                    .CaptureStateAsync(auditableCommand.TargetEntityType, auditableCommand.TargetEntityId, cancellationToken)
-                    .ConfigureAwait(false);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "Failed to capture new state for {EntityType}/{EntityId}",
-                    auditableCommand.TargetEntityType, auditableCommand.TargetEntityId);
+                try
+                {
+                    newState = await _stateSnapshotService
+                        .CaptureStateAsync(auditableCommand.TargetEntityType, effectiveEntityId, cancellationToken)
+                        .ConfigureAwait(false);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "Failed to capture new state for {EntityType}/{EntityId}",
+                        auditableCommand.TargetEntityType, effectiveEntityId);
+                }
             }
 
             var auditLog = AdminAuditLog.Create(
@@ -102,7 +122,7 @@ public class AdminAuditBehaviour<TRequest, TResponse> : IPipelineBehavior<TReque
                 adminUserName: adminUserName,
                 action: auditableCommand.AuditAction,
                 targetEntityType: auditableCommand.TargetEntityType,
-                targetEntityId: auditableCommand.TargetEntityId,
+                targetEntityId: effectiveEntityId,
                 previousState: previousState,
                 newState: newState,
                 reason: auditableCommand.Reason,
@@ -116,7 +136,7 @@ public class AdminAuditBehaviour<TRequest, TResponse> : IPipelineBehavior<TReque
             _logger.LogInformation(
                 "Admin audit logged: {Action} on {EntityType}/{EntityId} by {AdminUser} ({DurationMs}ms)",
                 auditableCommand.AuditAction, auditableCommand.TargetEntityType,
-                auditableCommand.TargetEntityId, adminUserName, stopwatch.ElapsedMilliseconds);
+                effectiveEntityId, adminUserName, stopwatch.ElapsedMilliseconds);
 
             return response;
         }
@@ -130,12 +150,31 @@ public class AdminAuditBehaviour<TRequest, TResponse> : IPipelineBehavior<TReque
 
             // Use a separate scope so the failure audit entry persists
             // even if the main transaction is rolled back.
+            // Use CancellationToken.None so the failure audit is not cancelled
+            // if the original request token is already cancelled.
             await LogFailureInSeparateScopeAsync(
                 adminUserId, adminUserName, auditableCommand, correlationId,
-                ex.Message, stopwatch.ElapsedMilliseconds, cancellationToken).ConfigureAwait(false);
+                ex.Message, stopwatch.ElapsedMilliseconds).ConfigureAwait(false);
 
             throw;
         }
+    }
+
+    /// <summary>
+    /// Resolves the effective entity ID for audit logging. For create operations
+    /// where the command sets TargetEntityId to Guid.Empty, attempts to extract
+    /// the created entity ID from a Result&lt;Guid&gt; response.
+    /// </summary>
+    private static Guid ResolveEntityId(Guid commandEntityId, TResponse response)
+    {
+        if (commandEntityId != Guid.Empty)
+            return commandEntityId;
+
+        // Try to extract from Result<Guid> responses
+        if (response is Result<Guid> guidResult && guidResult.IsSuccess && guidResult.Value != Guid.Empty)
+            return guidResult.Value;
+
+        return commandEntityId;
     }
 
     private async Task LogFailureInSeparateScopeAsync(
@@ -144,31 +183,38 @@ public class AdminAuditBehaviour<TRequest, TResponse> : IPipelineBehavior<TReque
         IAuditableAdminCommand command,
         Guid correlationId,
         string errorMessage,
-        long durationMs,
-        CancellationToken cancellationToken)
+        long durationMs)
     {
         try
         {
             await using var scope = _serviceScopeFactory.CreateAsyncScope();
             var scopedUnitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
 
+            // Resolve entity ID: for create-operation failures, use command's TargetEntityId
+            // which may be Guid.Empty — generate a placeholder so the audit log is still persisted.
+            var targetEntityId = command.TargetEntityId != Guid.Empty
+                ? command.TargetEntityId
+                : Guid.NewGuid();
+
             var failureLog = AdminAuditLog.CreateFailure(
                 adminUserId: adminUserId,
                 adminUserName: adminUserName,
                 action: command.AuditAction,
                 targetEntityType: command.TargetEntityType,
-                targetEntityId: command.TargetEntityId,
+                targetEntityId: targetEntityId,
                 errorMessage: errorMessage,
                 correlationId: correlationId);
 
             failureLog.SetDuration(durationMs);
 
-            await scopedUnitOfWork.AdminAuditLogs.AddAsync(failureLog, cancellationToken).ConfigureAwait(false);
-            await scopedUnitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            // Use CancellationToken.None so failure auditing is not cancelled
+            // if the original request token is already cancelled.
+            await scopedUnitOfWork.AdminAuditLogs.AddAsync(failureLog, CancellationToken.None).ConfigureAwait(false);
+            await scopedUnitOfWork.SaveChangesAsync(CancellationToken.None).ConfigureAwait(false);
 
             _logger.LogInformation(
                 "Failure audit entry saved for {Action} on {EntityType}/{EntityId}",
-                command.AuditAction, command.TargetEntityType, command.TargetEntityId);
+                command.AuditAction, command.TargetEntityType, targetEntityId);
         }
         catch (Exception auditEx)
         {

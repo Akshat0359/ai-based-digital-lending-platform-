@@ -24,6 +24,9 @@ public class ReconciliationItemRepository : BaseRepository<ReconciliationItem>, 
         int pageSize,
         CancellationToken ct = default)
     {
+        if (pageNumber < 1) pageNumber = 1;
+        if (pageSize < 1) pageSize = 10;
+
         var query = DbSet.AsNoTracking().Where(i => i.ReportId == reportId);
 
         if (matchStatus.HasValue)

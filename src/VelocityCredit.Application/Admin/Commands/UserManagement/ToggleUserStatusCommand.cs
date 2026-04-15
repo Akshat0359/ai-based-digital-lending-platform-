@@ -19,7 +19,7 @@ public sealed record ToggleUserStatusCommand(
         : AdminAction.UserDisabled;
 
     /// <inheritdoc />
-    public string TargetEntityType => "User";
+    public string TargetEntityType => "ApplicationUser";
 
     /// <inheritdoc />
     public Guid TargetEntityId => UserId;

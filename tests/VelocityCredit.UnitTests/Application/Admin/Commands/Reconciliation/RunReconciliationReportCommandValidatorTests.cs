@@ -67,4 +67,30 @@ public class RunReconciliationReportCommandValidatorTests
 
         _sut.TestValidate(cmd).ShouldHaveValidationErrorFor(x => x.PeriodEnd);
     }
+
+    [Fact]
+    public void Validate_Exactly90DayRange_HasError()
+    {
+        // Domain rejects ranges >= 90 days. Validator must reject exactly 90-day difference
+        // to stay aligned with the domain constraint.
+        var cmd = new RunReconciliationReportCommand(
+            PeriodStart: DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-91)),
+            PeriodEnd: DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-1)));
+
+        var result = _sut.TestValidate(cmd);
+        result.IsValid.Should().BeFalse();
+        result.Errors.Should().Contain(e =>
+            e.ErrorMessage == "Reconciliation period must not exceed 90 days");
+    }
+
+    [Fact]
+    public void Validate_89DayRange_IsValid()
+    {
+        // 89-day difference should pass both validator and domain
+        var cmd = new RunReconciliationReportCommand(
+            PeriodStart: DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-90)),
+            PeriodEnd: DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-1)));
+
+        _sut.TestValidate(cmd).ShouldNotHaveAnyValidationErrors();
+    }
 }

@@ -219,6 +219,76 @@ public class AdminAuditBehaviourTests
             Times.Once);
     }
 
+    [Fact]
+    public async Task Handle_InvalidUserId_SkipsAuditAndPassesThrough()
+    {
+        // Arrange — override userId to be non-GUID
+        _currentUser.Setup(x => x.UserId).Returns("not-a-guid");
+
+        var sut = CreateSut<TestAuditableCommand, Result<Guid>>();
+        var entityId = Guid.NewGuid();
+        var command = new TestAuditableCommand(entityId);
+        var expected = Result<Guid>.Success(entityId);
+
+        // Act
+        var result = await sut.Handle(
+            command,
+            _ => Task.FromResult(expected),
+            CancellationToken.None);
+
+        // Assert — audit log was NOT created; handler result passes through
+        result.Should().BeSameAs(expected);
+        _auditLogRepo.Verify(
+            x => x.AddAsync(It.IsAny<AdminAuditLog>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_AuditableCommand_GuidEmptyTargetId_ResolvesFromResponse()
+    {
+        // Arrange — command targets Guid.Empty (a create operation)
+        var createdEntityId = Guid.NewGuid();
+        var command = new TestAuditableCommand(Guid.Empty); // create operation
+        var response = Result<Guid>.Success(createdEntityId);
+
+        var sut = CreateSut<TestAuditableCommand, Result<Guid>>();
+
+        AdminAuditLog? captured = null;
+        _auditLogRepo
+            .Setup(x => x.AddAsync(It.IsAny<AdminAuditLog>(), It.IsAny<CancellationToken>()))
+            .Callback<AdminAuditLog, CancellationToken>((log, _) => captured = log);
+
+        // Act
+        await sut.Handle(command, _ => Task.FromResult(response), CancellationToken.None);
+
+        // Assert — the audit log should use the ID from the Result<Guid> response
+        captured.Should().NotBeNull();
+        captured!.TargetEntityId.Should().Be(createdEntityId);
+    }
+
+    [Fact]
+    public async Task Handle_AuditableCommand_GuidEmptyTargetId_SkipsPreviousStateCapture()
+    {
+        // Arrange — create-operation command with Guid.Empty target
+        var command = new TestAuditableCommand(Guid.Empty);
+        var createdId = Guid.NewGuid();
+        var response = Result<Guid>.Success(createdId);
+
+        var sut = CreateSut<TestAuditableCommand, Result<Guid>>();
+
+        // Act
+        await sut.Handle(command, _ => Task.FromResult(response), CancellationToken.None);
+
+        // Assert — previous state capture is skipped (no entity to snapshot yet)
+        // but post-execution capture is attempted with the resolved ID
+        _stateSnapshot.Verify(
+            x => x.CaptureStateAsync("TestEntity", Guid.Empty, It.IsAny<CancellationToken>()),
+            Times.Never);
+        _stateSnapshot.Verify(
+            x => x.CaptureStateAsync("TestEntity", createdId, It.IsAny<CancellationToken>()),
+            Times.Once);
+    }
+
     private void SetupScopeFactory()
     {
         var scopedUow = new Mock<IUnitOfWork>();

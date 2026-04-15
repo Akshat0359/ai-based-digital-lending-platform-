@@ -8,6 +8,12 @@ public class CorrelationIdProvider : ICorrelationIdProvider
     private const string CorrelationIdHeader = "X-Correlation-ID";
     private readonly IHttpContextAccessor _httpContextAccessor;
 
+    /// <summary>
+    /// Cached correlation ID for use when HttpContext is null (e.g., background jobs).
+    /// Since this service is registered as scoped, each DI scope gets a stable ID.
+    /// </summary>
+    private Guid? _cachedId;
+
     public CorrelationIdProvider(IHttpContextAccessor httpContextAccessor)
     {
         _httpContextAccessor = httpContextAccessor;
@@ -19,7 +25,12 @@ public class CorrelationIdProvider : ICorrelationIdProvider
         {
             var context = _httpContextAccessor.HttpContext;
             if (context is null)
-                return Guid.NewGuid();
+            {
+                // No HttpContext (background jobs): cache the generated ID for
+                // the lifetime of this scoped service so it stays stable.
+                _cachedId ??= Guid.NewGuid();
+                return _cachedId.Value;
+            }
 
             // Try to get existing correlation ID from header
             if (context.Request.Headers.TryGetValue(CorrelationIdHeader, out var headerValue)

@@ -9,8 +9,7 @@ namespace VelocityCredit.Infrastructure.Jobs;
 /// <summary>
 /// Background job that runs every 15 minutes to check alert conditions
 /// and notify admins based on their notification preferences.
-/// Checks: high-risk applications, reconciliation mismatches, NPA threshold breaches,
-/// model performance drops, disbursement failures, and anomaly alerts.
+/// Checks: high-risk applications, reconciliation mismatches, and disbursement failures.
 /// </summary>
 public class AdminAlertJob : BackgroundService
 {

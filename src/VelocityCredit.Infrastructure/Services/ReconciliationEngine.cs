@@ -110,15 +110,16 @@ public class ReconciliationEngine : IReconciliationEngine
 
     /// <summary>
     /// Fetches captured payments in the given date range.
-    /// Uses the stale-payments query filtered by status and date range.
+    /// <para>
+    /// <b>TODO:</b> IPaymentRepository does not yet have a <c>GetCapturedInRangeAsync</c> method.
+    /// Add this method and replace the empty-list return below before enabling
+    /// scheduled reconciliation in production. Without real payment data, every settlement
+    /// is treated as "UnmatchedInRazorpay" and reports are misleading.
+    /// </para>
     /// </summary>
     private async Task<IReadOnlyList<Payment>> FetchCapturedPaymentsAsync(
         DateOnly periodStart, DateOnly periodEnd, CancellationToken ct)
     {
-        // IPaymentRepository does not yet have a GetCapturedInRangeAsync method.
-        // Use GetStalePaymentsAsync as a base — it returns Initiated payments only.
-        // For now, we return an empty list; a future PR should add a date-range
-        // query to IPaymentRepository for proper captured-payment retrieval.
         _logger.LogWarning(
             "FetchCapturedPaymentsAsync: IPaymentRepository lacks a date-range query " +
             "for captured payments. Returning empty list for period {Start} to {End}. " +
@@ -130,9 +131,13 @@ public class ReconciliationEngine : IReconciliationEngine
 
     /// <summary>
     /// Matches settlement entries against DB payments by RazorpayPaymentId.
+    /// Amount tolerance for Matched vs AmountMismatch is enforced in the domain
+    /// entity (<see cref="ReconciliationItem.CreateMatched"/>); the configured
+    /// <see cref="ReconciliationOptions.AmountToleranceInRupees"/> should be wired
+    /// into the domain when the tolerance needs to be configurable at runtime.
     /// Returns reconciliation items and aggregate statistics.
     /// </summary>
-    private static (List<ReconciliationItem> Items, ReconciliationStats Stats) MatchSettlementsToPayments(
+    private (List<ReconciliationItem> Items, ReconciliationStats Stats) MatchSettlementsToPayments(
         Guid reportId,
         IReadOnlyList<RazorpaySettlementEntry> settlements,
         IReadOnlyList<Payment> dbPayments)
