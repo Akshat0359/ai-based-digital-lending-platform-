@@ -1,10 +1,12 @@
 using VelocityCredit.Application.Abstractions;
 using VelocityCredit.Application.Abstractions.Repositories;
+using VelocityCredit.Application.Abstractions.Repositories.Admin;
 using VelocityCredit.Application.Abstractions.Repositories.AI;
 using VelocityCredit.Application.Abstractions.Repositories.Analytics;
 using VelocityCredit.Application.Abstractions.Repositories.Lending;
 using VelocityCredit.Application.Abstractions.Repositories.Payments;
 using VelocityCredit.Infrastructure.Persistence;
+using VelocityCredit.Infrastructure.Repositories.Admin;
 using VelocityCredit.Infrastructure.Repositories.AI;
 using VelocityCredit.Infrastructure.Repositories.Analytics;
 using VelocityCredit.Infrastructure.Repositories.Lending;
@@ -62,6 +64,13 @@ public class UnitOfWork : IUnitOfWork
     private IChatConversationRepository? _chatConversationRepository;
     private IAnomalyAlertRepository? _anomalyAlertRepository;
     private IFinancialHealthAssessmentRepository? _financialHealthAssessmentRepository;
+
+    // Phase 5 repositories (lazy-initialized)
+    private IAdminAuditLogRepository? _adminAuditLogRepository;
+    private IReconciliationReportRepository? _reconciliationReportRepository;
+    private IReconciliationItemRepository? _reconciliationItemRepository;
+    private IDashboardSnapshotRepository? _dashboardSnapshotRepository;
+    private IAdminNotificationPreferenceRepository? _adminNotificationPreferenceRepository;
 
     public UnitOfWork(
         ApplicationDbContext context,
@@ -164,6 +173,23 @@ public class UnitOfWork : IUnitOfWork
 
     public IFinancialHealthAssessmentRepository FinancialHealthAssessments =>
         _financialHealthAssessmentRepository ??= new FinancialHealthAssessmentRepository(_context);
+
+    // ── Phase 5 Properties ────────────────────────────────────────────────────
+
+    public IAdminAuditLogRepository AdminAuditLogs =>
+        _adminAuditLogRepository ??= new AdminAuditLogRepository(_context);
+
+    public IReconciliationReportRepository ReconciliationReports =>
+        _reconciliationReportRepository ??= new ReconciliationReportRepository(_context);
+
+    public IReconciliationItemRepository ReconciliationItems =>
+        _reconciliationItemRepository ??= new ReconciliationItemRepository(_context);
+
+    public IDashboardSnapshotRepository DashboardSnapshots =>
+        _dashboardSnapshotRepository ??= new DashboardSnapshotRepository(_context);
+
+    public IAdminNotificationPreferenceRepository AdminNotificationPreferences =>
+        _adminNotificationPreferenceRepository ??= new AdminNotificationPreferenceRepository(_context);
 
     // ── Transaction & Persistence ─────────────────────────────────────────────
 
