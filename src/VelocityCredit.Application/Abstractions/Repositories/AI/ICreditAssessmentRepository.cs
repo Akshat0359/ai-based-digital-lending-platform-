@@ -1,4 +1,5 @@
 using VelocityCredit.Domain.Entities.AI;
+using VelocityCredit.Domain.Enums;
 
 namespace VelocityCredit.Application.Abstractions.Repositories.AI;
 
@@ -24,4 +25,12 @@ public interface ICreditAssessmentRepository
     /// <summary>Returns a page of assessments ordered by AssessedAt descending and total count.</summary>
     Task<(List<CreditAssessment> Items, int TotalCount)> GetAllPagedAsync(
         int page, int pageSize, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Returns the count of credit assessments with the specified risk level
+    /// that were assessed within the given time window.
+    /// Used by AdminAlertJob to detect recent high-risk applications.
+    /// </summary>
+    Task<int> GetRecentByRiskLevelAsync(
+        RiskLevel riskLevel, TimeSpan window, CancellationToken cancellationToken = default);
 }

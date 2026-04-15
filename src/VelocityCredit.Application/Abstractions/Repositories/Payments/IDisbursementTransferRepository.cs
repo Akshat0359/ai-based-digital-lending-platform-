@@ -10,4 +10,10 @@ public interface IDisbursementTransferRepository
     Task<IEnumerable<DisbursementTransfer>> GetPendingTransfersAsync(CancellationToken cancellationToken = default);
     Task<DisbursementTransfer> AddAsync(DisbursementTransfer transfer, CancellationToken cancellationToken = default);
     Task UpdateAsync(DisbursementTransfer transfer, byte[] originalRowVersion, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Returns the count of disbursement transfers with Failed status
+    /// created since the specified time. Used by AdminAlertJob to detect recent failures.
+    /// </summary>
+    Task<int> GetFailedCountSinceAsync(DateTimeOffset since, CancellationToken cancellationToken = default);
 }

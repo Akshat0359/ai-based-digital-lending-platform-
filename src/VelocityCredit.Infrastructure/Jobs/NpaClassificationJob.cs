@@ -71,10 +71,10 @@ public class NpaClassificationJob : BackgroundService
                 return;
             }
 
-            // Load qualifying loans that are still Active or Overdue
+            // Load qualifying loans that are still Active (no "Overdue" LoanStatus — overdue is EMI-level)
             var loansToClassify = await context.Loans
                 .Where(l => loanIdsWithNpaEmis.Contains(l.Id)
-                    && (l.Status == LoanStatus.Active || l.Status == LoanStatus.Overdue)
+                    && l.Status == LoanStatus.Active
                     && !l.IsDeleted)
                 .ToListAsync(ct);
 

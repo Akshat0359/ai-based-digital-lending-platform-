@@ -55,4 +55,13 @@ public class CreditAssessmentRepository : BaseRepository<CreditAssessment>, ICre
             .ToListAsync(cancellationToken);
         return (items, total);
     }
+
+    /// <inheritdoc />
+    public async Task<int> GetRecentByRiskLevelAsync(
+        Domain.Enums.RiskLevel riskLevel, TimeSpan window, CancellationToken cancellationToken = default)
+    {
+        var cutoff = DateTimeOffset.UtcNow - window;
+        return await DbSet.AsNoTracking()
+            .CountAsync(a => a.RiskLevel == riskLevel && a.AssessedAt >= cutoff, cancellationToken);
+    }
 }

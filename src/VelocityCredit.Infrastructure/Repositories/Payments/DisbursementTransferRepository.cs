@@ -33,4 +33,10 @@ public class DisbursementTransferRepository : BaseRepository<DisbursementTransfe
         DbSet.Update(transfer);
         return Task.CompletedTask;
     }
+
+    /// <inheritdoc />
+    public async Task<int> GetFailedCountSinceAsync(DateTimeOffset since, CancellationToken cancellationToken = default) =>
+        await DbSet.AsNoTracking()
+            .CountAsync(t => t.Status == DisbursementStatus.Failed
+                && t.CreatedAtUtc >= since.UtcDateTime, cancellationToken);
 }

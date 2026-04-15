@@ -77,7 +77,7 @@ public static class DependencyInjection
         services.AddPhase4AiServices(configuration);
 
         // Add Phase 5 Admin services
-        services.AddPhase5AdminServices(configuration);
+        services.AddPhase5AdminServices(configuration, enableBackgroundJobs);
 
         // Add health checks
         services.AddPhase3HealthChecks();
@@ -395,7 +395,8 @@ public static class DependencyInjection
     /// </summary>
     internal static IServiceCollection AddPhase5AdminServices(
         this IServiceCollection services,
-        IConfiguration configuration)
+        IConfiguration configuration,
+        bool enableBackgroundJobs = true)
     {
         // Core admin services
         services.AddScoped<IStateSnapshotService, StateSnapshotService>();
@@ -409,6 +410,17 @@ public static class DependencyInjection
 
         // Dashboard aggregation
         services.AddScoped<IDashboardAggregationService, DashboardAggregationService>();
+
+        // Background jobs — only registered when enableBackgroundJobs is true.
+        // AdminApi should set enableBackgroundJobs = true to run admin-specific jobs.
+        if (enableBackgroundJobs)
+        {
+            services.AddHostedService<Jobs.DashboardSnapshotJob>();
+            services.AddHostedService<Jobs.ReconciliationJob>();
+            services.AddHostedService<Jobs.NpaClassificationJob>();
+            services.AddHostedService<Jobs.AdminAlertJob>();
+            services.AddHostedService<Jobs.AuditLogArchiveJob>();
+        }
 
         return services;
     }
