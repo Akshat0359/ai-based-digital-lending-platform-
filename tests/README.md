@@ -136,7 +136,7 @@ dotnet test tests/VelocityCredit.Ui.Tests
 
 ### API Client Tests (`VelocityCredit.ApiClient.Tests`)
 
-**Target**: Typed HTTP client implementation (`ProductsApiClient`, future `LoansApiClient`, etc.)
+**Target**: Typed HTTP client implementation (`ProductsApiClient`, `AiApiClient`, Phase 5 admin clients, etc.)
 
 **Coverage:**
 - ✅ Returns success when API returns data
@@ -144,13 +144,18 @@ dotnet test tests/VelocityCredit.Ui.Tests
 - ✅ Throws `ResourceNotFoundException` on 404
 - ✅ Throws `AuthorizationException` on 401
 - ✅ Throws `ServerException` on 500
+- ✅ Throws `ConflictException` on 409 (Phase 5)
+- ✅ Throws `RateLimitExceededException` on 429 (Phase 5)
+- ✅ Throws `ValidationException` on 400/422
 - ✅ Respects cancellation tokens
 - ✅ Deserializes paged results correctly
+- ✅ File upload (multipart/form-data) for settlement upload
 
-**Planned lending test areas:**
-- 📋 `LoansApiClient` — loan application and management client methods
-- 📋 `PaymentsApiClient` — payment submission and history client methods
-- 📋 `AnalyticsApiClient` — log upload and statement retrieval client methods
+**Phase 5 Admin API Client Tests:**
+- ✅ `AdminDashboardApiClient` — stats, charts (with query params), refresh (429 rate limit)
+- ✅ `AdminReconciliationApiClient` — reports, run (409 conflict), resolve (409 already resolved), upload, export
+- ✅ `AdminAuditLogApiClient` — paginated logs with filters, authorization checks
+- ✅ `AdminApplicationsApiClient` — full review, batch review, assign (409), request info
 
 **Technology Stack:**
 - RichardSzalay.MockHttp — mocking HTTP responses
