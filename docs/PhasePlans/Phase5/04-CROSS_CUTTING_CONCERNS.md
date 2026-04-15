@@ -127,7 +127,7 @@ Role-Permission Mappings (in RolePermissions.cs):
 | Reconciliation date ranges | `PeriodEnd >= PeriodStart`, range ≤ 90 days, `PeriodEnd <= DateOnly.FromDateTime(DateTime.UtcNow)` | Prevent unbounded queries and future-date abuse |
 | Batch review `ApplicationIds` | Each validated as `Guid.TryParse()`. Max 50 IDs per batch. Deduplicated before processing. | Prevent SQL injection, limit blast radius |
 | Batch review `Decision` | Validated against `ApplicationReviewDecision` enum (`Approved`, `Rejected`, `RequestMoreInfo`). | Prevent invalid state transitions |
-| Audit log export filters | Date ranges validated (max 365 days). `AdminUserId` validated as GUID. `Action` validated against `AdminAuditAction` enum. | Prevent unbounded exports and parameter injection |
+| Audit log export filters | Date ranges validated (max 365 days). `AdminUserId` validated as GUID. `Action` validated against `AdminAction` enum. | Prevent unbounded exports and parameter injection |
 | Dashboard chart `metric` | Validated against `DashboardChartMetric` enum. | Prevent SQL injection via raw parameter |
 | Reconciliation item `Notes` | Max 2000 chars, HTML-encoded, trimmed. | Prevent XSS in audit trail display |
 | User search `searchTerm` | Max 200 chars, HTML-encoded, parameterised in SQL (`LIKE @term`). | Prevent SQL injection via search |
@@ -756,7 +756,7 @@ velocity.admin.reconciliation.missing_current       — Gauge
     Description: Current count of unresolved missing items
 
 velocity.admin.audit.entries                        — Counter
-    Tags: action={AdminAuditAction}, success=true|false
+    Tags: action={AdminAction}, success=true|false
     Description: Admin audit log entries created
 
 velocity.admin.batch_review.size                    — Histogram
@@ -813,8 +813,8 @@ velocity.admin.export.generated                     — Counter
 Week 1: Foundation — Domain & Data Access
   1.  Domain entities: AdminAuditLog, ReconciliationReport, ReconciliationItem,
       DashboardSnapshot, AdminNotificationPreference
-  2.  Enums: ReconciliationMatchStatus, ReconciliationResolution, AdminAuditAction,
-      DashboardChartMetric, ReconciliationReportStatus
+  2.  Enums: AdminAction, ReconciliationReportStatus, ReconciliationMatchStatus,
+      ReconciliationResolution, AdminAlertChannel, ChartPeriod, DashboardChartMetric
   3.  Enhanced domain methods: Payment.SetReconciliation(), DisbursementTransfer.CanRetry(),
       DisbursementTransfer.IncrementRetry(), Notification.RetryNotification()
   4.  EF Core entity configurations (5 new + 3 enhanced)
@@ -1084,7 +1084,7 @@ This four-document plan covers every aspect needed to implement Phase 5: Admin P
 **Key implementation file counts:**
 - Domain entities: 5 new (AdminAuditLog, ReconciliationReport, ReconciliationItem, DashboardSnapshot, AdminNotificationPreference)
 - Enhanced entities: 3 (Payment, DisbursementTransfer, Notification)
-- Enums: 5 new (ReconciliationMatchStatus, ReconciliationResolution, AdminAuditAction, DashboardChartMetric, ReconciliationReportStatus)
+- Enums: 7 new (AdminAction, ReconciliationReportStatus, ReconciliationMatchStatus, ReconciliationResolution, AdminAlertChannel, ChartPeriod, DashboardChartMetric)
 - Permissions: 5 new (ManageReconciliation, ViewAuditLog, ExportAuditLog, ManageDashboard, BatchReviewApplications)
 - MediatR pipeline: 1 new (AdminAuditBehaviour)
 - Service interfaces: 3 new (IReconciliationEngine, IDashboardAggregationService, IRazorpaySettlementService)

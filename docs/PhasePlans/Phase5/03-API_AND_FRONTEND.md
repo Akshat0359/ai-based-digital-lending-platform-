@@ -2242,4 +2242,4 @@ All 7 screens share these common patterns established by the existing `AdminAiDa
 
 ---
 
-> **Next:** [04-TESTING_AND_DEPLOYMENT.md](04-TESTING_AND_DEPLOYMENT.md) — Unit tests, integration tests, deployment pipeline, and rollout plan.
+> **Next:** [04-CROSS_CUTTING_CONCERNS.md](04-CROSS_CUTTING_CONCERNS.md) — Security, testing strategy, performance, observability, corner cases, implementation order, recommendations, and glossary.

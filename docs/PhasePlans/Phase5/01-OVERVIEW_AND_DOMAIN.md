@@ -644,10 +644,10 @@ ChartPeriod:
     Yearly = 4
 ```
 
-**File:** `Domain/Enums/DashboardMetricType.cs`
+**File:** `Domain/Enums/DashboardChartMetric.cs`
 
 ```
-DashboardMetricType:
+DashboardChartMetric:
     ApplicationFunnel = 0
     MonthlyDisbursement = 1
     PortfolioQuality = 2
