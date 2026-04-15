@@ -82,6 +82,7 @@ public class AdminAuditLog : AuditLogEntity
 
         return new AdminAuditLog
         {
+            CreatedAtUtc = DateTime.UtcNow,
             AdminUserId = adminUserId,
             AdminUserName = adminUserName ?? string.Empty,
             Action = action,
@@ -118,6 +119,7 @@ public class AdminAuditLog : AuditLogEntity
 
         return new AdminAuditLog
         {
+            CreatedAtUtc = DateTime.UtcNow,
             AdminUserId = adminUserId,
             AdminUserName = adminUserName ?? string.Empty,
             Action = action,

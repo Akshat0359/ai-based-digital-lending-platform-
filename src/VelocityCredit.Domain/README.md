@@ -1057,10 +1057,14 @@ Phase 5 introduces the Admin Panel Enhancement domain — immutable audit trails
 | Rule | Where Enforced |
 |------|---------------|
 | AdminAuditLog is immutable (no updates, no deletes) | `AdminAuditLog` — private setters, `AuditLogEntity` base class |
-| Reconciliation period max 90 days | `ReconciliationReport.Create()` |
+| AdminAuditLog sets `CreatedAtUtc` at creation time | `AdminAuditLog.Create()` / `CreateFailure()` factory methods |
+| Reconciliation period max 90 inclusive days | `ReconciliationReport.Create()` |
 | Amount mismatch tolerance ₹1.00 | `ReconciliationItem.CreateMatched()` |
 | Resolved items cannot be re-resolved | `ReconciliationItem.Resolve()` |
+| Pending is not a valid resolution outcome | `ReconciliationItem.Resolve()` rejects `ReconciliationResolution.Pending` |
 | Resolution notes required for non-ManuallyVerified | `ReconciliationItem.Resolve()` |
+| Resolver user ID must not be empty | `ReconciliationItem.Resolve()` validates `resolvedBy` |
+| DefaultRate is independent of EMI expected amount | `DashboardSnapshot.UpdateMetrics()` — always uses `metrics.DefaultRate` |
 | CollectionEfficiency = 0 when EmiExpected = 0 (no NaN) | `DashboardSnapshot.UpdateMetrics()` |
 | DisbursementTransfer retry only when Failed + retries remain | `DisbursementTransfer.CanRetry()` / `IncrementRetry()` |
 | NPA/model thresholds must be 0–100% | `AdminNotificationPreference.Update()` |

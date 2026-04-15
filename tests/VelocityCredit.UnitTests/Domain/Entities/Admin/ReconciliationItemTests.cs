@@ -156,4 +156,28 @@ public class ReconciliationItemTests
         act.Should().Throw<InvalidOperationException>()
             .WithMessage("*already resolved*");
     }
+
+    [Fact]
+    public void Resolve_WithPendingResolution_ThrowsArgumentException()
+    {
+        var item = ReconciliationItem.CreateUnmatchedInRazorpay(
+            _reportId, "pay_abc", null, 5_000m, null, null);
+
+        var act = () => item.Resolve(
+            ReconciliationResolution.Pending, Guid.NewGuid(), "notes");
+        act.Should().Throw<ArgumentException>()
+            .WithParameterName("resolution");
+    }
+
+    [Fact]
+    public void Resolve_WithEmptyResolvedBy_ThrowsArgumentException()
+    {
+        var item = ReconciliationItem.CreateUnmatchedInRazorpay(
+            _reportId, "pay_abc", null, 5_000m, null, null);
+
+        var act = () => item.Resolve(
+            ReconciliationResolution.Escalated, Guid.Empty, "notes");
+        act.Should().Throw<ArgumentException>()
+            .WithParameterName("resolvedBy");
+    }
 }

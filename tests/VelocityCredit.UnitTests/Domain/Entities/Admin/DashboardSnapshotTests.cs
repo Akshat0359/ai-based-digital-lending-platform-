@@ -91,6 +91,34 @@ public class DashboardSnapshotTests
     }
 
     [Fact]
+    public void UpdateMetrics_WhenEmiExpectedIsZero_PreservesNonZeroDefaultRate()
+    {
+        var snapshot = DashboardSnapshot.Create(new DateOnly(2026, 4, 1));
+        var metrics = new DashboardMetrics(
+            TotalRegisteredUsers: 100,
+            TotalKycVerifiedUsers: 80,
+            ApplicationsPipeline: null,
+            ActiveLoansCount: 50,
+            TotalDisbursedAmount: 10_000_000m,
+            MonthlyDisbursedAmount: 0,
+            EmiExpectedThisMonth: 0, // Zero EMIs (e.g., moratorium)
+            EmiCollectedThisMonth: 0,
+            EmiOverdueAmount: 0,
+            DefaultRate: 4.5m,       // Valid NPA rate despite zero EMI
+            RevenueThisMonth: 0,
+            RevenueThisQuarter: 0,
+            RevenueThisYear: 0,
+            PortfolioBreakdown: null,
+            AiPredictionsToday: 0,
+            HighRiskApplicationsCount: 3);
+
+        snapshot.UpdateMetrics(metrics);
+
+        snapshot.CollectionEfficiency.Should().Be(0m);
+        snapshot.DefaultRate.Should().Be(4.5m);
+    }
+
+    [Fact]
     public void UpdateMetrics_RoundsMonetaryValues()
     {
         var snapshot = DashboardSnapshot.Create(new DateOnly(2026, 4, 1));

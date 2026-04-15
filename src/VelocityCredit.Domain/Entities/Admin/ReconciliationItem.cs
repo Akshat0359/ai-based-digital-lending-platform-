@@ -146,6 +146,15 @@ public class ReconciliationItem : BaseEntity
             throw new InvalidOperationException(
                 $"Cannot resolve item — already resolved as '{Resolution}'.");
 
+        if (resolution == ReconciliationResolution.Pending)
+            throw new ArgumentException(
+                "Cannot resolve an item with Pending status; provide a concrete resolution.",
+                nameof(resolution));
+
+        if (resolvedBy == Guid.Empty)
+            throw new ArgumentException(
+                "Resolver user ID is required.", nameof(resolvedBy));
+
         if (resolution != ReconciliationResolution.ManuallyVerified
             && string.IsNullOrWhiteSpace(notes))
         {

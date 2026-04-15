@@ -57,7 +57,7 @@ public class ReconciliationReport : BaseEntity
     {
         if (periodEnd < periodStart)
             throw new ArgumentException("Period end must be on or after period start.");
-        if (periodEnd.DayNumber - periodStart.DayNumber > 90)
+        if (periodEnd.DayNumber - periodStart.DayNumber >= 90)
             throw new ArgumentException("Reconciliation period cannot exceed 90 days.");
         if (periodEnd > DateOnly.FromDateTime(DateTime.UtcNow))
             throw new ArgumentException("Period end cannot be in the future.");

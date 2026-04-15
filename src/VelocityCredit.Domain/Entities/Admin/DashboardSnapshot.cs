@@ -81,7 +81,7 @@ public class DashboardSnapshot : BaseEntity
         EmiExpectedThisMonth = MoneyConstants.Round(metrics.EmiExpectedThisMonth);
         EmiCollectedThisMonth = MoneyConstants.Round(metrics.EmiCollectedThisMonth);
         EmiOverdueAmount = MoneyConstants.Round(metrics.EmiOverdueAmount);
-        DefaultRate = metrics.EmiExpectedThisMonth == 0 ? 0 : metrics.DefaultRate;
+        DefaultRate = metrics.DefaultRate;
         RevenueThisMonth = MoneyConstants.Round(metrics.RevenueThisMonth);
         RevenueThisQuarter = MoneyConstants.Round(metrics.RevenueThisQuarter);
         RevenueThisYear = MoneyConstants.Round(metrics.RevenueThisYear);

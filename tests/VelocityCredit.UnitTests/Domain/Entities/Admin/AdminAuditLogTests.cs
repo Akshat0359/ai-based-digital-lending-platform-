@@ -47,6 +47,7 @@ public class AdminAuditLogTests
         log.IsSuccess.Should().BeTrue();
         log.ErrorMessage.Should().BeNull();
         log.Id.Should().NotBeEmpty();
+        log.CreatedAtUtc.Should().BeCloseTo(DateTime.UtcNow, TimeSpan.FromSeconds(5));
     }
 
     [Fact]
@@ -105,6 +106,7 @@ public class AdminAuditLogTests
         log.ErrorMessage.Should().Be("Razorpay API timeout");
         log.AdminUserId.Should().Be(_adminUserId);
         log.Action.Should().Be(AdminAction.RefundInitiated);
+        log.CreatedAtUtc.Should().BeCloseTo(DateTime.UtcNow, TimeSpan.FromSeconds(5));
     }
 
     [Fact]

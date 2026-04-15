@@ -43,10 +43,22 @@ public class ReconciliationReportTests
     public void Create_WhenRangeExceeds90Days_ThrowsArgumentException()
     {
         var start = new DateOnly(2025, 1, 1);
-        var end = new DateOnly(2025, 4, 5); // 94 days (exceeds 90-day limit)
+        var end = new DateOnly(2025, 4, 1); // 91 inclusive days (diff = 90, exceeds limit)
 
         var act = () => ReconciliationReport.Create(start, end, _adminUserId);
         act.Should().Throw<ArgumentException>().WithMessage("*90 days*");
+    }
+
+    [Fact]
+    public void Create_WhenRangeIsExactly90Days_Succeeds()
+    {
+        var start = new DateOnly(2025, 1, 1);
+        var end = new DateOnly(2025, 3, 31); // 90 inclusive days (diff = 89)
+
+        var report = ReconciliationReport.Create(start, end, _adminUserId);
+
+        report.PeriodStart.Should().Be(start);
+        report.PeriodEnd.Should().Be(end);
     }
 
     [Fact]
