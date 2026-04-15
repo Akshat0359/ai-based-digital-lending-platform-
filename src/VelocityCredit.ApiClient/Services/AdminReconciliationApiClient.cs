@@ -31,7 +31,7 @@ public sealed class AdminReconciliationApiClient : ApiClientServiceBase, IAdminR
         DateOnly? to = null,
         CancellationToken cancellationToken = default)
     {
-        var endpoint = $"?page={page}&pageSize={pageSize}";
+        var endpoint = $"reports?page={page}&pageSize={pageSize}";
 
         if (status.HasValue)
             endpoint += $"&status={status.Value}";
@@ -53,7 +53,7 @@ public sealed class AdminReconciliationApiClient : ApiClientServiceBase, IAdminR
         ReconciliationMatchStatus? matchStatus = null,
         CancellationToken cancellationToken = default)
     {
-        var endpoint = $"{reportId}?itemPage={itemPage}&itemPageSize={itemPageSize}";
+        var endpoint = $"reports/{reportId}?itemPage={itemPage}&itemPageSize={itemPageSize}";
 
         if (matchStatus.HasValue)
             endpoint += $"&matchStatus={matchStatus.Value}";
@@ -66,14 +66,14 @@ public sealed class AdminReconciliationApiClient : ApiClientServiceBase, IAdminR
         RunReconciliationRequest request,
         CancellationToken cancellationToken = default)
         => PostAsync<RunReconciliationRequest, ReconciliationRunResultDto>(
-            "run", request, cancellationToken);
+            "reports/run", request, cancellationToken);
 
     /// <inheritdoc/>
     public Task<ApiResponse<ResolveReconciliationItemResultDto>> ResolveItemAsync(
         Guid itemId,
         ResolveReconciliationItemRequest request,
         CancellationToken cancellationToken = default)
-        => PostAsync<ResolveReconciliationItemRequest, ResolveReconciliationItemResultDto>(
+        => PutAsync<ResolveReconciliationItemRequest, ResolveReconciliationItemResultDto>(
             $"items/{itemId}/resolve", request, cancellationToken);
 
     /// <inheritdoc/>
@@ -95,7 +95,7 @@ public sealed class AdminReconciliationApiClient : ApiClientServiceBase, IAdminR
         content.Add(new StringContent(settlementDate.ToString("yyyy-MM-dd")), "settlementDate");
 
         return await PostMultipartAsync<SettlementUploadResultDto>(
-            "upload-settlement", content, cancellationToken);
+            "reports/upload-settlement", content, cancellationToken);
     }
 
     /// <inheritdoc/>

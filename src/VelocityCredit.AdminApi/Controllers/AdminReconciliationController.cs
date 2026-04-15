@@ -17,7 +17,7 @@ namespace VelocityCredit.AdminApi.Controllers;
 [ApiController]
 [Route("api/v{version:apiVersion}/admin/reconciliation")]
 [ApiVersion("1.0")]
-[Authorize(Policy = AdminPolicyNames.Reconciliation.Manage)]
+[Authorize]
 [Produces("application/json")]
 public partial class AdminReconciliationController : ControllerBase
 {

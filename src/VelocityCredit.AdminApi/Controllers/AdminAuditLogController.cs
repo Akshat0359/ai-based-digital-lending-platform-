@@ -50,12 +50,12 @@ public partial class AdminAuditLogController : ControllerBase
     public Task<IActionResult> GetAuditLogs(
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
-        [FromQuery] string? adminUserId = null,
+        [FromQuery] Guid? adminUserId = null,
         [FromQuery] string? action = null,
         [FromQuery] string? entityType = null,
         [FromQuery] Guid? entityId = null,
-        [FromQuery] DateOnly? from = null,
-        [FromQuery] DateOnly? to = null,
+        [FromQuery] DateTime? from = null,
+        [FromQuery] DateTime? to = null,
         [FromQuery] AuditSeverity? severity = null,
         CancellationToken cancellationToken = default)
     {
@@ -99,12 +99,12 @@ public partial class AdminAuditLogController : ControllerBase
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status501NotImplemented)]
     public Task<IActionResult> ExportAuditLogs(
-        [FromQuery] string? adminUserId = null,
+        [FromQuery] Guid? adminUserId = null,
         [FromQuery] string? action = null,
         [FromQuery] string? entityType = null,
         [FromQuery] Guid? entityId = null,
-        [FromQuery] DateOnly? from = null,
-        [FromQuery] DateOnly? to = null,
+        [FromQuery] DateTime? from = null,
+        [FromQuery] DateTime? to = null,
         [FromQuery] AuditSeverity? severity = null,
         [FromQuery] string format = "csv",
         CancellationToken cancellationToken = default)
@@ -144,7 +144,7 @@ public partial class AdminAuditLogController : ControllerBase
 
     [LoggerMessage(Level = LogLevel.Information,
         Message = "Admin exporting audit logs from {From} to {To}, severity {Severity}")]
-    private partial void LogExportingAuditLogs(DateOnly from, DateOnly to, AuditSeverity? severity);
+    private partial void LogExportingAuditLogs(DateTime from, DateTime to, AuditSeverity? severity);
 
     #endregion
 }

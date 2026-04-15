@@ -74,7 +74,7 @@ public class AdminApplicationsApiClientTests : IDisposable
         var apiResponse = ApiResponse<ApplicationReviewDto>.Ok(dto);
 
         _mockHttp
-            .When($"https://api.test.com/api/v1/admin/applications/{appId}/review")
+            .When($"https://api.test.com/api/v1/admin/applications/{appId}/full")
             .Respond("application/json", JsonSerializer.Serialize(apiResponse));
 
         var result = await _apiClient.GetApplicationFullReviewAsync(appId);
@@ -89,7 +89,7 @@ public class AdminApplicationsApiClientTests : IDisposable
     {
         var appId = Guid.NewGuid();
         _mockHttp
-            .When($"https://api.test.com/api/v1/admin/applications/{appId}/review")
+            .When($"https://api.test.com/api/v1/admin/applications/{appId}/full")
             .Respond(System.Net.HttpStatusCode.NotFound, "application/json",
                 JsonSerializer.Serialize(ApiResponse<object>.Fail("Application not found")));
 

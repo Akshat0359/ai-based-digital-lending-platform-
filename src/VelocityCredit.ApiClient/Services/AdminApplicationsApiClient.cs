@@ -24,7 +24,7 @@ public sealed class AdminApplicationsApiClient : ApiClientServiceBase, IAdminApp
     public Task<ApiResponse<ApplicationReviewDto>> GetApplicationFullReviewAsync(
         Guid applicationId,
         CancellationToken cancellationToken = default)
-        => GetAsync<ApplicationReviewDto>($"{applicationId}/review", cancellationToken);
+        => GetAsync<ApplicationReviewDto>($"{applicationId}/full", cancellationToken);
 
     /// <inheritdoc/>
     public Task<ApiResponse<BatchReviewResultDto>> BatchReviewAsync(

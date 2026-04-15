@@ -54,7 +54,7 @@ public class AdminReconciliationApiClientTests : IDisposable
         var apiResponse = ApiResponse<PagedResult<ReconciliationReportSummaryDto>>.Ok(pagedResult);
 
         _mockHttp
-            .When("https://api.test.com/api/v1/admin/reconciliation*")
+            .When("https://api.test.com/api/v1/admin/reconciliation/reports*")
             .Respond("application/json", JsonSerializer.Serialize(apiResponse));
 
         var result = await _apiClient.GetReportsAsync();
@@ -72,7 +72,7 @@ public class AdminReconciliationApiClientTests : IDisposable
         var apiResponse = ApiResponse<PagedResult<ReconciliationReportSummaryDto>>.Ok(pagedResult);
 
         _mockHttp
-            .When("https://api.test.com/api/v1/admin/reconciliation*")
+            .When("https://api.test.com/api/v1/admin/reconciliation/reports*")
             .Respond("application/json", JsonSerializer.Serialize(apiResponse));
 
         var result = await _apiClient.GetReportsAsync(
@@ -103,7 +103,7 @@ public class AdminReconciliationApiClientTests : IDisposable
         var apiResponse = ApiResponse<ReconciliationReportDetailDto>.Ok(dto);
 
         _mockHttp
-            .When($"https://api.test.com/api/v1/admin/reconciliation/{reportId}*")
+            .When($"https://api.test.com/api/v1/admin/reconciliation/reports/{reportId}*")
             .Respond("application/json", JsonSerializer.Serialize(apiResponse));
 
         var result = await _apiClient.GetReportDetailAsync(reportId);
@@ -118,7 +118,7 @@ public class AdminReconciliationApiClientTests : IDisposable
     {
         var reportId = Guid.NewGuid();
         _mockHttp
-            .When($"https://api.test.com/api/v1/admin/reconciliation/{reportId}*")
+            .When($"https://api.test.com/api/v1/admin/reconciliation/reports/{reportId}*")
             .Respond(System.Net.HttpStatusCode.NotFound, "application/json",
                 JsonSerializer.Serialize(ApiResponse<object>.Fail("Report not found")));
 
@@ -141,7 +141,7 @@ public class AdminReconciliationApiClientTests : IDisposable
         var apiResponse = ApiResponse<ReconciliationRunResultDto>.Ok(dto);
 
         _mockHttp
-            .When("https://api.test.com/api/v1/admin/reconciliation/run")
+            .When("https://api.test.com/api/v1/admin/reconciliation/reports/run")
             .Respond("application/json", JsonSerializer.Serialize(apiResponse));
 
         var request = new RunReconciliationRequest
@@ -160,7 +160,7 @@ public class AdminReconciliationApiClientTests : IDisposable
     public async Task RunReconciliationAsync_ShouldThrowConflictOn409()
     {
         _mockHttp
-            .When("https://api.test.com/api/v1/admin/reconciliation/run")
+            .When("https://api.test.com/api/v1/admin/reconciliation/reports/run")
             .Respond(System.Net.HttpStatusCode.Conflict, "application/json",
                 JsonSerializer.Serialize(ApiResponse<object>.Fail("Reconciliation already in progress")));
 
@@ -178,7 +178,7 @@ public class AdminReconciliationApiClientTests : IDisposable
     public async Task RunReconciliationAsync_ShouldThrowValidationOn422()
     {
         _mockHttp
-            .When("https://api.test.com/api/v1/admin/reconciliation/run")
+            .When("https://api.test.com/api/v1/admin/reconciliation/reports/run")
             .Respond(System.Net.HttpStatusCode.UnprocessableEntity, "application/json",
                 JsonSerializer.Serialize(ApiResponse<object>.Fail("Invalid date range")));
 
@@ -257,7 +257,7 @@ public class AdminReconciliationApiClientTests : IDisposable
         var apiResponse = ApiResponse<SettlementUploadResultDto>.Ok(dto);
 
         _mockHttp
-            .When("https://api.test.com/api/v1/admin/reconciliation/upload-settlement")
+            .When("https://api.test.com/api/v1/admin/reconciliation/reports/upload-settlement")
             .Respond("application/json", JsonSerializer.Serialize(apiResponse));
 
         using var stream = new MemoryStream("settlement,data"u8.ToArray());
@@ -273,7 +273,7 @@ public class AdminReconciliationApiClientTests : IDisposable
     public async Task UploadSettlementAsync_ShouldThrowOn422ForInvalidFile()
     {
         _mockHttp
-            .When("https://api.test.com/api/v1/admin/reconciliation/upload-settlement")
+            .When("https://api.test.com/api/v1/admin/reconciliation/reports/upload-settlement")
             .Respond(System.Net.HttpStatusCode.UnprocessableEntity, "application/json",
                 JsonSerializer.Serialize(ApiResponse<object>.Fail("Invalid file format")));
 

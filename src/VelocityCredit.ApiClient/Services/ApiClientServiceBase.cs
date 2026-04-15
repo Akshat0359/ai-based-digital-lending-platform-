@@ -380,10 +380,17 @@ public abstract class ApiClientServiceBase
 
         // Parse Retry-After header for rate limit responses
         int? retryAfterSeconds = null;
-        if (response.StatusCode == HttpStatusCode.TooManyRequests &&
-            response.Headers.RetryAfter?.Delta is { } retryDelta)
+        if (response.StatusCode == HttpStatusCode.TooManyRequests)
         {
-            retryAfterSeconds = (int)retryDelta.TotalSeconds;
+            if (response.Headers.RetryAfter?.Delta is { } retryDelta)
+            {
+                retryAfterSeconds = (int)retryDelta.TotalSeconds;
+            }
+            else if (response.Headers.RetryAfter?.Date is { } retryDate)
+            {
+                var retryDelay = retryDate - System.DateTimeOffset.UtcNow;
+                retryAfterSeconds = (int)System.Math.Max(0, retryDelay.TotalSeconds);
+            }
         }
 
         throw response.StatusCode switch
