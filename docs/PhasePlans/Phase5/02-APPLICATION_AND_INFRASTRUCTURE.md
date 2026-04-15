@@ -50,7 +50,7 @@ All commands that modify admin-controlled data implement the `IAuditableAdminCom
   12. Saves all entities via UoW transaction
   13. Creates AdminAuditLog entry via `IAuditableAdminCommand` (Action = ReconciliationReportGenerated)
 - **Returns:** `Result<ReconciliationReportDto>` containing report ID, all summary stats, and item count per category
-- **Authorization:** Admin role required — policy `AdminPermissions.ManagePayments`
+- **Authorization:** Admin role required — policy `AdminPermissions.ManageReconciliation`
 - **Transaction:** Yes — `ITransactionalCommand` marker. Report + all items + payment updates are atomic.
 - **Corner Cases:**
   - **Razorpay API failure mid-run:** If `GetSettlementsAsync` throws after report is created, catch the exception, call `report.MarkFailed(ex.Message)`, save the partial report, re-throw wrapped in `Result.Failure("Razorpay API error: ...")`. Items created before failure are preserved for partial analysis.
@@ -74,7 +74,7 @@ All commands that modify admin-controlled data implement the `IAuditableAdminCom
      - If refund fails, rollback resolution and return error
   7. Saves via UoW transaction
 - **Returns:** `Result<ReconciliationItemDto>` with updated resolution
-- **Authorization:** Admin role required — policy `AdminPermissions.ManagePayments`
+- **Authorization:** Admin role required — policy `AdminPermissions.ManageReconciliation`
 - **Transaction:** Yes — `ITransactionalCommand`
 - **Corner Cases:**
   - **Item already resolved:** Return 409 Conflict with message "Reconciliation item has already been resolved as {currentResolution}"
@@ -161,7 +161,7 @@ All commands that modify admin-controlled data implement the `IAuditableAdminCom
   7. Saves via UoW
   8. Creates AdminAuditLog entry (Action = DashboardSnapshotRefreshed)
 - **Returns:** `Result<DashboardSnapshotDto>` with all computed metrics
-- **Authorization:** Admin role required — policy `AdminPermissions.ViewDashboard`
+- **Authorization:** Admin role required — policy `AdminPermissions.ManageDashboard` (refresh-specific dashboard permission; not granted by `AdminPermissions.ViewDashboard`)
 - **Transaction:** No — single entity upsert. If aggregation service fails, no snapshot is saved.
 - **Corner Cases:**
   - **Concurrent refresh:** Two admins click "Refresh" simultaneously. Both compute metrics (expensive) but the second save will hit optimistic concurrency on RowVersion. Catch `DbUpdateConcurrencyException`, reload snapshot, return the already-refreshed data. Log a warning.
@@ -251,7 +251,7 @@ All commands that modify admin-controlled data implement the `IAuditableAdminCom
      - **Excel:** Same columns with formatting — header bold, amount columns formatted as currency (₹), colour-coded rows (green=Matched, yellow=AmountMismatch, red=Unmatched/Missing). Summary row at bottom with totals.
   4. Returns file bytes + content type + suggested filename
 - **Returns:** `Result<FileExportDto>` with `{ FileName (string), ContentType (string), FileContent (byte[]) }`
-- **Authorization:** Admin role required — policy `AdminPermissions.ManagePayments`
+- **Authorization:** Admin role required — policy `AdminPermissions.ManageReconciliation`
 - **Transaction:** No — read-only operation
 - **Corner Cases:**
   - **Report not found:** Return 404
@@ -344,7 +344,7 @@ All query handlers return DTOs and use `AsNoTracking()` for read-only operations
 
 #### GetDashboardChartDataQuery
 
-- **Input:** `MetricType` (DashboardMetricType enum), `Period` (ChartPeriod enum), `DateRange?` (optional — defaults based on Period)
+- **Input:** `MetricType` (DashboardChartMetric enum), `Period` (ChartPeriod enum), `DateRange?` (optional — defaults based on Period)
 - **Action:**
   1. Resolves default DateRange based on Period:
      - Daily → last 30 days
@@ -382,7 +382,7 @@ All query handlers return DTOs and use `AsNoTracking()` for read-only operations
   4. Projects to DTO (does NOT include Items — just summary)
 - **Returns:** `PagedResult<ReconciliationReportSummaryDto>` with:
   - `Id`, `PeriodStart`, `PeriodEnd`, `Status`, `MatchedCount`, `UnmatchedInRazorpayCount`, `MissingInRazorpayCount`, `AmountMismatchCount`, `TotalRazorpayAmount`, `TotalDbAmount`, `GeneratedBy`, `CompletedAt`
-- **Authorization:** Admin role required — policy `AdminPermissions.ManagePayments`
+- **Authorization:** Admin role required — policy `AdminPermissions.ManageReconciliation`
 
 #### GetReconciliationReportDetailQuery
 
@@ -394,7 +394,7 @@ All query handlers return DTOs and use `AsNoTracking()` for read-only operations
 - **Returns:** `ReconciliationReportDetailDto` containing:
   - Full report fields (all summary stats)
   - `Items` — `PagedResult<ReconciliationItemDto>` with: PaymentNumber, LoanNumber, BorrowerName, RazorpayPaymentId, ExpectedAmount, ActualAmount, Difference, MatchStatus, Resolution, ResolvedBy, ResolvedAt, ResolutionNotes, RazorpayFee, RazorpayTax
-- **Authorization:** Admin role required — policy `AdminPermissions.ManagePayments`
+- **Authorization:** Admin role required — policy `AdminPermissions.ManageReconciliation`
 
 ### 6.3 Audit Log Queries
 
@@ -1637,7 +1637,8 @@ public class DashboardSnapshotJob : BackgroundService
         try
         {
             _logger.LogInformation("Starting daily dashboard snapshot computation");
-            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            var istNow = DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(5.5));
+            var today = DateOnly.FromDateTime(istNow.DateTime);
             var metrics = await aggregationService.ComputeAllMetricsAsync(today, ct);
 
             var existing = await snapshotRepo.GetByDateAsync(today, ct);
@@ -1709,7 +1710,9 @@ public class ReconciliationJob : BackgroundService
 
         try
         {
-            var yesterday = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-1));
+            var istNow = DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(5.5));
+            var businessDateInIst = DateOnly.FromDateTime(istNow.DateTime);
+            var yesterday = businessDateInIst.AddDays(-1);
             _logger.LogInformation("Starting daily reconciliation for {Date}", yesterday);
 
             var result = await engine.RunAsync(yesterday, yesterday, systemUserId, ct);
@@ -1773,7 +1776,8 @@ private async Task RunNpaClassificationAsync(CancellationToken ct)
     try
     {
         _logger.LogInformation("Starting NPA classification job");
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var istNow = DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(5.5));
+        var today = DateOnly.FromDateTime(istNow.DateTime);
 
         // Find all loans with Status IN (Active, Overdue) that have at least one
         // EMI overdue by 90+ days
@@ -1887,7 +1891,7 @@ private async Task CheckAndSendAlertsAsync(CancellationToken ct)
 - **Email:** Creates a Notification entity with Channel = Email, Recipient = admin's email address
 - **Both:** Creates two Notification entities (InApp + Email)
 
-**Deduplication:** Each alert check includes a "last alerted" timestamp check to avoid sending the same alert repeatedly. Uses a simple in-memory dictionary of `(adminUserId, alertType) → lastAlertedAt`. Alerts are only sent if `lastAlertedAt` is null or older than 1 hour.
+**Deduplication:** Each alert check includes a "last alerted" timestamp check to avoid sending the same alert repeatedly. Persist `lastAlertedAt` in a shared store (a dedicated `AdminAlertDeduplication` DB table or distributed cache) keyed by `(adminUserId, alertType)`, and read/update that value atomically when an alert is sent. Alerts are only sent if the persisted `lastAlertedAt` is null or older than 1 hour. This ensures correct deduplication across multi-instance deployments and process restarts.
 
 **Error Handling:**
 - Individual alert checks are wrapped in try/catch — one failing check does not prevent other checks
@@ -1928,7 +1932,7 @@ private async Task ArchiveOldLogsAsync(CancellationToken ct)
 
     try
     {
-        var archiveThreshold = DateTimeOffset.UtcNow.AddYears(-7);
+        var archiveThreshold = DateTimeOffset.UtcNow.AddMonths(-12);
         _logger.LogInformation(
             "Starting audit log archive. Archiving records older than {Threshold}", archiveThreshold);
 
@@ -1942,22 +1946,30 @@ private async Task ArchiveOldLogsAsync(CancellationToken ct)
 
         if (oldRecords.Count == 0)
         {
-            _logger.LogInformation("No audit logs older than 7 years found. Archive skipped.");
+            _logger.LogInformation("No audit logs older than 12 months found. Archive skipped.");
             return;
         }
 
-        // Step 2: Write to archive storage (blob storage, S3, or local archive)
+        // Step 2: Write to immutable archive storage (blob storage, S3, or local archive)
         await WriteToArchiveStorageAsync(oldRecords, ct);
 
-        // Step 3: Delete archived records from primary table
-        // Use ExecuteDeleteAsync for bulk efficiency
+        // Step 3: Verify archive integrity before removing from primary table
+        var verificationPassed = await VerifyArchiveIntegrityAsync(oldRecords, ct);
+        if (!verificationPassed)
+        {
+            _logger.LogError("Archive integrity verification failed. Skipping deletion from primary table.");
+            return;
+        }
+
+        // Step 4: Remove archived records from primary table (cold storage retains them indefinitely)
         var deletedCount = await context.AdminAuditLogs
             .Where(a => a.CreatedAtUtc < archiveThreshold)
             .Take(10000)
             .ExecuteDeleteAsync(ct);
 
         _logger.LogInformation(
-            "Audit log archive completed. {Archived} records archived and removed from primary table",
+            "Audit log archive completed. {Archived} records archived to cold storage and removed from primary table. " +
+            "Archived records are retained indefinitely in cold storage.",
             deletedCount);
     }
     catch (Exception ex)

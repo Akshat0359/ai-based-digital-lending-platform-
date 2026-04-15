@@ -48,9 +48,11 @@ public partial class AdminDashboardController : ControllerBase
 
 #### 14.1.1 GET `/stats` — Dashboard KPI Statistics
 
-Returns the latest `DashboardSnapshot` aggregated metrics. Serves cached data when available
-(snapshot < 5 minutes old); otherwise triggers a background refresh and returns the most recent
-available snapshot with `isCachedData = true`.
+Returns the latest `DashboardSnapshot` aggregated metrics. If the newest snapshot is less than
+24 hours old (aligned with the daily `DashboardSnapshotJob` cadence at 01:00 IST), it is returned
+as the current snapshot. If the newest snapshot is older than 24 hours, the endpoint returns that
+snapshot with `isStale = true`. If no snapshot exists at all, the endpoint falls back to live
+aggregation for the response (this only occurs on initial deployment before the first job run).
 
 **Query Parameters:** None.
 
@@ -293,7 +295,7 @@ public record DashboardRefreshResultDto
 [ApiController]
 [Route("api/v{version:apiVersion}/admin/reconciliation")]
 [ApiVersion("1.0")]
-[Authorize(Policy = AdminPolicyNames.Payments.Reconcile)]
+[Authorize(Policy = AdminPolicyNames.Reconciliation.Manage)]
 [Produces("application/json")]
 public partial class AdminReconciliationController : ControllerBase
 ```
@@ -302,12 +304,12 @@ public partial class AdminReconciliationController : ControllerBase
 
 | # | Method | Route | Policy | Description |
 |---|--------|-------|--------|-------------|
-| 1 | GET | `/reports` | `Admin.Payments.Reconcile` | List reconciliation reports |
-| 2 | GET | `/reports/{id}` | `Admin.Payments.Reconcile` | Report detail with line items |
-| 3 | POST | `/reports/run` | `Admin.Payments.Reconcile` | Run new reconciliation |
-| 4 | PUT | `/items/{id}/resolve` | `Admin.Payments.Reconcile` | Resolve a reconciliation item |
-| 5 | GET | `/reports/{id}/export` | `Admin.Payments.Reconcile` | Export report to CSV |
-| 6 | POST | `/reports/upload-settlement` | `Admin.Payments.Reconcile` | Upload Razorpay settlement CSV |
+| 1 | GET | `/reports` | `Admin.Reconciliation.View` | List reconciliation reports |
+| 2 | GET | `/reports/{id}` | `Admin.Reconciliation.View` | Report detail with line items |
+| 3 | POST | `/reports/run` | `Admin.Reconciliation.Run` | Run new reconciliation |
+| 4 | PUT | `/items/{id}/resolve` | `Admin.Reconciliation.Resolve` | Resolve a reconciliation item |
+| 5 | GET | `/reports/{id}/export` | `Admin.Reconciliation.View` | Export report to CSV |
+| 6 | POST | `/reports/upload-settlement` | `Admin.Reconciliation.Run` | Upload Razorpay settlement CSV |
 
 ---
 
@@ -319,7 +321,7 @@ public partial class AdminReconciliationController : ControllerBase
 |-------|------|---------|------------|
 | `page` | int | 1 | ≥ 1 |
 | `pageSize` | int | 20 | 1–100 |
-| `status` | `ReconciliationStatus?` | null | `InProgress`, `Completed`, `Failed` |
+| `status` | `ReconciliationReportStatus?` | null | `InProgress`, `Completed`, `Failed` |
 | `from` | DateOnly? | null | Must be ≤ `to` |
 | `to` | DateOnly? | null | Must be ≥ `from` |
 
@@ -331,7 +333,7 @@ public record ReconciliationReportSummaryDto
     public Guid Id { get; init; }
     public DateOnly PeriodStart { get; init; }
     public DateOnly PeriodEnd { get; init; }
-    public ReconciliationStatus Status { get; init; }
+    public ReconciliationReportStatus Status { get; init; }
     public int TotalPayments { get; init; }
     public int MatchedCount { get; init; }
     public int UnmatchedCount { get; init; }
@@ -372,7 +374,7 @@ public record ReconciliationReportDetailDto
     public Guid Id { get; init; }
     public DateOnly PeriodStart { get; init; }
     public DateOnly PeriodEnd { get; init; }
-    public ReconciliationStatus Status { get; init; }
+    public ReconciliationReportStatus Status { get; init; }
     public string InitiatedBy { get; init; } = null!;
     public DateTime CreatedAt { get; init; }
     public DateTime? CompletedAt { get; init; }
@@ -443,7 +445,7 @@ public record RunReconciliationRequest
 public record ReconciliationRunResultDto
 {
     public Guid ReportId { get; init; }
-    public ReconciliationStatus Status { get; init; }     // InProgress
+    public ReconciliationReportStatus Status { get; init; }     // InProgress
     public DateTime EstimatedCompletionAt { get; init; }
 }
 ```
@@ -1885,7 +1887,7 @@ skeletons, error alerts, and responsive grid.
 
 **Route:** `/admin/payments`
 **File:** `Pages/AdminReconciliation.razor`
-**Auth:** `@attribute [Authorize(Policy = "Admin.Payments.Reconcile")]`
+**Auth:** `@attribute [Authorize(Policy = "Admin.Reconciliation.Manage")]`
 
 #### 17.6.1 Wireframe
 

@@ -28,11 +28,11 @@ The `AdminAuditLog` entity is the cornerstone of Phase 5 compliance. It **must**
 
 | Requirement | Implementation |
 |---|---|
-| **No soft-delete** | `AdminAuditLog` does NOT inherit from `AuditableEntity` / soft-delete base. EF Core global query filter for `IsDeleted` must be **excluded** for this entity via `modelBuilder.Entity<AdminAuditLog>().HasQueryFilter(e => true)` or by inheriting from a non-soft-delete base class. |
+| **No soft-delete** | `AdminAuditLog` must **not** implement `ISoftDeletable` and should inherit from `AuditLogEntity` (the existing non-soft-delete base class used by `PaymentStatusHistory`, `ApplicationStatusHistory`, `LoanStatusHistory`). Because the EF Core global `IsDeleted` query filter is only applied to entities implementing `ISoftDeletable` (see `ApplicationDbContext` lines 97–113), no `HasQueryFilter` override is needed for this entity. |
 | **No updates** | EF Core configuration: map only an `INSERT` stored procedure or rely on code discipline + integration tests that assert `UPDATE` throws. In production, the database user should have **INSERT-only** permission on the `AdminAuditLog` table (no `UPDATE`, no `DELETE`). |
 | **IP address capture** | `AdminAuditBehaviour` resolves `IHttpContextAccessor` to capture `HttpContext.Connection.RemoteIpAddress` and `HttpContext.Request.Headers["User-Agent"]`. These are stored for forensic analysis. |
 | **PII handling** | Admin user names and IDs are stored in audit records for queryability. This is acceptable because these are **internal admin users**, not public borrower data. Borrower PII (Aadhaar, PAN, account numbers) must NEVER appear in `PreviousState` or `NewState` JSON fields — sanitise before serialisation. |
-| **Retention** | Audit records are retained indefinitely in the main table. After 12 months, records may be archived to cold storage (see §25 Recommendations) but must never be deleted. |
+| **Retention** | Audit records are kept in the primary `AdminAuditLog` table for 12 months as hot/queryable storage. Records older than 12 months are archived to immutable cold storage (blob storage or equivalent) and retained there indefinitely. Once archival has completed successfully and integrity/restore checks have passed, the archived records may be removed from the primary table to manage table size; they must never be permanently deleted from the system of record (cold storage). |
 
 ### 18.2 Reconciliation Data Security
 
@@ -51,7 +51,7 @@ The `AdminAuditLog` entity is the cornerstone of Phase 5 compliance. It **must**
 | **Business metric exposure** | Dashboard endpoints restricted to admin roles only (`Admin.Dashboard.View` policy). KPI data reveals total loan portfolio, disbursement volumes, default rates — highly sensitive business intelligence. |
 | **DashboardSnapshot JSON fields** | Must contain **only aggregated counts and amounts**. No borrower names, IDs, account numbers, or any PII. Validate this invariant in integration tests. |
 | **Chart data parameter injection** | The `metric` path parameter in `GET /charts/{metric}` is validated against the `DashboardChartMetric` enum. Any value not in the enum returns `400 Bad Request`. Raw string values are NEVER interpolated into SQL — use parameterised queries exclusively. |
-| **Rate-limit dashboard refresh** | `POST /refresh` is rate-limited to **1 request per 5 minutes per admin user**. Implemented via `[RateLimit]` attribute or in-memory `SemaphoreSlim` keyed by `AdminUserId`. Prevents DoS via repeated expensive aggregation queries. |
+| **Rate-limit dashboard refresh** | `POST /refresh` is rate-limited to **1 request per 5 minutes per admin user**. Implemented via a distributed rate-limiting store: persist `(adminUserId, lastRefreshAt)` in the database or distributed cache (e.g., `IDistributedCache`), and reject requests where `lastRefreshAt` is less than 5 minutes ago. Additionally, use `SemaphoreSlim(1, 1)` in the handler to serialise concurrent in-process refresh operations (prevents parallel expensive queries within a single instance). This two-layer approach handles both per-admin throttling and multi-instance deployments. |
 | **Snapshot staleness** | If snapshot is > 24 hours old, the API response includes `isStale = true` as a warning flag, but still returns data (graceful degradation). |
 
 ### 18.4 Authorization Matrix (Phase 5 Additions)
@@ -147,21 +147,22 @@ public static AdminNotificationPreference CreateDefault(Guid adminUserId)
     return new AdminNotificationPreference
     {
         AdminUserId = adminUserId,
-        EmailOnNewApplication = true,
-        EmailOnReconciliationComplete = true,
-        EmailOnNpaClassification = true,
-        EmailOnAnomalyDetected = true,
-        SlackWebhookUrl = null,     // Not configured by default
-        DailySummaryEnabled = false, // Opt-in
-        QuietHoursStart = null,
-        QuietHoursEnd = null
+        NotifyOnHighRiskApplication = true,
+        NotifyOnReconciliationMismatch = true,
+        NotifyOnNpaThresholdBreach = true,
+        NotifyOnModelPerformanceDrop = true,
+        NotifyOnDisbursementFailure = true,
+        NotifyOnAnomalyDetected = true,
+        NpaThresholdPercent = 5.00m,            // Alert when NPA rate exceeds 5%
+        ModelAccuracyThresholdPercent = 70.00m,  // Alert when model AUC drops below 70%
+        AlertChannel = AdminAlertChannel.InApp   // Default to in-app notifications
     };
 }
 ```
 
 ### 19.2 DashboardSnapshot
 
-**Strategy:** No seed data. First snapshot is created by the `DashboardSnapshotJob` on its next scheduled run (every 6 hours, configurable). Until the first snapshot exists, the `GET /stats` endpoint performs a **live aggregation** query and returns `isCachedData = false`.
+**Strategy:** No seed data. First snapshot is created by the `DashboardSnapshotJob` on its next scheduled run (daily at 01:00 IST). Until the first snapshot exists, the `GET /stats` endpoint performs a **live aggregation** query and returns `isCachedData = false`.
 
 ### 19.3 ReconciliationReport & Items
 
@@ -375,7 +376,7 @@ All unit tests use the established stack: **xUnit + Moq + FluentAssertions + Aut
 | | First snapshot (none exists today) | Creates new DashboardSnapshot with all metrics |
 | | Existing snapshot today | Updates existing snapshot in place (upsert) |
 | | Aggregation query failure | Returns error, existing snapshot (if any) preserved |
-| | Rate-limited (refresh within 5 minutes) | Returns error "Dashboard was recently refreshed" |
+| | Rate-limited (refresh within 5 minutes) | Returns error "Dashboard was recently refreshed" (checked via distributed store) |
 | **BatchReviewApplicationsHandlerTests** | | |
 | | Approve 5 applications | All 5 approved, 5 audit log entries, 5 notifications queued |
 | | Reject 3 applications with reason | All 3 rejected, rejection reasons stored |
@@ -624,7 +625,7 @@ Helpers:
 | **DashboardSnapshot cache** | Eliminates 6 expensive aggregation queries per page load | Single-row lookup vs. SUM/COUNT across Loans, EMIs, Payments, Applications, Users, DisbursementTransfers |
 | **Snapshot refresh rate-limiting** | Max 1 refresh per 5 minutes | Prevents DoS via repeated expensive aggregations |
 | **Raw SQL for aggregation** | 3–5× faster than EF Core LINQ for complex GROUP BY | Use `FromSqlRaw` or Dapper for read-only dashboard queries. Avoid N+1 by computing all metrics in a single SQL batch. |
-| **Background pre-computation** | Zero-latency page load | `DashboardSnapshotJob` runs every 6 hours (configurable). Dashboard page always reads from snapshot. |
+| **Background pre-computation** | Zero-latency page load | `DashboardSnapshotJob` runs daily at 01:00 IST. Dashboard page always reads from snapshot. Admins can force refresh via `POST /refresh` (rate-limited to 1 per 5 minutes per admin). |
 | **Incremental update (future)** | Reduce refresh cost | Instead of recomputing all metrics, update only changed values. Not needed for Phase 5 (full recompute is fast enough for expected data volumes). |
 
 **Expected Performance:**
@@ -664,7 +665,7 @@ Helpers:
 
 | Data | Cache Type | TTL | Invalidation Trigger |
 |---|---|---|---|
-| Dashboard snapshot | Database (DashboardSnapshot table) | Until next refresh (6 hours default) | `POST /dashboard/refresh` or `DashboardSnapshotJob` |
+| Dashboard snapshot | Database (DashboardSnapshot table) | Until next refresh (daily at 01:00 IST) | `POST /dashboard/refresh` or `DashboardSnapshotJob` |
 | Dashboard chart data | No cache (computed from snapshot) | — | Snapshot refresh |
 | Reconciliation reports | No cache (DB read) | — | Changes on every new report |
 | Audit log entries | No cache (append-only, always fresh) | — | N/A |
@@ -830,7 +831,7 @@ Week 2: Core Services & Pipeline
   11. AdminAuditBehaviour MediatR pipeline behaviour
       — IAuditableAdminCommand marker interface
       — IPipelineBehavior<TRequest, TResponse> implementation
-      — Register in DI container (order: after ValidationBehavior, before TransactionBehavior)
+      — Register in DI container after TransactionBehavior so the success audit entry participates in the same transaction as the handler (order: ValidationBehavior → IdempotencyBehavior → TransactionBehavior → AdminAuditBehaviour → PerformanceBehavior)
   12. IReconciliationEngine interface + ReconciliationEngine implementation
       — Dictionary-based matching algorithm
       — Tolerance-based amount comparison
@@ -880,11 +881,11 @@ Week 4: API Layer & Background Jobs
   30. Enhanced DisbursementsController (retry endpoint)
   31. Enhanced AdminAiController (model metrics)
   32. Authorization policies: register 5 new policies in AdminAuthorizationPolicyExtensions.cs
-  33. Background job: DashboardSnapshotJob (every 6 hours)
+  33. Background job: DashboardSnapshotJob (daily at 01:00 IST)
   34. Background job: ReconciliationScheduleJob (daily at 2 AM IST, configurable)
   35. Background job: NpaClassificationJob (daily at 1 AM IST)
   36. Background job: AdminAlertGenerationJob (every 4 hours)
-  37. Background job: AuditLogArchiveJob (weekly, archives > 12 months)
+  37. Background job: AuditLogArchiveJob (monthly, archives > 12 months to cold storage)
   38. Integration tests for ALL API endpoints + authorization matrix
 
 Week 5: Frontend — Admin Screens
@@ -961,16 +962,16 @@ The Dashboard flow is high-value but lower-risk (read-only aggregation).
 
 | # | Scenario | Risk | Mitigation |
 |---|---|---|---|
-| 1 | **Concurrent dashboard refresh requests** | Multiple expensive aggregation queries simultaneously | Rate-limit `POST /refresh` to 1 per 5 minutes per admin. Use `SemaphoreSlim(1, 1)` in handler to serialise refresh operations. Second request returns "Dashboard was recently refreshed" with the existing snapshot. |
+| 1 | **Concurrent dashboard refresh requests** | Multiple expensive aggregation queries simultaneously | Rate-limit `POST /refresh` to 1 per 5 minutes per admin via a distributed rate-limiting store (DB or `IDistributedCache`): persist `(adminUserId, lastRefreshAt)` and reject if within 5-minute window. Use `SemaphoreSlim(1, 1)` in the handler to serialise concurrent in-process refresh operations within a single instance. Second request returns "Dashboard was recently refreshed" with the existing snapshot. |
 | 2 | **Reconciliation with Razorpay API timeout mid-run** | Partial reconciliation results, report stuck in InProgress | Wrap Razorpay API call in `try-catch`. On timeout, call `report.MarkFailed("Razorpay API timeout after X seconds")`. Preserve any items created before failure. Admin can re-run for the same period. |
 | 3 | **Settlement CSV with unexpected format/encoding** | Parser failure, potential injection | Validate BOM, encoding (UTF-8 expected), column headers before parsing. Reject with descriptive error. Sanitise formula-injection patterns (`=`, `+`, `-`, `@` at cell start). |
 | 4 | **Batch review: apps processed between load and submit** | Stale data — reviewing already-processed applications | Handler checks each application's current status before processing. Skips already-processed apps with a per-item status in the response: `{ applicationId, result: "Skipped", reason: "Already approved" }`. |
 | 5 | **Admin disabling user with active auto-debit mandates** | Mandates continue to charge disabled user | `ToggleUserStatusCommand` does NOT cancel mandates (that requires Razorpay API call). Show warning in UI: "This user has active auto-debit mandates that will continue." Consider adding optional mandate cancellation in future phase. |
 | 6 | **NPA reclassification after partial payment** | Loan classified as NPA but partial payment received (< full EMI) | NPA classification checks DPD (Days Past Due). If a partial payment brings the oldest overdue EMI's DPD below 90, the loan should revert from NPA to Overdue status. `NpaClassificationJob` re-evaluates all NPA loans daily. |
-| 7 | **Audit log table growing unbounded** | Performance degradation over years | `AuditLogArchiveJob` archives records > 12 months to a separate `AdminAuditLogArchive` table (or cold storage). Archived records are still queryable via explicit archive query endpoints (future). Alert at 500K rows. |
+| 7 | **Audit log table growing unbounded** | Performance degradation over years | `AuditLogArchiveJob` archives records > 12 months to immutable cold storage (blob storage or equivalent). Archived records are retained indefinitely in cold storage and are still queryable via explicit archive query endpoints (future). Once archive integrity is verified, archived records are removed from the primary table. Alert at 500K rows in the primary table. |
 | 8 | **Timezone mismatch: Razorpay IST vs DB UTC vs Dashboard IST** | Reconciliation mismatches at day boundaries | All date comparisons convert to UTC boundaries. `PeriodStart at 00:00 IST = PeriodStart at 18:30 UTC (previous day)`. Dashboard displays in IST using `TimeZoneInfo.ConvertTimeFromUtc()`. All internal storage remains UTC. |
 | 9 | **Empty portfolio (zero loans/users)** | Division by zero in metrics, NaN in dashboard | All percentage calculations use zero-safe division: `totalLoans == 0 ? 0m : (npaLoans / totalLoans) * 100m`. Every aggregation query returns 0 for empty datasets, never `null` or `NaN`. |
-| 10 | **ReconciliationItem for a refunded payment** | Payment was captured then refunded — Razorpay settlement may include the original capture | Match by `RazorpayPaymentId`. If payment status in DB is Refunded but appears in settlement as captured, create item with note: "Payment was refunded after capture". MatchStatus = AmountMismatch (refunded amount vs settlement amount). |
+| 10 | **ReconciliationItem for a refunded payment** | Payment was captured then refunded — Razorpay settlement may include the original capture | Match by `RazorpayPaymentId`. If payment status in DB is Refunded but appears in settlement as captured, create item with MatchStatus = **Matched** and add note: "Payment refunded after capture — settlement amount represents original capture". The settlement correctly reflects the capture; the refund is a separate transaction. This is informational, not an error. |
 | 11 | **Multiple reconciliation runs covering overlapping periods** | Items may reference same payments across reports | Each report creates its own items independently. `Payment.ReconciliationReportId` tracks the **latest** reconciliation. Previous report's items are historical snapshots and are not updated. |
 | 12 | **Chart data for periods with no data points** | Empty chart, confusing UX | Return empty data array with `{ labels: ["Jan", "Feb", ...], data: [0, 0, ...] }`. Frontend renders chart with zero-value bars/lines rather than empty state. |
 | 13 | **Export files exceeding memory limits** | Large reconciliation reports (10K+ items) or audit log exports (100K+ rows) | Stream CSV rows directly to `HttpResponse.Body` using `IAsyncEnumerable`. Never materialise entire result set in memory. Use `Response.ContentType = "text/csv"` + `StreamWriter`. |
@@ -978,7 +979,7 @@ The Dashboard flow is high-value but lower-risk (read-only aggregation).
 | 15 | **Reviewer assignment to admin without review permission** | Manager assigned as reviewer but cannot approve/reject | Validate that assigned reviewer has `BatchReviewApplications` permission OR is an Administrator/SuperAdmin. Return error if target admin lacks required permissions. |
 | 16 | **Batch review with duplicate ApplicationIds in request** | Same application processed twice in one batch | Deduplicate `ApplicationIds` before processing: `command.ApplicationIds.Distinct().ToList()`. Log warning if duplicates detected. |
 | 17 | **Dashboard snapshot job failure — stale data shown** | Admin sees outdated metrics without realising | If snapshot is > 24 hours old, include `isStale = true` and `lastRefreshedAt` in API response. Frontend shows `MudAlert` warning: "Dashboard data is stale (last updated: {time}). Refresh recommended." |
-| 18 | **Razorpay settlement amounts in paise vs rupees** | Mismatch in comparison (100× off) | Razorpay API returns amounts in **rupees** (with 2 decimal places) in the settlements endpoint. Our DB stores in **rupees**. No conversion needed — but verify with integration test using known Razorpay test data. Always use `MoneyConstants.Round()` before comparison. |
+| 18 | **Razorpay settlement amounts in paise vs rupees** | Mismatch in comparison (100× off) | Razorpay APIs (including settlements) return integer amounts in the smallest currency unit (**paise**), consistent with the existing `RazorpayService` which parses `amount` as `Int64` (paise) and uses `RupeesToPaise()` for outbound calls. The `IRazorpaySettlementService` must convert settlement amounts from paise to rupees (`amount / 100m`) before comparing with DB amounts stored in rupees. Always use `MoneyConstants.Round()` after conversion. Verify with integration test using known Razorpay test data. |
 | 19 | **Financial Year boundary: March 31 → April 1 transition** | Dashboard metrics for "this FY" shift at midnight April 1 IST | `DashboardAggregationService` computes FY dynamically: `if (now.Month >= 4) FYStart = April 1 of current year; else FYStart = April 1 of previous year; FYEnd = FYStart.AddYears(1).AddDays(-1)`. Snapshot stores FY boundaries for consistency. |
 | 20 | **Admin audit log for system-initiated actions (background jobs)** | Background jobs have no `HttpContext`, no admin user | System actions use a well-known `SYSTEM_USER_ID` constant (e.g., `Guid.Empty` or a seeded system user). `AdminAuditBehaviour` detects missing `HttpContext` and uses system user. IP = "system", UserAgent = "BackgroundJob/{JobName}". |
 | 21 | **Browser tab refresh during batch operation submission** | Double submission of batch review | `IdempotencyBehavior` in MediatR pipeline prevents double processing. `BatchReviewCommand` includes client-generated `IdempotencyKey`. Second submission with same key returns cached result. |

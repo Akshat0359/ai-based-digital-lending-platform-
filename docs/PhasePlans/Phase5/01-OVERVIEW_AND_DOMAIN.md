@@ -758,7 +758,7 @@ ChartDataPoint (record):
    Revenue = SUM(Emi.InterestComponent) WHERE Emi.Status = Paid AND Emi.PaidAt IN period
    ```
 
-5. **Snapshot Freshness:** Dashboard queries use DashboardSnapshot if available and fresh (generated within last 1 hour). Otherwise, fall back to live aggregation with a warning that data may take a moment to load.
+5. **Snapshot Freshness:** Dashboard queries use the latest `DashboardSnapshot` whenever one is available. A snapshot is considered current if it was generated within the last 24 hours (aligned with the daily `DashboardSnapshotJob` cadence at 01:00 IST). If the latest snapshot is older than 24 hours, return it with `isStale = true` and show a warning that the dashboard data may be outdated. Fall back to live aggregation **only** when no snapshot exists yet (e.g., initial deployment), because live aggregation is expensive and should not be the default path.
 
 ### 8.4 Application Queue Rules
 
