@@ -1,0 +1,202 @@
+@page "/admin/log-analysis"
+@attribute [Authorize]
+
+<MudContainer MaxWidth="MaxWidth.Large" Class="mt-6 mb-8">
+    @* ── Page Header ── *@
+    <MudText Typo="Typo.h4" GutterBottom="true">
+        <MudIcon Icon="@Icons.Material.Filled.Analytics" Class="mr-2" Style="vertical-align: middle;" />
+        Log Analyzer — Financial Insights
+    </MudText>
+    <MudText Typo="Typo.subtitle1" Color="Color.Secondary" Class="mb-6">
+        Aggregate financial analysis across all borrowers
+    </MudText>
+
+    @* ── Loading Skeleton ── *@
+    @if (isLoading)
+    {
+        <MudGrid>
+            @for (var i = 0; i < 4; i++)
+            {
+                <MudItem xs="12" sm="6" md="3">
+                    <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="140px" Class="rounded-lg" />
+                </MudItem>
+            }
+            <MudItem xs="12" md="6">
+                <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="300px" Class="rounded-lg" />
+            </MudItem>
+            <MudItem xs="12" md="6">
+                <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="300px" Class="rounded-lg" />
+            </MudItem>
+        </MudGrid>
+    }
+    else if (!string.IsNullOrEmpty(errorMessage) && stats is null)
+    {
+        <MudAlert Severity="Severity.Error" Class="mb-4">@errorMessage</MudAlert>
+    }
+    else if (stats is not null)
+    {
+        @if (!string.IsNullOrEmpty(errorMessage))
+        {
+            <MudAlert Severity="Severity.Info" Class="mb-4">@errorMessage</MudAlert>
+        }
+
+        @* ── KPI Cards ── *@
+        <MudGrid Class="mb-6">
+            <MudItem xs="12" sm="6" md="3">
+                <MudPaper Elevation="2" Class="pa-4 rounded-lg" Style="border-left: 4px solid var(--mud-palette-primary);">
+                    <MudStack Spacing="1">
+                        <MudIcon Icon="@Icons.Material.Filled.CurrencyRupee" Color="Color.Primary" />
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">Average Income</MudText>
+                        <MudText Typo="Typo.h5" Style="font-weight: 700;">₹@stats.AverageIncome.ToString("N0")</MudText>
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">across @stats.TotalBorrowers borrowers</MudText>
+                    </MudStack>
+                </MudPaper>
+            </MudItem>
+
+            <MudItem xs="12" sm="6" md="3">
+                <MudPaper Elevation="2" Class="pa-4 rounded-lg" Style="border-left: 4px solid var(--mud-palette-success);">
+                    <MudStack Spacing="1">
+                        <MudIcon Icon="@Icons.Material.Filled.Savings" Color="Color.Success" />
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">Average Savings Rate</MudText>
+                        <MudText Typo="Typo.h5" Style="font-weight: 700;">@stats.AverageSavingsRate.ToString("F1")%</MudText>
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">across @stats.TotalBorrowers borrowers</MudText>
+                    </MudStack>
+                </MudPaper>
+            </MudItem>
+
+            <MudItem xs="12" sm="6" md="3">
+                <MudPaper Elevation="2" Class="pa-4 rounded-lg" Style="border-left: 4px solid var(--mud-palette-warning);">
+                    <MudStack Spacing="1">
+                        <MudIcon Icon="@Icons.Material.Filled.Warning" Color="Color.Warning" />
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">Anomalies Detected</MudText>
+                        <MudText Typo="Typo.h5" Style="font-weight: 700;">@stats.AnomaliesDetected</MudText>
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">last 30 days</MudText>
+                    </MudStack>
+                </MudPaper>
+            </MudItem>
+
+            <MudItem xs="12" sm="6" md="3">
+                <MudPaper Elevation="2" Class="pa-4 rounded-lg" Style="border-left: 4px solid var(--mud-palette-error);">
+                    <MudStack Spacing="1">
+                        <MudIcon Icon="@Icons.Material.Filled.ErrorOutline" Color="Color.Error" />
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">Critical Alerts</MudText>
+                        <MudText Typo="Typo.h5" Style="font-weight: 700; color: var(--mud-palette-error);">@stats.CriticalAlerts</MudText>
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">need review</MudText>
+                    </MudStack>
+                </MudPaper>
+            </MudItem>
+        </MudGrid>
+
+        @* ── Distribution Charts ── *@
+        <MudGrid Class="mb-6">
+            <MudItem xs="12" md="6">
+                <MudPaper Elevation="2" Class="pa-4 rounded-lg">
+                    <MudText Typo="Typo.h6" Class="mb-3">Income Distribution</MudText>
+                    <MudChart ChartType="ChartType.Bar"
+                              ChartSeries="@incomeChartSeries"
+                              XAxisLabels="@incomeLabels"
+                              Width="100%"
+                              Height="280px" />
+                </MudPaper>
+            </MudItem>
+
+            <MudItem xs="12" md="6">
+                <MudPaper Elevation="2" Class="pa-4 rounded-lg">
+                    <MudText Typo="Typo.h6" Class="mb-3">Expense Categories</MudText>
+                    <MudChart ChartType="ChartType.Pie"
+                              InputData="@expenseData"
+                              InputLabels="@expenseLabels"
+                              Width="100%"
+                              Height="280px" />
+                </MudPaper>
+            </MudItem>
+
+            <MudItem xs="12">
+                <MudPaper Elevation="2" Class="pa-4 rounded-lg">
+                    <MudText Typo="Typo.h6" Class="mb-3">Savings Rate Distribution</MudText>
+                    <MudChart ChartType="ChartType.Bar"
+                              ChartSeries="@savingsChartSeries"
+                              XAxisLabels="@savingsLabels"
+                              Width="100%"
+                              Height="280px" />
+                </MudPaper>
+            </MudItem>
+        </MudGrid>
+
+        @* ── Anomaly Alerts Table ── *@
+        <MudPaper Elevation="2" Class="pa-4 rounded-lg mb-6">
+            <MudText Typo="Typo.h6" Class="mb-3">
+                <MudIcon Icon="@Icons.Material.Filled.NotificationImportant" Class="mr-1" Style="vertical-align: middle;" />
+                Anomaly Alerts
+            </MudText>
+            <MudTable Items="@anomalyAlerts" Hover="true" Striped="true" Dense="true" Breakpoint="Breakpoint.Sm">
+                <HeaderContent>
+                    <MudTh>Severity</MudTh>
+                    <MudTh>Borrower</MudTh>
+                    <MudTh>Amount</MudTh>
+                    <MudTh>Type</MudTh>
+                    <MudTh>Date</MudTh>
+                    <MudTh>Status</MudTh>
+                    <MudTh>Action</MudTh>
+                </HeaderContent>
+                <RowTemplate>
+                    <MudTd DataLabel="Severity">
+                        <MudChip T="string"
+                                 Size="Size.Small"
+                                 Icon="@GetSeverityIcon(context.Severity)"
+                                 Color="@GetSeverityColor(context.Severity)">
+                            @context.Severity
+                        </MudChip>
+                    </MudTd>
+                    <MudTd DataLabel="Borrower">@context.BorrowerName</MudTd>
+                    <MudTd DataLabel="Amount">₹@context.Amount.ToString("N0")</MudTd>
+                    <MudTd DataLabel="Type">@context.Type</MudTd>
+                    <MudTd DataLabel="Date">@context.DetectedAt.ToString("dd MMM yyyy")</MudTd>
+                    <MudTd DataLabel="Status">
+                        <MudChip T="string" Size="Size.Small" Color="@GetStatusColor(context.Status)">
+                            @context.Status
+                        </MudChip>
+                    </MudTd>
+                    <MudTd DataLabel="Action">
+                        @if (context.Status != "Done")
+                        {
+                            <MudButton Variant="Variant.Outlined"
+                                       Size="Size.Small"
+                                       Color="Color.Primary"
+                                       OnClick="() => HandleReviewAnomaly(context)">
+                                Review
+                            </MudButton>
+                        }
+                    </MudTd>
+                </RowTemplate>
+            </MudTable>
+        </MudPaper>
+
+        @* ── Fraud Indicators Panel ── *@
+        <MudPaper Elevation="2" Class="pa-4 rounded-lg mb-6">
+            <MudText Typo="Typo.h6" Class="mb-3">
+                🚩 Suspicious Patterns Detected
+            </MudText>
+            <MudList T="string" Dense="true">
+                @foreach (var indicator in fraudIndicators)
+                {
+                    <MudListItem Icon="@Icons.Material.Filled.Flag" IconColor="Color.Error">
+                        <MudText>
+                            @indicator.Description
+                            <MudChip T="string" Size="Size.Small" Color="Color.Warning" Class="ml-2">
+                                @indicator.AffectedCount affected
+                            </MudChip>
+                        </MudText>
+                    </MudListItem>
+                }
+            </MudList>
+            <MudButton Variant="Variant.Text"
+                       Color="Color.Primary"
+                       EndIcon="@Icons.Material.Filled.ArrowForward"
+                       Class="mt-2"
+                       OnClick="HandleViewAffectedBorrowers">
+                View Affected Borrowers
+            </MudButton>
+        </MudPaper>
+    }
+</MudContainer>
