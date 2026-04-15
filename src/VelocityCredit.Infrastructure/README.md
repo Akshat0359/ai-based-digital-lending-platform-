@@ -802,21 +802,21 @@ Custom meters are registered as singletons via `AddPhase3Metrics()` and subscrib
 
 ### Model Security
 
-**`ModelIntegrityVerifier`** (`AI/Security/`): Computes SHA-256 hashes of ONNX model files at startup and verifies against expected values in `model_registry.json`. Fails fast on mismatch to prevent tampered or corrupted models from loading.
+**`ModelIntegrityVerifier`** (`AI/Security/`): Computes SHA-256 hashes of ONNX model files at startup and verifies against expected values in `model_registry.json`. Also cross-checks that every model filename in `AiOptions` (e.g., `AI:CreditScoring:ModelFileName`) has a matching registry entry — config overrides cannot bypass verification. Fails fast on mismatch to prevent tampered or corrupted models from loading.
 
-**`FeatureVectorSanitizer`** (`AI/Services/`): Validates ONNX input feature vectors before inference — replaces `NaN` → `0f`, `+Infinity` → `float.MaxValue`, `-Infinity` → `float.MinValue`. Logs warnings for each sanitized value. Also validates model outputs are finite.
+**`FeatureVectorSanitizer`** (`AI/Services/`): Validates ONNX input feature vectors before inference — replaces `NaN` → `0f`, `+Infinity` → `float.MaxValue`, `-Infinity` → `float.MinValue`. Logs a single aggregated warning per call with sanitized indices. Also validates model outputs are finite.
 
 ### AI Model Warmup
 
 **`AiModelWarmupService`** (`AI/Services/`): `IHostedService` that runs at startup to:
-1. Verify model integrity via `ModelIntegrityVerifier`
+1. Verify model integrity via `ModelIntegrityVerifier` (including config/registry consistency)
 2. Execute dummy inference on all 4 ONNX models to warm JIT and eliminate cold-start latency
 
-Individual model warmup failures are logged as warnings but don't prevent app startup. Integrity verification failures are fatal.
+Individual model warmup failures are logged as warnings but don't prevent app startup. `OperationCanceledException` is always propagated to honor startup cancellation. Integrity verification failures are fatal. Gated behind `AI:EnableWarmup` (default: `true`); set to `false` for hosts that don't serve AI endpoints.
 
 ### AI Health Checks
 
-**`AiModelHealthCheck`** (`HealthChecks/`): Registered with tag `ai` at `/health`. Verifies all 4 ONNX AI services (`ICreditScoringService`, `ILoanRecommendationService`, `IAnomalyDetectionService`, `IFinancialHealthService`) are resolvable from DI:
+**`AiModelHealthCheck`** (`HealthChecks/`): Registered with tag `ai` at `/health`. Verifies all 4 ONNX AI services (`ICreditScoringService`, `ILoanRecommendationService`, `IAnomalyDetectionService`, `IFinancialHealthService`) are resolvable from DI. Uses `Debug` log level to avoid log spam on frequent health check polls:
 
 | Status | Condition |
 |--------|-----------|
@@ -826,7 +826,7 @@ Individual model warmup failures are logged as warnings but don't prevent app st
 
 ### AI Telemetry
 
-**`AiMetrics`** (`Telemetry/`): OpenTelemetry metrics for AI operations:
+**`AiMetrics`** (`Telemetry/`): OpenTelemetry metrics for AI operations. Meter `VelocityCredit.AI` is subscribed in `ServiceDefaults/Extensions.cs`:
 
 | Meter: `VelocityCredit.AI` | Type | Labels |
 |-----------------------------|------|--------|

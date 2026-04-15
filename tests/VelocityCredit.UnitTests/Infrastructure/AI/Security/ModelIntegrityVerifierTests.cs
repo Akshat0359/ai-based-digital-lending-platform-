@@ -143,6 +143,93 @@ public class ModelIntegrityVerifierTests : IDisposable
     }
 
     // ──────────────────────────────────────────────────────────────────
+    //  VerifyAllModels — config/registry mismatch
+    // ──────────────────────────────────────────────────────────────────
+
+    [Fact]
+    public void VerifyAllModels_ThrowsWhenConfiguredModelNotInRegistry()
+    {
+        // Arrange — create registry with only one model, but config references a different file
+        var registryDir = Path.Combine(Path.GetTempPath(), $"reg_mismatch_{Guid.NewGuid():N}");
+        Directory.CreateDirectory(registryDir);
+
+        try
+        {
+            var (_, hash) = CreateTempModelFileIn(registryDir, "model_a.onnx", "content-a");
+            var registryJson = System.Text.Json.JsonSerializer.Serialize(new
+            {
+                models = new[] { new { id = "model_a", fileName = "model_a.onnx", sha256 = hash } }
+            });
+            File.WriteAllText(Path.Combine(registryDir, "model_registry.json"), registryJson);
+
+            // Config references "custom_model.onnx" which is NOT in the registry
+            var options = Options.Create(new AiOptions
+            {
+                ModelsPath = registryDir,
+                CreditScoring = new CreditScoringOptions { ModelFileName = "custom_model.onnx" }
+            });
+            var verifier = new ModelIntegrityVerifier(
+                options, NullLogger<ModelIntegrityVerifier>.Instance);
+
+            // Act
+            var act = () => verifier.VerifyAllModels();
+
+            // Assert
+            act.Should().Throw<InvalidOperationException>()
+                .WithMessage("*custom_model.onnx*")
+                .WithMessage("*no matching entry*");
+        }
+        finally
+        {
+            Directory.Delete(registryDir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void VerifyAllModels_SucceedsWhenAllConfiguredModelsAreInRegistry()
+    {
+        // Arrange — create registry with all 4 default model files
+        var registryDir = Path.Combine(Path.GetTempPath(), $"reg_match_{Guid.NewGuid():N}");
+        Directory.CreateDirectory(registryDir);
+
+        try
+        {
+            var defaultOptions = new AiOptions();
+            string[] fileNames =
+            [
+                defaultOptions.CreditScoring.ModelFileName,
+                defaultOptions.FinancialHealth.ModelFileName,
+                defaultOptions.AnomalyDetection.ModelFileName,
+                defaultOptions.LoanRecommendation.ModelFileName
+            ];
+
+            var models = new List<object>();
+            foreach (var fn in fileNames)
+            {
+                var (_, hash) = CreateTempModelFileIn(registryDir, fn, $"content-{fn}");
+                models.Add(new { id = fn, fileName = fn, sha256 = hash });
+            }
+
+            var registryJson = System.Text.Json.JsonSerializer.Serialize(new { models });
+            File.WriteAllText(Path.Combine(registryDir, "model_registry.json"), registryJson);
+
+            var options = Options.Create(new AiOptions { ModelsPath = registryDir });
+            var verifier = new ModelIntegrityVerifier(
+                options, NullLogger<ModelIntegrityVerifier>.Instance);
+
+            // Act
+            var act = () => verifier.VerifyAllModels();
+
+            // Assert
+            act.Should().NotThrow();
+        }
+        finally
+        {
+            Directory.Delete(registryDir, recursive: true);
+        }
+    }
+
+    // ──────────────────────────────────────────────────────────────────
     //  Helpers
     // ──────────────────────────────────────────────────────────────────
 
@@ -153,7 +240,13 @@ public class ModelIntegrityVerifierTests : IDisposable
     private (string FilePath, string Sha256Hash) CreateTempModelFile(
         string fileName, string content)
     {
-        var filePath = Path.Combine(_tempDir, fileName);
+        return CreateTempModelFileIn(_tempDir, fileName, content);
+    }
+
+    private static (string FilePath, string Sha256Hash) CreateTempModelFileIn(
+        string directory, string fileName, string content)
+    {
+        var filePath = Path.Combine(directory, fileName);
         File.WriteAllText(filePath, content);
 
         using var stream = File.OpenRead(filePath);

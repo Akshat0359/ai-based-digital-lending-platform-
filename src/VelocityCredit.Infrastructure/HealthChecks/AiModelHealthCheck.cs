@@ -72,13 +72,13 @@ public sealed class AiModelHealthCheck : IHealthCheck
             }
             else
             {
-                _logger.LogWarning("AI model service {ModelName} is not registered", modelName);
+                _logger.LogDebug("AI model service {ModelName} is not registered", modelName);
                 failed.Add(modelName);
             }
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Failed to resolve AI model service {ModelName}", modelName);
+            _logger.LogDebug(ex, "Failed to resolve AI model service {ModelName}", modelName);
             failed.Add(modelName);
         }
     }

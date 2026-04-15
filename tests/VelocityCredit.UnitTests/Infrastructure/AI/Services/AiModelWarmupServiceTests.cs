@@ -159,6 +159,27 @@ public class AiModelWarmupServiceTests : IDisposable
     }
 
     // ──────────────────────────────────────────────────────────────────
+    //  StartAsync — propagates cancellation
+    // ──────────────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task StartAsync_PropagatesCancellation_When_TokenIsCancelled()
+    {
+        // Arrange — credit scoring throws OperationCanceledException (simulating cancellation)
+        _creditScoringMock
+            .Setup(s => s.PredictDefaultProbabilityAsync(
+                It.IsAny<CreditScoringFeatures>(),
+                It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new OperationCanceledException("Startup cancelled"));
+
+        // Act
+        var act = () => _sut.StartAsync(CancellationToken.None);
+
+        // Assert — cancellation should NOT be swallowed
+        await act.Should().ThrowAsync<OperationCanceledException>();
+    }
+
+    // ──────────────────────────────────────────────────────────────────
     //  Helpers
     // ──────────────────────────────────────────────────────────────────
 

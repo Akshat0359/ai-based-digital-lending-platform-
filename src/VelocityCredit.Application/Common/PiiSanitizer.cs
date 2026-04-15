@@ -17,7 +17,7 @@ public static partial class PiiSanitizer
     /// Supports space-separated (2345 6789 0123) and hyphen-separated (2345-6789-0123) formats.
     /// </summary>
     /// <param name="input">The text that may contain Aadhaar numbers.</param>
-    /// <returns>The text with Aadhaar numbers redacted, or the original input if null/empty.</returns>
+    /// <returns>The text with Aadhaar numbers redacted. Returns <see cref="string.Empty"/> for <c>null</c> or empty input.</returns>
     public static string RedactAadhaar(string? input)
     {
         if (string.IsNullOrEmpty(input))
@@ -31,7 +31,7 @@ public static partial class PiiSanitizer
     /// Matches the standard 10-character Indian PAN format (e.g., ABCPD1234E).
     /// </summary>
     /// <param name="input">The text that may contain PAN numbers.</param>
-    /// <returns>The text with PAN numbers redacted, or the original input if null/empty.</returns>
+    /// <returns>The text with PAN numbers redacted. Returns <see cref="string.Empty"/> for <c>null</c> or empty input.</returns>
     public static string RedactPan(string? input)
     {
         if (string.IsNullOrEmpty(input))
@@ -41,7 +41,7 @@ public static partial class PiiSanitizer
     }
 
     /// <summary>
-    /// Strips both Aadhaar and PAN numbers from the input in a single pass.
+    /// Applies both Aadhaar and PAN redaction to the input.
     /// This is the recommended entry point for sanitizing arbitrary text before
     /// it reaches logs, audit trails, or external systems.
     /// </summary>

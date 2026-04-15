@@ -27,6 +27,7 @@ public sealed class FeatureVectorSanitizer
     ///   <item><description>+Infinity → <see cref="float.MaxValue"/></description></item>
     ///   <item><description>-Infinity → <see cref="float.MinValue"/></description></item>
     /// </list>
+    /// A single aggregated warning is logged when any values are sanitized.
     /// </summary>
     /// <param name="features">Raw feature vector (not modified).</param>
     /// <param name="modelName">Model name used in log messages.</param>
@@ -34,6 +35,7 @@ public sealed class FeatureVectorSanitizer
     public float[] SanitizeInput(float[] features, string modelName)
     {
         var sanitized = new float[features.Length];
+        var sanitizedIndices = new List<int>();
 
         for (var i = 0; i < features.Length; i++)
         {
@@ -41,29 +43,32 @@ public sealed class FeatureVectorSanitizer
 
             if (float.IsNaN(value))
             {
-                _logger.LogWarning(
-                    "Model {ModelName}: feature[{Index}] was NaN, replaced with 0",
-                    modelName, i);
                 sanitized[i] = 0f;
+                sanitizedIndices.Add(i);
             }
             else if (float.IsPositiveInfinity(value))
             {
-                _logger.LogWarning(
-                    "Model {ModelName}: feature[{Index}] was +Infinity, clamped to float.MaxValue",
-                    modelName, i);
                 sanitized[i] = float.MaxValue;
+                sanitizedIndices.Add(i);
             }
             else if (float.IsNegativeInfinity(value))
             {
-                _logger.LogWarning(
-                    "Model {ModelName}: feature[{Index}] was -Infinity, clamped to float.MinValue",
-                    modelName, i);
                 sanitized[i] = float.MinValue;
+                sanitizedIndices.Add(i);
             }
             else
             {
                 sanitized[i] = value;
             }
+        }
+
+        if (sanitizedIndices.Count > 0)
+        {
+            _logger.LogWarning(
+                "Model {ModelName}: sanitized {Count} feature(s) at indices [{Indices}]",
+                modelName,
+                sanitizedIndices.Count,
+                string.Join(", ", sanitizedIndices));
         }
 
         return sanitized;

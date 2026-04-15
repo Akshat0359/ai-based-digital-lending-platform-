@@ -586,8 +586,8 @@ Domain Tests (20):
   └── ValueObjects: 1 test (EmiCalculation)
 
 Infrastructure Cross-Cutting Tests (NEW — Phase 4):
-  ├── AI/Security/ModelIntegrityVerifierTests: 6 tests      ← SHA-256 model verification
-  ├── AI/Services/AiModelWarmupServiceTests: 4 tests        ← Startup warmup hosted service
+  ├── AI/Security/ModelIntegrityVerifierTests: 8 tests      ← SHA-256 model + config/registry verification
+  ├── AI/Services/AiModelWarmupServiceTests: 5 tests        ← Startup warmup + cancellation propagation
   ├── AI/Services/FeatureVectorSanitizerTests: 13 tests     ← NaN/Inf input sanitization
   ├── HealthChecks/AiModelHealthCheckTests: 6 tests         ← AI service resolution checks
   └── Telemetry/AiMetricsTests: 8 tests                    ← OpenTelemetry AI instruments

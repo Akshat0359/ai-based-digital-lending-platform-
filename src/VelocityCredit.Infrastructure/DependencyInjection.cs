@@ -364,8 +364,13 @@ public static class DependencyInjection
         // Telemetry — AI-specific metrics
         services.AddSingleton<AiMetrics>();
 
-        // Warmup — Pre-warms ONNX sessions and verifies model integrity at startup
-        services.AddHostedService<AiModelWarmupService>();
+        // Warmup — Pre-warms ONNX sessions and verifies model integrity at startup.
+        // Disabled via AI:EnableWarmup = false for hosts that don't serve AI endpoints.
+        var enableWarmup = configuration.GetValue<bool?>($"{AiOptions.SectionName}:EnableWarmup") ?? true;
+        if (enableWarmup)
+        {
+            services.AddHostedService<AiModelWarmupService>();
+        }
 
         return services;
     }

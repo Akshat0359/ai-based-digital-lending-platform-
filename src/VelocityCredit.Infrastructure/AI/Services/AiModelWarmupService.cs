@@ -88,6 +88,7 @@ public sealed class AiModelWarmupService : IHostedService
                 "Credit scoring model warmed in {ElapsedMs}ms",
                 stopwatch.ElapsedMilliseconds);
         }
+        catch (OperationCanceledException) { throw; }
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Credit scoring model warmup failed");
@@ -116,6 +117,7 @@ public sealed class AiModelWarmupService : IHostedService
                 "Loan recommendation model warmed in {ElapsedMs}ms",
                 stopwatch.ElapsedMilliseconds);
         }
+        catch (OperationCanceledException) { throw; }
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Loan recommendation model warmup failed");
@@ -147,6 +149,7 @@ public sealed class AiModelWarmupService : IHostedService
                 "Anomaly detection model warmed in {ElapsedMs}ms",
                 stopwatch.ElapsedMilliseconds);
         }
+        catch (OperationCanceledException) { throw; }
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Anomaly detection model warmup failed");
@@ -177,6 +180,7 @@ public sealed class AiModelWarmupService : IHostedService
                 "Financial health model warmed in {ElapsedMs}ms",
                 stopwatch.ElapsedMilliseconds);
         }
+        catch (OperationCanceledException) { throw; }
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Financial health model warmup failed");
