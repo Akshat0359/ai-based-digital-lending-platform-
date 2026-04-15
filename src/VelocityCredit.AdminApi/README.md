@@ -554,3 +554,30 @@ Admin endpoints for AI model management, credit score overrides, and anomaly det
 | `Admin.AI.ViewHealthAssessments` | SuperAdmin, Administrator, Manager |
 | `Admin.AI.ViewChatbotUsage` | SuperAdmin, Administrator, Manager |
 
+## 📋 Phase 5: Admin Pipeline & Background Jobs
+
+### AdminAuditBehaviour Integration
+
+The AdminApi MediatR pipeline includes `AdminAuditBehaviour<,>`:
+
+```csharp
+cfg.AddOpenBehavior(typeof(ValidationBehavior<,>));
+cfg.AddOpenBehavior(typeof(IdempotencyBehavior<,>));
+cfg.AddOpenBehavior(typeof(TransactionBehavior<,>));
+cfg.AddOpenBehavior(typeof(AdminAuditBehaviour<,>));  // ← Phase 5
+cfg.AddOpenBehavior(typeof(PerformanceBehavior<,>));
+```
+
+Commands implementing `IAuditableAdminCommand` are automatically audit-logged with before/after state snapshots, correlation IDs, timing, and IP address.
+
+### Phase 5 Background Jobs
+
+The following background jobs are registered via `AddPhase5AdminServices()` when `enableBackgroundJobs = true`:
+
+| Job | Schedule | Purpose |
+|-----|----------|---------|
+| `DashboardSnapshotJob` | Daily 1:00 AM IST | Pre-computes dashboard metrics snapshot |
+| `ReconciliationJob` | Daily 2:00 AM IST | Reconciles yesterday's payments with Razorpay |
+| `NpaClassificationJob` | Daily 3:00 AM IST | Classifies 90+ DPD loans as NPA |
+| `AdminAlertJob` | Every 15 minutes | Checks alert conditions (high-risk apps, recon mismatches, disbursement failures) |
+| `AuditLogArchiveJob` | Monthly 1st at 5:00 AM IST | Archives audit logs older than 12 months |

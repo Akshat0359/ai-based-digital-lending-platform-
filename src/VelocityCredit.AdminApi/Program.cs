@@ -27,12 +27,14 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddInfrastructure(builder.Configuration, builder.Environment, enableBackgroundJobs: false);
 
 // Add MediatR with behaviors
+// Pipeline order: Validation → Idempotency → Transaction → AdminAudit → Performance → Handler
 builder.Services.AddMediatR(cfg =>
 {
     cfg.RegisterServicesFromAssembly(typeof(VelocityCredit.Application.AssemblyReference).Assembly);
     cfg.AddOpenBehavior(typeof(ValidationBehavior<,>));
     cfg.AddOpenBehavior(typeof(IdempotencyBehavior<,>));
     cfg.AddOpenBehavior(typeof(TransactionBehavior<,>));
+    cfg.AddOpenBehavior(typeof(AdminAuditBehaviour<,>));
     cfg.AddOpenBehavior(typeof(PerformanceBehavior<,>));
 });
 

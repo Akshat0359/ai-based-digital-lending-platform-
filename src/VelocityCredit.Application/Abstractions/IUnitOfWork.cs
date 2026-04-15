@@ -1,4 +1,5 @@
 using VelocityCredit.Application.Abstractions.Repositories;
+using VelocityCredit.Application.Abstractions.Repositories.Admin;
 using VelocityCredit.Application.Abstractions.Repositories.AI;
 using VelocityCredit.Application.Abstractions.Repositories.Analytics;
 using VelocityCredit.Application.Abstractions.Repositories.Lending;
@@ -115,6 +116,23 @@ public interface IUnitOfWork : IDisposable
 
     /// <summary>Gets the financial health assessment repository.</summary>
     IFinancialHealthAssessmentRepository FinancialHealthAssessments { get; }
+
+    // ── Phase 5: Admin ────────────────────────────────────────────────────────
+
+    /// <summary>Gets the admin audit log repository (append-only).</summary>
+    IAdminAuditLogRepository AdminAuditLogs { get; }
+
+    /// <summary>Gets the reconciliation report repository.</summary>
+    IReconciliationReportRepository ReconciliationReports { get; }
+
+    /// <summary>Gets the reconciliation item repository.</summary>
+    IReconciliationItemRepository ReconciliationItems { get; }
+
+    /// <summary>Gets the dashboard snapshot repository.</summary>
+    IDashboardSnapshotRepository DashboardSnapshots { get; }
+
+    /// <summary>Gets the admin notification preference repository.</summary>
+    IAdminNotificationPreferenceRepository AdminNotificationPreferences { get; }
 
     // ── Transaction & Persistence ─────────────────────────────────────────────
 

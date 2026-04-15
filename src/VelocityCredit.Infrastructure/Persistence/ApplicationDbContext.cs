@@ -6,6 +6,7 @@ using VelocityCredit.Domain.Entities.Identity;
 using VelocityCredit.Domain.Entities.Analytics;
 using VelocityCredit.Domain.Entities.Lending;
 using VelocityCredit.Domain.Entities.Notifications;
+using VelocityCredit.Domain.Entities.Admin;
 using VelocityCredit.Domain.Entities.Payments;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
@@ -86,6 +87,13 @@ public class ApplicationDbContext : DbContext
     public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
     public DbSet<AnomalyAlert> AnomalyAlerts => Set<AnomalyAlert>();
     public DbSet<FinancialHealthAssessment> FinancialHealthAssessments => Set<FinancialHealthAssessment>();
+
+    // Admin DbSets — Phase 5
+    public DbSet<AdminAuditLog> AdminAuditLogs => Set<AdminAuditLog>();
+    public DbSet<ReconciliationReport> ReconciliationReports => Set<ReconciliationReport>();
+    public DbSet<ReconciliationItem> ReconciliationItems => Set<ReconciliationItem>();
+    public DbSet<DashboardSnapshot> DashboardSnapshots => Set<DashboardSnapshot>();
+    public DbSet<AdminNotificationPreference> AdminNotificationPreferences => Set<AdminNotificationPreference>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
