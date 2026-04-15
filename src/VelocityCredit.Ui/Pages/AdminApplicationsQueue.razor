@@ -1,0 +1,236 @@
+@page "/admin/applications"
+@attribute [Authorize]
+
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="mt-6 mb-8">
+
+    @* ── Page Header ── *@
+    <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-6">
+        <MudStack Spacing="0">
+            <MudStack Row="true" AlignItems="AlignItems.Center">
+                <MudIcon Icon="@Icons.Material.Filled.Queue" Color="Color.Primary"
+                         Style="font-size: 2rem;" />
+                <MudText Typo="Typo.h4" Style="font-weight: 700;">Applications Queue</MudText>
+            </MudStack>
+            <MudText Typo="Typo.subtitle1" Color="Color.Secondary">
+                Review and manage loan applications
+            </MudText>
+        </MudStack>
+    </MudStack>
+
+    @* ── Filter Bar ── *@
+    <MudPaper Elevation="2" Class="pa-4 rounded-lg mb-4">
+        <MudGrid Spacing="3">
+            <MudItem xs="12" sm="6" md="3">
+                <MudSelect T="ApplicationStatus?"
+                           Label="Status"
+                           Value="@statusFilter"
+                           ValueChanged="HandleStatusFilterChanged"
+                           Variant="Variant.Outlined"
+                           Dense="true"
+                           Clearable="true"
+                           AnchorOrigin="Origin.BottomCenter"
+                           AdornmentIcon="@Icons.Material.Filled.FilterList">
+                    <MudSelectItem T="ApplicationStatus?" Value="@((ApplicationStatus?)null)">All</MudSelectItem>
+                    @foreach (var status in Enum.GetValues<ApplicationStatus>())
+                    {
+                        <MudSelectItem T="ApplicationStatus?" Value="@status">@status</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+
+            <MudItem xs="12" sm="6" md="3">
+                <MudDateRangePicker Label="Date Range"
+                                    DateRange="@dateRange"
+                                    DateRangeChanged="HandleDateRangeChanged"
+                                    Variant="Variant.Outlined"
+                                    Clearable="true"
+                                    AdornmentIcon="@Icons.Material.Filled.DateRange" />
+            </MudItem>
+
+            <MudItem xs="6" sm="3" md="2">
+                <MudNumericField T="decimal?"
+                                 Label="Min Amount (₹)"
+                                 Value="@minAmount"
+                                 ValueChanged="HandleMinAmountChanged"
+                                 Variant="Variant.Outlined"
+                                 Min="0"
+                                 Format="N0"
+                                 Clearable="true"
+                                 Adornment="Adornment.Start"
+                                 AdornmentText="₹" />
+            </MudItem>
+
+            <MudItem xs="6" sm="3" md="2">
+                <MudNumericField T="decimal?"
+                                 Label="Max Amount (₹)"
+                                 Value="@maxAmount"
+                                 ValueChanged="HandleMaxAmountChanged"
+                                 Variant="Variant.Outlined"
+                                 Min="0"
+                                 Format="N0"
+                                 Clearable="true"
+                                 Adornment="Adornment.Start"
+                                 AdornmentText="₹" />
+            </MudItem>
+
+            <MudItem xs="12" sm="6" md="2" Class="d-flex align-end">
+                <MudButton Variant="Variant.Outlined"
+                           Color="Color.Default"
+                           StartIcon="@Icons.Material.Filled.ClearAll"
+                           OnClick="ClearFilters"
+                           FullWidth="true"
+                           Size="Size.Medium">
+                    Clear Filters
+                </MudButton>
+            </MudItem>
+        </MudGrid>
+    </MudPaper>
+
+    @* ── Batch Actions Bar ── *@
+    @if (selectedApplications.Count > 0)
+    {
+        <MudPaper Elevation="1" Class="pa-3 rounded-lg mb-4"
+                  Style="background-color: var(--mud-palette-background-grey);">
+            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3">
+                <MudChip T="string" Color="Color.Primary" Size="Size.Small" Variant="Variant.Filled">
+                    @selectedApplications.Count selected
+                </MudChip>
+                <MudButton Variant="Variant.Filled"
+                           Color="Color.Success"
+                           Size="Size.Small"
+                           StartIcon="@Icons.Material.Filled.CheckCircle"
+                           OnClick="HandleBatchApprove"
+                           Disabled="@isBatchProcessing">
+                    Approve Selected
+                </MudButton>
+                <MudButton Variant="Variant.Filled"
+                           Color="Color.Error"
+                           Size="Size.Small"
+                           StartIcon="@Icons.Material.Filled.Cancel"
+                           OnClick="HandleBatchReject"
+                           Disabled="@isBatchProcessing">
+                    Reject Selected
+                </MudButton>
+                @if (isBatchProcessing)
+                {
+                    <MudProgressCircular Size="Size.Small" Indeterminate="true" />
+                }
+            </MudStack>
+        </MudPaper>
+    }
+
+    @* ── Error Alert ── *@
+    @if (!string.IsNullOrEmpty(errorMessage))
+    {
+        <MudAlert Severity="Severity.Error" Class="mb-4" ShowCloseIcon="true"
+                  CloseIconClicked="() => errorMessage = null">
+            @errorMessage
+        </MudAlert>
+    }
+
+    @* ── Data Table ── *@
+    <MudTable @ref="table"
+              T="LoanApplicationSummaryDto"
+              ServerData="ServerReload"
+              Hover="true"
+              Dense="true"
+              Elevation="2"
+              Class="rounded-lg"
+              MultiSelection="true"
+              @bind-SelectedItems="selectedApplications"
+              OnRowClick="HandleRowClick"
+              RowStyle="cursor: pointer;"
+              Loading="@isLoading"
+              LoadingProgressColor="Color.Primary"
+              Breakpoint="Breakpoint.Sm">
+        <HeaderContent>
+            <MudTh>Application ID</MudTh>
+            <MudTh>
+                <MudTableSortLabel T="LoanApplicationSummaryDto"
+                                   SortLabel="product">
+                    Product
+                </MudTableSortLabel>
+            </MudTh>
+            <MudTh>
+                <MudTableSortLabel T="LoanApplicationSummaryDto"
+                                   SortLabel="amount">
+                    Amount
+                </MudTableSortLabel>
+            </MudTh>
+            <MudTh>
+                <MudTableSortLabel T="LoanApplicationSummaryDto"
+                                   SortLabel="status">
+                    Status
+                </MudTableSortLabel>
+            </MudTh>
+            <MudTh>
+                <MudTableSortLabel T="LoanApplicationSummaryDto"
+                                   SortLabel="date"
+                                   InitialDirection="SortDirection.Descending">
+                    Date
+                </MudTableSortLabel>
+            </MudTh>
+            <MudTh Style="width: 48px;"></MudTh>
+        </HeaderContent>
+
+        <RowTemplate>
+            <MudTd DataLabel="Application ID">
+                <MudText Typo="Typo.body2" Style="font-family: monospace;">
+                    @context.Id.ToString("N")[..8].ToUpperInvariant()
+                </MudText>
+            </MudTd>
+            <MudTd DataLabel="Product">
+                <MudText Typo="Typo.body2">@context.ProductName</MudText>
+            </MudTd>
+            <MudTd DataLabel="Amount">
+                <MudText Typo="Typo.body2" Style="font-weight: 600;">
+                    @FormatAmount(context.RequestedAmount)
+                </MudText>
+            </MudTd>
+            <MudTd DataLabel="Status">
+                <MudChip T="string"
+                         Size="Size.Small"
+                         Color="@GetStatusColor(context.Status)"
+                         Variant="Variant.Filled"
+                         Icon="@GetStatusIcon(context.Status)">
+                    @context.Status
+                </MudChip>
+            </MudTd>
+            <MudTd DataLabel="Date">
+                <MudText Typo="Typo.body2">
+                    @context.CreatedAtUtc.ToString("dd MMM yyyy")
+                </MudText>
+            </MudTd>
+            <MudTd>
+                <MudIconButton Icon="@Icons.Material.Filled.ChevronRight"
+                               Size="Size.Small"
+                               Color="Color.Default" />
+            </MudTd>
+        </RowTemplate>
+
+        <NoRecordsContent>
+            <MudStack AlignItems="AlignItems.Center" Class="pa-8">
+                <MudIcon Icon="@Icons.Material.Filled.SearchOff"
+                         Size="Size.Large" Color="Color.Secondary" />
+                <MudText Typo="Typo.h6" Color="Color.Secondary">No applications found</MudText>
+                <MudText Typo="Typo.body2" Color="Color.Secondary">
+                    Try adjusting your filters to see more results.
+                </MudText>
+            </MudStack>
+        </NoRecordsContent>
+
+        <LoadingContent>
+            <MudStack AlignItems="AlignItems.Center" Class="pa-8">
+                <MudProgressCircular Indeterminate="true" Color="Color.Primary" />
+                <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mt-2">
+                    Loading applications…
+                </MudText>
+            </MudStack>
+        </LoadingContent>
+
+        <PagerContent>
+            <MudTablePager PageSizeOptions="new[] { 10, 25, 50, 100 }" />
+        </PagerContent>
+    </MudTable>
+
+</MudContainer>

@@ -1,0 +1,68 @@
+@using MudBlazor
+
+<MudDialog>
+    <DialogContent>
+        <MudText Typo="Typo.body1" Class="mb-4">
+            Select documents to request and provide a message to the applicant.
+        </MudText>
+
+        <MudText Typo="Typo.subtitle2" Class="mb-2">Document Types</MudText>
+        @foreach (var docType in availableDocTypes)
+        {
+            <MudCheckBox T="bool"
+                         Value="@selectedDocTypes.Contains(docType)"
+                         ValueChanged="@(v => ToggleDocType(docType, v))"
+                         Label="@docType"
+                         Dense="true" />
+        }
+
+        <MudTextField @bind-Value="message"
+                      Label="Message to Applicant"
+                      Variant="Variant.Outlined"
+                      Lines="3"
+                      Placeholder="Please provide the following documents…"
+                      Class="mt-3 mb-3" />
+
+        <MudNumericField @bind-Value="deadlineDays"
+                         Label="Response Deadline (days)"
+                         Variant="Variant.Outlined"
+                         Min="1" Max="30" />
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Cancel" Variant="Variant.Text">Cancel</MudButton>
+        <MudButton Color="Color.Warning" Variant="Variant.Filled" OnClick="Submit"
+                   Disabled="@(selectedDocTypes.Count == 0)">
+            Send Request
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    private readonly List<string> availableDocTypes =
+    [
+        "PAN Card", "Aadhaar", "Salary Slip", "Bank Statement",
+        "Address Proof", "Photo", "Offer Letter", "ITR", "Other"
+    ];
+
+    private readonly HashSet<string> selectedDocTypes = [];
+    private string? message;
+    private int deadlineDays = 7;
+
+    private void ToggleDocType(string docType, bool selected)
+    {
+        if (selected) selectedDocTypes.Add(docType);
+        else selectedDocTypes.Remove(docType);
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+
+    private void Submit() => MudDialog.Close(DialogResult.Ok(new RequestInfoDialogResult
+    {
+        DocumentTypes = selectedDocTypes.ToList(),
+        Message = message,
+        DeadlineDays = deadlineDays
+    }));
+}

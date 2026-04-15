@@ -1,0 +1,407 @@
+@page "/admin/payments"
+@attribute [Authorize]
+
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="mt-6 mb-8">
+
+    @* ── Page Header ── *@
+    <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-6">
+        <MudStack Spacing="0">
+            <MudStack Row="true" AlignItems="AlignItems.Center">
+                <MudIcon Icon="@Icons.Material.Filled.AccountBalance" Color="Color.Primary"
+                         Style="font-size: 2rem;" />
+                <MudText Typo="Typo.h4" Style="font-weight: 700;">Razorpay Reconciliation</MudText>
+            </MudStack>
+            <MudText Typo="Typo.subtitle1" Color="Color.Secondary">
+                Match internal payments against Razorpay settlements and resolve discrepancies
+            </MudText>
+        </MudStack>
+    </MudStack>
+
+    @* ── Loading Skeleton ── *@
+    @if (isLoading)
+    {
+        <MudGrid Class="mb-6">
+            @for (var i = 0; i < 5; i++)
+            {
+                <MudItem xs="12" sm="6" md="4" lg="2">
+                    <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="120px" Class="rounded-lg" />
+                </MudItem>
+            }
+        </MudGrid>
+        <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="400px" Class="rounded-lg" />
+    }
+    else if (!string.IsNullOrEmpty(errorMessage) && reports.Count == 0)
+    {
+        <MudAlert Severity="Severity.Error" Class="mb-4">@errorMessage</MudAlert>
+    }
+    else
+    {
+        @* ── Summary Cards ── *@
+        @if (latestReport is not null)
+        {
+            <MudGrid Class="mb-6">
+                @* Total Processed *@
+                <MudItem xs="12" sm="6" md="4" lg="2">
+                    <MudPaper Elevation="2" Class="pa-4 rounded-lg"
+                              Style="height: 120px; border-left: 4px solid var(--mud-palette-primary);">
+                        <MudStack>
+                            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+                                <MudText Typo="Typo.caption" Color="Color.Secondary">TOTAL PROCESSED</MudText>
+                                <MudIcon Icon="@Icons.Material.Filled.Receipt" Color="Color.Primary" Size="Size.Small" />
+                            </MudStack>
+                            <MudText Typo="Typo.h4" Style="font-weight: 700;">
+                                @latestReport.TotalPayments.ToString("N0")
+                            </MudText>
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">
+                                Latest report
+                            </MudText>
+                        </MudStack>
+                    </MudPaper>
+                </MudItem>
+
+                @* Matched *@
+                <MudItem xs="12" sm="6" md="4" lg="2">
+                    <MudPaper Elevation="2" Class="pa-4 rounded-lg"
+                              Style="height: 120px; border-left: 4px solid var(--mud-palette-success);">
+                        <MudStack>
+                            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+                                <MudText Typo="Typo.caption" Color="Color.Secondary">MATCHED</MudText>
+                                <MudIcon Icon="@Icons.Material.Filled.CheckCircle" Color="Color.Success" Size="Size.Small" />
+                            </MudStack>
+                            <MudText Typo="Typo.h4" Style="font-weight: 700; color: var(--mud-palette-success);">
+                                @latestReport.MatchedCount.ToString("N0")
+                            </MudText>
+                            <MudText Typo="Typo.caption" Color="Color.Success">
+                                @GetPercentage(latestReport.MatchedCount)%
+                            </MudText>
+                        </MudStack>
+                    </MudPaper>
+                </MudItem>
+
+                @* Unmatched *@
+                <MudItem xs="12" sm="6" md="4" lg="2">
+                    <MudPaper Elevation="2" Class="pa-4 rounded-lg"
+                              Style="height: 120px; border-left: 4px solid var(--mud-palette-error);">
+                        <MudStack>
+                            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+                                <MudText Typo="Typo.caption" Color="Color.Secondary">UNMATCHED</MudText>
+                                <MudIcon Icon="@Icons.Material.Filled.ErrorOutline" Color="Color.Error" Size="Size.Small" />
+                            </MudStack>
+                            <MudText Typo="Typo.h4" Style="font-weight: 700; color: var(--mud-palette-error);">
+                                @latestReport.UnmatchedCount.ToString("N0")
+                            </MudText>
+                            <MudText Typo="Typo.caption" Color="Color.Error">
+                                @GetPercentage(latestReport.UnmatchedCount)%
+                            </MudText>
+                        </MudStack>
+                    </MudPaper>
+                </MudItem>
+
+                @* Missing *@
+                <MudItem xs="12" sm="6" md="4" lg="2">
+                    <MudPaper Elevation="2" Class="pa-4 rounded-lg"
+                              Style="height: 120px; border-left: 4px solid var(--mud-palette-dark);">
+                        <MudStack>
+                            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+                                <MudText Typo="Typo.caption" Color="Color.Secondary">MISSING</MudText>
+                                <MudIcon Icon="@Icons.Material.Filled.HelpOutline" Color="Color.Dark" Size="Size.Small" />
+                            </MudStack>
+                            <MudText Typo="Typo.h4" Style="font-weight: 700;">
+                                @latestReport.MissingCount.ToString("N0")
+                            </MudText>
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">
+                                @GetPercentage(latestReport.MissingCount)%
+                            </MudText>
+                        </MudStack>
+                    </MudPaper>
+                </MudItem>
+
+                @* Mismatch *@
+                <MudItem xs="12" sm="6" md="4" lg="2">
+                    <MudPaper Elevation="2" Class="pa-4 rounded-lg"
+                              Style="height: 120px; border-left: 4px solid var(--mud-palette-warning);">
+                        <MudStack>
+                            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+                                <MudText Typo="Typo.caption" Color="Color.Secondary">MISMATCH</MudText>
+                                <MudIcon Icon="@Icons.Material.Filled.Warning" Color="Color.Warning" Size="Size.Small" />
+                            </MudStack>
+                            <MudText Typo="Typo.h4" Style="font-weight: 700; color: var(--mud-palette-warning);">
+                                @latestReport.MismatchedCount.ToString("N0")
+                            </MudText>
+                            <MudText Typo="Typo.caption" Color="Color.Warning">
+                                @GetPercentage(latestReport.MismatchedCount)%
+                            </MudText>
+                        </MudStack>
+                    </MudPaper>
+                </MudItem>
+            </MudGrid>
+        }
+
+        @* ── Action Bar ── *@
+        <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.FlexEnd" Class="mb-4" Spacing="2">
+            <MudButton Variant="Variant.Filled"
+                       Color="Color.Primary"
+                       StartIcon="@Icons.Material.Filled.PlayArrow"
+                       OnClick="HandleRunReconciliation"
+                       Disabled="@isRunning">
+                @if (isRunning)
+                {
+                    <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+                }
+                Run Reconciliation
+            </MudButton>
+            <MudButton Variant="Variant.Outlined"
+                       Color="Color.Secondary"
+                       StartIcon="@Icons.Material.Filled.Upload"
+                       OnClick="HandleUploadSettlement"
+                       Disabled="@isUploading">
+                Upload Settlement
+            </MudButton>
+            <MudButton Variant="Variant.Outlined"
+                       Color="Color.Default"
+                       StartIcon="@Icons.Material.Filled.Download"
+                       OnClick="HandleExport"
+                       Disabled="@(isExporting || selectedReportId is null)">
+                Export
+            </MudButton>
+        </MudStack>
+
+        @* ── Reports Table ── *@
+        <MudText Typo="Typo.h6" Class="mb-3" Style="font-weight: 600;">Reports</MudText>
+        <MudTable Items="@reports"
+                  T="ReconciliationReportSummaryDto"
+                  Hover="true"
+                  Breakpoint="Breakpoint.Sm"
+                  Elevation="2"
+                  Class="rounded-lg mb-6"
+                  RowClass="cursor-pointer"
+                  OnRowClick="HandleReportClick"
+                  RowClassFunc="@((item, _) => item.Id == selectedReportId ? "mud-theme-primary" : "")">
+            <HeaderContent>
+                <MudTh>Period</MudTh>
+                <MudTh>Status</MudTh>
+                <MudTh Style="text-align: right;">Match Rate</MudTh>
+                <MudTh Style="text-align: right;">Total</MudTh>
+                <MudTh Style="text-align: right;">Matched</MudTh>
+                <MudTh Style="text-align: right;">Issues</MudTh>
+                <MudTh>Initiated By</MudTh>
+                <MudTh>Completed</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="Period">
+                    @context.PeriodStart.ToString("dd MMM") – @context.PeriodEnd.ToString("dd MMM yyyy")
+                </MudTd>
+                <MudTd DataLabel="Status">
+                    <MudChip T="string"
+                             Icon="@GetReportStatusIcon(context.Status)"
+                             Color="@GetReportStatusColor(context.Status)"
+                             Size="Size.Small"
+                             Variant="Variant.Filled">
+                        @context.Status
+                    </MudChip>
+                </MudTd>
+                <MudTd DataLabel="Match Rate" Style="text-align: right;">
+                    <MudText Color="@GetMatchRateColor(context.MatchRate)">
+                        <strong>@context.MatchRate.ToString("F1")%</strong>
+                    </MudText>
+                </MudTd>
+                <MudTd DataLabel="Total" Style="text-align: right;">@context.TotalPayments.ToString("N0")</MudTd>
+                <MudTd DataLabel="Matched" Style="text-align: right;">@context.MatchedCount.ToString("N0")</MudTd>
+                <MudTd DataLabel="Issues" Style="text-align: right;">
+                    @((context.UnmatchedCount + context.MissingCount + context.MismatchedCount).ToString("N0"))
+                </MudTd>
+                <MudTd DataLabel="Initiated By">@context.InitiatedBy</MudTd>
+                <MudTd DataLabel="Completed">
+                    @(context.CompletedAt?.ToString("dd MMM yyyy HH:mm") ?? "—")
+                </MudTd>
+            </RowTemplate>
+            <NoRecordsContent>
+                <MudText Typo="Typo.body1" Align="Align.Center" Class="pa-6">
+                    No reconciliation reports found. Run your first reconciliation to get started.
+                </MudText>
+            </NoRecordsContent>
+        </MudTable>
+
+        @if (reportsTotalPages > 1)
+        {
+            <MudStack AlignItems="AlignItems.Center" Class="mb-6">
+                <MudPagination Count="@reportsTotalPages"
+                               Selected="@reportsPage"
+                               SelectedChanged="HandleReportsPageChanged"
+                               Color="Color.Primary"
+                               Variant="Variant.Outlined" />
+            </MudStack>
+        }
+
+        @* ── Report Detail Panel ── *@
+        @if (selectedReportDetail is not null)
+        {
+            <MudPaper Elevation="3" Class="pa-6 rounded-lg">
+                <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-4">
+                    <MudStack Spacing="0">
+                        <MudText Typo="Typo.h6" Style="font-weight: 600;">
+                            Report Detail: @selectedReportDetail.PeriodStart.ToString("dd MMM") – @selectedReportDetail.PeriodEnd.ToString("dd MMM yyyy")
+                        </MudText>
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">
+                            @selectedReportDetail.TotalPayments items · Match rate: @selectedReportDetail.MatchRate.ToString("F1")%
+                        </MudText>
+                    </MudStack>
+                    <MudIconButton Icon="@Icons.Material.Filled.Close"
+                                   OnClick="CloseDetail"
+                                   Size="Size.Small" />
+                </MudStack>
+
+                @* Status Filter Chips *@
+                <MudStack Row="true" AlignItems="AlignItems.Center" Class="mb-4" Spacing="2">
+                    <MudChip T="string"
+                             Color="@(itemStatusFilter is null ? Color.Primary : Color.Default)"
+                             Variant="@(itemStatusFilter is null ? Variant.Filled : Variant.Outlined)"
+                             OnClick="@(() => HandleItemStatusFilter(null))"
+                             Size="Size.Small">
+                        All
+                    </MudChip>
+                    <MudChip T="string"
+                             Color="@(itemStatusFilter == ReconciliationMatchStatus.Matched ? Color.Success : Color.Default)"
+                             Variant="@(itemStatusFilter == ReconciliationMatchStatus.Matched ? Variant.Filled : Variant.Outlined)"
+                             OnClick="@(() => HandleItemStatusFilter(ReconciliationMatchStatus.Matched))"
+                             Size="Size.Small">
+                        Matched
+                    </MudChip>
+                    <MudChip T="string"
+                             Color="@(itemStatusFilter == ReconciliationMatchStatus.UnmatchedInRazorpay ? Color.Error : Color.Default)"
+                             Variant="@(itemStatusFilter == ReconciliationMatchStatus.UnmatchedInRazorpay ? Variant.Filled : Variant.Outlined)"
+                             OnClick="@(() => HandleItemStatusFilter(ReconciliationMatchStatus.UnmatchedInRazorpay))"
+                             Size="Size.Small">
+                        Unmatched
+                    </MudChip>
+                    <MudChip T="string"
+                             Color="@(itemStatusFilter == ReconciliationMatchStatus.MissingInRazorpay ? Color.Dark : Color.Default)"
+                             Variant="@(itemStatusFilter == ReconciliationMatchStatus.MissingInRazorpay ? Variant.Filled : Variant.Outlined)"
+                             OnClick="@(() => HandleItemStatusFilter(ReconciliationMatchStatus.MissingInRazorpay))"
+                             Size="Size.Small">
+                        Missing
+                    </MudChip>
+                    <MudChip T="string"
+                             Color="@(itemStatusFilter == ReconciliationMatchStatus.AmountMismatch ? Color.Warning : Color.Default)"
+                             Variant="@(itemStatusFilter == ReconciliationMatchStatus.AmountMismatch ? Variant.Filled : Variant.Outlined)"
+                             OnClick="@(() => HandleItemStatusFilter(ReconciliationMatchStatus.AmountMismatch))"
+                             Size="Size.Small">
+                        Mismatch
+                    </MudChip>
+                </MudStack>
+
+                @* Items Table *@
+                <MudTable Items="@selectedReportDetail.Items.Items"
+                          T="ReconciliationItemDto"
+                          Hover="true"
+                          Dense="true"
+                          Breakpoint="Breakpoint.Sm"
+                          Elevation="0">
+                    <HeaderContent>
+                        <MudTh>Payment ID</MudTh>
+                        <MudTh>Razorpay ID</MudTh>
+                        <MudTh>Status</MudTh>
+                        <MudTh Style="text-align: right;">Internal Amt</MudTh>
+                        <MudTh Style="text-align: right;">Rzp Amt</MudTh>
+                        <MudTh Style="text-align: right;">Variance</MudTh>
+                        <MudTh>Resolution</MudTh>
+                        <MudTh>Actions</MudTh>
+                    </HeaderContent>
+                    <RowTemplate>
+                        <MudTd DataLabel="Payment ID">
+                            <MudText Typo="Typo.body2" Style="font-family: monospace;">
+                                @(context.PaymentId?.ToString()[..8] ?? "—")…
+                            </MudText>
+                        </MudTd>
+                        <MudTd DataLabel="Razorpay ID">
+                            <MudText Typo="Typo.body2" Style="font-family: monospace;">
+                                @(context.RazorpayPaymentId ?? "—")
+                            </MudText>
+                        </MudTd>
+                        <MudTd DataLabel="Status">
+                            <MudChip T="string"
+                                     Icon="@GetMatchStatusIcon(context.MatchStatus)"
+                                     Color="@GetMatchStatusColor(context.MatchStatus)"
+                                     Size="Size.Small"
+                                     Variant="Variant.Filled">
+                                @GetMatchStatusLabel(context.MatchStatus)
+                            </MudChip>
+                        </MudTd>
+                        <MudTd DataLabel="Internal Amt" Style="text-align: right;">
+                            @FormatCurrency(context.InternalAmount)
+                        </MudTd>
+                        <MudTd DataLabel="Rzp Amt" Style="text-align: right;">
+                            @FormatCurrency(context.RazorpayAmount)
+                        </MudTd>
+                        <MudTd DataLabel="Variance" Style="text-align: right;">
+                            @if (context.AmountDifference is > 0)
+                            {
+                                <MudText Color="Color.Error" Typo="Typo.body2">
+                                    @FormatCurrency(context.AmountDifference)
+                                </MudText>
+                            }
+                            else
+                            {
+                                <MudText Typo="Typo.body2">—</MudText>
+                            }
+                        </MudTd>
+                        <MudTd DataLabel="Resolution">
+                            @if (IsItemResolved(context))
+                            {
+                                <MudChip T="string" Size="Size.Small" Color="Color.Info" Variant="Variant.Text">
+                                    @context.Resolution
+                                </MudChip>
+                            }
+                            else
+                            {
+                                <MudText Typo="Typo.caption" Color="Color.Secondary">Pending</MudText>
+                            }
+                        </MudTd>
+                        <MudTd DataLabel="Actions">
+                            @if (!IsItemResolved(context) && context.MatchStatus != ReconciliationMatchStatus.Matched)
+                            {
+                                <MudStack Row="true" Spacing="1">
+                                    <MudTooltip Text="Mark as Verified">
+                                        <MudIconButton Icon="@Icons.Material.Filled.Verified"
+                                                       Color="Color.Success"
+                                                       Size="Size.Small"
+                                                       OnClick="@(() => HandleResolveItem(context, ReconciliationResolution.ManuallyVerified))" />
+                                    </MudTooltip>
+                                    <MudTooltip Text="Ignore">
+                                        <MudIconButton Icon="@Icons.Material.Filled.VisibilityOff"
+                                                       Color="Color.Default"
+                                                       Size="Size.Small"
+                                                       OnClick="@(() => HandleResolveItem(context, ReconciliationResolution.Ignored))" />
+                                    </MudTooltip>
+                                    <MudTooltip Text="Escalate">
+                                        <MudIconButton Icon="@Icons.Material.Filled.Flag"
+                                                       Color="Color.Warning"
+                                                       Size="Size.Small"
+                                                       OnClick="@(() => HandleResolveItem(context, ReconciliationResolution.Escalated))" />
+                                    </MudTooltip>
+                                </MudStack>
+                            }
+                        </MudTd>
+                    </RowTemplate>
+                    <NoRecordsContent>
+                        <MudText Typo="Typo.body1" Align="Align.Center" Class="pa-6">
+                            No items match the current filter.
+                        </MudText>
+                    </NoRecordsContent>
+                </MudTable>
+
+                @if (itemsTotalPages > 1)
+                {
+                    <MudStack AlignItems="AlignItems.Center" Class="mt-4">
+                        <MudPagination Count="@itemsTotalPages"
+                                       Selected="@itemsPage"
+                                       SelectedChanged="HandleItemsPageChanged"
+                                       Color="Color.Primary"
+                                       Variant="Variant.Outlined" />
+                    </MudStack>
+                }
+            </MudPaper>
+        }
+    }
+
+</MudContainer>

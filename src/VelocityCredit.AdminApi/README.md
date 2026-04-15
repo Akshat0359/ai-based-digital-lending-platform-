@@ -581,3 +581,56 @@ The following background jobs are registered via `AddPhase5AdminServices()` when
 | `NpaClassificationJob` | Daily 3:00 AM IST | Classifies 90+ DPD loans as NPA |
 | `AdminAlertJob` | Every 15 minutes | Checks alert conditions (high-risk apps, recon mismatches, disbursement failures) |
 | `AuditLogArchiveJob` | Monthly 1st at 5:00 AM IST | Archives audit logs older than 12 months |
+
+### Phase 5 New Controllers
+
+#### Admin Dashboard — `/api/v1/admin/dashboard`
+
+| Method | Endpoint | Policy | Description |
+|--------|----------|--------|-------------|
+| `GET` | `/stats` | Dashboard.View | KPI statistics snapshot |
+| `GET` | `/charts/{metric}` | Dashboard.View | Chart data for a specific metric |
+| `POST` | `/refresh` | Dashboard.Refresh | Force dashboard snapshot refresh |
+
+**Chart metrics:** `ApplicationFunnel`, `MonthlyDisbursement`, `PortfolioQuality`, `CollectionEfficiency`, `RevenueBreakdown`, `NpaTrend`
+
+#### Reconciliation — `/api/v1/admin/reconciliation`
+
+| Method | Endpoint | Policy | Description |
+|--------|----------|--------|-------------|
+| `GET` | `/reports` | Reconciliation.View | List reconciliation reports (paginated) |
+| `GET` | `/reports/{id}` | Reconciliation.View | Report detail with items |
+| `POST` | `/reports/run` | Reconciliation.Run | Run a new reconciliation for a date range |
+| `PUT` | `/items/{id}/resolve` | Reconciliation.Resolve | Resolve a reconciliation item |
+| `GET` | `/reports/{id}/export` | Reconciliation.View | Export report as CSV |
+| `POST` | `/reports/upload-settlement` | Reconciliation.Run | Upload Razorpay settlement CSV |
+
+#### Audit Log — `/api/v1/admin/audit-log`
+
+| Method | Endpoint | Policy | Description |
+|--------|----------|--------|-------------|
+| `GET` | `/` | AuditLog.View | Paginated audit log with filters |
+| `GET` | `/export` | AuditLog.Export | Export audit log as CSV (SuperAdmin only) |
+
+#### Enhanced Application Review — `/api/v1/admin/applications` (new endpoints)
+
+| Method | Endpoint | Policy | Description |
+|--------|----------|--------|-------------|
+| `GET` | `/{id}/full` | ViewApplicationQueue | Complete application review data |
+| `POST` | `/batch-review` | ReviewApplications | Batch approve/reject (max 50) |
+| `POST` | `/{id}/assign` | AssignApplications | Assign to reviewer |
+| `POST` | `/{id}/request-info` | ReviewApplications | Request more documents |
+
+### Phase 5 Error Codes
+
+| Code | HTTP | Description |
+|------|------|-------------|
+| `RECON_PERIOD_TOO_LONG` | 422 | Reconciliation period exceeds 90 days |
+| `RECON_IN_PROGRESS` | 409 | Reconciliation already running |
+| `BATCH_TOO_LARGE` | 422 | Batch size exceeds 50 items |
+| `INVALID_RETRY_STATE` | 422 | Entity not in failed state |
+| `MAX_RETRIES_EXCEEDED` | 422 | Maximum retry attempts exceeded |
+| `CHART_RANGE_TOO_LONG` | 422 | Chart date range exceeds 2 years |
+| `DATE_RANGE_REQUIRED` | 422 | Date range required for export |
+| `REFRESH_THROTTLED` | 429 | Dashboard refreshed recently |
+| `ALREADY_ASSIGNED` | 409 | Application already assigned |

@@ -1,0 +1,361 @@
+@page "/admin/applications/{ApplicationId:guid}"
+@attribute [Authorize]
+
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="mt-6 mb-8">
+
+    @* ── Header ── *@
+    <MudStack Row="true" AlignItems="AlignItems.Center" Class="mb-4">
+        <MudIconButton Icon="@Icons.Material.Filled.ArrowBack"
+                       OnClick="NavigateBack"
+                       Variant="Variant.Outlined"
+                       Size="Size.Medium" />
+        <MudStack Spacing="0">
+            <MudText Typo="Typo.h5" Style="font-weight: 700;">Application Review</MudText>
+            @if (review is not null)
+            {
+                <MudText Typo="Typo.caption" Color="Color.Secondary">
+                    ID: @review.Application.ApplicationId.ToString()[..8]…
+                </MudText>
+            }
+        </MudStack>
+        @if (review?.AssignedTo is not null)
+        {
+            <MudSpacer />
+            <MudChip T="string" Icon="@Icons.Material.Filled.Person" Color="Color.Info" Size="Size.Small">
+                Assigned to @review.AssignedTo.AdminUserName
+            </MudChip>
+        }
+    </MudStack>
+
+    @* ── Already-reviewed alert ── *@
+    @if (review is not null && IsAlreadyReviewed)
+    {
+        <MudAlert Severity="@GetReviewedAlertSeverity()" Variant="Variant.Filled" Class="mb-4" Dense="true">
+            This application has been <strong>@review.Application.CurrentStatus</strong>.
+        </MudAlert>
+    }
+
+    @* ── Loading / Error / Content ── *@
+    @if (isLoading)
+    {
+        <MudGrid Spacing="4">
+            <MudItem xs="12" md="7">
+                <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="500px" Class="rounded-lg" />
+            </MudItem>
+            <MudItem xs="12" md="5">
+                <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="500px" Class="rounded-lg" />
+            </MudItem>
+        </MudGrid>
+    }
+    else if (!string.IsNullOrEmpty(errorMessage))
+    {
+        <MudAlert Severity="Severity.Error" ShowCloseIcon="true" CloseIconClicked="() => errorMessage = null">
+            @errorMessage
+        </MudAlert>
+    }
+    else if (review is not null)
+    {
+        <MudGrid Spacing="4">
+
+            @* ══════════ LEFT PANEL ══════════ *@
+            <MudItem xs="12" md="7">
+                <MudPaper Elevation="3" Class="rounded-lg">
+                    <MudTabs @bind-ActivePanelIndex="activeTab"
+                             Elevation="0" Rounded="true" ApplyEffectsToContainer="true"
+                             PanelClass="pa-5">
+
+                        @* ── Personal Tab ── *@
+                        <MudTabPanel Text="Personal" Icon="@Icons.Material.Filled.Person">
+                            <MudText Typo="Typo.h6" Class="mb-3">Applicant Details</MudText>
+                            <MudSimpleTable Dense="true" Hover="true" Bordered="true" Class="mb-4">
+                                <tbody>
+                                    <tr><td><strong>Name</strong></td><td>@review.Applicant.FullName</td></tr>
+                                    <tr><td><strong>Email</strong></td><td>@review.Applicant.Email</td></tr>
+                                    <tr><td><strong>Phone</strong></td><td>@review.Applicant.Phone</td></tr>
+                                    <tr><td><strong>PAN</strong></td><td>@(review.Applicant.PanNumber ?? "—")</td></tr>
+                                    <tr>
+                                        <td><strong>KYC Status</strong></td>
+                                        <td>
+                                            <MudChip T="string" Size="Size.Small"
+                                                     Color="@GetKycStatusColor(review.Applicant.KycStatus)">
+                                                @review.Applicant.KycStatus
+                                            </MudChip>
+                                        </td>
+                                    </tr>
+                                    <tr><td><strong>Registered</strong></td><td>@review.Applicant.RegisteredAt.ToString("dd MMM yyyy")</td></tr>
+                                </tbody>
+                            </MudSimpleTable>
+
+                            <MudText Typo="Typo.h6" Class="mb-3">Loan Details</MudText>
+                            <MudSimpleTable Dense="true" Hover="true" Bordered="true">
+                                <tbody>
+                                    <tr><td><strong>Product</strong></td><td>@review.Application.LoanProductName</td></tr>
+                                    <tr><td><strong>Amount</strong></td><td>@FormatCurrency(review.Application.RequestedAmount)</td></tr>
+                                    <tr><td><strong>Tenure</strong></td><td>@review.Application.TenureMonths months</td></tr>
+                                    <tr><td><strong>EMI</strong></td><td>@FormatCurrency(review.Application.ProposedEmi)</td></tr>
+                                    <tr><td><strong>Interest Rate</strong></td><td>@(review.Application.InterestRate?.ToString("F2") ?? "—")%</td></tr>
+                                    <tr><td><strong>Submitted</strong></td><td>@review.Application.SubmittedAt.ToString("dd MMM yyyy HH:mm")</td></tr>
+                                    <tr>
+                                        <td><strong>Status</strong></td>
+                                        <td>
+                                            <MudChip T="string" Size="Size.Small"
+                                                     Color="@GetStatusColor(review.Application.CurrentStatus)">
+                                                @review.Application.CurrentStatus
+                                            </MudChip>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </MudSimpleTable>
+                        </MudTabPanel>
+
+                        @* ── Financial Tab ── *@
+                        <MudTabPanel Text="Financial" Icon="@Icons.Material.Filled.AccountBalance">
+                            <MudText Typo="Typo.h6" Class="mb-3">Income &amp; Debt</MudText>
+                            <MudGrid Spacing="3" Class="mb-4">
+                                <MudItem xs="12" sm="6">
+                                    <MudPaper Elevation="1" Class="pa-4 rounded-lg">
+                                        <MudText Typo="Typo.caption" Color="Color.Secondary">Declared Monthly Income</MudText>
+                                        <MudText Typo="Typo.h5">@FormatCurrency(review.Financial.DeclaredMonthlyIncome)</MudText>
+                                    </MudPaper>
+                                </MudItem>
+                                <MudItem xs="12" sm="6">
+                                    <MudPaper Elevation="1" Class="pa-4 rounded-lg">
+                                        <MudText Typo="Typo.caption" Color="Color.Secondary">Verified Monthly Income</MudText>
+                                        <MudText Typo="Typo.h5">@FormatCurrency(review.Financial.VerifiedMonthlyIncome)</MudText>
+                                    </MudPaper>
+                                </MudItem>
+                                <MudItem xs="12" sm="6">
+                                    <MudPaper Elevation="1" Class="pa-4 rounded-lg">
+                                        <MudText Typo="Typo.caption" Color="Color.Secondary">Debt-to-Income Ratio</MudText>
+                                        <MudText Typo="Typo.h5" Color="@GetDtiColor(review.Financial.DebtToIncomeRatio)">
+                                            @(review.Financial.DebtToIncomeRatio?.ToString("F1") ?? "—")%
+                                        </MudText>
+                                    </MudPaper>
+                                </MudItem>
+                                <MudItem xs="12" sm="6">
+                                    <MudPaper Elevation="1" Class="pa-4 rounded-lg">
+                                        <MudText Typo="Typo.caption" Color="Color.Secondary">Bank Statement</MudText>
+                                        <MudChip T="string" Size="Size.Small"
+                                                 Color="@(review.Financial.BankStatementUploaded ? Color.Success : Color.Warning)">
+                                            @(review.Financial.BankStatementUploaded ? "Uploaded" : "Not Uploaded")
+                                        </MudChip>
+                                    </MudPaper>
+                                </MudItem>
+                            </MudGrid>
+
+                            @if (review.Financial.FinancialStatement is not null)
+                            {
+                                var fs = review.Financial.FinancialStatement;
+                                <MudText Typo="Typo.h6" Class="mb-3">Financial Statement Summary</MudText>
+                                <MudSimpleTable Dense="true" Hover="true" Bordered="true">
+                                    <tbody>
+                                        <tr><td><strong>Total Income</strong></td><td>@FormatCurrency(fs.TotalIncome)</td></tr>
+                                        <tr><td><strong>Total Expenses</strong></td><td>@FormatCurrency(fs.TotalExpenses)</td></tr>
+                                        <tr><td><strong>Net Savings</strong></td><td>@FormatCurrency(fs.NetSavings)</td></tr>
+                                        <tr><td><strong>Savings Rate</strong></td><td>@fs.SavingsRate.ToString("F1")%</td></tr>
+                                    </tbody>
+                                </MudSimpleTable>
+                            }
+                        </MudTabPanel>
+
+                        @* ── Documents Tab ── *@
+                        <MudTabPanel Text="Documents" Icon="@Icons.Material.Filled.Description">
+                            @if (review.Documents.Count == 0)
+                            {
+                                <MudAlert Severity="Severity.Info" Dense="true">No documents uploaded.</MudAlert>
+                            }
+                            else
+                            {
+                                @foreach (var doc in review.Documents)
+                                {
+                                    <MudPaper Elevation="1" Class="pa-3 mb-2 rounded-lg">
+                                        <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+                                            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                                                <MudIcon Icon="@GetDocStatusIcon(doc.Status)"
+                                                         Color="@GetDocStatusColor(doc.Status)" />
+                                                <MudStack Spacing="0">
+                                                    <MudText Typo="Typo.body1" Style="font-weight: 600;">@doc.DocumentType</MudText>
+                                                    <MudText Typo="Typo.caption" Color="Color.Secondary">
+                                                        Uploaded @doc.UploadedAt.ToString("dd MMM yyyy")
+                                                    </MudText>
+                                                </MudStack>
+                                            </MudStack>
+                                            <MudChip T="string" Size="Size.Small" Color="@GetDocStatusColor(doc.Status)">
+                                                @doc.Status
+                                            </MudChip>
+                                        </MudStack>
+                                        @if (doc.Status == DocumentVerificationStatus.Rejected && !string.IsNullOrEmpty(doc.RejectionReason))
+                                        {
+                                            <MudText Typo="Typo.caption" Color="Color.Error" Class="mt-1 ml-9">
+                                                Reason: @doc.RejectionReason
+                                            </MudText>
+                                        }
+                                        @if (doc.VerifiedAt is not null)
+                                        {
+                                            <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-1 ml-9">
+                                                Verified @doc.VerifiedAt.Value.ToString("dd MMM yyyy") by @doc.VerifiedBy
+                                            </MudText>
+                                        }
+                                    </MudPaper>
+                                }
+                            }
+                        </MudTabPanel>
+
+                        @* ── History Tab ── *@
+                        <MudTabPanel Text="History" Icon="@Icons.Material.Filled.History">
+                            @if (review.StatusHistory.Count == 0)
+                            {
+                                <MudAlert Severity="Severity.Info" Dense="true">No status history available.</MudAlert>
+                            }
+                            else
+                            {
+                                <MudTimeline TimelineOrientation="TimelineOrientation.Vertical"
+                                             TimelinePosition="TimelinePosition.Start">
+                                    @foreach (var entry in review.StatusHistory.OrderByDescending(h => h.ChangedAt))
+                                    {
+                                        <MudTimelineItem Color="@GetStatusColor(entry.ToStatus)"
+                                                         Size="Size.Small"
+                                                         Elevation="1">
+                                            <ItemContent>
+                                                <MudPaper Elevation="0" Class="pa-3">
+                                                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
+                                                        <MudChip T="string" Size="Size.Small" Color="@GetStatusColor(entry.FromStatus)">
+                                                            @entry.FromStatus
+                                                        </MudChip>
+                                                        <MudIcon Icon="@Icons.Material.Filled.ArrowForward" Size="Size.Small" />
+                                                        <MudChip T="string" Size="Size.Small" Color="@GetStatusColor(entry.ToStatus)">
+                                                            @entry.ToStatus
+                                                        </MudChip>
+                                                    </MudStack>
+                                                    <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-1">
+                                                        @entry.ChangedAt.ToString("dd MMM yyyy HH:mm") — by @entry.ChangedBy
+                                                    </MudText>
+                                                    @if (!string.IsNullOrEmpty(entry.Notes))
+                                                    {
+                                                        <MudText Typo="Typo.body2" Class="mt-1">@entry.Notes</MudText>
+                                                    }
+                                                </MudPaper>
+                                            </ItemContent>
+                                        </MudTimelineItem>
+                                    }
+                                </MudTimeline>
+                            }
+                        </MudTabPanel>
+                    </MudTabs>
+                </MudPaper>
+            </MudItem>
+
+            @* ══════════ RIGHT PANEL — AI Assessment ══════════ *@
+            <MudItem xs="12" md="5">
+                <MudPaper Elevation="3" Class="pa-5 rounded-lg">
+
+                    <MudText Typo="Typo.h6" Class="mb-4" Style="font-weight: 700;">
+                        <MudIcon Icon="@Icons.Material.Filled.Psychology" Class="mr-1" Style="vertical-align: middle;" />
+                        AI Credit Assessment
+                    </MudText>
+
+                    @* ── Score Gauge ── *@
+                    <MudStack AlignItems="AlignItems.Center" Class="mb-4">
+                        <div style="position: relative; display: inline-flex;">
+                            <MudProgressCircular Color="@GetRiskLevelColor(review.AiAssessment.RiskLevel)"
+                                                 Size="Size.Large"
+                                                 Value="@((int)(review.AiAssessment.VelocityScore ?? 0))"
+                                                 Style="width: 140px; height: 140px;" />
+                            <div style="position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+                                        display: flex; flex-direction: column; align-items: center; justify-content: center;">
+                                <MudText Typo="Typo.h4" Style="font-weight: 800; line-height: 1;">
+                                    @((review.AiAssessment.VelocityScore ?? 0).ToString("F0"))
+                                </MudText>
+                                <MudText Typo="Typo.caption" Color="Color.Secondary">Score</MudText>
+                            </div>
+                        </div>
+                        @if (review.AiAssessment.RiskLevel is not null)
+                        {
+                            <MudChip T="string" Size="Size.Medium"
+                                     Color="@GetRiskLevelColor(review.AiAssessment.RiskLevel)"
+                                     Class="mt-2" Style="font-weight: 600;">
+                                @review.AiAssessment.RiskLevel Risk
+                            </MudChip>
+                        }
+                    </MudStack>
+
+                    <MudDivider Class="mb-4" />
+
+                    @* ── Default Probability ── *@
+                    @if (review.AiAssessment.PredictedDefaultProbability is not null)
+                    {
+                        <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-3">
+                            <MudText Typo="Typo.body2" Style="font-weight: 600;">Default Probability</MudText>
+                            <MudText Typo="Typo.body1" Color="@GetDefaultProbColor(review.AiAssessment.PredictedDefaultProbability.Value)"
+                                     Style="font-weight: 700;">
+                                @(review.AiAssessment.PredictedDefaultProbability.Value * 100).ToString("F1")%
+                            </MudText>
+                        </MudStack>
+                    }
+
+                    @* ── Risk Factors ── *@
+                    @if (review.AiAssessment.RiskFactors.Count > 0)
+                    {
+                        <MudText Typo="Typo.subtitle2" Class="mb-2" Style="font-weight: 600;">Risk Factors</MudText>
+                        @foreach (var factor in review.AiAssessment.RiskFactors)
+                        {
+                            <MudStack Row="true" AlignItems="AlignItems.Start" Spacing="2" Class="mb-1">
+                                <MudIcon Icon="@Icons.Material.Filled.Warning" Color="Color.Warning" Size="Size.Small" />
+                                <MudText Typo="Typo.body2">@factor</MudText>
+                            </MudStack>
+                        }
+                        <MudDivider Class="my-3" />
+                    }
+
+                    @* ── Improvement Suggestions ── *@
+                    @if (review.AiAssessment.ImprovementSuggestions.Count > 0)
+                    {
+                        <MudText Typo="Typo.subtitle2" Class="mb-2" Style="font-weight: 600;">Improvement Suggestions</MudText>
+                        @foreach (var suggestion in review.AiAssessment.ImprovementSuggestions)
+                        {
+                            <MudStack Row="true" AlignItems="AlignItems.Start" Spacing="2" Class="mb-1">
+                                <MudIcon Icon="@Icons.Material.Filled.CheckCircle" Color="Color.Success" Size="Size.Small" />
+                                <MudText Typo="Typo.body2">@suggestion</MudText>
+                            </MudStack>
+                        }
+                        <MudDivider Class="my-3" />
+                    }
+
+                    @* ── Assessment Date ── *@
+                    @if (review.AiAssessment.AssessedAt is not null)
+                    {
+                        <MudText Typo="Typo.caption" Color="Color.Secondary" Align="Align.Right">
+                            Assessed on @review.AiAssessment.AssessedAt.Value.ToString("dd MMM yyyy HH:mm")
+                        </MudText>
+                    }
+                </MudPaper>
+
+                @* ── Action Bar ── *@
+                <MudPaper Elevation="3" Class="pa-4 mt-4 rounded-lg">
+                    <MudText Typo="Typo.subtitle2" Class="mb-3" Style="font-weight: 600;">Actions</MudText>
+                    <MudStack Spacing="2">
+                        <MudButton Variant="Variant.Filled" Color="Color.Success" FullWidth="true"
+                                   StartIcon="@Icons.Material.Filled.CheckCircle"
+                                   Disabled="@(IsAlreadyReviewed || isSubmitting)"
+                                   OnClick="HandleApprove">
+                            @if (isSubmitting) { <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" /> }
+                            Approve
+                        </MudButton>
+                        <MudButton Variant="Variant.Filled" Color="Color.Error" FullWidth="true"
+                                   StartIcon="@Icons.Material.Filled.Cancel"
+                                   Disabled="@(IsAlreadyReviewed || isSubmitting)"
+                                   OnClick="HandleReject">
+                            Reject
+                        </MudButton>
+                        <MudButton Variant="Variant.Filled" Color="Color.Warning" FullWidth="true"
+                                   StartIcon="@Icons.Material.Filled.Info"
+                                   Disabled="@(IsAlreadyReviewed || isSubmitting)"
+                                   OnClick="HandleRequestInfo">
+                            Request Info
+                        </MudButton>
+                    </MudStack>
+                </MudPaper>
+            </MudItem>
+        </MudGrid>
+    }
+</MudContainer>

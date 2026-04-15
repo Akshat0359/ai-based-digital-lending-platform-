@@ -210,6 +210,12 @@ public static class ServiceCollectionExtensions
         // Phase 4 — AI and chatbot clients
         ConfigureHttpClient<IAiApiClient, AiApiClient>(services, options, authOptions, useAuthHandler: true);
         ConfigureHttpClient<IChatbotApiClient, ChatbotApiClient>(services, options, authOptions, useAuthHandler: true);
+
+        // Phase 5 — admin panel clients (dashboard, reconciliation, audit log, enhanced applications)
+        ConfigureHttpClient<IAdminDashboardApiClient, AdminDashboardApiClient>(services, options, authOptions, useAuthHandler: true);
+        ConfigureHttpClient<IAdminReconciliationApiClient, AdminReconciliationApiClient>(services, options, authOptions, useAuthHandler: true);
+        ConfigureHttpClient<IAdminAuditLogApiClient, AdminAuditLogApiClient>(services, options, authOptions, useAuthHandler: true);
+        ConfigureHttpClient<IAdminApplicationsApiClient, AdminApplicationsApiClient>(services, options, authOptions, useAuthHandler: true);
     }
 
     /// <summary>

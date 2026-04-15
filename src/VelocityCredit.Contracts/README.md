@@ -827,3 +827,21 @@ public sealed class EligibilityResultDto
 | **Auth** | 6 | Login, Register, ChangePassword, etc. |
 | **Admin** | 10+ | User/Role management |
 
+## 🏢 Phase 5 Admin Contracts
+
+Phase 5 adds comprehensive admin contracts for the dashboard, reconciliation, audit log, enhanced application review, enhanced users, and enhanced AI dashboard.
+
+### 📂 Phase 5 Admin Contract Files
+
+| File | DTOs | Purpose |
+|------|------|---------|
+| `DashboardContracts.cs` | 7 records | Dashboard stats, pipeline, portfolio, charts, refresh |
+| `ReconciliationContracts.cs` | 10 records | Report summary/detail, items, run/resolve, upload |
+| `AuditLogContracts.cs` | 1 record + 1 enum | Audit trail entries, severity levels |
+| `ApplicationEnhancedContracts.cs` | 12 records | Full review data, applicant/financial/AI/document info |
+| `ApplicationReviewActionContracts.cs` | 7 records + 1 enum | Batch review, assignment, request-info |
+| `EnhancedUserContracts.cs` | 1 record | User details with loan/risk data |
+| `EnhancedAiContracts.cs` | 5 records + 1 enum | AI model metrics, prediction volume, alerts |
+| `StubCompletionContracts.cs` | 4 records | Payment reconciliation, disbursement/notification retry |
+| `Phase5ErrorCodes.cs` | Constants | 18 error code constants (e.g., `RECON_PERIOD_TOO_LONG`) |
+

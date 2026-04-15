@@ -1,0 +1,64 @@
+@using MudBlazor
+
+<MudDialog>
+    <DialogContent>
+        <MudText Typo="Typo.body1" Class="mb-4">
+            Confirm approval of this application. Adjust terms if needed.
+        </MudText>
+        <MudNumericField @bind-Value="approvedAmount"
+                         Label="Approved Amount (₹)"
+                         Variant="Variant.Outlined"
+                         Format="N0"
+                         Class="mb-3" />
+        <MudNumericField @bind-Value="approvedTenure"
+                         Label="Approved Tenure (months)"
+                         Variant="Variant.Outlined"
+                         Class="mb-3" />
+        <MudTextField @bind-Value="conditions"
+                      Label="Approval Conditions (optional)"
+                      Variant="Variant.Outlined"
+                      Lines="2"
+                      Placeholder="e.g. Salary certificate required before disbursement"
+                      Class="mb-3" />
+        <MudTextField @bind-Value="notes"
+                      Label="Notes (optional)"
+                      Variant="Variant.Outlined"
+                      Lines="2"
+                      Placeholder="Internal reviewer notes" />
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Cancel" Variant="Variant.Text">Cancel</MudButton>
+        <MudButton Color="Color.Success" Variant="Variant.Filled" OnClick="Submit">
+            Approve
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    [Parameter] public decimal RequestedAmount { get; set; }
+    [Parameter] public int TenureMonths { get; set; }
+
+    private decimal? approvedAmount;
+    private int? approvedTenure;
+    private string? conditions;
+    private string? notes;
+
+    protected override void OnParametersSet()
+    {
+        approvedAmount = RequestedAmount;
+        approvedTenure = TenureMonths;
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+
+    private void Submit() => MudDialog.Close(DialogResult.Ok(new ApproveDialogResult
+    {
+        ApprovedAmount = approvedAmount,
+        ApprovedTenureMonths = approvedTenure,
+        Conditions = conditions,
+        Notes = notes
+    }));
+}

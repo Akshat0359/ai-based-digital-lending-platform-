@@ -214,6 +214,9 @@ public static class AdminPolicyNames
         /// <summary>Pick up and review applications (approve/reject). Required Roles: Administrator, Manager.</summary>
         public const string ReviewApplications = "Admin.Lending.ReviewApplications";
 
+        /// <summary>Assign applications to reviewers. Required Roles: Administrator, Manager.</summary>
+        public const string AssignApplications = "Admin.Lending.AssignApplications";
+
         /// <summary>Mark loans as disbursed. Required Roles: Administrator.</summary>
         public const string DisburseLoan = "Admin.Lending.DisburseLoan";
 
@@ -299,6 +302,51 @@ public static class AdminPolicyNames
 
         /// <summary>Policy for viewing chatbot usage statistics. Required Roles: Administrator, Manager.</summary>
         public const string ViewChatbotUsage = "Admin.AI.ViewChatbotUsage";
+    }
+
+    /// <summary>
+    /// Dashboard policies.
+    /// Controls access to admin dashboard KPIs and charts.
+    /// </summary>
+    public static class Dashboard
+    {
+        /// <summary>Policy for viewing dashboard statistics and charts. Required Roles: Administrator, Manager.</summary>
+        public const string View = "Admin.Dashboard.View";
+
+        /// <summary>Policy for forcing a dashboard snapshot refresh. Required Roles: Administrator.</summary>
+        public const string Refresh = "Admin.Dashboard.Refresh";
+    }
+
+    /// <summary>
+    /// Reconciliation policies.
+    /// Controls access to Razorpay reconciliation operations.
+    /// </summary>
+    public static class Reconciliation
+    {
+        /// <summary>Policy for viewing reconciliation reports. Required Roles: Administrator, Manager.</summary>
+        public const string View = "Admin.Reconciliation.View";
+
+        /// <summary>Policy for running new reconciliation reports. Required Roles: Administrator.</summary>
+        public const string Run = "Admin.Reconciliation.Run";
+
+        /// <summary>Policy for resolving reconciliation items. Required Roles: Administrator.</summary>
+        public const string Resolve = "Admin.Reconciliation.Resolve";
+
+        /// <summary>Policy for managing all reconciliation operations. Required Roles: Administrator.</summary>
+        public const string Manage = "Admin.Reconciliation.Manage";
+    }
+
+    /// <summary>
+    /// Audit log policies.
+    /// Controls access to admin audit trail.
+    /// </summary>
+    public static class AuditLog
+    {
+        /// <summary>Policy for viewing audit log entries. Required Roles: Administrator, Manager.</summary>
+        public const string View = "Admin.AuditLog.View";
+
+        /// <summary>Policy for exporting audit log. Required Roles: SuperAdmin only.</summary>
+        public const string Export = "Admin.AuditLog.Export";
     }
 
     /// <summary>

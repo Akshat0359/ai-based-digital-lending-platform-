@@ -387,6 +387,8 @@ The library provides structured exception handling with custom exception types:
 | `ResourceNotFoundException` | 404 | Resource not found | No |
 | `ValidationException` | 400, 422 | Validation error | No |
 | `AuthorizationException` | 401, 403 | Authentication/Authorization failure | No |
+| `ConflictException` | 409 | Resource conflict (e.g., already assigned, already resolved) | No |
+| `RateLimitExceededException` | 429 | Rate limit exceeded (includes `RetryAfterSeconds`) | Yes (after delay) |
 | `ServerException` | 5xx | Server-side error | Yes |
 | `NetworkException` | N/A | Network connectivity issue | Yes |
 | `ApiClientException` | Other | Base exception for all API errors | Depends |
@@ -502,6 +504,8 @@ VelocityCredit.ApiClient/
 │   ├── ResourceNotFoundException.cs    # 404 exceptions
 │├── ValidationException.cs   # 400/422 exceptions
 │ ├── AuthorizationException.cs     # 401/403 exceptions
+│   ├── ConflictException.cs             # 409 exceptions (Phase 5)
+│   ├── RateLimitExceededException.cs    # 429 exceptions (Phase 5)
 │   ├── ServerException.cs# 5xx exceptions
 │   └── NetworkException.cs      # Network errors
 ├── Extensions/
@@ -517,7 +521,15 @@ VelocityCredit.ApiClient/
 │   ├── IAiApiClient.cs                  # AI credit scoring & anomaly client interface
 │   ├── AiApiClient.cs                   # AI credit scoring & anomaly client implementation
 │   ├── IChatbotApiClient.cs             # Chatbot client interface
-│   └── ChatbotApiClient.cs             # Chatbot client implementation
+│   ├── ChatbotApiClient.cs             # Chatbot client implementation
+│   ├── IAdminDashboardApiClient.cs      # Admin dashboard client interface (Phase 5)
+│   ├── AdminDashboardApiClient.cs       # Admin dashboard client implementation (Phase 5)
+│   ├── IAdminReconciliationApiClient.cs # Reconciliation client interface (Phase 5)
+│   ├── AdminReconciliationApiClient.cs  # Reconciliation client implementation (Phase 5)
+│   ├── IAdminAuditLogApiClient.cs       # Audit log client interface (Phase 5)
+│   ├── AdminAuditLogApiClient.cs        # Audit log client implementation (Phase 5)
+│   ├── IAdminApplicationsApiClient.cs   # Enhanced applications client interface (Phase 5)
+│   └── AdminApplicationsApiClient.cs    # Enhanced applications client implementation (Phase 5)
 ├── Examples/
 │   └── ProductServiceExample.cs      # Usage examples
 ├── RESILIENCE.md      # Resilience documentation

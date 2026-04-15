@@ -1,5 +1,6 @@
 using VelocityCredit.Contracts.Common;
 using VelocityCredit.Contracts.Lending;
+using VelocityCredit.Domain.Enums;
 
 namespace VelocityCredit.ApiClient.Services;
 
@@ -8,6 +9,21 @@ namespace VelocityCredit.ApiClient.Services;
 /// </summary>
 public interface ILoanApplicationsApiClient
 {
+    /// <summary>
+    /// Gets a filtered, sorted, paginated list of all loan applications (admin).
+    /// </summary>
+    Task<ApiResponse<PagedResult<LoanApplicationSummaryDto>>> GetApplicationsAsync(
+        ApplicationStatus? status = null,
+        DateTime? dateFrom = null,
+        DateTime? dateTo = null,
+        decimal? minAmount = null,
+        decimal? maxAmount = null,
+        string? sortBy = null,
+        bool ascending = true,
+        int pageNumber = 1,
+        int pageSize = 10,
+        CancellationToken cancellationToken = default);
+
     /// <summary>
     /// Gets a paginated list of the authenticated borrower's loan applications.
     /// </summary>
@@ -67,5 +83,13 @@ public interface ILoanApplicationsApiClient
     Task<ApiResponse<bool>> RemoveGuarantorAsync(
         Guid applicationId,
         Guid guarantorId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Reviews (approve or reject) a loan application.
+    /// </summary>
+    Task<ApiResponse<LoanApplicationDetailDto>> ReviewApplicationAsync(
+        Guid applicationId,
+        ReviewApplicationRequest request,
         CancellationToken cancellationToken = default);
 }

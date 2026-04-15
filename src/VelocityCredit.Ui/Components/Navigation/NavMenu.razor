@@ -44,6 +44,8 @@
 
                 <Authorized AnyPermission="@adminPermissions">
                     <MudNavGroup Title="Admin" Icon="@Icons.Material.Filled.AdminPanelSettings" Expanded="false">
+                        <MudNavLink Href="/admin" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Dashboard" TabIndex="0">Dashboard</MudNavLink>
+                        <MudNavLink Href="/admin/applications" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Assignment" TabIndex="0">Applications</MudNavLink>
                         <Authorized Permission="@PermissionNames.Users.Read">
                             <MudNavLink Href="/admin/users" Icon="@Icons.Material.Filled.People" TabIndex="0">Users</MudNavLink>
                         </Authorized>
@@ -51,6 +53,8 @@
                             <MudNavLink Href="/admin/roles" Icon="@Icons.Material.Filled.Security" TabIndex="0">Roles</MudNavLink>
                         </Authorized>
                         <MudNavLink Href="/admin/ai-dashboard" Icon="@Icons.Material.Filled.Psychology" TabIndex="0">AI Dashboard</MudNavLink>
+                        <MudNavLink Href="/admin/payments" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.AccountBalanceWallet" TabIndex="0">Reconciliation</MudNavLink>
+                        <MudNavLink Href="/admin/log-analysis" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Analytics" TabIndex="0">Log Analysis</MudNavLink>
                     </MudNavGroup>
                 </Authorized>
             </Authorized>
