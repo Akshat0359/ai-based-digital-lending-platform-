@@ -34,6 +34,7 @@ public sealed class AuditLogTableGrowthCheck : IHealthCheck
 
     private long _cachedRowCount;
     private DateTime _cacheExpiry = DateTime.MinValue;
+    private readonly SemaphoreSlim _cacheLock = new(1, 1);
 
     public AuditLogTableGrowthCheck(
         IUnitOfWork unitOfWork,
@@ -54,12 +55,24 @@ public sealed class AuditLogTableGrowthCheck : IHealthCheck
             var now = _timeProvider.UtcNow;
             if (now >= _cacheExpiry)
             {
-                _cachedRowCount = await _unitOfWork.AdminAuditLogs
-                    .GetCountAsync(cancellationToken);
-                _cacheExpiry = now.AddSeconds(CacheDurationSeconds);
+                await _cacheLock.WaitAsync(cancellationToken);
+                try
+                {
+                    // Double-check after acquiring lock
+                    if (_timeProvider.UtcNow >= _cacheExpiry)
+                    {
+                        _cachedRowCount = await _unitOfWork.AdminAuditLogs
+                            .GetCountAsync(cancellationToken);
+                        _cacheExpiry = _timeProvider.UtcNow.AddSeconds(CacheDurationSeconds);
+                    }
+                }
+                finally
+                {
+                    _cacheLock.Release();
+                }
             }
 
-            var rowCount = _cachedRowCount;
+            var rowCount = Interlocked.Read(ref _cachedRowCount);
 
             var data = new Dictionary<string, object>
             {
