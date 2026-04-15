@@ -556,6 +556,21 @@ Admin endpoints for AI model management, credit score overrides, and anomaly det
 
 ## 📋 Phase 5: Admin Pipeline & Background Jobs
 
+### Phase 5 Authorization Policies
+
+Phase 5 adds three new policy groups configured via `AdminAuthorizationPolicyExtensions.Phase5.cs`:
+
+| Policy | Minimum Roles | Purpose |
+|--------|---------------|---------|
+| `Admin.Dashboard.View` | SuperAdmin, Administrator, Manager | View dashboard KPIs and charts |
+| `Admin.Dashboard.Refresh` | SuperAdmin, Administrator | Force dashboard snapshot refresh |
+| `Admin.Reconciliation.View` | SuperAdmin, Administrator, Manager | View reconciliation reports |
+| `Admin.Reconciliation.Run` | SuperAdmin, Administrator | Execute new reconciliation |
+| `Admin.Reconciliation.Resolve` | SuperAdmin, Administrator | Resolve reconciliation items |
+| `Admin.Reconciliation.Manage` | SuperAdmin, Administrator | Full reconciliation management |
+| `Admin.AuditLog.View` | SuperAdmin, Administrator, Manager | View audit log entries |
+| `Admin.AuditLog.Export` | SuperAdmin | Export audit log (restricted to SuperAdmin) |
+
 ### AdminAuditBehaviour Integration
 
 The AdminApi MediatR pipeline includes `AdminAuditBehaviour<,>`:

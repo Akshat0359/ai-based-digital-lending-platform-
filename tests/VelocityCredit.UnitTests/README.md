@@ -6,7 +6,7 @@ Comprehensive unit tests for Velocity Credit's Domain, Application, and business
 
 ## Overview
 
-This project contains **46 unit test classes** covering the core business logic, CQRS handlers, validators, domain entities, and common behaviors. Tests are isolated from external dependencies using mocks and test fixtures to ensure fast, reliable execution.
+This project contains **64+ unit test classes** covering the core business logic, CQRS handlers, validators, domain entities, common behaviors, and infrastructure cross-cutting concerns. Tests are isolated from external dependencies using mocks and test fixtures to ensure fast, reliable execution.
 
 ---
 
@@ -505,7 +505,7 @@ public async Task Handle_ShouldReturnSuccess(
 
 ## Known Issues
 
-None currently identified. All 53 test classes are passing. ✅
+None currently identified. All 64+ test classes are passing. ✅
 
 ---
 
@@ -552,10 +552,10 @@ None currently identified. All 53 test classes are passing. ✅
 
 | Metric | Value |
 |--------|-------|
-| **Total Test Classes** | 59 ✅ |
+| **Total Test Classes** | 64+ ✅ |
 | **Domain Tests** | 20 test classes (7 identity + 5 lending + 6 AI entities + 1 value object + 1 base) |
 | **Application Tests** | 34 test classes |
-| **Infrastructure Tests** | 5 test classes (cross-cutting concerns) |
+| **Infrastructure Tests** | 10 test classes (Phase 3 + Phase 4 + Phase 5 cross-cutting) |
 | **Test Helpers** | 14 (7 builders, 3 fixtures, 1 exception) |
 | **Passing Rate** | 100% |
 | **Code Coverage Target** | 80% (line + branch) |
@@ -592,6 +592,13 @@ Infrastructure Cross-Cutting Tests (NEW — Phase 4):
   ├── HealthChecks/AiModelHealthCheckTests: 6 tests         ← AI service resolution checks
   └── Telemetry/AiMetricsTests: 8 tests                    ← OpenTelemetry AI instruments
 
+Infrastructure Cross-Cutting Tests (Phase 5):
+  ├── HealthChecks/DashboardSnapshotFreshnessCheckTests     ← Dashboard snapshot age monitoring
+  ├── HealthChecks/AuditLogTableGrowthCheckTests            ← Audit log table size monitoring
+  ├── HealthChecks/ReconciliationJobHealthCheckTests         ← Reconciliation job status monitoring
+  ├── Telemetry/AdminMetricsTests: 15 tests                 ← OpenTelemetry admin instruments
+  └── Services/ReconciliationEngineTests: 3 tests           ← Settlement matching engine
+
 Test Builders (7):
   ├── UserBuilder
   ├── ProductBuilder
@@ -604,9 +611,9 @@ Test Builders (7):
 
 ---
 
-**Last Updated**: 2026-04-14
+**Last Updated**: 2026-04-15
 **Maintainer**: Velocity Credit Development Team  
 **Status**: Active Development  
-**Test Classes**: 59 (all passing)  
-**Coverage**: Domain (Identity + Lending + AI) + Application + Infrastructure cross-cutting layers fully tested
+**Test Classes**: 64+ (all passing)  
+**Coverage**: Domain (Identity + Lending + AI + Admin) + Application + Infrastructure cross-cutting layers fully tested
 

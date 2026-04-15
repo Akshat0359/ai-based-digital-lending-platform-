@@ -419,42 +419,43 @@ public enum SystemRole
 ```
 
 #### Permission
-Fine-grained permissions:
+Fine-grained permissions using bitwise flags:
 
 ```csharp
 [Flags]
-public enum Permission : long
+public enum Permission
 {
     None = 0,
 
-    // User Management (1-99)
-    ViewUsers = 1L << 0,
-    CreateUsers = 1L << 1,
-    EditUsers = 1L << 2,
-    DeleteUsers = 1L << 3,
+    // Core CRUD (bits 0–3)
+    Read   = 1 << 0,   Create = 1 << 1,
+    Update = 1 << 2,   Delete = 1 << 3,
 
-    // Role Management (100-199)
-    ViewRoles = 1L << 10,
-    CreateRoles = 1L << 11,
-    EditRoles = 1L << 12,
-    DeleteRoles = 1L << 13,
-    AssignRoles = 1L << 14,
+    // User/Role Management (bits 4–5)
+    ManageUsers = 1 << 4,  ManageRoles = 1 << 5,
 
-    // Product Management (200-299)
-    ViewProducts = 1L << 20,
-    CreateProducts = 1L << 21,
-  EditProducts = 1L << 22,
-    DeleteProducts = 1L << 23,
+    // System & Audit (bits 6–9)
+    SystemConfiguration = 1 << 6,
+    ViewAuditLogs = 1 << 7,
+    ExportData = 1 << 8,  ImportData = 1 << 9,
 
-    // System (1000+)
-    ViewAuditLogs = 1L << 30,
-    SystemConfiguration = 1L << 31
+    // Phase 3 – Payments & Operations (bits 16–19)
+    ManagePayments = 1 << 16,  ManageDisbursements = 1 << 17,
+    ManageAnalytics = 1 << 18, ManageNotifications = 1 << 19,
+
+    // Phase 5 – Admin Panel (bits 20–24)
+    ManageReconciliation     = 1 << 20,
+    ViewAdminAuditLog        = 1 << 21,
+    ExportAdminAuditLog      = 1 << 22,
+    ManageDashboard          = 1 << 23,
+    BatchReviewApplications  = 1 << 24
 }
 ```
 
 **Features**:
 - Flag-based enumeration (supports combinations)
 - Hierarchical organization by feature area
+- Phase 5 adds 5 new permissions for reconciliation, audit log, dashboard, and batch review
 - Extensible for new permissions
 
 ### 6. Constants

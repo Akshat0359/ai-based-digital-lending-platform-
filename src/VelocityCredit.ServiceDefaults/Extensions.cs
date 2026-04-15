@@ -61,7 +61,8 @@ public static class Extensions
                         "VelocityCredit.Payments",
                         "VelocityCredit.Analytics",
                         "VelocityCredit.Notifications",
-                        "VelocityCredit.AI");
+                        "VelocityCredit.AI",
+                        "VelocityCredit.Admin");
             })
             .WithTracing(tracing =>
             {

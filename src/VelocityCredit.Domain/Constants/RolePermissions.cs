@@ -24,6 +24,8 @@ public static class RolePermissions
 
     /// <summary>
     /// Gets the default permissions for the Manager role.
+    /// Manager has full CRUD on standard resources, can export data,
+    /// and can view both system and admin audit logs.
     /// </summary>
     public static Permission ManagerPermissions =>
         Permission.Read |
@@ -31,10 +33,13 @@ public static class RolePermissions
         Permission.Update |
         Permission.Delete |
         Permission.ExportData |
-        Permission.ViewAuditLogs;
+        Permission.ViewAuditLogs |
+        Permission.ViewAdminAuditLog;
 
     /// <summary>
     /// Gets the default permissions for the Administrator role.
+    /// Can perform all operational actions (reconcile, resolve, batch review,
+    /// retry, toggle users) but cannot export audit logs.
     /// </summary>  
     public static Permission AdministratorPermissions =>
         Permission.Read |
@@ -44,7 +49,11 @@ public static class RolePermissions
         Permission.ManageUsers |
         Permission.ExportData |
         Permission.ImportData |
-        Permission.ViewAuditLogs;
+        Permission.ViewAuditLogs |
+        Permission.ManageReconciliation |
+        Permission.ViewAdminAuditLog |
+        Permission.ManageDashboard |
+        Permission.BatchReviewApplications;
 
     /// <summary>
     /// Gets the default permissions for the SuperAdmin role.

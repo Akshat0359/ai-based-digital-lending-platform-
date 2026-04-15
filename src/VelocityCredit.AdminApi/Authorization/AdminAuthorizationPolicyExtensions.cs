@@ -7,7 +7,7 @@ namespace VelocityCredit.AdminApi.Authorization;
 /// <summary>
 /// Extension methods for configuring Admin API authorization policies.
 /// </summary>
-public static class AdminAuthorizationPolicyExtensions
+public static partial class AdminAuthorizationPolicyExtensions
 {
     /// <summary>
     /// Configures all Admin API authorization policies.
@@ -56,6 +56,15 @@ public static class AdminAuthorizationPolicyExtensions
 
         // Configure AI management policies
         ConfigureAiPolicies(options);
+
+        // Configure dashboard policies
+        ConfigureDashboardPolicies(options);
+
+        // Configure reconciliation policies
+        ConfigureReconciliationPolicies(options);
+
+        // Configure audit log policies
+        ConfigureAuditLogPolicies(options);
     }
 
     /// <summary>

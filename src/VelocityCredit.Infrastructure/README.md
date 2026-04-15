@@ -890,5 +890,36 @@ Individual model warmup failures are logged as warnings but don't prevent app st
 
 ### DI Registration
 
-Phase 5 admin services registered via `AddPhase5AdminServices()` in `DependencyInjection.cs`. Background jobs are conditionally registered based on `enableBackgroundJobs` parameter.
+Phase 5 admin services registered via `AddPhase5AdminServices()` in `DependencyInjection.Phase5.cs` (partial class). Background jobs are conditionally registered based on `enableBackgroundJobs` parameter.
+
+### Phase 5 Health Checks
+
+Registered via `AddPhase5HealthChecks()` and exposed at `/health` alongside Phase 3/4 checks:
+
+| Check | Tags | Degraded Threshold | Unhealthy Threshold |
+|-------|------|--------------------|---------------------|
+| `DashboardSnapshotFreshnessCheck` | `internal`, `admin` | Snapshot > 24h old or missing | Snapshot > 72h old |
+| `AuditLogTableGrowthCheck` | `internal`, `admin` | ≥ 500K rows | ≥ 1M rows |
+
+> **Note**: `AuditLogTableGrowthCheck` caches the row count for 5 minutes to avoid running an expensive `COUNT(*)` on every health probe.
+| `ReconciliationJobHealthCheck` | `internal`, `admin` | No completed report or > 48h since last | > 96h since last completed |
+
+### Phase 5 Admin Metrics
+
+**`AdminMetrics`** (`Telemetry/`): OpenTelemetry metrics for admin operations. Meter `VelocityCredit.Admin`:
+
+| Metric | Type | Description |
+|--------|------|-------------|
+| `velocity.admin.dashboard.requests` | Counter | Dashboard stat requests (tagged: cached) |
+| `velocity.admin.dashboard.refresh_duration_ms` | Histogram | Snapshot refresh time |
+| `velocity.admin.reconciliation.runs` | Counter | Reconciliation reports executed (tagged: status) |
+| `velocity.admin.reconciliation.duration_ms` | Histogram | Reconciliation end-to-end duration |
+| `velocity.admin.reconciliation.items_processed` | Counter | Items by match status |
+| `velocity.admin.audit.entries` | Counter | Audit log entries (tagged: action, success) |
+| `velocity.admin.batch_review.size` | Histogram | Applications per batch review |
+| `velocity.admin.batch_review.duration_ms` | Histogram | Batch review processing time |
+| `velocity.admin.retry.disbursement` | Counter | Disbursement retry attempts |
+| `velocity.admin.retry.notification` | Counter | Notification retry attempts |
+| `velocity.admin.user.status_toggle` | Counter | User enable/disable actions |
+| `velocity.admin.export.generated` | Counter | Export files generated (tagged: type) |
 
