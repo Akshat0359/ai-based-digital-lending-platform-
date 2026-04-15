@@ -38,7 +38,7 @@ namespace VelocityCredit.Infrastructure;
 /// Extension methods for registering Infrastructure layer services.
 /// Follows Clean Architecture principles with dependency inversion.
 /// </summary>
-public static class DependencyInjection
+public static partial class DependencyInjection
 {
     /// <summary>
     /// Adds all Infrastructure layer services to the dependency injection container.
@@ -387,69 +387,6 @@ public static class DependencyInjection
     {
         services.AddHealthChecks()
             .AddCheck<AiModelHealthCheck>("ai-models", tags: ["internal", "ai"]);
-
-        return services;
-    }
-
-    /// <summary>
-    /// Registers Phase 5 Admin services: state snapshot, correlation ID, reconciliation engine,
-    /// dashboard aggregation, and settlement service.
-    /// </summary>
-    internal static IServiceCollection AddPhase5AdminServices(
-        this IServiceCollection services,
-        IConfiguration configuration,
-        bool enableBackgroundJobs = true)
-    {
-        // Core admin services
-        services.AddScoped<IStateSnapshotService, StateSnapshotService>();
-        services.AddScoped<ICorrelationIdProvider, CorrelationIdProvider>();
-
-        // Reconciliation
-        services.Configure<ReconciliationOptions>(
-            configuration.GetSection(ReconciliationOptions.SectionName));
-        services.AddScoped<IReconciliationEngine, ReconciliationEngine>();
-        services.AddScoped<IRazorpaySettlementService, RazorpaySettlementService>();
-
-        // Dashboard aggregation
-        services.AddScoped<IDashboardAggregationService, DashboardAggregationService>();
-
-        // Background jobs — only registered when enableBackgroundJobs is true.
-        // AdminApi should set enableBackgroundJobs = true to run admin-specific jobs.
-        if (enableBackgroundJobs)
-        {
-            services.AddHostedService<Jobs.DashboardSnapshotJob>();
-            services.AddHostedService<Jobs.ReconciliationJob>();
-            services.AddHostedService<Jobs.NpaClassificationJob>();
-            services.AddHostedService<Jobs.AdminAlertJob>();
-            services.AddHostedService<Jobs.AuditLogArchiveJob>();
-        }
-
-        return services;
-    }
-
-    /// <summary>
-    /// Registers Phase 5 health checks for dashboard snapshot freshness,
-    /// audit log table growth, and reconciliation job status.
-    /// </summary>
-    private static IServiceCollection AddPhase5HealthChecks(this IServiceCollection services)
-    {
-        services.AddHealthChecks()
-            .AddCheck<DashboardSnapshotFreshnessCheck>(
-                "dashboard-snapshot", tags: ["internal", "admin"])
-            .AddCheck<AuditLogTableGrowthCheck>(
-                "audit-log-growth", tags: ["internal", "admin"])
-            .AddCheck<ReconciliationJobHealthCheck>(
-                "reconciliation-job", tags: ["internal", "admin"]);
-
-        return services;
-    }
-
-    /// <summary>
-    /// Registers Phase 5 admin OpenTelemetry metrics instrumentation.
-    /// </summary>
-    private static IServiceCollection AddPhase5Metrics(this IServiceCollection services)
-    {
-        services.AddSingleton<AdminMetrics>();
 
         return services;
     }
