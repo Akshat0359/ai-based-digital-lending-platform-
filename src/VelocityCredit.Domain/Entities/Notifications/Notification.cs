@@ -36,6 +36,13 @@ public class Notification : BaseEntity
     public string? RelatedEntityType { get; set; }
     public Guid? RelatedEntityId { get; set; }
 
+    // ── Admin Retry ───────────────────────────────────────────────────────────
+    /// <summary>Admin user who triggered the manual retry.</summary>
+    public Guid? RetryInitiatedBy { get; set; }
+
+    /// <summary>Admin-provided reason for retry.</summary>
+    public string? RetryReason { get; set; }
+
     // ── Domain Methods ────────────────────────────────────────────────────────
 
     /// <summary>
