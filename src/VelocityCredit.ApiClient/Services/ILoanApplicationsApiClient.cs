@@ -84,4 +84,12 @@ public interface ILoanApplicationsApiClient
         Guid applicationId,
         Guid guarantorId,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Reviews (approve or reject) a loan application.
+    /// </summary>
+    Task<ApiResponse<LoanApplicationDetailDto>> ReviewApplicationAsync(
+        Guid applicationId,
+        ReviewApplicationRequest request,
+        CancellationToken cancellationToken = default);
 }

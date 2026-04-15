@@ -129,4 +129,15 @@ public sealed class LoanApplicationsApiClient : ApiClientServiceBase, ILoanAppli
         Guid guarantorId,
         CancellationToken cancellationToken = default)
         => DeleteAsync($"{applicationId}/guarantors/{guarantorId}", cancellationToken);
+
+    /// <inheritdoc/>
+    public Task<ApiResponse<LoanApplicationDetailDto>> ReviewApplicationAsync(
+        Guid applicationId,
+        ReviewApplicationRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return PostAsync<ReviewApplicationRequest, LoanApplicationDetailDto>(
+            $"{applicationId}/review", request, cancellationToken);
+    }
 }
