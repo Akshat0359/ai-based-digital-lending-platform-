@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Polly;
 using Polly.Extensions.Http;
 
@@ -230,10 +231,14 @@ public static class AdminApiClientServiceCollectionExtensions
         where TInterface : class
         where TImplementation : class, TInterface
     {
-        var httpClientBuilder = services.AddHttpClient<TInterface, TImplementation>(client =>
+        // Use the (IServiceProvider, HttpClient) overload so BaseAddress is resolved from
+        // the DI options pipeline at runtime. This ensures IPostConfigureOptions<AdminApiClientOptions>
+        // (e.g. Aspire service discovery fallback) has already applied by the time we read BaseUrl.
+        var httpClientBuilder = services.AddHttpClient<TInterface, TImplementation>((sp, client) =>
         {
-            client.BaseAddress = new Uri(options.BaseUrl);
-            client.Timeout = TimeSpan.FromSeconds(options.TimeoutSeconds);
+            var resolvedOptions = sp.GetRequiredService<IOptions<AdminApiClientOptions>>().Value;
+            client.BaseAddress = new Uri(resolvedOptions.BaseUrl);
+            client.Timeout = TimeSpan.FromSeconds(resolvedOptions.TimeoutSeconds);
             client.DefaultRequestHeaders.Add("Accept", "application/json");
         });
 
