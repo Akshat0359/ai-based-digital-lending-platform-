@@ -55,7 +55,7 @@ The codebase has significant foundational work complete:
 | 1 | **Upload handler is a stub** — returns hardcoded failure | Entire analytics pipeline is non-functional; no transaction data can be processed | [GAP_01 §2](./GAP_01_TRANSACTION_LOG_ANALYZER.md#2-the-critical-gap--uploadtransactionlogcommandhandler) | Medium |
 | 2 | **No `AI` config section in `appsettings.json`** — chatbot defaults to FAQ-only mode | Chatbot cannot use GPT-5.4 Nano without manual config; developers get no guidance | [GAP_04 §2.1](./GAP_04_AI_CHATBOT_OPENAI.md#21--no-ai-configuration-in-appsettings-files) | Small |
 | 3 | **Default `ModelId` is `gpt-4o-mini`** not `gpt-5.4-nano` | Wrong model used even when API key is configured | [GAP_04 §2.2](./GAP_04_AI_CHATBOT_OPENAI.md#22--default-model-id-needs-update-to-gpt-54-nano) | Small |
-| 4 | **`CreditAssessment` not linked to `LoanApplication`** | AI scores exist but are invisible to the lending workflow | [GAP_03 §2.3](./GAP_03_AI_LOAN_DECISIONS.md#23--ai-scores-not-wired-into-loan-approval-flow) | Small |
+| 4 | **`CreditAssessment` not linked to `LoanApplication`** — requires adding `LoanApplicationId` to `GetCreditScoreQuery`, updating the controller, and linking in the handler | AI scores exist but are invisible to the lending workflow | [GAP_03 §2.3](./GAP_03_AI_LOAN_DECISIONS.md#23--ai-scores-not-wired-into-loan-approval-flow) | Medium |
 
 ### 🟡 P1 — Should Fix (Degrades quality of AI decisions)
 
@@ -94,7 +94,9 @@ Week 1 — Core Pipeline (P0 items)
 │   └── Update ChatbotOptions default ModelId
 │
 └── Task 3: Link CreditAssessment to LoanApplication
-    ├── Set LoanApplication.CreditAssessmentId in GetCreditScoreQueryHandler
+    ├── Add optional LoanApplicationId to GetCreditScoreQuery record
+    ├── Update AiController (or add admin endpoint) to accept LoanApplicationId
+    ├── Update GetCreditScoreQueryHandler to set LoanApplication.CreditAssessmentId
     └── Surface assessment in admin application detail view
 
 Week 2 — Quality Improvements (P1 items)

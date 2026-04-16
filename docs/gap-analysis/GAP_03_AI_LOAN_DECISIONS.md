@@ -39,18 +39,27 @@
 
 ### 1.4 API Endpoints — ✅ Working
 
-**File:** `src/VelocityCredit.Api/Controllers/AiController.cs`
+**Borrower-facing AI endpoints** (`src/VelocityCredit.Api/Controllers/AiController.cs`):
 
 | Method | Endpoint | Handler |
 |--------|----------|---------|
 | `POST` | `/api/v1/ai/credit-score` | `GetCreditScoreQueryHandler` |
-| `POST` | `/api/v1/ai/financial-health` | `GetFinancialHealthQueryHandler` |
-| `POST` | `/api/v1/ai/loan-recommendations` | `GetLoanRecommendationsQueryHandler` |
-| `POST` | `/api/v1/ai/anomaly-detection` | `DetectAnomaliesCommandHandler` |
-| `GET` | `/api/v1/ai/credit-assessments` | `GetAllCreditAssessmentsQueryHandler` |
-| `GET` | `/api/v1/ai/credit-assessment` | `GetCreditAssessmentQueryHandler` |
-| `GET` | `/api/v1/ai/anomaly-alerts/{borrowerId}` | `GetAnomalyAlertsQueryHandler` |
-| `POST` | `/api/v1/ai/anomaly-alerts/{alertId}/dismiss` | `DismissAnomalyAlertCommandHandler` |
+| `GET` | `/api/v1/ai/credit-score/{borrowerId}` | `GetCreditAssessmentByBorrowerQueryHandler` |
+| `GET` | `/api/v1/ai/credit-score/application/{applicationId}` | `GetCreditAssessmentByApplicationQueryHandler` |
+| `GET` | `/api/v1/ai/recommendations/{borrowerId}` | `GetLoanRecommendationsQueryHandler` |
+| `GET` | `/api/v1/ai/anomalies/{borrowerId}` | `GetAnomalyAlertsQueryHandler` |
+| `POST` | `/api/v1/ai/anomalies/{alertId}/dismiss` | `DismissAnomalyAlertCommandHandler` |
+| `GET` | `/api/v1/ai/financial-health/{borrowerId}` | `GetFinancialHealthQueryHandler` |
+
+**Admin-only AI endpoints** (`src/VelocityCredit.AdminApi/Controllers/AdminAiController.cs`):
+
+| Method | Endpoint | Handler |
+|--------|----------|---------|
+| `GET` | `/api/v1/admin/ai/dashboard` | `GetAiDashboardQueryHandler` |
+| `GET` | `/api/v1/admin/ai/credit-scores` | `GetAllCreditAssessmentsQueryHandler` |
+| `GET` | `/api/v1/admin/ai/credit-scores/{id}` | `GetCreditAssessmentQueryHandler` |
+| `PUT` | `/api/v1/admin/ai/credit-scores/{id}/override` | `OverrideCreditAssessmentCommandHandler` |
+| `POST` | `/api/v1/admin/ai/anomalies/run` | `TriggerAnomalyDetectionCommandHandler` |
 
 ---
 

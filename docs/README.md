@@ -92,7 +92,8 @@ This hub contains all essential guides, API references, architecture overviews, 
 1. ✅ **[System Architecture Overview — AI Module](SYSTEM_ARCHITECTURE_OVERVIEW.md)** — AI integration approaches
 2. ✅ **[Project Roadmap — Phase 4](PROJECT_ROADMAP.md)** — AI features roadmap
 3. ✅ **[Frontend Screens Map — Module 7](FRONTEND_SCREENS_MAP.md)** — 5 AI screens
-4. 🔮 *AI Features Guide* — Future (not yet designed)
+4. ✅ **[Gap Analysis](gap-analysis/GAP_00_EXECUTIVE_SUMMARY.md)** — Current implementation gaps for AI, analytics, chatbot, and orchestration
+5. 🔮 *AI Features Guide* — Future (not yet designed)
 
 ### I want to get started with development…
 1. ✅ **[Getting Started Guide](GETTING_STARTED.md)** — Complete setup (10 minutes)
@@ -145,6 +146,7 @@ The following guides are planned as lending features are built:
 
 | Document | Description | Status |
 |----------|-------------|--------|
+| `docs/gap-analysis/` | Gap analysis: analytics, AI, chatbot, orchestration gaps vs requirements | ✅ Done |
 | `docs/LENDING_SYSTEM_GUIDE.md` | Loan lifecycle, domain entities, CQRS handlers | 📋 Planned |
 | `docs/PAYMENT_INTEGRATION_GUIDE.md` | Razorpay Checkout, Subscriptions, webhooks | 📋 Planned |
 | `docs/LOG_ANALYZER_GUIDE.md` | File upload, transaction parsing, financial statement generation | 📋 Planned |

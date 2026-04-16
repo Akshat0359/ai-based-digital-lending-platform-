@@ -132,11 +132,11 @@ This follows the same pattern as `RecordEmiPaymentCommandHandler` which orchestr
 **Two implementation approaches:**
 
 #### Approach A — Explicit API Calls (Simpler, Recommended for v1)
-The frontend or admin UI explicitly calls the AI endpoints after the upload completes:
-1. `POST /analytics/upload` → Returns `TransactionLogSummaryDto` (includes `FinancialStatementId`)
-2. `POST /ai/financial-health` → Client passes `BorrowerId` + `FinancialStatementId`
-3. `POST /ai/anomaly-detection` → Client passes `BorrowerId` + `TransactionLogId`
-4. `POST /ai/credit-score` → Client passes `BorrowerId` + loan parameters
+The frontend or admin UI explicitly calls the currently available endpoints after the upload completes:
+1. `POST /api/v1/analytics/upload` → Returns `TransactionLogSummaryDto` (contains `Id`, `FileName`, `RecordCount`, `ParseStatus`, `BankName`). **Note:** This DTO does **not** include `FinancialStatementId` — that field exists only on `TransactionLogDto`. A future contract change or a new endpoint is needed to surface the statement ID in the upload response.
+2. `GET /api/v1/ai/financial-health/{borrowerId}` → Retrieves the borrower's financial health assessment.
+3. `GET /api/v1/ai/anomalies/{borrowerId}` → Retrieves anomaly alerts for the borrower. If anomaly detection must be executed on demand first, use the admin route `POST /api/v1/admin/ai/anomalies/run`, then read results via this GET endpoint.
+4. `POST /api/v1/ai/credit-score` → Client passes `BorrowerId`, `LoanProductId`, `LoanAmount`, `TenureMonths`, `ProposedEmi`.
 
 #### Approach B — MediatR Domain Events (More Automated)
 Publish a `TransactionLogParsedEvent` after statement generation, with subscribers:
@@ -165,7 +165,7 @@ Event handlers:
 1. **When admin requests credit score for an application:**
    - `GetCreditScoreQueryHandler` creates `CreditAssessment`
    - Handler should also set `LoanApplication.CreditAssessmentId = assessment.Id`
-   - This requires the handler to accept an optional `LoanApplicationId` (it already does — `GetCreditScoreQuery.LoanApplicationId` is available in the assessment entity but not used to update the application)
+   - **Contract gap:** The current `GetCreditScoreQuery` only carries `BorrowerId`, `LoanProductId`, `LoanAmount`, `TenureMonths`, and `ProposedEmi` — it does **not** include a `LoanApplicationId` field. Wiring AI scores into lending therefore requires changes to: (a) the query record/DTO to add an optional `LoanApplicationId`, (b) the `AiController` endpoint or a new admin endpoint to accept it, and (c) the handler logic to link the assessment to the application.
 
 2. **When admin reviews an application:**
    - `ReviewApplicationCommandHandler` should load the linked `CreditAssessment`

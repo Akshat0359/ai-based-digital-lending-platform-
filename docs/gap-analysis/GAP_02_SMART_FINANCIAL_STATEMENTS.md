@@ -30,10 +30,10 @@
 
 | Handler | File | Endpoint |
 |---------|------|----------|
-| `GetFinancialStatementQueryHandler` | `src/VelocityCredit.Application/Analytics/Handlers/GetFinancialStatementQueryHandler.cs` | `GET /api/v1/analytics/transaction-logs/{id}/statement` |
-| `GetIncomeAnalysisQueryHandler` | `src/VelocityCredit.Application/Analytics/Handlers/GetIncomeAnalysisQueryHandler.cs` | `GET /api/v1/analytics/transaction-logs/{id}/income` |
-| `GetExpenseAnalysisQueryHandler` | `src/VelocityCredit.Application/Analytics/Handlers/GetExpenseAnalysisQueryHandler.cs` | `GET /api/v1/analytics/transaction-logs/{id}/expenses` |
-| `GetSavingsAnalysisQueryHandler` | `src/VelocityCredit.Application/Analytics/Handlers/GetSavingsAnalysisQueryHandler.cs` | `GET /api/v1/analytics/transaction-logs/{id}/savings` |
+| `GetFinancialStatementQueryHandler` | `src/VelocityCredit.Application/Analytics/Handlers/GetFinancialStatementQueryHandler.cs` | `GET /api/v1/analytics/logs/{logId}/statement` |
+| `GetIncomeAnalysisQueryHandler` | `src/VelocityCredit.Application/Analytics/Handlers/GetIncomeAnalysisQueryHandler.cs` | `GET /api/v1/analytics/logs/{logId}/income` |
+| `GetExpenseAnalysisQueryHandler` | `src/VelocityCredit.Application/Analytics/Handlers/GetExpenseAnalysisQueryHandler.cs` | `GET /api/v1/analytics/logs/{logId}/expenses` |
+| `GetSavingsAnalysisQueryHandler` | `src/VelocityCredit.Application/Analytics/Handlers/GetSavingsAnalysisQueryHandler.cs` | `GET /api/v1/analytics/logs/{logId}/savings` |
 
 ### 1.3 DTOs — ✅ Complete
 
