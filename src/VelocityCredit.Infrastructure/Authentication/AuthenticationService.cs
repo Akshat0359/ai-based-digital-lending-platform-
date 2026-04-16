@@ -8,7 +8,9 @@ using VelocityCredit.Application.Common;
 using VelocityCredit.SharedKernel.Constants;
 using VelocityCredit.Domain.Constants;
 using VelocityCredit.Domain.Entities.Identity;
+using VelocityCredit.Infrastructure.Options;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace VelocityCredit.Infrastructure.Authentication;
 
@@ -23,19 +25,22 @@ public class AuthenticationService : IAuthenticationService
     private readonly IJwtTokenService _jwtTokenService;
     private readonly ITimeProvider _timeProvider;
     private readonly ILogger<AuthenticationService> _logger;
+    private readonly RegistrationOptions _registrationOptions;
 
     public AuthenticationService(
         IUnitOfWork unitOfWork,
         IPasswordHasher passwordHasher,
         IJwtTokenService jwtTokenService,
         ITimeProvider timeProvider,
-        ILogger<AuthenticationService> logger)
+        ILogger<AuthenticationService> logger,
+        IOptions<RegistrationOptions> registrationOptions)
     {
         _unitOfWork = unitOfWork ?? throw new ArgumentNullException(nameof(unitOfWork));
         _passwordHasher = passwordHasher ?? throw new ArgumentNullException(nameof(passwordHasher));
         _jwtTokenService = jwtTokenService ?? throw new ArgumentNullException(nameof(jwtTokenService));
         _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _registrationOptions = (registrationOptions ?? throw new ArgumentNullException(nameof(registrationOptions))).Value;
     }
 
     /// <inheritdoc/>
@@ -78,7 +83,7 @@ public class AuthenticationService : IAuthenticationService
             NormalizedEmail = email.ToUpperInvariant(),
             UserName = userName,
             PasswordHash = _passwordHasher.HashPassword(password),
-            EmailConfirmed = false, // Require email confirmation
+            EmailConfirmed = !_registrationOptions.RequireEmailConfirmation,
             SecurityStamp = Guid.NewGuid().ToString(),
             LockoutEnabled = true,
             AccessFailedCount = 0,
@@ -127,25 +132,31 @@ public class AuthenticationService : IAuthenticationService
 
             await _unitOfWork.SaveChangesAsync(cancellationToken);
 
-            // ✅ FIX #4: Generate secure email confirmation token
-            // This token is time-limited (24 hours) and single-use
-            var confirmationToken = await _unitOfWork.EmailConfirmationTokens.CreateTokenAsync(
-                user.Id,
-                cancellationToken);
+            if (_registrationOptions.RequireEmailConfirmation)
+            {
+                // Generate secure email confirmation token (time-limited, single-use)
+                var confirmationToken = await _unitOfWork.EmailConfirmationTokens.CreateTokenAsync(
+                    user.Id,
+                    cancellationToken);
 
-            _logger.LogInformation(
-                "User {Email} registered successfully with confirmation token expiring at {ExpiresAt}",
-                email,
-                confirmationToken.ExpiresAtUtc);
+                _logger.LogInformation(
+                    "User {Email} registered successfully with confirmation token expiring at {ExpiresAt}",
+                    email,
+                    confirmationToken.ExpiresAtUtc);
 
-            // TODO: Send confirmation email with token
-            // In production, integrate email service to send:
-            // await _emailService.SendEmailConfirmationAsync(user.Email, confirmationToken.Token);
-            // For now, log for development (remove in production)
-            _logger.LogDebug(
-                "Email confirmation token for {Email}: {Token} (Remove this log in production!)",
-                email,
-                confirmationToken.Token);
+                // TODO: Send confirmation email with token
+                // await _emailService.SendEmailConfirmationAsync(user.Email, confirmationToken.Token);
+                _logger.LogDebug(
+                    "Email confirmation token for {Email}: {Token} (Remove this log in production!)",
+                    email,
+                    confirmationToken.Token);
+            }
+            else
+            {
+                _logger.LogInformation(
+                    "User {Email} registered successfully. Email confirmation is disabled — user is auto-confirmed.",
+                    email);
+            }
 
             // Generate authentication result
             return await GenerateAuthenticationResultAsync(user, cancellationToken);

@@ -133,6 +133,10 @@ public static partial class DependencyInjection
         services.AddScoped<IJwtTokenService, JwtTokenService>();
         services.AddScoped<IAuthenticationService, AuthenticationService>();
 
+        // Bind registration options (controls email confirmation requirement)
+        services.Configure<RegistrationOptions>(
+            configuration.GetSection(RegistrationOptions.SectionName));
+
         // Register password validator
         services.AddScoped<IPasswordValidator, PasswordValidator>();
 

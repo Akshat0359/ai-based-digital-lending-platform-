@@ -368,7 +368,8 @@ public sealed class AuthenticationServiceTests
             passwordHasherMock.Object,
             jwtTokenServiceMock.Object,
             timeProviderMock.Object,
-            loggerMock.Object);
+            loggerMock.Object,
+            Microsoft.Extensions.Options.Options.Create(new VelocityCredit.Infrastructure.Options.RegistrationOptions()));
 
         return (service, () => capturedClaims);
     }
