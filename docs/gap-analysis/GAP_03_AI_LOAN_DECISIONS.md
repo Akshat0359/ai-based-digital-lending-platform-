@@ -6,6 +6,100 @@
 
 ---
 
+## 0. The 4 AI Models — Beginner-Friendly Overview
+
+Velocity Credit uses **4 machine learning models** (stored as `.onnx` files) that each answer a different question about a borrower. Think of them as specialized "calculators" that take in numbers about a person's finances and produce a prediction.
+
+### 🔢 Model 1: Credit Scoring (`credit_scoring_v1.onnx`)
+
+**What it answers:** _"How likely is this person to default (not pay back) a loan?"_
+
+**Algorithm:** LightGBM binary classifier — it outputs a probability between 0% and 100%.
+
+**When it's used:** When a borrower applies for a loan and the admin (or system) wants to assess risk before approving.
+
+**Example:**
+> Priya applies for a ₹5,00,000 personal loan. The system feeds her monthly income (₹75,000), age (28), existing EMI (₹8,000), and CIBIL score (720) into the model. It predicts **P(default) = 8%** → "Low Risk" → VelocityScore = 742. The admin sees this score on the application detail page and feels confident approving.
+
+**API endpoint:** `POST /api/v1/ai/credit-score`
+
+---
+
+### 🏦 Model 2: Loan Recommendation (`loan_recommendation_v1.onnx`)
+
+**What it answers:** _"Which type of loan product best fits this borrower?"_
+
+**Algorithm:** XGBoost multi-class classifier — it picks between 4 product types: **Personal**, **Business**, **Education**, **Emergency**.
+
+**When it's used:** After a borrower creates their profile, the system suggests which loan products they should consider (like "Recommended for You" on a shopping site).
+
+**Example:**
+> Rahul is a 35-year-old business owner earning ₹1,20,000/month with ₹15,000 existing EMI. The model outputs probabilities: Personal (22%), **Business (58%)**, Education (12%), Emergency (8%). The system recommends a Business Loan as the top match.
+
+**API endpoint:** `GET /api/v1/ai/recommendations/{borrowerId}`
+
+---
+
+### 🚨 Model 3: Anomaly Detection (`anomaly_detection_v1.onnx`)
+
+**What it answers:** _"Are any of this person's bank transactions suspicious or unusual?"_
+
+**Algorithm:** XGBoost binary classifier with Isolation Forest scoring — it flags transactions that look "abnormal" compared to the person's typical pattern.
+
+**When it's used:** After a borrower uploads their bank statement (CSV), the system scans every transaction to find outliers — unusually large amounts, odd timing, or patterns that might indicate fraud or financial stress.
+
+**Example:**
+> Meera uploads her 6-month HDFC statement. Most transactions are ₹500–₹5,000. The model flags a ₹2,50,000 debit on a Saturday as **"High severity anomaly"** (amount z-score = 4.2, unusual day). The admin reviews this before approving her loan.
+
+**API endpoints:**
+- Admin triggers detection: `POST /api/v1/admin/ai/anomalies/run`
+- Borrower views alerts: `GET /api/v1/ai/anomalies/{borrowerId}`
+
+---
+
+### 💚 Model 4: Financial Health (`financial_health_v3_rf_processed_input.onnx`)
+
+**What it answers:** _"Overall, is this person's financial situation Healthy, At-Risk, or Critical?"_
+
+**Algorithm:** Random Forest binary classifier with 3-class mapping — takes 13 preprocessed features (income, expenses, savings rate, debt ratios, etc.) and classifies overall health.
+
+**When it's used:** To give borrowers and admins a quick "traffic light" summary of financial wellbeing, independent of any specific loan application. Useful for financial literacy dashboards and proactive risk alerts.
+
+**Example:**
+> Arjun earns ₹50,000/month, spends ₹42,000, has ₹5,000 EMI, and only ₹3,000 savings. The model classifies him as **"At-Risk"** (savings rate 6%, DTI ratio high). The system suggests: "Consider reducing discretionary spending before taking on new debt."
+
+**API endpoint:** `GET /api/v1/ai/financial-health/{borrowerId}`
+
+---
+
+### How the Models Work Together (Target Flow)
+
+```
+Borrower uploads bank statement
+    │
+    ▼
+Parse & Categorize transactions (Log Analyzer)
+    │
+    ▼
+Generate Financial Statement (income, expenses, savings)
+    │
+    ├──► Model 3: Anomaly Detection (flag suspicious transactions)
+    ├──► Model 4: Financial Health (classify overall health)
+    │
+    ▼
+Borrower applies for a loan
+    │
+    ├──► Model 1: Credit Scoring (predict default probability)
+    └──► Model 2: Loan Recommendation (suggest best product)
+    │
+    ▼
+Admin reviews application with AI insights visible
+```
+
+> **Current gap:** The models produce predictions, but the results are not yet wired into the loan approval workflow. See sections 2.3 below for details.
+
+---
+
 ## 1. What Is Already Built
 
 ### 1.1 ONNX Model Services — ✅ All Functional
