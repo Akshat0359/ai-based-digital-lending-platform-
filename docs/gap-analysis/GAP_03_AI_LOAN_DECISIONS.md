@@ -96,7 +96,7 @@ Borrower applies for a loan
 Admin reviews application with AI insights visible
 ```
 
-> **Current gap:** The models produce predictions, but the results are not yet wired into the loan approval workflow. See sections 2.3 below for details.
+> **Current gap:** The models produce predictions, but the results are not yet wired into the loan approval workflow. See [§2.3 — AI Scores Not Wired into Loan Approval Flow](#23--ai-scores-not-wired-into-loan-approval-flow) below for details.
 
 ---
 
