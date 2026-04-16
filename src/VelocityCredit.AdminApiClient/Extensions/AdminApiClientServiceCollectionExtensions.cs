@@ -1,11 +1,7 @@
-using VelocityCredit.AdminApiClient.Authentication.Configuration;
-using VelocityCredit.AdminApiClient.Authentication.Handlers;
-using VelocityCredit.AdminApiClient.Authentication.Providers;
-using VelocityCredit.AdminApiClient.Authentication.Services;
-using VelocityCredit.AdminApiClient.Authentication.Storage;
 using VelocityCredit.AdminApiClient.Configuration;
 using VelocityCredit.AdminApiClient.Services;
-using Microsoft.AspNetCore.Components.Authorization;
+using VelocityCredit.ApiClient.Authentication.Configuration;
+using VelocityCredit.ApiClient.Authentication.Handlers;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -17,81 +13,64 @@ namespace VelocityCredit.AdminApiClient.Extensions;
 
 /// <summary>
 /// Extension methods for configuring Admin API client services.
+/// <para>
+/// This library is a thin companion to <c>VelocityCredit.ApiClient</c>: it only registers the
+/// admin-specific typed HTTP clients and reuses the authentication infrastructure
+/// (<c>ITokenStorage</c>, <c>AuthenticationMessageHandler</c>, <c>AuthenticationStateProvider</c>, etc.)
+/// that <c>VelocityCredit.ApiClient</c> provides. Consumers MUST register <c>AddApiClientForWasm</c> /
+/// <c>AddApiClientForServer</c> before calling <c>AddAdminApiClientForWasm</c> / <c>AddAdminApiClientForServer</c>.
+/// </para>
 /// </summary>
 public static class AdminApiClientServiceCollectionExtensions
 {
     /// <summary>
-    /// Adds the Admin API client services with authentication for Blazor WebAssembly applications.
-    /// Uses singleton lifetime for token storage (single-user context).
+    /// Adds the Admin API typed HTTP clients for Blazor WebAssembly.
+    /// Authentication services must already be registered via <c>AddApiClientForWasm</c>.
     /// </summary>
-    /// <param name="services">The service collection.</param>
-    /// <param name="configuration">The configuration.</param>
-    /// <param name="configureAuthentication">Optional action to configure authentication.</param>
-    /// <returns>The service collection for chaining.</returns>
     public static IServiceCollection AddAdminApiClientForWasm(
         this IServiceCollection services,
-        IConfiguration configuration,
-        Action<AuthenticationOptions>? configureAuthentication = null)
+        IConfiguration configuration)
     {
-        return AddAdminApiClient(services, configuration, configureAuthentication, isWasm: true);
+        return AddAdminApiClient(services, configuration);
     }
 
     /// <summary>
-    /// Adds the Admin API client services with authentication for Blazor Server applications.
-    /// Uses scoped lifetime for token storage (per-user/per-circuit isolation).
+    /// Adds the Admin API typed HTTP clients for Blazor Server.
+    /// Authentication services must already be registered via <c>AddApiClientForServer</c>.
     /// </summary>
-    /// <param name="services">The service collection.</param>
-    /// <param name="configuration">The configuration.</param>
-    /// <param name="configureAuthentication">Optional action to configure authentication.</param>
-    /// <returns>The service collection for chaining.</returns>
     public static IServiceCollection AddAdminApiClientForServer(
         this IServiceCollection services,
-        IConfiguration configuration,
-        Action<AuthenticationOptions>? configureAuthentication = null)
+        IConfiguration configuration)
     {
-        return AddAdminApiClient(services, configuration, configureAuthentication, isWasm: false);
+        return AddAdminApiClient(services, configuration);
     }
 
     /// <summary>
-    /// Adds the Admin API client services to the service collection with custom configuration for WASM.
+    /// Adds the Admin API typed HTTP clients with custom options for Blazor WebAssembly.
+    /// Authentication services must already be registered via <c>AddApiClientForWasm</c>.
     /// </summary>
-    /// <param name="services">The service collection.</param>
-    /// <param name="configureOptions">Action to configure the Admin API client options.</param>
-    /// <param name="configureAuthentication">Optional action to configure authentication.</param>
-    /// <returns>The service collection for chaining.</returns>
     public static IServiceCollection AddAdminApiClientForWasm(
         this IServiceCollection services,
-        Action<AdminApiClientOptions> configureOptions,
-        Action<AuthenticationOptions>? configureAuthentication = null)
+        Action<AdminApiClientOptions> configureOptions)
     {
-        return AddAdminApiClient(services, configureOptions, configureAuthentication, isWasm: true);
+        return AddAdminApiClient(services, configureOptions);
     }
 
     /// <summary>
-    /// Adds the Admin API client services to the service collection with custom configuration for Server.
+    /// Adds the Admin API typed HTTP clients with custom options for Blazor Server.
+    /// Authentication services must already be registered via <c>AddApiClientForServer</c>.
     /// </summary>
-    /// <param name="services">The service collection.</param>
-    /// <param name="configureOptions">Action to configure the Admin API client options.</param>
-    /// <param name="configureAuthentication">Optional action to configure authentication.</param>
-    /// <returns>The service collection for chaining.</returns>
     public static IServiceCollection AddAdminApiClientForServer(
         this IServiceCollection services,
-        Action<AdminApiClientOptions> configureOptions,
-        Action<AuthenticationOptions>? configureAuthentication = null)
+        Action<AdminApiClientOptions> configureOptions)
     {
-        return AddAdminApiClient(services, configureOptions, configureAuthentication, isWasm: false);
+        return AddAdminApiClient(services, configureOptions);
     }
 
-    /// <summary>
-    /// Core method to add Admin API client with configuration.
-    /// </summary>
     private static IServiceCollection AddAdminApiClient(
         IServiceCollection services,
-        IConfiguration configuration,
-        Action<AuthenticationOptions>? configureAuthentication,
-        bool isWasm)
+        IConfiguration configuration)
     {
-        // Bind configuration
         services.Configure<AdminApiClientOptions>(
             configuration.GetSection(AdminApiClientOptions.SectionName));
 
@@ -99,146 +78,81 @@ public static class AdminApiClientServiceCollectionExtensions
             .GetSection(AdminApiClientOptions.SectionName)
             .Get<AdminApiClientOptions>() ?? new AdminApiClientOptions();
 
-        var authOptions = ConfigureAuthentication(services, configuration, configureAuthentication);
-
-        RegisterAuthenticationServices(services, authOptions, isWasm);
-        ConfigureHttpClients(services, options, authOptions);
-
+        ConfigureHttpClients(services, options);
         return services;
     }
 
-    /// <summary>
-    /// Core method to add Admin API client with custom configuration.
-    /// </summary>
     private static IServiceCollection AddAdminApiClient(
         IServiceCollection services,
-        Action<AdminApiClientOptions> configureOptions,
-        Action<AuthenticationOptions>? configureAuthentication,
-        bool isWasm)
+        Action<AdminApiClientOptions> configureOptions)
     {
         services.Configure(configureOptions);
 
         var options = new AdminApiClientOptions();
         configureOptions(options);
 
-        var authOptions = new AuthenticationOptions();
-        if (configureAuthentication != null)
-        {
-            services.Configure(configureAuthentication);
-            configureAuthentication(authOptions);
-        }
-
-        RegisterAuthenticationServices(services, authOptions, isWasm);
-        ConfigureHttpClients(services, options, authOptions);
-
+        ConfigureHttpClients(services, options);
         return services;
     }
 
     /// <summary>
-    /// Configures authentication options.
-    /// </summary>
-    private static AuthenticationOptions ConfigureAuthentication(
-        IServiceCollection services,
-        IConfiguration configuration,
-        Action<AuthenticationOptions>? configureAuthentication)
-    {
-        var authOptions = new AuthenticationOptions();
-
-        if (configureAuthentication != null)
-        {
-            services.Configure(configureAuthentication);
-            configureAuthentication(authOptions);
-        }
-        else
-        {
-            services.Configure<AuthenticationOptions>(
-                configuration.GetSection(AuthenticationOptions.SectionName));
-            authOptions = configuration
-                .GetSection(AuthenticationOptions.SectionName)
-                .Get<AuthenticationOptions>() ?? new AuthenticationOptions();
-        }
-
-        return authOptions;
-    }
-
-    /// <summary>
-    /// Registers authentication services based on hosting model.
-    /// </summary>
-    private static void RegisterAuthenticationServices(
-        IServiceCollection services,
-        AuthenticationOptions options,
-        bool isWasm)
-    {
-        if (isWasm)
-        {
-            RegisterAuthenticationServicesForWasm(services, options);
-        }
-        else
-        {
-            RegisterAuthenticationServicesForServer(services, options);
-        }
-    }
-
-    /// <summary>
-    /// Configures all HttpClients with policies and handlers.
+    /// Configures all admin HttpClients with policies and handlers.
     /// </summary>
     private static void ConfigureHttpClients(
         IServiceCollection services,
-        AdminApiClientOptions options,
-        AuthenticationOptions authOptions)
+        AdminApiClientOptions options)
     {
         // User and role management
-        ConfigureHttpClient<IAdminUsersApiClient, AdminUsersApiClient>(services, options, authOptions);
-        ConfigureHttpClient<IAdminRolesApiClient, AdminRolesApiClient>(services, options, authOptions);
-        ConfigureHttpClient<IAdminUserRolesApiClient, AdminUserRolesApiClient>(services, options, authOptions);
-        ConfigureHttpClient<IAdminPermissionsApiClient, AdminPermissionsApiClient>(services, options, authOptions);
-        ConfigureHttpClient<IAdminRolePermissionsApiClient, AdminRolePermissionsApiClient>(services, options, authOptions);
-        ConfigureHttpClient<IAdminUserPermissionsApiClient, AdminUserPermissionsApiClient>(services, options, authOptions);
+        ConfigureHttpClient<IAdminUsersApiClient, AdminUsersApiClient>(services, options);
+        ConfigureHttpClient<IAdminRolesApiClient, AdminRolesApiClient>(services, options);
+        ConfigureHttpClient<IAdminUserRolesApiClient, AdminUserRolesApiClient>(services, options);
+        ConfigureHttpClient<IAdminPermissionsApiClient, AdminPermissionsApiClient>(services, options);
+        ConfigureHttpClient<IAdminRolePermissionsApiClient, AdminRolePermissionsApiClient>(services, options);
+        ConfigureHttpClient<IAdminUserPermissionsApiClient, AdminUserPermissionsApiClient>(services, options);
 
         // Borrower and loan management
-        ConfigureHttpClient<IAdminBorrowersApiClient, AdminBorrowersApiClient>(services, options, authOptions);
-        ConfigureHttpClient<IAdminLoansApiClient, AdminLoansApiClient>(services, options, authOptions);
-        ConfigureHttpClient<IAdminApplicationsApiClient, AdminApplicationsApiClient>(services, options, authOptions);
+        ConfigureHttpClient<IAdminBorrowersApiClient, AdminBorrowersApiClient>(services, options);
+        ConfigureHttpClient<IAdminLoansApiClient, AdminLoansApiClient>(services, options);
+        ConfigureHttpClient<IAdminApplicationsApiClient, AdminApplicationsApiClient>(services, options);
 
         // Financial operations
-        ConfigureHttpClient<IAdminDisbursementsApiClient, AdminDisbursementsApiClient>(services, options, authOptions);
-        ConfigureHttpClient<IAdminPaymentsApiClient, AdminPaymentsApiClient>(services, options, authOptions);
+        ConfigureHttpClient<IAdminDisbursementsApiClient, AdminDisbursementsApiClient>(services, options);
+        ConfigureHttpClient<IAdminPaymentsApiClient, AdminPaymentsApiClient>(services, options);
 
         // Notifications and dashboard
-        ConfigureHttpClient<IAdminNotificationsApiClient, AdminNotificationsApiClient>(services, options, authOptions);
-        ConfigureHttpClient<IAdminDashboardApiClient, AdminDashboardApiClient>(services, options, authOptions);
+        ConfigureHttpClient<IAdminNotificationsApiClient, AdminNotificationsApiClient>(services, options);
+        ConfigureHttpClient<IAdminDashboardApiClient, AdminDashboardApiClient>(services, options);
 
         // Reconciliation and audit
-        ConfigureHttpClient<IAdminReconciliationApiClient, AdminReconciliationApiClient>(services, options, authOptions);
-        ConfigureHttpClient<IAdminAuditLogApiClient, AdminAuditLogApiClient>(services, options, authOptions);
+        ConfigureHttpClient<IAdminReconciliationApiClient, AdminReconciliationApiClient>(services, options);
+        ConfigureHttpClient<IAdminAuditLogApiClient, AdminAuditLogApiClient>(services, options);
 
         // AI and analytics
-        ConfigureHttpClient<IAdminAiApiClient, AdminAiApiClient>(services, options, authOptions);
-        ConfigureHttpClient<IAdminAnalyticsApiClient, AdminAnalyticsApiClient>(services, options, authOptions);
+        ConfigureHttpClient<IAdminAiApiClient, AdminAiApiClient>(services, options);
+        ConfigureHttpClient<IAdminAnalyticsApiClient, AdminAnalyticsApiClient>(services, options);
 
         // System initialization (uses auth handler but the initialize endpoint is AllowAnonymous)
-        ConfigureHttpClient<IAdminInitializationApiClient, AdminInitializationApiClient>(services, options, authOptions);
+        ConfigureHttpClient<IAdminInitializationApiClient, AdminInitializationApiClient>(services, options);
     }
 
     /// <summary>
-    /// Configures an individual HTTP client.
+    /// Configures an individual HTTP client. Uses the fully qualified type name as the HttpClient
+    /// registration name to avoid collisions with <c>VelocityCredit.ApiClient</c> types that share
+    /// the same short name (e.g. both libraries expose <c>IAdminApplicationsApiClient</c>). The
+    /// default <c>AddHttpClient&lt;T&gt;()</c> uses the short type name, which collides when both
+    /// libraries are registered together.
     /// </summary>
     private static void ConfigureHttpClient<TInterface, TImplementation>(
         IServiceCollection services,
         AdminApiClientOptions options,
-        AuthenticationOptions authOptions,
         bool useAuthHandler = true)
         where TInterface : class
         where TImplementation : class, TInterface
     {
-        // Use the fully qualified type name as the HttpClient registration name to avoid
-        // collisions with VelocityCredit.ApiClient types that share the same short name
-        // (e.g. both projects have IAdminApplicationsApiClient). The default AddHttpClient<T>()
-        // uses the short type name, which collides when both libraries are registered together.
-        // Also use the (IServiceProvider, HttpClient) overload so BaseAddress is resolved from
-        // the DI options pipeline at runtime, ensuring IPostConfigureOptions<AdminApiClientOptions>
-        // (e.g. Aspire service discovery fallback) has already applied by the time we read BaseUrl.
         var clientName = typeof(TInterface).FullName!;
+
+        // Resolve BaseAddress from IOptions at runtime so IPostConfigureOptions<AdminApiClientOptions>
+        // (e.g. Aspire service discovery fallback) has already applied by the time the URL is read.
         var httpClientBuilder = services.AddHttpClient<TInterface, TImplementation>(clientName, (sp, client) =>
         {
             var resolvedOptions = sp.GetRequiredService<IOptions<AdminApiClientOptions>>().Value;
@@ -247,7 +161,6 @@ public static class AdminApiClientServiceCollectionExtensions
             client.DefaultRequestHeaders.Add("Accept", "application/json");
         });
 
-        // Add retry policy if enabled
         if (options.EnableRetryPolicy)
         {
             httpClientBuilder.AddPolicyHandler((serviceProvider, request) =>
@@ -257,7 +170,6 @@ public static class AdminApiClientServiceCollectionExtensions
                     serviceProvider.GetRequiredService<ILogger<TImplementation>>()));
         }
 
-        // Add circuit breaker if enabled
         if (options.EnableCircuitBreaker)
         {
             httpClientBuilder.AddPolicyHandler((serviceProvider, request) =>
@@ -267,59 +179,30 @@ public static class AdminApiClientServiceCollectionExtensions
                     serviceProvider.GetRequiredService<ILogger<TImplementation>>()));
         }
 
-        // Add authentication handler if enabled and requested
-        if (useAuthHandler && authOptions.AutoAttachToken)
+        // Attach the shared VelocityCredit.ApiClient AuthenticationMessageHandler, which reads
+        // the JWT token written to browser localStorage (or in-memory store) during login.
+        // AutoAttachToken is resolved at request time from the configured AuthenticationOptions.
+        if (useAuthHandler)
         {
-            httpClientBuilder.AddHttpMessageHandler<AuthenticationMessageHandler>();
+            httpClientBuilder.AddHttpMessageHandler(sp =>
+            {
+                var authOptions = sp.GetRequiredService<IOptions<AuthenticationOptions>>().Value;
+                if (!authOptions.AutoAttachToken)
+                {
+                    return new PassthroughHandler();
+                }
+
+                return sp.GetRequiredService<AuthenticationMessageHandler>();
+            });
         }
     }
 
     /// <summary>
-    /// Registers authentication services for Blazor WebAssembly with singleton token storage.
+    /// A no-op <see cref="DelegatingHandler"/> used when token auto-attach is disabled. It simply
+    /// forwards the request down the pipeline without adding any Authorization header.
     /// </summary>
-    private static void RegisterAuthenticationServicesForWasm(
-        IServiceCollection services,
-        AuthenticationOptions options)
+    private sealed class PassthroughHandler : DelegatingHandler
     {
-        // Register token storage as SINGLETON for WASM (single-user context)
-        if (options.UseBrowserStorage)
-        {
-            services.AddSingleton<ITokenStorage, BrowserLocalTokenStorage>();
-        }
-        else
-        {
-            services.AddSingleton<ITokenStorage, InMemoryTokenStorage>();
-        }
-
-        // Register core authentication services
-        services.AddScoped<ITokenManager, TokenManager>();
-        services.AddTransient<AuthenticationMessageHandler>();
-
-        // Register authentication state provider for Blazor
-        services.AddScoped<ApiAuthenticationStateProvider>();
-        services.AddScoped<AuthenticationStateProvider>(sp =>
-            sp.GetRequiredService<ApiAuthenticationStateProvider>());
-    }
-
-    /// <summary>
-    /// Registers authentication services for Blazor Server with scoped token storage.
-    /// </summary>
-    private static void RegisterAuthenticationServicesForServer(
-        IServiceCollection services,
-        AuthenticationOptions options)
-    {
-        // Register token storage as SCOPED for Server (per-user/per-circuit isolation)
-        // Note: Browser storage is not used for Server, always use in-memory
-        services.AddScoped<ITokenStorage, InMemoryTokenStorage>();
-
-        // Register core authentication services
-        services.AddScoped<ITokenManager, TokenManager>();
-        services.AddTransient<AuthenticationMessageHandler>();
-
-        // Register authentication state provider for Blazor
-        services.AddScoped<ApiAuthenticationStateProvider>();
-        services.AddScoped<AuthenticationStateProvider>(sp =>
-            sp.GetRequiredService<ApiAuthenticationStateProvider>());
     }
 
     /// <summary>
@@ -332,7 +215,7 @@ public static class AdminApiClientServiceCollectionExtensions
     {
         return HttpPolicyExtensions
             .HandleTransientHttpError()
-            .Or<TaskCanceledException>() // Handle timeouts
+            .Or<TaskCanceledException>()
             .WaitAndRetryAsync(
                 retryCount,
                 retryAttempt => TimeSpan.FromSeconds(baseDelaySeconds * Math.Pow(2, retryAttempt - 1)),
@@ -363,7 +246,7 @@ public static class AdminApiClientServiceCollectionExtensions
     {
         return HttpPolicyExtensions
             .HandleTransientHttpError()
-            .Or<TaskCanceledException>() // Handle timeouts
+            .Or<TaskCanceledException>()
             .CircuitBreakerAsync(
                 handledEventsAllowedBeforeBreaking: failureThreshold,
                 durationOfBreak: TimeSpan.FromSeconds(durationSeconds),

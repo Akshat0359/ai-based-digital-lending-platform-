@@ -13,7 +13,9 @@ AdminWeb depends on **two API client libraries**:
 
 ### Shared Authentication Token
 
-Both client libraries share the same `localStorage` key (`velocitycredit_auth_token`). The login flow authenticates via the regular API and stores the JWT token. The Admin API accepts the same token because both APIs share the same JWT secret and Identity database.
+`VelocityCredit.AdminApiClient` depends on `VelocityCredit.ApiClient` and reuses its authentication infrastructure (`ITokenStorage`, `AuthenticationMessageHandler`, `AuthenticationStateProvider`, `IAuthenticationService`). There is exactly one registration of each DI service, and a single login populates the JWT token used by both API clients. The Admin API accepts the token because both APIs share the same JWT secret and Identity database.
+
+**Registration order matters** — `AddApiClientForWasm` must be called **before** `AddAdminApiClientForWasm` because the latter relies on the auth services registered by the former.
 
 ## Running with Aspire (Recommended)
 

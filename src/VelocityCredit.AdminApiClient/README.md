@@ -1,19 +1,31 @@
 # VelocityCredit.AdminApiClient
 
-A .NET 10 typed HTTP client library for the VelocityCredit Admin API. Built on `HttpClientFactory` with Polly resilience policies, structured logging, and JWT authentication.
+A .NET 10 typed HTTP client library for the VelocityCredit Admin API. Built on `HttpClientFactory` with Polly resilience policies and structured logging.
 
-## Authentication & Token Storage
+## Architecture
 
-The AdminApiClient **shares the same authentication token** as the primary `VelocityCredit.ApiClient`. Both libraries read/write the same browser `localStorage` key (`velocitycredit_auth_token`).
+`VelocityCredit.AdminApiClient` is a **thin companion** to `VelocityCredit.ApiClient`. It adds admin-specific typed HTTP clients that target the Admin API host, and **reuses** the entire authentication stack from `VelocityCredit.ApiClient`:
 
-**Important:** The user authenticates via the regular API's `/api/v1/authentication/login` endpoint (handled by `VelocityCredit.ApiClient`). The JWT token returned is valid for both the regular API and the Admin API since they share the same JWT secret and Identity database. The AdminApiClient's `AuthenticationMessageHandler` reads the stored token and attaches it as a `Bearer` header to all outgoing admin API requests.
+- `ITokenStorage` (browser `localStorage` or in-memory)
+- `ITokenManager`
+- `AuthenticationMessageHandler` (attaches `Bearer` header)
+- `AuthenticationStateProvider` (Blazor auth state)
+- `IAuthenticationService` (login/logout/register)
+
+This means a single login flow populates the token for both API clients, and there is exactly one registration of each DI service.
+
+> **Prerequisite:** Consumers MUST call `AddApiClientForWasm` / `AddApiClientForServer` **before** calling the corresponding Admin extension. The Admin extension only registers the admin HTTP clients; all auth services come from `VelocityCredit.ApiClient`.
 
 ## Configuration
 
-Add the following to your `appsettings.json`:
+Add the following to `appsettings.json`:
 
 ```json
 {
+  "ApiClient": {
+    "BaseUrl": "",
+    "TimeoutSeconds": 30
+  },
   "AdminApiClient": {
     "BaseUrl": "",
     "TimeoutSeconds": 30,
@@ -29,25 +41,30 @@ Add the following to your `appsettings.json`:
 }
 ```
 
-> **Note:** When running under Aspire, leave `BaseUrl` empty. The `AdminApiClientOptionsPostConfigure` in AdminWeb resolves the URL from Aspire service discovery keys (`services:admin-api:https:0`). When running without Aspire, the fallback is `https://localhost:7290` (matching the Admin API's `launchSettings.json`).
+> **Note:** When running under Aspire, leave `BaseUrl` empty for both clients. `ApiClientOptionsPostConfigure` and `AdminApiClientOptionsPostConfigure` in AdminWeb resolve URLs from Aspire service discovery keys. Fallbacks match each API's `launchSettings.json` (`https://localhost:7123` for the main API, `https://localhost:7290` for the Admin API).
 
 ## Registration
 
 ### Blazor WebAssembly
 
 ```csharp
+// Required: register auth + main API clients first
+builder.Services.AddApiClientForWasm(builder.Configuration);
+
+// Then: register the admin typed HTTP clients (reuses auth from above)
 builder.Services.AddAdminApiClientForWasm(builder.Configuration);
 ```
 
 ### Blazor Server
 
 ```csharp
+builder.Services.AddApiClientForServer(builder.Configuration);
 builder.Services.AddAdminApiClientForServer(builder.Configuration);
 ```
 
-### Dual Registration with ApiClient
+### HttpClient Name Collisions
 
-AdminWeb registers **both** `AddApiClientForWasm` (for shared UI authentication) and `AddAdminApiClientForWasm` (for admin operations). Four interface names overlap between the two libraries (`IAdminApplicationsApiClient`, `IAdminDashboardApiClient`, `IAdminReconciliationApiClient`, `IAdminAuditLogApiClient`). To avoid `HttpClient` factory name collisions, AdminApiClient registers its HttpClients using the fully qualified type name (e.g. `VelocityCredit.AdminApiClient.Services.IAdminApplicationsApiClient`) instead of the default short name. This is handled automatically by the DI extensions.
+Four interface names overlap between `VelocityCredit.ApiClient` and `VelocityCredit.AdminApiClient` (`IAdminApplicationsApiClient`, `IAdminDashboardApiClient`, `IAdminReconciliationApiClient`, `IAdminAuditLogApiClient`). The default `AddHttpClient<T>()` derives the client factory name from the short type name, which would collide when both libraries are registered together. AdminApiClient registers its HttpClients using the fully qualified type name (e.g. `VelocityCredit.AdminApiClient.Services.IAdminApplicationsApiClient`) to guarantee uniqueness. This is handled automatically by the DI extension.
 
 ## Available Clients
 

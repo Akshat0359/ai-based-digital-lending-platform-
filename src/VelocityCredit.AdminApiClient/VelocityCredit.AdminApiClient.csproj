@@ -16,6 +16,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\VelocityCredit.ApiClient\VelocityCredit.ApiClient.csproj" />
     <ProjectReference Include="..\VelocityCredit.Contracts\VelocityCredit.Contracts.csproj" />
   </ItemGroup>
 

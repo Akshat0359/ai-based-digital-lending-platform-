@@ -87,4 +87,60 @@ public class DualRegistrationTests
         apiClientApplications.Should().BeOfType<VelocityCredit.ApiClient.Services.AdminApplicationsApiClient>();
         adminApiClientApplications.Should().BeOfType<VelocityCredit.AdminApiClient.Services.AdminApplicationsApiClient>();
     }
+
+    /// <summary>
+    /// Verifies that AdminApiClient does NOT re-register the scoped <see cref="AuthenticationStateProvider"/>
+    /// (a Microsoft framework type). If it did, the second registration would override ApiClient's
+    /// <c>ApiAuthenticationStateProvider</c>, breaking the shared UI components that depend on it.
+    /// </summary>
+    [Fact]
+    public void AdminApiClient_ShouldNotDuplicate_AuthenticationStateProvider()
+    {
+        // Arrange — register ApiClient only
+        var config = BuildMinimalConfig();
+        var servicesWithApiClientOnly = new ServiceCollection();
+        servicesWithApiClientOnly.AddLogging();
+        servicesWithApiClientOnly.AddApiClientForWasm(config);
+
+        var apiClientAuthStateRegistrations = servicesWithApiClientOnly
+            .Count(d => d.ServiceType == typeof(Microsoft.AspNetCore.Components.Authorization.AuthenticationStateProvider));
+
+        // Arrange — register both
+        var servicesWithBoth = new ServiceCollection();
+        servicesWithBoth.AddLogging();
+        servicesWithBoth.AddApiClientForWasm(config);
+        servicesWithBoth.AddAdminApiClientForWasm(config);
+
+        var bothAuthStateRegistrations = servicesWithBoth
+            .Count(d => d.ServiceType == typeof(Microsoft.AspNetCore.Components.Authorization.AuthenticationStateProvider));
+
+        // Assert — registering AdminApiClient should not add another AuthenticationStateProvider
+        bothAuthStateRegistrations.Should().Be(apiClientAuthStateRegistrations,
+            "AdminApiClient must not re-register Microsoft's AuthenticationStateProvider — " +
+            "it should reuse the one registered by ApiClient");
+    }
+
+    /// <summary>
+    /// Verifies that AdminApiClient does NOT re-register the singleton <c>ITokenStorage</c>.
+    /// Reusing ApiClient's token store guarantees a single source of truth for the JWT token
+    /// and avoids duplicate localStorage reads/writes.
+    /// </summary>
+    [Fact]
+    public void AdminApiClient_ShouldNotDuplicate_TokenStorage()
+    {
+        // Arrange
+        var config = BuildMinimalConfig();
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddApiClientForWasm(config);
+        services.AddAdminApiClientForWasm(config);
+
+        // Act
+        var tokenStorageRegistrations = services
+            .Count(d => d.ServiceType == typeof(VelocityCredit.ApiClient.Authentication.Storage.ITokenStorage));
+
+        // Assert — only ApiClient should have registered ITokenStorage
+        tokenStorageRegistrations.Should().Be(1,
+            "AdminApiClient must reuse ApiClient's ITokenStorage, not register another one");
+    }
 }
