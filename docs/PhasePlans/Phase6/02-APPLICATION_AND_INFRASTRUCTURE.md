@@ -14,29 +14,36 @@
 #### 9.1.1 `UpdateBorrowerProfileCommand`
 
 > **Purpose:** Update editable borrower profile fields (name, phone, address, employment, income).
+>
+> **Relationship to existing command:** The codebase already has `VelocityCredit.Application.Lending.Commands.Borrower.UpdateBorrowerProfileCommand` with required (non-nullable) fields and a required `RowVersion`. Phase 6 **extends** the existing command rather than creating a new one. The existing command's required fields and `RowVersion` contract remain intact; Phase 6 adds KYC-aware field-locking logic and the `ProfileUpdatedEvent` domain event to the existing handler.
 
 | Field | Type | Notes |
 |-------|------|-------|
-| `FirstName` | `string?` | Only if KycStatus != Verified |
-| `LastName` | `string?` | Only if KycStatus != Verified |
-| `PhoneNumber` | `string?` | Format: +91XXXXXXXXXX |
-| `AddressLine1` | `string?` | MaxLength 200 |
+| `FirstName` | `string` | Required; only accepted if KycStatus != Verified |
+| `LastName` | `string` | Required; only accepted if KycStatus != Verified |
+| `DateOfBirth` | `DateOnly` | Required; immutable after KYC submission (handler rejects changes) |
+| `Gender` | `Gender` | Required; immutable after KYC submission (handler rejects changes) |
+| `PhoneNumber` | `string` | Required; format: +91XXXXXXXXXX |
+| `Email` | `string` | Required; immutable (handler rejects changes) |
+| `AddressLine1` | `string` | Required, MaxLength 200 |
 | `AddressLine2` | `string?` | MaxLength 200 |
-| `City` | `string?` | MaxLength 100 |
-| `State` | `string?` | Valid Indian state |
-| `PinCode` | `string?` | 6 digits |
+| `City` | `string` | Required, MaxLength 100 |
+| `State` | `string` | Required; valid Indian state |
+| `PinCode` | `string` | Required; 6 digits |
+| `EmploymentType` | `EmploymentType` | Required; immutable after KYC verification |
 | `EmployerName` | `string?` | Required when EmploymentType == Salaried |
-| `MonthlyIncome` | `decimal?` | Positive value |
-| `ExistingEmiAmount` | `decimal?` | Non-negative value |
+| `MonthlyIncome` | `decimal` | Required, positive value |
+| `ExistingEmiAmount` | `decimal` | Required, non-negative value |
+| `RowVersion` | `byte[]` | **Required.** Optimistic concurrency token from the last profile read. Client must supply the `BorrowerProfileDto.RowVersion` value unchanged. |
 
 **Action Steps:**
 1. Get current user ID from `ICurrentUser`
 2. Load `Borrower` by `UserId` with tracking enabled
-3. Validate editable field constraints (KYC status checks)
-4. Apply only non-null fields (partial update pattern)
-5. If `MonthlyIncome` or `ExistingEmiAmount` changed AND user has active loan → raise `ProfileUpdatedEvent`
-6. Update `RowVersion` — return HTTP 409 on concurrency conflict
-7. Call `IUnitOfWork.SaveChangesAsync()`
+3. Validate editable field constraints (KYC status checks — reject changes to locked fields)
+4. Attach the client-supplied `RowVersion` as the expected concurrency token on the loaded entity
+5. Apply field updates (reject immutable fields; apply mutable fields)
+6. If `MonthlyIncome` or `ExistingEmiAmount` changed AND user has active loan → raise `ProfileUpdatedEvent`
+7. Call `IUnitOfWork.SaveChangesAsync()` — EF Core translates any `RowVersion` mismatch into `DbUpdateConcurrencyException`, which the handler maps to HTTP 409
 
 **Returns:** `Result<BorrowerProfileDto>`
 
@@ -124,12 +131,11 @@
 4. Validate `NewPassword` using `IPasswordValidator`
 5. Hash new password using `IPasswordHasher.HashPassword()`
 6. Update `ApplicationUser.PasswordHash`
-7. Update `ApplicationUser.SecurityStamp` (forces JWT invalidation)
+7. Update `ApplicationUser.SecurityStamp` (invalidates refresh-token/session continuation; see Section 25.3 for scope)
 8. Revoke ALL sessions except current (reason: `"PasswordChanged"`)
-9. Create `LoginHistory` entry (AuthenticationMethod: `"Password"`, type: change)
-10. Send `SecurityAlert` notification (email always, SMS/Push per preferences)
-11. Raise `PasswordChangedEvent`
-12. Save via `IUnitOfWork` (single transaction)
+9. Send `SecurityAlert` notification (email always, SMS/Push per preferences)
+10. Raise `PasswordChangedEvent` (captured via `AdminAuditLog` or a dedicated security audit trail — NOT via `LoginHistory`, which is reserved for login attempts only)
+11. Save via `IUnitOfWork` (single transaction)
 
 **Returns:** `Result<Unit>`
 
@@ -153,11 +159,13 @@
 2. If user has an inactive `TotpSecret` (abandoned setup) → delete it
 3. Generate 20-byte random secret using `RandomNumberGenerator`
 4. Encode to Base32
-5. Encrypt using `IDataProtector` with purpose `"TotpSecret"`
+5. Encrypt using `IDataProtector` with purpose `TotpProtectionPurpose` (constant: `"VelocityCredit.TotpSecret.v1"`)
 6. Create `TotpSecret` entity (IsActive = false)
 7. Generate QR code URI: `otpauth://totp/VelocityCredit:{email}?secret={base32}&issuer=VelocityCredit&digits=6&period=30`
 8. Generate QR code PNG image using `QRCoder`
 9. Save entity via `IUnitOfWork`
+
+> **Note:** Define and reuse a single constant `TotpProtectionPurpose = "VelocityCredit.TotpSecret.v1"` across all encrypt/decrypt flows (Setup, Verify, Disable, Login). Never use a different purpose string for TOTP secrets.
 
 **Returns:** `Result<Setup2faDto>` containing:
 - `QrCodeImageBase64` — PNG as Base64 (for `<img>` tag)
@@ -451,7 +459,7 @@
 
 **Action Steps:**
 1. Load `UserSession` where `UserId == currentUserId AND IsActive == true`, ordered by `LastActivityAtUtc DESC`
-2. Mark which session matches the current request's refresh token hash (for "Current session" badge)
+2. Read `ICurrentUser.SessionId` (from the `"sid"` JWT claim) and flag the matching session as `IsCurrent = true`
 
 **Returns:** `Result<List<SessionDto>>` — each entry includes:
 - `SessionId`
@@ -1258,50 +1266,90 @@ services.Configure<LoginHistoryCleanupOptions>(configuration.GetSection("Backgro
 
 ## 18. Infrastructure — Integration with Existing Auth Flow
 
-### 18.1 Login Flow Modifications
+### 18.1 Refresh Token Migration (from `ApplicationUser.RefreshToken` to `UserSession`)
+
+> **Background:** The current codebase stores the raw refresh token on `ApplicationUser.RefreshToken` (nullable `nvarchar(512)`) and validates by direct DB lookup (`Users.GetByRefreshTokenAsync`). Phase 6 migrates to the `UserSession`-based approach where only a SHA-256 hash of the refresh token is stored.
+
+**Migration Steps (schema + code):**
+
+1. **Schema migration:** Add `UserSessions` table (see Section 15.2) — this is part of `AddProfileAndSecurityEntities` migration
+2. **Code: Login flow** — On successful login, create a `UserSession` row with `RefreshTokenHash = SHA256(refreshToken)` in addition to setting `ApplicationUser.RefreshToken` (dual-write for backward compatibility during rollout)
+3. **Code: Refresh flow** — Update `RefreshTokenHandler` to first look up `UserSession` by hash; fall back to legacy `ApplicationUser.RefreshToken` lookup if no session found (graceful migration of existing tokens)
+4. **Code: Logout flow** — Revoke `UserSession` row AND clear `ApplicationUser.RefreshToken`
+5. **Data backfill** — For existing users with active refresh tokens, create `UserSession` rows on their next token refresh (lazy migration — no bulk backfill needed)
+6. **Deprecate legacy field** — After all active refresh tokens have rotated through the new flow (configurable monitoring period, e.g., 30 days), remove the fallback lookup and mark `ApplicationUser.RefreshToken` as deprecated
+7. **Final cleanup migration** — In a subsequent release, drop the `RefreshToken` and `RefreshTokenExpiryTime` columns from `ApplicationUser`
+
+> **Key constraint:** During the migration window, both mechanisms must work. The `UserSession` lookup is authoritative; the `ApplicationUser.RefreshToken` lookup is the fallback.
+
+### 18.2 Login Flow Modifications
 
 The existing `AuthenticationService.LoginAsync()` must be extended to:
 
-1. **Create `LoginHistory` entry** (before returning token):
-   - On success: `LoginHistory.Create(userId, true, ip, userAgent, "Password", null, false, sessionId)`
-   - On failure: `LoginHistory.Create(userId, false, ip, userAgent, "Password", failureReason, false, null)`
+1. **On failed login attempt** (wrong password, locked account, etc.):
+   - Create `LoginHistory` entry immediately: `LoginHistory.Create(userId, false, ip, userAgent, "Password", failureReason, false, null)`
 
-2. **Create `UserSession` entry** on successful login:
-   - `UserSession.Create(userId, SHA256(refreshToken), ip, userAgent, expiresAt)`
+2. **On successful password verification for users WITHOUT 2FA:**
+   - Create `UserSession` entry: `UserSession.Create(userId, SHA256(refreshToken), ip, userAgent, expiresAt)`
    - Check active session count ≤ 10; if exceeded, revoke oldest
+   - Create `LoginHistory` entry: `LoginHistory.Create(userId, true, ip, userAgent, "Password", null, false, sessionId)`
+   - Return full JWT + refresh token
 
-3. **Detect suspicious login** (new device/location):
+3. **On successful password verification for users WITH 2FA enabled:**
+   - Do **NOT** create `LoginHistory` or `UserSession` yet (password correct ≠ fully authenticated)
+   - Return partial JWT (short-lived, 5 min, with `"2fa_pending": "true"` claim and `"pending_user_id"` claim)
+   - `LoginHistory` and `UserSession` are created only after successful 2FA verification (see Section 18.5)
+
+4. **Detect suspicious login** (new device/location) — evaluated only after full authentication:
    - Compare `IpAddress` and `DeviceType+Browser+OS` against recent `LoginHistory`
    - If no match in last 30 days → raise `SuspiciousLoginEvent`
 
-### 18.2 Token Refresh Flow Modifications
+### 18.3 Token Refresh Flow Modifications
 
 The existing `RefreshTokenHandler` must be extended to:
 
-1. **Find `UserSession` by refresh token hash**
+1. **Find `UserSession` by refresh token hash** (primary lookup); fall back to legacy `ApplicationUser.RefreshToken` during migration window
 2. **If session not found or inactive** → reject refresh
 3. **Update `UserSession.UpdateActivity()`** — updates `LastActivityAtUtc`
 4. **Rotate refresh token** → update `UserSession.RefreshTokenHash` with new hash
 
-### 18.3 Logout Flow Modifications
+### 18.4 Logout Flow Modifications
 
 The existing `AuthenticationService.LogoutAsync()` must be extended to:
 
 1. **Revoke the current `UserSession`** with reason `"UserRevoked"`
 
-### 18.4 2FA Login Flow (New)
+### 18.5 2FA Login Flow (New)
 
 When `ApplicationUser.TwoFactorEnabled == true`:
 
 1. Standard login (email + password) succeeds → return **partial** JWT:
    - Short-lived (5 minutes)
-   - Contains claim `"2fa_pending": "true"`
+   - Contains claims `"2fa_pending": "true"` and `"pending_user_id": "{userId}"`
    - Does NOT contain role/permission claims
+   - **No `LoginHistory` or `UserSession` created at this stage** (user is not yet fully authenticated)
 2. Frontend detects `2fa_pending` claim → redirects to `/login/verify-2fa`
 3. User enters 6-digit TOTP code
 4. POST `/api/v1/authentication/verify-2fa` with code + partial JWT
-5. Server verifies TOTP → issues **full** JWT with all claims
-6. `LoginHistory` entry updated: `TwoFactorUsed = true`
+5. Server verifies TOTP → on success:
+   - Create `UserSession` entry (as in normal login)
+   - Write a **new** `LoginHistory` entry with `TwoFactorUsed = true` and `Success = true` (append-only — no updates to any existing record)
+   - Issue **full** JWT with all claims + `SessionId` claim (see Section 18.6)
+6. On TOTP failure → write `LoginHistory` entry with `Success = false`, `FailureReason = "Invalid2faCode"` or `"Expired2faCode"`
+
+> **Important:** `LoginHistory` is append-only (`AuditLogEntity`). Login events are only written, never updated. For 2FA users, a single successful `LoginHistory` entry is created after full authentication (not before), preserving audit integrity.
+
+### 18.6 Session Identification in JWT
+
+> **Problem:** The `GetActiveSessionsQuery` needs to identify which session belongs to the current request (for the "THIS DEVICE" badge). However, the sessions endpoint is authenticated via bearer access token, which does not include the refresh token.
+
+**Solution:** Include a `session_id` claim in the JWT access token at issuance time:
+
+1. When creating a `UserSession` on login (or after 2FA verification), include the `UserSession.Id` as a JWT claim: `"sid": "{sessionId}"`
+2. `GetActiveSessionsQuery` reads `ICurrentUser.SessionId` (extracted from the `"sid"` claim) to flag `IsCurrent = true` on the matching session
+3. `RevokeSessionCommand` can compare `SessionId` from the command with `ICurrentUser.SessionId` to detect "revoking current session" without needing the refresh token
+
+> This avoids requiring the refresh token in API requests and provides a stable, reliable linkage between access token and session.
 
 ---
 

@@ -13,7 +13,7 @@
 
 | Layer | Mechanism | Details |
 |-------|-----------|---------|
-| **Encryption at rest** | ASP.NET Core Data Protection API | `IDataProtector` with purpose string `"VelocityCredit.TotpSecret.v1"`; AES-256-CBC under the hood |
+| **Encryption at rest** | ASP.NET Core Data Protection API | `IDataProtector` with purpose string `"VelocityCredit.TotpSecret.v1"`; provides authenticated encryption (concrete algorithms depend on platform/version/configuration — do not pin a specific cipher) |
 | **Key management** | Data Protection key ring | Default: file-system key ring in development; Azure Key Vault `DataProtection` key in production |
 | **Secret lifecycle** | Overwrite on disable | When 2FA is disabled, `EncryptedSecret` field is overwritten with empty string before entity deletion |
 | **Backup code storage** | bcrypt hash | Work factor 12; raw codes shown once during setup, then never retrievable |
@@ -54,7 +54,7 @@
 |---------|---------------|
 | **Old password required** | Must provide current password; prevents unauthorized change if device is borrowed |
 | **Session revocation** | All sessions EXCEPT current revoked on password change |
-| **SecurityStamp rotation** | `ApplicationUser.SecurityStamp` updated to invalidate all existing JWTs |
+| **SecurityStamp rotation** | `ApplicationUser.SecurityStamp` updated to invalidate refresh-token/session continuation. Note: already-issued JWT access tokens are **not** invalidated by stamp rotation alone — the current codebase does not include `SecurityStamp` as a JWT claim or validate it per request. Stamp rotation prevents session renewal via refresh token (the refresh flow checks stamp). To invalidate in-flight access tokens, rely on session revocation + short access token TTL (default 15 min). |
 | **Notification** | Security alert email sent (regardless of notification preferences — email always sent for `SecurityAlert`) |
 | **Rate limiting** | 3 attempts per 5 minutes to prevent brute-force on current password |
 
@@ -647,7 +647,7 @@ Document Vault can start after Profile stream completes (shares file storage inf
 | `QRCoder` | Latest stable | QR code image generation | MIT | ✅ Yes |
 | `UAParser` | Latest stable | User-Agent string parsing | Apache 2.0 | ✅ Yes |
 | `MaxMind.GeoIP2` | Latest stable | GeoIP lookups (optional) | Apache 2.0 | ✅ Yes |
-| `SixLabors.ImageSharp` | Latest stable | Image processing (resize, validate) | Apache 2.0 (non-commercial) / Commercial | ✅ Yes |
+| `SixLabors.ImageSharp` | Latest stable | Image processing (resize, validate) | Verify license for the selected ImageSharp version (Six Labors licensing terms apply; check current terms before commercial deployment) | ✅ Yes |
 
 > **Note:** Check each package against GitHub Advisory Database before adding. Use central package management (`Directory.Packages.props`) for version control.
 

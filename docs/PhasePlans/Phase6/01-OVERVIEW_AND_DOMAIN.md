@@ -613,7 +613,7 @@ DeviceInfo.Parse(userAgentString):
 | Download URL: signed, 5-minute expiry | `IDocumentStorageService.GetSignedUrlAsync()` | — |
 | Direct blob URL never exposed to client | All access via signed URLs | — |
 | Virus scan before making file accessible | Quarantine → scan → available OR rejected | `"File failed security scan"` |
-| Re-upload: replaces existing document (old file deleted from storage) | Upsert logic in handler | — |
+| Re-upload: supersedes the active document version; the prior physical file/blob is **retained** for compliance (not deleted from storage); the prior DB row is soft-deleted and signed URL issuance is blocked for it | Supersede logic in handler: soft-delete old `Document` row, create new row, retain old blob | — |
 | Document expiry: salary slips > 3 months, bank statements > 6 months | Background job checks `CreatedAtUtc` | Triggers `DocumentExpiry` notification |
 | Access logging: every preview/download logged | `DocumentAccessLog` (in Phase 2 — reuse) | — |
 

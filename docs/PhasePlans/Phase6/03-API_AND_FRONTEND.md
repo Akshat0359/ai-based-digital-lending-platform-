@@ -11,10 +11,17 @@
 
 ### 19.1 Profile Endpoints
 
+> **Route compatibility note:** The codebase already exposes borrower profile endpoints at `/api/v1/borrower/profile` (used by the existing `BorrowerApiClient`). Phase 6 **does not introduce duplicate routes**. The `/api/v1/profile` routes below are convenience aliases that delegate to the same handlers and services as `/api/v1/borrower/profile`. Profile data has a single source of truth (the `Borrower` entity + existing `UpdateBorrowerProfileCommand`).
+>
+> **Migration strategy:**
+> - Implement `/api/v1/profile` and `/api/v1/profile/avatar` as thin controller actions that delegate to the same MediatR handlers used by `/api/v1/borrower/profile`.
+> - Keep `/api/v1/borrower/profile` fully supported and unchanged until all API clients are migrated.
+> - After all clients have migrated, `/api/v1/borrower/profile` can be formally deprecated in a later phase; this document does not require that change.
+
 | # | Method | Route | Auth | Policy | Description |
 |---|--------|-------|------|--------|-------------|
-| 1 | `GET` | `/api/v1/profile` | ✅ Bearer | `User` | Get current user's full profile |
-| 2 | `PUT` | `/api/v1/profile` | ✅ Bearer | `User` | Update profile fields (partial) |
+| 1 | `GET` | `/api/v1/profile` | ✅ Bearer | `User` | Alias for `GET /api/v1/borrower/profile`; get current user's full profile |
+| 2 | `PUT` | `/api/v1/profile` | ✅ Bearer | `User` | Alias for `PUT /api/v1/borrower/profile`; update profile fields |
 | 3 | `GET` | `/api/v1/profile/avatar` | ✅ Bearer | `User` | Get avatar signed URL |
 | 4 | `POST` | `/api/v1/profile/avatar` | ✅ Bearer | `User` | Upload/replace avatar |
 | 5 | `DELETE` | `/api/v1/profile/avatar` | ✅ Bearer | `User` | Remove avatar |
@@ -124,19 +131,24 @@
 {
   "firstName": "Rahul",
   "lastName": "Sharma",
+  "dateOfBirth": "1992-05-15",
+  "gender": "Male",
   "phoneNumber": "+919876543210",
+  "email": "rahul.sharma@example.com",
   "addressLine1": "42, MG Road",
   "addressLine2": "Near Metro Station",
   "city": "Bangalore",
   "state": "Karnataka",
   "pinCode": "560001",
+  "employmentType": "Salaried",
   "employerName": "TechCorp India Pvt Ltd",
   "monthlyIncome": 90000.00,
-  "existingEmiAmount": 10000.00
+  "existingEmiAmount": 10000.00,
+  "rowVersion": "AAAAAAAAB9M="
 }
 ```
 
-> **Note:** Only non-null fields are updated (JSON Merge Patch semantics). Fields that are null or omitted are left unchanged.
+> **Note:** This delegates to the existing `UpdateBorrowerProfileCommand` which has required (non-nullable) fields and a required `RowVersion` (Base64-encoded `byte[]`). All fields must be provided. The `rowVersion` must match the value from the most recent GET response; a stale value results in HTTP 409. Immutable fields (PAN, Aadhaar, DOB after KYC, etc.) are submitted as-is; the handler validates they haven't changed.
 
 **Response (200):** Same structure as GET `/profile` with updated values.
 
@@ -146,8 +158,8 @@
 |------|-----------|
 | 400 | Validation errors (phone format, pin code, etc.) |
 | 404 | Borrower not found |
-| 409 | Concurrency conflict (stale `RowVersion`) |
-| 422 | Attempt to edit locked field after KYC |
+| 409 | Concurrency conflict (stale `RowVersion` — another update occurred since last read) |
+| 422 | Attempt to change an immutable field after KYC submission/verification |
 
 ---
 
