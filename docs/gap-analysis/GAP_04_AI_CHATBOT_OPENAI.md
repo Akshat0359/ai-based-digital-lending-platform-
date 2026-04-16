@@ -91,7 +91,7 @@ public sealed class ChatbotOptions
 | `src/VelocityCredit.AdminApi/appsettings.json` | ❌ No |
 
 **Impact:** Without the `AI` section:
-- `ChatbotOptions.ApiKey` is `null` → chatbot falls back to FAQ-only mode
+- `ChatbotOptions.ApiKey` is `null` → chatbot falls back to FAQ-only mode (note: API key will migrate from `AI:Chatbot:ApiKey` to shared `AI:OpenAI:ApiKey`)
 - `ChatbotOptions.ModelId` defaults to `gpt-4o-mini` instead of `gpt-5.4-nano`
 - ONNX `ModelsPath` uses default `"AI/Models"` (happens to be correct, but should be explicit)
 - **NEW:** GPT-based transaction categorization service cannot function without an API key — uploads will always fall back to the keyword-based engine
@@ -104,6 +104,9 @@ public sealed class ChatbotOptions
 {
   "AI": {
     "ModelsPath": "AI/Models",
+    "OpenAI": {
+      "ApiKey": ""
+    },
     "Chatbot": {
       "Provider": "OpenAI",
       "ModelId": "gpt-5.4-nano",
@@ -138,11 +141,11 @@ public sealed class ChatbotOptions
 ```bash
 # Option 1: .NET User Secrets (Development)
 cd src/VelocityCredit.Api
-dotnet user-secrets set "AI:Chatbot:ApiKey" "sk-your-openai-key-here"
+dotnet user-secrets set "AI:OpenAI:ApiKey" "sk-your-openai-key-here"
 
-# The same API key is shared between chatbot and transaction categorization
+# This shared API key is used by both chatbot and transaction categorization.
 # Option 2: Environment Variable (Production / CI)
-export AI__Chatbot__ApiKey="sk-your-openai-key-here"
+export AI__OpenAI__ApiKey="sk-your-openai-key-here"
 ```
 
 ### 2.2 🔴 Default Model ID Needs Update to GPT-5.4 Nano
@@ -185,7 +188,7 @@ This also needs to be reflected in:
    - Accepts a list of unique `(Description, IsCredit)` pairs
    - Constructs a prompt including the full 30-category taxonomy
    - Calls OpenAI GPT-5.4 Nano with JSON mode for structured responses
-   - Parses the response into `GptCategorisationResult` objects
+   - Parses the response into `GptCategorizationResult` objects
    - Handles errors gracefully (returns `null` to trigger keyword fallback)
 
 3. **`TransactionCategorizationOptions` configuration** — New options class for categorization-specific settings:
@@ -212,7 +215,7 @@ public sealed class TransactionCategorizationOptions
 
 4. **DI Registration** — Register in `AddPhase4AiServices()` alongside the chatbot service
 
-5. **Shared API Key** — The categorization service reuses the same OpenAI API key as the chatbot (`AI:Chatbot:ApiKey`). This simplifies configuration — a single key enables both chatbot and transaction categorization.
+5. **Shared API Key** — The categorization service reuses the same OpenAI API key as the chatbot (`AI:OpenAI:ApiKey`). This simplifies configuration — a single key enables both chatbot and transaction categorization.
 
 **Key Differences from Chatbot Integration:**
 
@@ -296,7 +299,7 @@ With the new GPT-based transaction categorization, there are now **two distinct 
 | **Chatbot** | `SemanticKernelChatbotService` | User sends chat message | Conversational (multi-turn with function calling) | Free-text + tool calls |
 | **Transaction Categorization** | `OpenAiTransactionCategorizationService` (NEW) | File upload → categorization step | Batch classification (single-shot) | Structured JSON array |
 
-Both share the same OpenAI API key but can be configured with different model parameters (temperature, max tokens) for optimal performance.
+Both share the same OpenAI API key (`AI:OpenAI:ApiKey`) but can be configured with different model parameters (temperature, max tokens) for optimal performance.
 
 ---
 

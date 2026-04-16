@@ -63,7 +63,7 @@ The handler is the linchpin that connects all the existing components. It must i
 
 1. **Extract unique descriptions with credit/debit flag**: De-duplicate all `RawTransactionRow` descriptions and pair each unique description with a boolean `isCredit` flag derived from the transaction type (credit = `true`, debit = `false`).
 2. **Send to OpenAI GPT-5.4 Nano**: Call the GPT-based categorization service (`ITransactionCategorizationAiService`) with the batch of unique descriptions + credit/debit flags, along with the full expanded category taxonomy (see [§2A.2](#2a2--expanded-category-taxonomy)).
-3. **Build a lookup dictionary**: GPT returns a categorization for each unique description. Build a `Dictionary<(string Description, bool IsCredit), GptCategorisationResult>` for O(1) lookup.
+3. **Build a lookup dictionary**: GPT returns a categorization for each unique description. Build a `Dictionary<(string Description, bool IsCredit), GptCategorizationResult>` for O(1) lookup.
 4. **Apply categories to all transaction rows**: For each `RawTransactionRow`, look up its description + credit/debit flag in the dictionary and map to `TransactionRecord` entities with category, sub-category, confidence, and income/expense flag.
 5. **Fallback**: If the GPT API call fails (network error, rate limit, timeout), fall back to the existing `TransactionCategorizationEngine` keyword-based approach. Log a warning so the user knows the categorization used the fallback method.
 
@@ -139,7 +139,7 @@ Extract unique (Description, IsCredit) pairs
 └──────────────────────────────────────────────────────────┘
     │
     ▼
-Build lookup: Dict<(Description, IsCredit), GptCategorisationResult>
+Build lookup: Dict<(Description, IsCredit), GptCategorizationResult>
     │
     ▼
 Apply to ALL transaction rows (many rows share the same description)
@@ -342,14 +342,14 @@ public interface ITransactionCategorizationAiService
     /// Categorization result for each description, or null if the API call fails
     /// (caller should fall back to keyword-based engine).
     /// </returns>
-    Task<IReadOnlyList<GptCategorisationResult>?> CategorizeAsync(
+    Task<IReadOnlyList<GptCategorizationResult>?> CategorizeAsync(
         IReadOnlyList<TransactionDescriptionInput> descriptions,
         CancellationToken cancellationToken);
 }
 
 public record TransactionDescriptionInput(string Description, bool IsCredit);
 
-public record GptCategorisationResult(
+public record GptCategorizationResult(
     string Description,
     bool IsCredit,
     string Category,
@@ -430,7 +430,7 @@ This is a nice-to-have for v1 since bank statements are typically a few hundred 
 5. Implement response parsing with fallback to keyword engine for individual failures
 6. Add unit tests for the service (mock OpenAI responses)
 
-**Dependencies:** Requires the `AI:Chatbot:ApiKey` configuration (see [GAP_04 §2.1](./GAP_04_AI_CHATBOT_OPENAI.md#21--no-ai-configuration-in-appsettings-files)).
+**Dependencies:** Requires the `AI:OpenAI:ApiKey` configuration (see [GAP_04 §2.1](./GAP_04_AI_CHATBOT_OPENAI.md#21--no-ai-configuration-in-appsettings-files)).
 
 ### 3.5 Keyword-Based Engine Needs Role Change
 
