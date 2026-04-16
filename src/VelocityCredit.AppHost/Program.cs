@@ -37,9 +37,11 @@ if (useDockerDatabase)
         .WithReference(api)  // This configures the API URL for the Web app
         .WithExternalHttpEndpoints();
 
-    // Admin Blazor WebAssembly - references the Admin API
+    // Admin Blazor WebAssembly - references both Admin API and regular API
+    // (regular API provides authentication endpoints used by shared UI components)
     var adminWeb = builder.AddProject<Projects.VelocityCredit_AdminWeb>("admin-web")
         .WithReference(adminApi)  // This configures the Admin API URL for the Admin Web app
+        .WithReference(api)       // This configures the regular API URL for auth (login/register/logout)
         .WithExternalHttpEndpoints();
 }
 else
@@ -65,9 +67,11 @@ else
         .WithReference(api)  // This configures the API URL for the Web app
         .WithExternalHttpEndpoints();
 
-    // Admin Blazor WebAssembly - references the Admin API
+    // Admin Blazor WebAssembly - references both Admin API and regular API
+    // (regular API provides authentication endpoints used by shared UI components)
     var adminWeb = builder.AddProject<Projects.VelocityCredit_AdminWeb>("admin-web")
         .WithReference(adminApi)  // This configures the Admin API URL for the Admin Web app
+        .WithReference(api)       // This configures the regular API URL for auth (login/register/logout)
         .WithExternalHttpEndpoints();
 }
 
