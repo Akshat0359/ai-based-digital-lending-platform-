@@ -71,37 +71,37 @@ MediatR supports `INotification` for domain events, but no domain events are pub
          └─────────── NO DATA FLOWS BETWEEN MODULES ──────────────────────────┘
 ```
 
-### Target State: Orchestrated Pipeline
+### Target State: Orchestrated Pipeline (Updated for GPT Categorization)
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────────────────┐
 │                         Transaction Processing Orchestrator                          │
-│  (MediatR handler or Dedicated Service — coordinates the full lifecycle)             │
+│  (MediatR handler — coordinates the full lifecycle including GPT categorization)     │
 └──────┬──────────────────┬───────────────────┬───────────────────┬───────────────────┘
        │                  │                   │                   │
        ▼                  ▼                   ▼                   ▼
   ┌─────────┐      ┌────────────┐      ┌────────────┐      ┌──────────────┐
   │ Step 1:  │      │ Step 2:    │      │ Step 3:    │      │ Step 4:      │
-  │ Parse &  │ ───► │ Generate   │ ───► │ Run AI     │ ───► │ Link to      │
-  │ Categorize│      │ Financial  │      │ Assessment │      │ Loan App     │
-  │ Upload   │      │ Statement  │      │ (optional) │      │ (optional)   │
+  │ Parse &  │ ───► │ GPT AI     │ ───► │ Generate   │ ───► │ Run AI       │
+  │ Extract  │      │ Categorize │      │ Financial  │      │ Assessment   │
+  │ Upload   │      │ (30 cats)  │      │ Statement  │      │ (optional)   │
   └─────────┘      └────────────┘      └────────────┘      └──────────────┘
-                                               │
-                                               ▼
-                                        ┌────────────┐
-                                        │ Step 3b:   │
-                                        │ Anomaly    │
-                                        │ Detection  │
-                                        └────────────┘
+                         │                                         │
+                         │ fallback                                ▼
+                   ┌─────▼──────┐                           ┌────────────┐
+                   │ Keyword    │                           │ Step 4b:   │
+                   │ Engine     │                           │ Anomaly    │
+                   │ (offline)  │                           │ Detection  │
+                   └────────────┘                           └────────────┘
 ```
 
 ---
 
 ## 3. Specific Orchestration Gaps
 
-### 3.1 🔴 GAP: Upload → Parse → Categorize → Statement (Primary Pipeline)
+### 3.1 🔴 GAP: Upload → Parse → GPT Categorize → Statement (Primary Pipeline)
 
-**What's missing:** A single coordinated flow from file upload to financial statement creation.
+**What's missing:** A single coordinated flow from file upload to financial statement creation, now including GPT-based AI categorization as the primary approach.
 
 **Current:** `UploadTransactionLogCommandHandler` is a stub (returns failure). Even if it were implemented, it only needs to call the existing components in sequence — this is orchestration work, not new feature work.
 
@@ -115,15 +115,25 @@ UploadTransactionLogCommandHandler
   ├── 2. Create TransactionLog entity (Pending)
   ├── 3. Resolve parser (TransactionParserResolver)
   ├── 4. Parse file (ITransactionParser.ParseAsync)
-  ├── 5. Categorize rows (TransactionCategorizationEngine)
-  ├── 6. Detect recurrence (RecurrenceDetector)
-  ├── 7. Create TransactionRecord entities
-  ├── 8. Generate FinancialStatement (FinancialStatementGenerator)
-  ├── 9. Update TransactionLog status (Parsed/PartiallyParsed/Failed)
-  └── 10. SaveChangesAsync (single DB transaction via ITransactionalCommand)
+  ├── 5. Extract unique (Description, IsCredit) pairs from parsed rows
+  ├── 6. GPT Categorize (ITransactionCategorizationAiService.CategorizeAsync)
+  │       ├── Send unique descriptions + credit/debit flags + 30-category taxonomy
+  │       ├── Receive: category, subCategory, confidence, isLikelyRecurring per description
+  │       └── On failure: fall back to TransactionCategorizationEngine (keyword-based)
+  ├── 7. Apply categories to all rows → create TransactionRecord entities
+  ├── 8. Detect recurrence (RecurrenceDetector + category-based recurrence signals)
+  ├── 9. Generate FinancialStatement (FinancialStatementGenerator) with expanded breakdowns
+  ├── 10. Update TransactionLog status (Parsed/PartiallyParsed/Failed)
+  └── 11. SaveChangesAsync (single DB transaction via ITransactionalCommand)
 ```
 
 This follows the same pattern as `RecordEmiPaymentCommandHandler` which orchestrates the payment flow using `PaymentOrchestrationContext`.
+
+**Key orchestration change from previous spec:** Step 6 is new — the GPT categorization call is an async external API call within the pipeline. The orchestrator must handle:
+- API latency (2–4 seconds for ~100 descriptions)
+- API failure (graceful fallback to keyword engine)
+- Response parsing errors (fall back per-description if needed)
+- Token/rate limits (batch descriptions into chunks of 100 if > 100 unique descriptions)
 
 ### 3.2 🔴 GAP: Statement → AI Scoring (Cross-Module Trigger)
 
@@ -261,21 +271,25 @@ The existing codebase uses MediatR extensively. The recommended approach is to u
 
 ## 5. Implementation Roadmap
 
-### Phase 1 — Wire the Core Pipeline (P0)
-1. Implement `UploadTransactionLogCommandHandler` as the upload orchestrator
-2. Link `CreditAssessment` to `LoanApplication` in `GetCreditScoreQueryHandler`
-3. Surface AI assessment in admin application detail view
+### Phase 1 — Wire the Core Pipeline with GPT Categorization (P0)
+1. Implement `ITransactionCategorizationAiService` + `OpenAiTransactionCategorizationService`
+2. Implement `UploadTransactionLogCommandHandler` as the upload orchestrator (with GPT categorization as primary, keyword engine as fallback)
+3. Add expanded 30-category taxonomy as a configuration constant
+4. Update `FinancialStatementGenerator` with new structured breakdown fields (essential/discretionary/debt service)
+5. Link `CreditAssessment` to `LoanApplication` in `GetCreditScoreQueryHandler`
+6. Surface AI assessment in admin application detail view
 
 ### Phase 2 — Add Cross-Module Triggers (P1)
-4. Implement `LoanProductPlugin` and `EligibilityPlugin` for chatbot
-5. Implement real AI dashboard metrics (reuse `DashboardAggregationService` pattern)
-6. Add auto-regeneration of financial statement after category override
+7. Implement `LoanProductPlugin` and `EligibilityPlugin` for chatbot
+8. Implement real AI dashboard metrics (reuse `DashboardAggregationService` pattern)
+9. Add auto-regeneration of financial statement after category override
+10. Update keyword-based `TransactionCategorizationEngine` to support 30 categories (for fallback consistency)
 
 ### Phase 3 — Event-Driven Automation (P2)
-7. Publish `TransactionLogParsedEvent` after upload pipeline completes
-8. Add event handlers for auto-triggering anomaly detection and financial health assessment
-9. Implement `FinancialSummaryPlugin` and `CreditScorePlugin` for chatbot
-10. Add conversation history → financial context for personalized chatbot responses
+11. Publish `TransactionLogParsedEvent` after upload pipeline completes
+12. Add event handlers for auto-triggering anomaly detection and financial health assessment
+13. Implement `FinancialSummaryPlugin` and `CreditScorePlugin` for chatbot (leveraging expanded category data)
+14. Add conversation history → financial context for personalized chatbot responses
 
 ---
 
@@ -283,9 +297,10 @@ The existing codebase uses MediatR extensively. The recommended approach is to u
 
 | Test | Status | Priority |
 |------|--------|----------|
-| Upload pipeline: file → parse → categorize → recurrence → statement | ❌ Missing | 🔴 P0 |
+| Upload pipeline: file → parse → GPT categorize → recurrence → statement | ❌ Missing | 🔴 P0 |
+| Upload pipeline: GPT categorization failure → keyword fallback → statement | ❌ Missing | 🔴 P0 |
 | Credit score → application linkage | ❌ Missing | 🔴 P0 |
 | Admin review with AI assessment visible | ❌ Missing | 🟡 P1 |
 | Chatbot + LoanProductPlugin integration | ❌ Missing | 🟡 P1 |
-| End-to-end: upload → statement → AI score → loan decision | ❌ Missing | 🟡 P1 |
+| End-to-end: upload → GPT categorize → statement → AI score → loan decision | ❌ Missing | 🟡 P1 |
 | Domain event publication and handling | ❌ Missing | 🟢 P2 |

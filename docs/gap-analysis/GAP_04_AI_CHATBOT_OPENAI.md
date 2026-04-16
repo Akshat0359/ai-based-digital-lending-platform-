@@ -1,9 +1,9 @@
 # GAP 04 — AI Chatbot & OpenAI API Integration
 
-> **Priority:** 🟡 High — Chatbot service is functional with Semantic Kernel but needs configuration, model update, and richer plugins  
+> **Priority:** 🟡 High — Chatbot service is functional with Semantic Kernel but needs configuration, model update, and richer plugins. Additionally, OpenAI is now used for **transaction categorization** as the primary categorization method.  
 > **Requirement:** "Integrate an AI chatbot (API key required) for user interaction"  
 > **LLM Target:** OpenAI GPT-5.4 Nano  
-> **Current Status:** Chatbot works with OpenAI API + Ollama fallback, but is configured for `gpt-4o-mini` by default, has only 2 plugins (EMI Calculator + FAQ), and the `AI` config section is missing from all `appsettings.json` files.
+> **Current Status:** Chatbot works with OpenAI API + Ollama fallback, but is configured for `gpt-4o-mini` by default, has only 2 plugins (EMI Calculator + FAQ), and the `AI` config section is missing from all `appsettings.json` files. The new GPT-based transaction categorization service (see [GAP_01 §2A](./GAP_01_TRANSACTION_LOG_ANALYZER.md#2a--gpt-based-transaction-categorization-direct-approach)) also requires OpenAI API access.
 
 ---
 
@@ -91,9 +91,10 @@ public sealed class ChatbotOptions
 | `src/VelocityCredit.AdminApi/appsettings.json` | ❌ No |
 
 **Impact:** Without the `AI` section:
-- `ChatbotOptions.ApiKey` is `null` → chatbot falls back to FAQ-only mode
+- `ChatbotOptions.ApiKey` is `null` → chatbot falls back to FAQ-only mode (note: API key will migrate from `AI:Chatbot:ApiKey` to shared `AI:OpenAI:ApiKey`)
 - `ChatbotOptions.ModelId` defaults to `gpt-4o-mini` instead of `gpt-5.4-nano`
 - ONNX `ModelsPath` uses default `"AI/Models"` (happens to be correct, but should be explicit)
+- **NEW:** GPT-based transaction categorization service cannot function without an API key — uploads will always fall back to the keyword-based engine
 
 **Required:** Add an `AI` configuration section to `appsettings.json` (with a placeholder for the API key) and a developer-friendly example. **The actual API key must NOT be committed to source control.** Use .NET User Secrets or environment variables.
 
@@ -103,11 +104,21 @@ public sealed class ChatbotOptions
 {
   "AI": {
     "ModelsPath": "AI/Models",
+    "OpenAI": {
+      "ApiKey": ""
+    },
     "Chatbot": {
       "Provider": "OpenAI",
       "ModelId": "gpt-5.4-nano",
       "MaxTokens": 1024,
       "Temperature": 0.3
+    },
+    "TransactionCategorization": {
+      "ModelId": "gpt-5.4-nano",
+      "MaxTokens": 4096,
+      "Temperature": 0.1,
+      "TimeoutSeconds": 30,
+      "MaxDescriptionsPerBatch": 100
     },
     "CreditScoring": {
       "ModelFileName": "credit_scoring_v1.onnx"
@@ -130,10 +141,11 @@ public sealed class ChatbotOptions
 ```bash
 # Option 1: .NET User Secrets (Development)
 cd src/VelocityCredit.Api
-dotnet user-secrets set "AI:Chatbot:ApiKey" "sk-your-openai-key-here"
+dotnet user-secrets set "AI:OpenAI:ApiKey" "sk-your-openai-key-here"
 
+# This shared API key is used by both chatbot and transaction categorization.
 # Option 2: Environment Variable (Production / CI)
-export AI__Chatbot__ApiKey="sk-your-openai-key-here"
+export AI__OpenAI__ApiKey="sk-your-openai-key-here"
 ```
 
 ### 2.2 🔴 Default Model ID Needs Update to GPT-5.4 Nano
@@ -154,14 +166,70 @@ This also needs to be reflected in:
 - `appsettings.json` AI section (see 2.1 above)
 - System prompt (optional — current prompt is model-agnostic)
 - Documentation
+- Transaction categorization service configuration
 
 **GPT-5.4 Nano characteristics relevant to this integration:**
-- 272K–400K context window — sufficient for full FAQ + conversation history + tool definitions
+- 272K–400K context window — sufficient for full FAQ + conversation history + tool definitions + batch transaction categorization (200+ descriptions)
 - Full function calling support — critical for Semantic Kernel plugins
 - Streaming and tool use supported
 - Cost: ~$0.20/M input tokens, ~$1.25/M output tokens
+- **JSON mode support** — essential for structured transaction categorization responses
 
-### 2.3 🟡 Missing Chatbot Plugins (Planned in Phase 4 Docs, Not Implemented)
+### 2.3 🔴 GPT-Based Transaction Categorization Service (NEW)
+
+> **This is a new integration point for OpenAI.** See [GAP_01 §2A](./GAP_01_TRANSACTION_LOG_ANALYZER.md#2a--gpt-based-transaction-categorization-direct-approach) for the full categorization specification.
+
+**Current State:** No GPT-based transaction categorization exists. The `TransactionCategorizationEngine` uses keyword matching only.
+
+**What Needs to Be Built:**
+
+1. **`ITransactionCategorizationAiService` interface** — Application layer contract for GPT-based categorization
+2. **`OpenAiTransactionCategorizationService` implementation** — Infrastructure layer service that:
+   - Accepts a list of unique `(Description, IsCredit)` pairs
+   - Constructs a prompt including the full 30-category taxonomy
+   - Calls OpenAI GPT-5.4 Nano with JSON mode for structured responses
+   - Parses the response into `GptCategorizationResult` objects
+   - Handles errors gracefully (returns `null` to trigger keyword fallback)
+
+3. **`TransactionCategorizationOptions` configuration** — New options class for categorization-specific settings:
+
+```csharp
+public sealed class TransactionCategorizationOptions
+{
+    /// <summary>OpenAI model to use for categorization. Defaults to GPT-5.4 Nano.</summary>
+    public string ModelId { get; set; } = "gpt-5.4-nano";
+    
+    /// <summary>Max tokens for the categorization response.</summary>
+    public int MaxTokens { get; set; } = 4096;
+    
+    /// <summary>Temperature for categorization (lower = more deterministic).</summary>
+    public float Temperature { get; set; } = 0.1f;
+    
+    /// <summary>Timeout in seconds for the API call.</summary>
+    public int TimeoutSeconds { get; set; } = 30;
+    
+    /// <summary>Maximum unique descriptions per API call batch.</summary>
+    public int MaxDescriptionsPerBatch { get; set; } = 100;
+}
+```
+
+4. **DI Registration** — Register in `AddPhase4AiServices()` alongside the chatbot service
+
+5. **Shared API Key** — The categorization service reuses the same OpenAI API key as the chatbot (`AI:OpenAI:ApiKey`). This simplifies configuration — a single key enables both chatbot and transaction categorization.
+
+**Key Differences from Chatbot Integration:**
+
+| Aspect | Chatbot | Transaction Categorization |
+|--------|---------|---------------------------|
+| **Interaction pattern** | Conversational (multi-turn) | Single-shot batch request |
+| **Response format** | Free-text + function calls | Structured JSON array |
+| **Temperature** | 0.3 (some creativity) | 0.1 (highly deterministic) |
+| **Max tokens** | 1024 (short responses) | 4096 (large batch responses) |
+| **Fallback** | FAQ-only mode | Keyword-based engine |
+| **Frequency** | Per user message | Per file upload |
+| **Uses Semantic Kernel?** | Yes (SK plugins) | Optional (can use raw OpenAI client or SK) |
+
+### 2.4 🟡 Missing Chatbot Plugins (Planned in Phase 4 Docs, Not Implemented)
 
 The Phase 4 plan documents (`docs/PhasePlans/Phase4PartialPlan/03-AIChatbot.md`) describe 4 plugins. Only 2 exist:
 
@@ -186,7 +254,7 @@ The Phase 4 plan documents (`docs/PhasePlans/Phase4PartialPlan/03-AIChatbot.md`)
 - SK function: `check_eligibility(borrowerId)` — returns eligible products with reasons
 - Internally calls the existing `CheckProductEligibilityQueryHandler` logic
 
-### 2.4 🟡 Chatbot Has No Access to Borrower's Financial Data
+### 2.5 🟡 Chatbot Has No Access to Borrower's Financial Data
 
 Currently, the chatbot cannot answer personalized questions like:
 - "What is my credit score?"
@@ -205,7 +273,12 @@ Currently, the chatbot cannot answer personalized questions like:
 
 **Note:** These plugins must be user-scoped (only return data for the authenticated user). The `ChatbotKernelFactory` would need to accept a `userId` parameter and inject it into the plugins.
 
-### 2.5 🟢 Conversation History Truncation Strategy
+**Enhancement from GPT categorization:** With the expanded 30-category taxonomy, the `FinancialSummaryPlugin` can provide much richer responses. For example:
+- "Your essential fixed expenses (rent, EMI, insurance, utilities) are ₹35,000/month (47% of income)"
+- "You're saving ₹8,000/month via SIP — great savings discipline!"
+- "Your discretionary spending (shopping, dining, travel) is ₹12,000/month — there's room to optimize"
+
+### 2.6 🟢 Conversation History Truncation Strategy
 
 **Current:** The system loads the full conversation history (up to 100 messages) and sends it to the LLM. With GPT-5.4 Nano's 272K+ context window, this is unlikely to cause token overflow, but it increases cost.
 
@@ -217,7 +290,20 @@ This is not a blocker for v1 given GPT-5.4 Nano's large context window and low p
 
 ---
 
-## 3. Test Coverage Gaps
+## 3. OpenAI Integration Points Summary
+
+With the new GPT-based transaction categorization, there are now **two distinct OpenAI integration points** in the system:
+
+| Integration Point | Service | When Called | Prompt Type | Response Format |
+|-------------------|---------|------------|-------------|-----------------|
+| **Chatbot** | `SemanticKernelChatbotService` | User sends chat message | Conversational (multi-turn with function calling) | Free-text + tool calls |
+| **Transaction Categorization** | `OpenAiTransactionCategorizationService` (NEW) | File upload → categorization step | Batch classification (single-shot) | Structured JSON array |
+
+Both share the same OpenAI API key (`AI:OpenAI:ApiKey`) but can be configured with different model parameters (temperature, max tokens) for optimal performance.
+
+---
+
+## 4. Test Coverage Gaps
 
 | Test | Status | Priority |
 |------|--------|----------|
@@ -225,6 +311,9 @@ This is not a blocker for v1 given GPT-5.4 Nano's large context window and low p
 | EMI calculator formula validation | ✅ Complete | — |
 | FAQ keyword matching | ✅ Complete | — |
 | PII (Aadhaar) detection in messages | ✅ Complete | — |
+| `OpenAiTransactionCategorizationService` — successful categorization | ❌ Missing (service doesn't exist) | 🔴 P0 |
+| `OpenAiTransactionCategorizationService` — API failure fallback | ❌ Missing (service doesn't exist) | 🔴 P0 |
+| `OpenAiTransactionCategorizationService` — malformed JSON response handling | ❌ Missing (service doesn't exist) | 🟡 P1 |
 | `LoanProductPlugin` unit tests | ❌ Missing (plugin doesn't exist) | 🟡 P1 |
 | `EligibilityPlugin` unit tests | ❌ Missing (plugin doesn't exist) | 🟡 P1 |
 | Integration test: full chat flow with function calling | ❌ Missing | 🟡 P1 |
@@ -232,15 +321,18 @@ This is not a blocker for v1 given GPT-5.4 Nano's large context window and low p
 
 ---
 
-## 4. Summary of Work Required
+## 5. Summary of Work Required
 
 | Task | Effort | Priority | Dependencies |
 |------|--------|----------|-------------|
-| Add `AI` section to `appsettings.json` (non-secret config) | Small | 🔴 P0 | — |
+| Add `AI` section to `appsettings.json` (including `TransactionCategorization` config) | Small | 🔴 P0 | — |
 | Update default `ModelId` to `gpt-5.4-nano` in `ChatbotOptions` | Small | 🔴 P0 | — |
 | Document API key setup (User Secrets + env vars) | Small | 🔴 P0 | — |
+| **Implement `ITransactionCategorizationAiService` + OpenAI implementation** | **Medium** | **🔴 P0** | AI config |
+| **Add `TransactionCategorizationOptions` to `AiOptions`** | **Small** | **🔴 P0** | — |
+| **Register categorization service in DI** | **Small** | **🔴 P0** | — |
 | Implement `LoanProductPlugin` | Medium | 🟡 P1 | — |
 | Implement `EligibilityPlugin` | Medium | 🟡 P1 | — |
-| Implement `FinancialSummaryPlugin` | Medium | 🟢 P2 | GAP_01 (needs financial statement data) |
+| Implement `FinancialSummaryPlugin` (with expanded category data) | Medium | 🟢 P2 | GAP_01 (needs financial statement data) |
 | Implement `CreditScorePlugin` | Small | 🟢 P2 | — |
 | Implement `ApplicationStatusPlugin` | Small | 🟢 P2 | — |
