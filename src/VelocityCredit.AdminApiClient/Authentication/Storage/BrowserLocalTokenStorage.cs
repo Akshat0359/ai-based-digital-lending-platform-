@@ -8,10 +8,17 @@ namespace VelocityCredit.AdminApiClient.Authentication.Storage;
 /// <summary>
 /// Browser local storage implementation for token storage (suitable for Blazor WebAssembly).
 /// Uses JavaScript interop to store tokens in browser's localStorage.
+/// Shares the same storage key as the primary ApiClient so that tokens obtained via login
+/// (handled by ApiClient's IAuthenticationService) are available to admin API requests.
 /// </summary>
 public sealed class BrowserLocalTokenStorage : ITokenStorage
 {
-    private const string StorageKey = "velocitycredit_admin_auth_token";
+    /// <summary>
+    /// The localStorage key used by both ApiClient and AdminApiClient to store the auth token.
+    /// Both clients share the same JWT (same secret, same Identity DB), so a single login
+    /// populates this key and both clients read from it.
+    /// </summary>
+    internal const string StorageKey = "velocitycredit_auth_token";
     private readonly IJSRuntime _jsRuntime;
     private readonly ILogger<BrowserLocalTokenStorage> _logger;
 

@@ -35,6 +35,6 @@ public sealed class AdminApiClientOptionsPostConfigure : IPostConfigureOptions<A
         options.BaseUrl =
             _configuration["services:admin-api:https:0"] ??
             _configuration["services:admin-api:http:0"] ??
-            "https://localhost:7002";
+            "https://localhost:7290";
     }
 }

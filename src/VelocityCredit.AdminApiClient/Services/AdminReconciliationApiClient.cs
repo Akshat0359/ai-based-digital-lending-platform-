@@ -105,10 +105,5 @@ public sealed class AdminReconciliationApiClient : AdminApiClientServiceBase, IA
     public Task<byte[]> ExportReportAsync(
         Guid reportId,
         CancellationToken cancellationToken = default)
-    {
-        // File download requires direct HTTP client access
-        // TODO: Implement file download when export endpoint is fully wired
-        throw new NotSupportedException(
-            "Report export is not yet implemented in the API client. Use the API endpoint directly.");
-    }
+        => GetBytesAsync($"reports/{reportId}/export", cancellationToken);
 }

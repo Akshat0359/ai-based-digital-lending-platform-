@@ -289,6 +289,50 @@ public abstract class AdminApiClientServiceBase
     }
 
     /// <summary>
+    /// Sends a GET request and returns the raw response bytes (suitable for file downloads).
+    /// </summary>
+    /// <param name="endpoint">The endpoint path relative to the base path.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The raw byte content of the response.</returns>
+    /// <exception cref="ResourceNotFoundException">Thrown when the resource is not found (404).</exception>
+    /// <exception cref="AuthorizationException">Thrown when authorization fails (401/403).</exception>
+    /// <exception cref="ServerException">Thrown when a server error occurs (5xx).</exception>
+    /// <exception cref="NetworkException">Thrown when a network error occurs.</exception>
+    /// <exception cref="ApiClientException">Thrown for other API errors.</exception>
+    protected async Task<byte[]> GetBytesAsync(
+        string endpoint,
+        CancellationToken cancellationToken = default)
+    {
+        var uri = BuildUri(endpoint);
+        _logger.LogDebug("Sending GET (bytes) request to {Uri}", uri);
+
+        try
+        {
+            var response = await _httpClient.GetAsync(uri, cancellationToken);
+
+            _logger.LogDebug(
+                "GET (bytes) request to {Uri} completed with status {StatusCode}",
+                uri,
+                (int)response.StatusCode);
+
+            if (response.IsSuccessStatusCode)
+            {
+                return await response.Content.ReadAsByteArrayAsync(cancellationToken);
+            }
+
+            await ThrowForStatusCodeAsync(response, cancellationToken);
+
+            // Unreachable but keeps the compiler happy
+            return [];
+        }
+        catch (Exception ex) when (ex is not ApiClientException)
+        {
+            _logger.LogError(ex, "Error during GET (bytes) request to {Uri}", uri);
+            throw new NetworkException($"Network error during download from {uri}", ex);
+        }
+    }
+
+    /// <summary>
     /// Builds a complete URI from the base path and endpoint.
     /// </summary>
     private string BuildUri(string endpoint)
