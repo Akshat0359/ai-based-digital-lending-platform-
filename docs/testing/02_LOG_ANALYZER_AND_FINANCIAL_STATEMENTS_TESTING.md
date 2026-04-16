@@ -103,13 +103,16 @@ Date,Narration,Amount,Balance
 
 #### Format C: HDFC-Style Headers (auto-detected bank)
 
+> ⚠️ **Important:** The CSV parser reads the **first line** as the header row. If your bank statement export includes a preamble line (e.g., `"HDFC Bank Statement,,,,,"`), you must **remove it** before uploading, or the parser will fail to detect column mappings.
+
 ```csv
-HDFC Bank Statement,,,,,
 Date,Narration,Withdrawal,Deposit,Closing Balance
 01/01/2026,NEFT-SAL-TCS,,75000.00,175000.00
 02/01/2026,RENT-PMT-UPI,25000.00,,150000.00
 05/01/2026,EMI-CARLOAN-AUTO,12000.00,,138000.00
 ```
+
+The bank name "HDFC Bank" is auto-detected from the header if it contains "HDFC".
 
 ### Supported Date Formats
 
@@ -575,15 +578,17 @@ Authorization: Bearer <admin-access-token>
 - ✅ Admin can see the borrower's transaction logs
 - ✅ Includes parse status, record count, and bank name
 
-### Test 11.2: View Specific Statement (Admin)
+### Test 11.2: View Specific Financial Statement (Admin)
 
 **Request (Admin API):**
 ```http
-GET /api/v1/admin/borrowers/{borrowerId}/financial-statements/{logId}
+GET /api/v1/admin/analytics/logs/{logId}/statement
 Authorization: Bearer <admin-access-token>
 ```
 
-**Expected:** Full financial statement details for admin review
+> **Note:** The admin statement detail route is `GET /api/v1/admin/analytics/logs/{logId}/statement` (defined in `AdminAnalyticsController.GetFinancialStatement`), **not** under `/admin/borrowers/{borrowerId}/financial-statements/{logId}`.
+
+**Expected (200 OK):** Full financial statement details for admin review
 
 ---
 

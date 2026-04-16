@@ -400,7 +400,7 @@ Content-Type: application/json
 
 **Request (Admin API):**
 ```http
-POST /api/v1/admin/ai/anomaly-detection
+POST /api/v1/admin/ai/anomalies/run
 Authorization: Bearer <admin-access-token>
 Content-Type: application/json
 
@@ -409,6 +409,8 @@ Content-Type: application/json
   "transactionLogId": "<log-id>"
 }
 ```
+
+> **Note:** The endpoint is `POST /api/v1/admin/ai/anomalies/run` (defined in `AdminAiController.RunAnomalyDetection`).
 
 **Expected:** Anomaly detection triggered for the specified borrower's transactions
 
@@ -663,7 +665,7 @@ Authorization: Bearer <admin-access-token>
 
 **Request (Admin API):**
 ```http
-POST /api/v1/admin/ai/credit-scores/{assessmentId}/override
+PUT /api/v1/admin/ai/credit-scores/{assessmentId}/override
 Authorization: Bearer <admin-access-token>
 Content-Type: application/json
 
@@ -671,6 +673,8 @@ Content-Type: application/json
   "overrideReason": "Manual review indicates strong repayment history not captured by model"
 }
 ```
+
+> **Note:** This endpoint uses **PUT** (not POST). Defined as `[HttpPut("credit-scores/{id:guid}/override")]` in `AdminAiController.OverrideCreditScore`.
 
 **Expected:** Assessment flagged with admin override
 

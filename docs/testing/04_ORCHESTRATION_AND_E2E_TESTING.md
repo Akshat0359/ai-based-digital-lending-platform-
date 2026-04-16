@@ -456,9 +456,9 @@ Authorization: Bearer <borrower-token>
   "amount": 16607.00
 }
 ```
-✅ Razorpay order created (returns order ID)
+⚠️ **Currently expected to fail** with an integration-required message (HTTP 400), because payment order creation is still stubbed and real Razorpay order creation has not yet been implemented.
 
-> ⚠️ **Note:** Actual payment verification requires Razorpay test mode credentials. Without Razorpay configured, this step may return errors.
+> **Note:** This is the current expected behavior even if Razorpay credentials are configured. The `CreatePaymentOrderCommandHandler` in `PaymentCommandStubs.cs` returns `Result.Failure("Payment order creation requires Razorpay SDK integration (Phase 4)")`. Update this step to expect a successful order ID only after the stub is replaced with real Razorpay integration.
 
 ### Step 5: View Payment History
 

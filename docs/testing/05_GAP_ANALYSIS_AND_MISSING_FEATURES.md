@@ -61,18 +61,18 @@
 | **Lending** | Loan Detail | ✅ GET /loans/{id} | ✅ Loan Detail page |
 | **Lending** | Repayment Schedule | ✅ GET /loans/{id}/schedule | ✅ Repayment Schedule page |
 | **Lending** | Dashboard Summary | ✅ GET /loans/dashboard | ✅ Dashboard page |
-| **Payments** | Create Order | ✅ POST /payments/create-order | ✅ Pay EMI page |
-| **Payments** | Verify Payment | ✅ POST /payments/verify | ✅ |
-| **Payments** | Webhook | ✅ POST /payments/webhook | — (server-side) |
+| **Payments** | Create Order | ⚠️ POST /payments/create-order (stub) | ✅ Pay EMI page |
+| **Payments** | Verify Payment | ⚠️ POST /payments/verify (stub) | ✅ |
+| **Payments** | Webhook | ⚠️ POST /payments/webhook (stub) | — (server-side) |
 | **Payments** | Payment History | ✅ GET /payments/history | ✅ Payment History page |
 | **Payments** | Payment Detail | ✅ GET /payments/{id} | ✅ |
 | **Payments** | Payment Receipt | ✅ GET /payments/{id}/receipt | ✅ Payment Receipt page |
-| **Payments** | Foreclosure Order | ✅ POST /payments/foreclosure/create-order | ✅ |
-| **Payments** | Complete Foreclosure | ✅ POST /payments/foreclosure/complete | ✅ |
+| **Payments** | Foreclosure Order | ⚠️ POST /payments/foreclosure/create-order (stub) | ✅ |
+| **Payments** | Complete Foreclosure | ⚠️ POST /payments/foreclosure/complete (stub) | ✅ |
 | **Payments** | Disbursement Status | ✅ GET /payments/disbursements/by-loan/{id} | ✅ Disbursement Status page |
 | **Payments** | Auto-Debit Status | ✅ GET /payments/auto-debit/{loanId} | ✅ Auto-Debit Setup page |
-| **Payments** | Setup Auto-Debit | ✅ POST /payments/auto-debit/{id}/setup | ✅ |
-| **Payments** | Cancel Auto-Debit | ✅ DELETE /payments/auto-debit/{id} | ✅ |
+| **Payments** | Setup Auto-Debit | ⚠️ POST /payments/auto-debit/{id}/setup (stub) | ✅ |
+| **Payments** | Cancel Auto-Debit | ⚠️ DELETE /payments/auto-debit/{id} (stub) | ✅ |
 | **Documents** | Upload Document | ✅ POST /documents/upload | ✅ |
 
 ### Admin API Features
@@ -85,8 +85,8 @@
 | Review Application | ✅ POST /admin/applications/{id}/review | ✅ |
 | AI Dashboard | ✅ GET /admin/ai/dashboard | ✅ Admin AI Dashboard |
 | All Credit Assessments | ✅ GET /admin/ai/credit-scores | ✅ |
-| Override Assessment | ✅ POST /admin/ai/credit-scores/{id}/override | ✅ |
-| Trigger Anomaly Detection | ✅ POST /admin/ai/anomaly-detection | ✅ |
+| Override Assessment | ✅ PUT /admin/ai/credit-scores/{id}/override | ✅ |
+| Trigger Anomaly Detection | ✅ POST /admin/ai/anomalies/run | ✅ |
 | Borrower Financial Statements | ✅ GET /admin/borrowers/{id}/financial-statements | ✅ Admin Log Analyzer |
 | Admin Dashboard | ✅ Admin Dashboard endpoint | ✅ Admin Dashboard page |
 | Admin Reconciliation | ✅ Reconciliation endpoints | ✅ Admin Reconciliation page |
@@ -101,7 +101,7 @@
 | # | Gap | Impact | Details |
 |---|-----|--------|---------|
 | 1 | **No XLSX/XLS/PDF Parser** | Only CSV bank statements can be tested | The `FileFormat` enum supports CSV, XLSX, XLS, PDF but only `CsvTransactionParser` is implemented. No `ExcelTransactionParser` or `PdfTransactionParser` exists. Users can only upload CSV files. |
-| 2 | **Payment Handlers Are Stubs** | Payment flow cannot be fully tested end-to-end | All payment command handlers in `PaymentCommandStubs.cs` are stub implementations. They likely return `Result.Failure("Not implemented")`. Actual Razorpay integration requires real Razorpay test mode credentials. |
+| 2 | **Payment Handlers Are Stubs** | Payment flow cannot be fully tested end-to-end | All payment command handlers in `PaymentCommandStubs.cs` are stub implementations. They currently return `Result.Failure(...)` with integration-required messages (for example, `"Payment order creation requires Razorpay SDK integration (Phase 4)"`). Actual Razorpay integration requires real Razorpay test mode credentials. |
 | 3 | **Email/Notification Service Is Logging Only** | Email flows can't be tested in real email delivery | `LoggingNotificationSender` is used in all environments. Real email sending (e.g., SendGrid) is marked as `TODO`. Password reset tokens and email confirmations are logged to console instead of sent via email. |
 | 4 | **Razorpay Not Configured** | Payment gateway testing blocked | `RazorpayOptions` requires `KeyId`, `KeySecret`, and `WebhookSecret`. Without test mode Razorpay credentials, payment create/verify/webhook flows will fail. |
 
@@ -109,7 +109,7 @@
 
 | # | Gap | Impact | Details |
 |---|-----|--------|---------|
-| 5 | **No Seed Data / Initialization Endpoint** | Requires manual setup of loan products | There's an `InitializationController` in Admin API, but loan products and admin users may need to be created manually before testing the lending flow. |
+| 5 | **Initialization Is Not Automatic** | Testers must ensure migrations are applied and may still need manual admin setup | Default loan products are seeded by the EF migration `SeedLoanProducts` once database migrations have been applied. However, setup is not fully automatic: although there's an `InitializationController` in the Admin API, the main gap is the lack of automatic migration application and/or a convenient initialization flow for prerequisites such as admin users before testing the lending flow. |
 | 6 | **KYC Admin Approval Not Obvious** | KYC stays in `Submitted` without admin action | After borrower submits KYC, it needs admin approval to move to `Verified`. Without admin KYC approval, the borrower may be blocked from creating loan applications. |
 | 7 | **Chatbot Requires External LLM** | Full chatbot testing needs OpenAI key or Ollama | Without an API key, chatbot falls back to FAQ keyword matching. Rich conversational features (context retention, nuanced answers) can't be tested in fallback mode. |
 | 8 | **ONNX Models Must Be Present** | AI scoring fails without model files | ONNX models (`credit_scoring_v1.onnx`, `financial_health_v3_rf_processed_input.onnx`, `anomaly_detection_v1.onnx`, `loan_recommendation_v1.onnx`) must exist in the configured `AI/Models` path. If missing, AI endpoints will return errors. |
@@ -203,7 +203,8 @@
 **Impact:** AI credit scoring, financial health, loan recommendations, and anomaly detection will fail.
 
 **Workaround:**
-- Check if models exist: `ls src/VelocityCredit.Api/AI/Models/`
+- Check if models exist in the repo: `ls src/VelocityCredit.Infrastructure/AI/Models/`
+- After building/running the app, verify they are copied to the app output under `AI/Models`
 - If missing, the AI endpoints will return error responses
 - Check startup logs for ONNX model loading messages
 - AI warmup service (`AiModelWarmupService`) runs on startup to pre-load models
@@ -212,7 +213,7 @@
 
 ## 5. Known Stub Implementations
 
-The following handlers are **stub implementations** that return `Result.Failure("Not implemented")` or similar:
+The following handlers are **stub implementations** that return `Result.Failure(...)` with Razorpay integration-required messages:
 
 | Handler | Command | Impact |
 |---------|---------|--------|
@@ -241,7 +242,7 @@ Before running manual tests, verify these items:
 - [ ] Repository cloned and built: `dotnet build VelocityCredit.sln`
 - [ ] Aspire app starts: `dotnet run --project src/VelocityCredit.AppHost`
 - [ ] All three services (api, admin-api, web) show Running in Aspire Dashboard
-- [ ] Database migrations applied automatically (or manually via `dotnet ef database update`)
+- [ ] Database migrations applied manually before testing (run `dotnet ef database update` or equivalent — there is no auto-migration on startup)
 
 ### Configuration
 
@@ -253,7 +254,7 @@ Before running manual tests, verify these items:
 ### Data Setup
 
 - [ ] Admin user exists (check `InitializationController` or seed data)
-- [ ] At least one loan product exists (create via Admin API or seed data)
+- [ ] At least one loan product exists (verify seeded loan products from the `SeedLoanProducts` migration, or add manually via DB seeding)
 - [ ] Test user registered with borrower profile
 - [ ] Sample CSV bank statement file prepared (see Document 2)
 
