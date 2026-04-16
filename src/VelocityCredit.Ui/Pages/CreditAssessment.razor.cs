@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Components;
 using MudBlazor;
+using VelocityCredit.ApiClient.Exceptions;
 using VelocityCredit.ApiClient.Services;
 using VelocityCredit.Contracts.AI;
 using VelocityCredit.Contracts.Lending;
@@ -56,19 +57,18 @@ public partial class CreditAssessment : ComponentBase
         try
         {
             var profileResponse = await BorrowerApiClient.GetProfileAsync();
-            if (!profileResponse.Success || profileResponse.Data is null)
-            {
-                errorMessage = "Please complete your borrower profile first.";
-                return;
-            }
 
-            borrowerId = profileResponse.Data.Id;
+            borrowerId = profileResponse.Data!.Id;
 
             var response = await AiApiClient.GetCreditAssessmentByBorrowerAsync(borrowerId);
             if (response.Success && response.Data is not null)
             {
                 existingAssessment = response.Data;
             }
+        }
+        catch (ResourceNotFoundException)
+        {
+            errorMessage = "Please complete your borrower profile first.";
         }
         catch (Exception ex)
         {

@@ -42,7 +42,7 @@ public sealed class LoanProductsApiClient : ApiClientServiceBase, ILoanProductsA
         int tenureMonths,
         CancellationToken cancellationToken = default)
         => GetAsync<EmiCalculationDto>(
-            $"calculator?principalAmount={principalAmount}&interestRatePerAnnum={interestRatePerAnnum}&tenureMonths={tenureMonths}",
+            $"calculator?principal={principalAmount}&ratePerAnnum={interestRatePerAnnum}&tenureMonths={tenureMonths}",
             cancellationToken);
 
     /// <inheritdoc/>

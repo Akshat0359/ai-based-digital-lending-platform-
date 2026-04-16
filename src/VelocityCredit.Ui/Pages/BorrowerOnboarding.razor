@@ -1,0 +1,375 @@
+@page "/onboarding/kyc"
+@attribute [Authorize]
+
+<MudContainer MaxWidth="MaxWidth.Medium" Class="mt-6 mb-8">
+
+    <MudText Typo="Typo.h4" GutterBottom="true">
+        <MudIcon Icon="@Icons.Material.Filled.VerifiedUser" Class="mr-2" Style="vertical-align: middle;" />
+        KYC Onboarding
+    </MudText>
+    <MudText Typo="Typo.subtitle1" Color="Color.Secondary" Class="mb-6">
+        Complete your borrower profile to unlock loans, credit assessments and more.
+    </MudText>
+
+    @if (isLoading)
+    {
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="mb-4" />
+        <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="300px" Class="rounded-lg" />
+    }
+    else if (hasExistingProfile && existingProfile is not null)
+    {
+        <MudAlert Severity="Severity.Success" Class="mb-4">
+            Your borrower profile is already complete. KYC status: <strong>@existingProfile.KycStatus</strong>
+        </MudAlert>
+        <MudPaper Elevation="2" Class="pa-6 mb-6">
+            <MudText Typo="Typo.h6" Class="mb-4">Profile Summary</MudText>
+            <MudSimpleTable Dense="true">
+                <tbody>
+                    <tr><td>Name</td><td><strong>@existingProfile.FirstName @existingProfile.LastName</strong></td></tr>
+                    <tr><td>Email</td><td><strong>@existingProfile.Email</strong></td></tr>
+                    <tr><td>Phone</td><td><strong>@existingProfile.PhoneNumber</strong></td></tr>
+                    <tr><td>PAN</td><td><strong>@existingProfile.PanNumber</strong></td></tr>
+                    <tr><td>Employment</td><td><strong>@existingProfile.EmploymentType</strong></td></tr>
+                    <tr><td>Monthly Income</td><td><strong>\u20b9@existingProfile.MonthlyIncome.ToString("N2")</strong></td></tr>
+                </tbody>
+            </MudSimpleTable>
+        </MudPaper>
+        <MudStack Row="true" Justify="Justify.Center" Spacing="3">
+            <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                       StartIcon="@Icons.Material.Filled.Score"
+                       Href="/ai/credit-score">
+                Credit Assessment
+            </MudButton>
+            <MudButton Variant="Variant.Outlined"
+                       StartIcon="@Icons.Material.Filled.AccountBalance"
+                       Href="/loans/apply">
+                Apply for a Loan
+            </MudButton>
+        </MudStack>
+    }
+    else
+    {
+    <MudPaper Elevation="0" Class="mb-6 pa-4" Style="background: transparent;">
+        <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.Center" Spacing="0">
+            @for (var i = 0; i < StepLabels.Length; i++)
+            {
+                var stepIndex = i;
+                var isCompleted = currentStep > stepIndex;
+                var isActive = currentStep == stepIndex;
+
+                <MudStack AlignItems="AlignItems.Center" Spacing="1" Style="min-width: 90px;">
+                    <MudAvatar Size="Size.Medium"
+                               Color="@(isCompleted ? Color.Success : isActive ? Color.Primary : Color.Default)"
+                               Style="@(isActive ? "border: 2px solid var(--mud-palette-primary);" : "")">
+                        @if (isCompleted)
+                        {
+                            <MudIcon Icon="@Icons.Material.Filled.Check" />
+                        }
+                        else
+                        {
+                            <MudText>@(stepIndex + 1)</MudText>
+                        }
+                    </MudAvatar>
+                    <MudText Typo="Typo.caption"
+                             Color="@(isActive ? Color.Primary : Color.Secondary)">
+                        @StepLabels[stepIndex]
+                    </MudText>
+                </MudStack>
+
+                @if (stepIndex < StepLabels.Length - 1)
+                {
+                    <MudDivider Style="flex: 1; margin-bottom: 20px;"
+                                Class="@(currentStep > stepIndex ? "mud-border-success" : "")" />
+                }
+            }
+        </MudStack>
+    </MudPaper>
+
+    @if (!string.IsNullOrEmpty(errorMessage))
+    {
+        <MudAlert Severity="Severity.Error" Class="mb-4" ShowCloseIcon="true"
+                  CloseIconClicked="() => errorMessage = null">
+            @errorMessage
+        </MudAlert>
+    }
+
+    @* ── Step 0: Personal Info ── *@
+    @if (currentStep == 0)
+    {
+        <MudPaper Elevation="2" Class="pa-6">
+            <MudText Typo="Typo.h6" Class="mb-4">
+                <MudIcon Icon="@Icons.Material.Filled.Person" Class="mr-1" Style="vertical-align: middle;" />
+                Personal Information
+            </MudText>
+            <MudGrid>
+                <MudItem xs="12" sm="6">
+                    <MudTextField @bind-Value="model.FirstName" Label="First Name"
+                                  Variant="Variant.Outlined" Required="true" />
+                </MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudTextField @bind-Value="model.LastName" Label="Last Name"
+                                  Variant="Variant.Outlined" Required="true" />
+                </MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudDatePicker @bind-Date="dateOfBirthNullable" Label="Date of Birth"
+                                   Variant="Variant.Outlined" Required="true"
+                                   MaxDate="@DateTime.Today.AddYears(-18)"
+                                   OpenTo="OpenTo.Year" />
+                </MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudSelect @bind-Value="model.Gender" Label="Gender"
+                               Variant="Variant.Outlined" Required="true">
+                        @foreach (Gender g in Enum.GetValues<Gender>())
+                        {
+                            <MudSelectItem Value="g">@g.ToString()</MudSelectItem>
+                        }
+                    </MudSelect>
+                </MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudTextField @bind-Value="model.PhoneNumber" Label="Mobile Number"
+                                  Variant="Variant.Outlined" Required="true"
+                                  InputType="InputType.Telephone" />
+                </MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudTextField @bind-Value="model.Email" Label="Email"
+                                  Variant="Variant.Outlined" Required="true"
+                                  InputType="InputType.Email" />
+                </MudItem>
+            </MudGrid>
+            <MudStack Row="true" Justify="Justify.FlexEnd" Class="mt-6">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                           EndIcon="@Icons.Material.Filled.ArrowForward"
+                           OnClick="GoToStep1" Disabled="@(!IsStep0Valid)">
+                    Next: Identity
+                </MudButton>
+            </MudStack>
+        </MudPaper>
+    }
+
+    @* ── Step 1: Identity ── *@
+    @if (currentStep == 1)
+    {
+        <MudPaper Elevation="2" Class="pa-6">
+            <MudText Typo="Typo.h6" Class="mb-4">
+                <MudIcon Icon="@Icons.Material.Filled.Badge" Class="mr-1" Style="vertical-align: middle;" />
+                Identity Documents
+            </MudText>
+            <MudGrid>
+                <MudItem xs="12" sm="6">
+                    <MudTextField @bind-Value="model.PanNumber" Label="PAN Number"
+                                  Variant="Variant.Outlined" Required="true"
+                                  HelperText="e.g. ABCDE1234F"
+                                  Error="@(PanValidationError is not null)"
+                                  ErrorText="@PanValidationError" />
+                </MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudTextField @bind-Value="model.AadhaarNumber" Label="Aadhaar Number"
+                                  Variant="Variant.Outlined" Required="true"
+                                  HelperText="12-digit Aadhaar — hashed, never stored in plaintext"
+                                  InputType="InputType.Password" />
+                </MudItem>
+            </MudGrid>
+            <MudAlert Severity="Severity.Info" Class="mt-4" Dense="true">
+                Your Aadhaar number is hashed immediately and is never stored in plain text.
+            </MudAlert>
+            <MudStack Row="true" Justify="Justify.SpaceBetween" Class="mt-6">
+                <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.ArrowBack"
+                           OnClick="() => currentStep = 0">Back</MudButton>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                           EndIcon="@Icons.Material.Filled.ArrowForward"
+                           OnClick="GoToStep2" Disabled="@(!IsStep1Valid)">
+                    Next: Address
+                </MudButton>
+            </MudStack>
+        </MudPaper>
+    }
+
+    @* ── Step 2: Address ── *@
+    @if (currentStep == 2)
+    {
+        <MudPaper Elevation="2" Class="pa-6">
+            <MudText Typo="Typo.h6" Class="mb-4">
+                <MudIcon Icon="@Icons.Material.Filled.Home" Class="mr-1" Style="vertical-align: middle;" />
+                Address
+            </MudText>
+            <MudGrid>
+                <MudItem xs="12">
+                    <MudTextField @bind-Value="model.AddressLine1" Label="Address Line 1"
+                                  Variant="Variant.Outlined" Required="true" />
+                </MudItem>
+                <MudItem xs="12">
+                    <MudTextField @bind-Value="model.AddressLine2" Label="Address Line 2 (optional)"
+                                  Variant="Variant.Outlined" />
+                </MudItem>
+                <MudItem xs="12" sm="4">
+                    <MudTextField @bind-Value="model.City" Label="City"
+                                  Variant="Variant.Outlined" Required="true" />
+                </MudItem>
+                <MudItem xs="12" sm="4">
+                    <MudTextField @bind-Value="model.State" Label="State"
+                                  Variant="Variant.Outlined" Required="true" />
+                </MudItem>
+                <MudItem xs="12" sm="4">
+                    <MudTextField @bind-Value="model.PinCode" Label="PIN Code"
+                                  Variant="Variant.Outlined" Required="true" />
+                </MudItem>
+            </MudGrid>
+            <MudStack Row="true" Justify="Justify.SpaceBetween" Class="mt-6">
+                <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.ArrowBack"
+                           OnClick="() => currentStep = 1">Back</MudButton>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                           EndIcon="@Icons.Material.Filled.ArrowForward"
+                           OnClick="GoToStep3" Disabled="@(!IsStep2Valid)">
+                    Next: Employment
+                </MudButton>
+            </MudStack>
+        </MudPaper>
+    }
+
+    @* ── Step 3: Employment ── *@
+    @if (currentStep == 3)
+    {
+        <MudPaper Elevation="2" Class="pa-6">
+            <MudText Typo="Typo.h6" Class="mb-4">
+                <MudIcon Icon="@Icons.Material.Filled.Work" Class="mr-1" Style="vertical-align: middle;" />
+                Employment &amp; Income
+            </MudText>
+            <MudGrid>
+                <MudItem xs="12" sm="6">
+                    <MudSelect @bind-Value="model.EmploymentType" Label="Employment Type"
+                               Variant="Variant.Outlined" Required="true">
+                        @foreach (EmploymentType et in Enum.GetValues<EmploymentType>())
+                        {
+                            <MudSelectItem Value="et">@et.ToString()</MudSelectItem>
+                        }
+                    </MudSelect>
+                </MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudTextField @bind-Value="model.EmployerName" Label="Employer / Business Name (optional)"
+                                  Variant="Variant.Outlined" />
+                </MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudNumericField @bind-Value="model.MonthlyIncome" Label="Monthly Income (₹)"
+                                     Variant="Variant.Outlined" Required="true"
+                                     Min="0m" Format="N2" />
+                </MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudNumericField @bind-Value="model.ExistingEmiAmount" Label="Existing EMI Obligations (₹)"
+                                     Variant="Variant.Outlined"
+                                     Min="0m" Format="N2"
+                                     HelperText="Sum of all current monthly EMIs (0 if none)" />
+                </MudItem>
+            </MudGrid>
+            <MudStack Row="true" Justify="Justify.SpaceBetween" Class="mt-6">
+                <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.ArrowBack"
+                           OnClick="() => currentStep = 2">Back</MudButton>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                           EndIcon="@Icons.Material.Filled.ArrowForward"
+                           OnClick="GoToReview" Disabled="@(!IsStep3Valid)">
+                    Review
+                </MudButton>
+            </MudStack>
+        </MudPaper>
+    }
+
+    @* ── Step 4: Review ── *@
+    @if (currentStep == 4)
+    {
+        <MudPaper Elevation="2" Class="pa-6">
+            <MudText Typo="Typo.h6" Class="mb-5">Review Your Details</MudText>
+            <MudGrid>
+                <MudItem xs="12" sm="6">
+                    <MudText Typo="Typo.overline" Color="Color.Secondary">Personal</MudText>
+                    <MudSimpleTable Dense="true" Hover="false" Bordered="false" Striped="false" Class="mb-3">
+                        <tbody>
+                            <tr><td>Name</td><td><strong>@model.FirstName @model.LastName</strong></td></tr>
+                            <tr><td>Date of Birth</td><td><strong>@model.DateOfBirth.ToString("dd MMM yyyy")</strong></td></tr>
+                            <tr><td>Gender</td><td><strong>@model.Gender</strong></td></tr>
+                            <tr><td>Phone</td><td><strong>@model.PhoneNumber</strong></td></tr>
+                            <tr><td>Email</td><td><strong>@model.Email</strong></td></tr>
+                        </tbody>
+                    </MudSimpleTable>
+                </MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudText Typo="Typo.overline" Color="Color.Secondary">Identity</MudText>
+                    <MudSimpleTable Dense="true" Class="mb-3">
+                        <tbody>
+                            <tr><td>PAN</td><td><strong>@model.PanNumber</strong></td></tr>
+                            <tr><td>Aadhaar</td><td><strong>**** **** @model.AadhaarNumber[^4..]</strong></td></tr>
+                        </tbody>
+                    </MudSimpleTable>
+                    <MudText Typo="Typo.overline" Color="Color.Secondary">Address</MudText>
+                    <MudSimpleTable Dense="true" Class="mb-3">
+                        <tbody>
+                            <tr><td>Address</td><td><strong>@model.AddressLine1</strong></td></tr>
+                            @if (!string.IsNullOrWhiteSpace(model.AddressLine2))
+                            {
+                                <tr><td></td><td><strong>@model.AddressLine2</strong></td></tr>
+                            }
+                            <tr><td>City / State</td><td><strong>@model.City, @model.State — @model.PinCode</strong></td></tr>
+                        </tbody>
+                    </MudSimpleTable>
+                </MudItem>
+                <MudItem xs="12">
+                    <MudText Typo="Typo.overline" Color="Color.Secondary">Employment</MudText>
+                    <MudSimpleTable Dense="true">
+                        <tbody>
+                            <tr><td>Type</td><td><strong>@model.EmploymentType</strong></td></tr>
+                            @if (!string.IsNullOrWhiteSpace(model.EmployerName))
+                            {
+                                <tr><td>Employer</td><td><strong>@model.EmployerName</strong></td></tr>
+                            }
+                            <tr><td>Monthly Income</td><td><strong>₹@model.MonthlyIncome.ToString("N2")</strong></td></tr>
+                            <tr><td>Existing EMIs</td><td><strong>₹@model.ExistingEmiAmount.ToString("N2")</strong></td></tr>
+                        </tbody>
+                    </MudSimpleTable>
+                </MudItem>
+            </MudGrid>
+            <MudStack Row="true" Justify="Justify.SpaceBetween" Class="mt-6">
+                <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.ArrowBack"
+                           OnClick="() => currentStep = 3" Disabled="@isSubmitting">Back</MudButton>
+                <MudButton Variant="Variant.Filled" Color="Color.Success"
+                           StartIcon="@Icons.Material.Filled.Send"
+                           OnClick="SubmitAsync" Disabled="@isSubmitting">
+                    @if (isSubmitting)
+                    {
+                        <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+                        <span>Submitting…</span>
+                    }
+                    else
+                    {
+                        <span>Submit Profile</span>
+                    }
+                </MudButton>
+            </MudStack>
+        </MudPaper>
+    }
+
+    @* ── Step 5: Success ── *@
+    @if (currentStep == 5)
+    {
+        <MudPaper Elevation="2" Class="pa-8 text-center">
+            <MudIcon Icon="@Icons.Material.Filled.CheckCircle"
+                     Color="Color.Success" Style="font-size: 72px;" Class="mb-4" />
+            <MudText Typo="Typo.h5" Class="mb-2">Profile Created Successfully!</MudText>
+            <MudText Typo="Typo.body1" Color="Color.Secondary" Class="mb-6">
+                Your borrower profile has been submitted. KYC verification is in progress.
+            </MudText>
+            <MudStack Row="true" Justify="Justify.Center" Spacing="3">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                           StartIcon="@Icons.Material.Filled.Score"
+                           Href="/ai/credit-score">
+                    View Credit Assessment
+                </MudButton>
+                <MudButton Variant="Variant.Outlined"
+                           StartIcon="@Icons.Material.Filled.AccountBalance"
+                           Href="/loans/apply">
+                    Apply for a Loan
+                </MudButton>
+            </MudStack>
+        </MudPaper>
+    }
+
+    }
+
+</MudContainer>
