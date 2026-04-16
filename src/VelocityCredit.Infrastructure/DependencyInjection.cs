@@ -3,6 +3,8 @@ using VelocityCredit.Application.Abstractions;
 using VelocityCredit.Application.Abstractions.Authentication;
 using VelocityCredit.Application.Abstractions.Repositories;
 using VelocityCredit.Application.Abstractions.Repositories.Lending;
+using VelocityCredit.Application.Abstractions.Repositories.Payments;
+using VelocityCredit.Infrastructure.Repositories.Payments;
 using VelocityCredit.Application.Analytics;
 using VelocityCredit.Domain.ValueObjects;
 using VelocityCredit.Infrastructure.Authentication;
@@ -237,6 +239,7 @@ public static partial class DependencyInjection
         services.AddScoped<IPasswordResetTokenRepository, PasswordResetTokenRepository>();
         services.AddScoped<IEmailConfirmationTokenRepository, EmailConfirmationTokenRepository>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
+        services.AddScoped<IPaymentRepository, PaymentRepository>();
 
         return services;
     }
