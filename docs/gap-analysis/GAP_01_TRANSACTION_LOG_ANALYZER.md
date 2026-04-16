@@ -371,7 +371,7 @@ public record GptCategorisationResult(
 
 3. **Response Parsing**: Parse the structured JSON response from GPT. If any individual description fails to parse, fall back to the keyword engine for that specific description only.
 
-4. **Cost Estimate**: ~100 unique descriptions × ~20 tokens per description = ~2,000 input tokens + ~3,000 output tokens ≈ **$0.004 per statement** at GPT-5.4 Nano pricing ($0.20/M input, $1.25/M output). Negligible cost.
+4. **Cost Estimate**: ~100 unique descriptions × ~20 tokens per description = ~2,000 input tokens + ~3,000 output tokens ≈ **$0.004 per statement** at GPT-5.4 Nano pricing ($0.20/M input, $1.25/M output). Negligible cost. Note: actual token counts vary based on description length — verbose UPI references or long merchant names may push costs 2–3× higher, still well under $0.02 per statement.
 
 5. **Latency**: Single API call for ~100 descriptions typically returns in 2–4 seconds. This is acceptable within the upload flow since parsing + categorization + statement generation is already a multi-second operation.
 
