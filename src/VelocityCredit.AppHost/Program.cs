@@ -36,6 +36,11 @@ if (useDockerDatabase)
     var web = builder.AddProject<Projects.VelocityCredit_Web>("web")
         .WithReference(api)  // This configures the API URL for the Web app
         .WithExternalHttpEndpoints();
+
+    // Admin Blazor WebAssembly - references the Admin API
+    var adminWeb = builder.AddProject<Projects.VelocityCredit_AdminWeb>("admin-web")
+        .WithReference(adminApi)  // This configures the Admin API URL for the Admin Web app
+        .WithExternalHttpEndpoints();
 }
 else
 {
@@ -58,6 +63,11 @@ else
     // Blazor WebAssembly - references the API
     var web = builder.AddProject<Projects.VelocityCredit_Web>("web")
         .WithReference(api)  // This configures the API URL for the Web app
+        .WithExternalHttpEndpoints();
+
+    // Admin Blazor WebAssembly - references the Admin API
+    var adminWeb = builder.AddProject<Projects.VelocityCredit_AdminWeb>("admin-web")
+        .WithReference(adminApi)  // This configures the Admin API URL for the Admin Web app
         .WithExternalHttpEndpoints();
 }
 
