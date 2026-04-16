@@ -38,10 +38,10 @@ Phase 6 adds the **self-service profile and settings** layer — the features ev
 | Domain Entities | 5 | 2 |
 | Enums | 4 | 1 |
 | Commands | 14 | 0 |
-| Queries | 8 | 0 |
-| API Endpoints | 22 | 0 |
+| Queries | 9 | 0 |
+| API Endpoints | 25 | 0 |
 | Frontend Screens | 4 | 1 (Dashboard — links) |
-| Background Jobs | 2 | 0 |
+| Background Jobs | 3 | 0 |
 | EF Configurations | 5 | 2 |
 | Migrations | 2 | 0 |
 
@@ -223,7 +223,7 @@ UserSession.IsExpired():
 |----------|------|------------|-------|
 | `UserId` | `Guid` | Required, FK → `ApplicationUser`, Indexed | Target user account |
 | `Success` | `bool` | Required | `true` = login succeeded, `false` = failed attempt |
-| `FailureReason` | `string?` | MaxLength 200 | Null on success; on failure: `"InvalidPassword"`, `"AccountLocked"`, `"EmailNotConfirmed"`, `"Invalid2faCode"`, `"AccountDisabled"` |
+| `FailureReason` | `string?` | MaxLength 200 | Null on success; on failure: `"InvalidPassword"`, `"AccountLocked"`, `"EmailNotConfirmed"`, `"Invalid2faCode"`, `"Expired2faCode"`, `"AccountDisabled"` |
 | `IpAddress` | `string?` | MaxLength 45 | IPv4 or IPv6 |
 | `UserAgent` | `string?` | MaxLength 500 | Raw User-Agent header |
 | `DeviceType` | `string?` | MaxLength 50 | Parsed: `Desktop`, `Mobile`, `Tablet`, `Unknown` |

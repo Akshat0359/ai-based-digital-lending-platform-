@@ -583,6 +583,265 @@
 
 ---
 
+### 20.14 DELETE `/api/v1/profile/avatar`
+
+**Request:** No body. Uses `ICurrentUser.UserId` from JWT.
+
+**Response (200):**
+
+```json
+{
+  "success": true,
+  "data": {
+    "message": "Avatar removed successfully."
+  }
+}
+```
+
+**Notes:** Idempotent — returns 200 even if no avatar exists.
+
+---
+
+### 20.15 GET `/api/v1/profile/avatar`
+
+**Response (200):**
+
+```json
+{
+  "success": true,
+  "data": {
+    "avatarUrl": "https://storage.example.com/avatars/user123/f47ac10b.jpg?sig=...&exp=...",
+    "thumbnailUrl": "https://storage.example.com/avatars/user123/f47ac10b_thumb.jpg?sig=...&exp=...",
+    "fileName": "my-photo.jpg",
+    "fileSizeBytes": 245760,
+    "uploadedAtUtc": "2026-04-15T14:30:00Z"
+  }
+}
+```
+
+**Error Responses:**
+
+| HTTP | Condition |
+|------|-----------|
+| 404 | No avatar uploaded |
+
+---
+
+### 20.16 GET `/api/v1/settings/security`
+
+**Response (200):**
+
+```json
+{
+  "success": true,
+  "data": {
+    "is2faEnabled": true,
+    "backupCodesRemaining": 8,
+    "twoFactorEnabledAt": "2026-01-20T12:00:00Z",
+    "passwordLastChangedAt": "2026-03-15T10:30:00Z",
+    "activeSessionCount": 3,
+    "lastLoginAt": "2026-04-15T14:00:00Z",
+    "lastLoginLocation": "Bangalore, India",
+    "passwordStrength": "Strong"
+  }
+}
+```
+
+---
+
+### 20.17 DELETE `/api/v1/settings/security/sessions/{sessionId}`
+
+**Request:** `sessionId` as route parameter (Guid).
+
+**Response (200):**
+
+```json
+{
+  "success": true,
+  "data": {
+    "message": "Session revoked successfully.",
+    "isCurrentSession": false
+  }
+}
+```
+
+> If `isCurrentSession == true`, the frontend should redirect to login.
+
+**Error Responses:**
+
+| HTTP | Condition |
+|------|-----------|
+| 404 | Session not found or does not belong to current user |
+| 422 | Session already revoked |
+
+---
+
+### 20.18 DELETE `/api/v1/settings/security/sessions`
+
+**Request:** No body. Revokes ALL sessions (including current).
+
+**Response (200):**
+
+```json
+{
+  "success": true,
+  "data": {
+    "message": "All sessions revoked. You have been logged out from all devices.",
+    "sessionsRevoked": 3
+  }
+}
+```
+
+> Frontend MUST redirect to login page after this response.
+
+---
+
+### 20.19 PUT `/api/v1/settings/notifications/bulk`
+
+**Request:**
+
+```json
+{
+  "preferences": [
+    { "eventType": "EmiDueReminder", "channel": "SMS", "isEnabled": false },
+    { "eventType": "PaymentConfirmation", "channel": "SMS", "isEnabled": false },
+    { "eventType": "AiInsights", "channel": "SMS", "isEnabled": false }
+  ]
+}
+```
+
+**Response (200):**
+
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "eventType": "EmiDueReminder",
+      "eventTypeDisplayName": "EMI Due Reminder",
+      "channel": "SMS",
+      "isEnabled": false,
+      "isLocked": false
+    },
+    {
+      "eventType": "PaymentConfirmation",
+      "eventTypeDisplayName": "Payment Confirmation",
+      "channel": "SMS",
+      "isEnabled": false,
+      "isLocked": false
+    },
+    {
+      "eventType": "AiInsights",
+      "eventTypeDisplayName": "AI Insights",
+      "channel": "SMS",
+      "isEnabled": false,
+      "isLocked": false
+    }
+  ]
+}
+```
+
+**Error Responses:**
+
+| HTTP | Condition |
+|------|-----------|
+| 400 | Empty preferences array or > 30 items |
+| 422 | Attempt to disable locked preference (SecurityAlert Email) |
+
+---
+
+### 20.20 POST `/api/v1/settings/notifications/reset`
+
+**Request:** No body.
+
+**Response (200):**
+
+```json
+{
+  "success": true,
+  "data": {
+    "message": "All notification preferences reset to defaults.",
+    "preferencesReset": 30
+  }
+}
+```
+
+---
+
+### 20.21 DELETE `/api/v1/profile/documents/{id}`
+
+**Request:** `id` as route parameter (Guid).
+
+**Response (200):**
+
+```json
+{
+  "success": true,
+  "data": {
+    "message": "Document deleted successfully."
+  }
+}
+```
+
+**Error Responses:**
+
+| HTTP | Condition |
+|------|-----------|
+| 403 | Document does not belong to current user |
+| 404 | Document not found |
+| 422 | Document linked to an active loan application |
+
+---
+
+### 20.22 GET `/api/v1/profile/documents/{id}/preview`
+
+**Request:** `id` as route parameter (Guid).
+
+**Response (200):**
+
+```json
+{
+  "success": true,
+  "data": {
+    "url": "https://storage.example.com/documents/borrower123/2026/f47ac10b.pdf?sig=...&exp=...",
+    "expiresAtUtc": "2026-04-15T15:00:00Z",
+    "contentType": "application/pdf",
+    "fileName": "salary-jan-2026.pdf"
+  }
+}
+```
+
+> Signed URL has 15-minute expiry. `Content-Disposition: inline` (display in browser).
+
+**Error Responses:**
+
+| HTTP | Condition |
+|------|-----------|
+| 403 | Not document owner |
+| 404 | Document not found |
+
+---
+
+### 20.23 GET `/api/v1/profile/documents/{id}/download`
+
+Same as preview but with 5-minute expiry and `Content-Disposition: attachment` (triggers browser download).
+
+**Response (200):**
+
+```json
+{
+  "success": true,
+  "data": {
+    "url": "https://storage.example.com/documents/borrower123/2026/f47ac10b.pdf?sig=...&exp=...&dl=1",
+    "expiresAtUtc": "2026-04-15T14:35:00Z",
+    "contentType": "application/pdf",
+    "fileName": "salary-jan-2026.pdf"
+  }
+}
+```
+
+---
+
 ## 21. API Layer — Error Handling & Rate Limiting
 
 ### 21.1 Rate Limiting Policies
