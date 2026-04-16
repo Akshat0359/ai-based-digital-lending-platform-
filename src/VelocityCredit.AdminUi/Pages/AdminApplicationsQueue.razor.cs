@@ -5,7 +5,7 @@ using VelocityCredit.Contracts.Admin;
 using VelocityCredit.Contracts.Lending;
 using VelocityCredit.Domain.Enums;
 
-namespace VelocityCredit.Ui.Pages;
+namespace VelocityCredit.AdminUi.Pages;
 
 /// <summary>
 /// Admin applications queue page with filtering, sorting, pagination, and batch actions.

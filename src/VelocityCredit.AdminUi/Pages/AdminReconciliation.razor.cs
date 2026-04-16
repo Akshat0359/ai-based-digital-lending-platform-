@@ -7,7 +7,7 @@ using VelocityCredit.Contracts.Admin;
 using VelocityCredit.Contracts.Common;
 using VelocityCredit.Domain.Enums;
 
-namespace VelocityCredit.Ui.Pages;
+namespace VelocityCredit.AdminUi.Pages;
 
 public partial class AdminReconciliation : ComponentBase
 {

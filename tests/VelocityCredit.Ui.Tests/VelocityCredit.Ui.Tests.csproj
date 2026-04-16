@@ -34,6 +34,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\VelocityCredit.Ui\VelocityCredit.Ui.csproj" />
+    <ProjectReference Include="..\..\src\VelocityCredit.AdminUi\VelocityCredit.AdminUi.csproj" />
   </ItemGroup>
 
 </Project>

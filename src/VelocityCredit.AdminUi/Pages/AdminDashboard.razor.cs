@@ -5,7 +5,7 @@ using VelocityCredit.ApiClient.Services;
 using VelocityCredit.Contracts.Admin;
 using VelocityCredit.Domain.Enums;
 
-namespace VelocityCredit.Ui.Pages;
+namespace VelocityCredit.AdminUi.Pages;
 
 /// <summary>
 /// Admin Dashboard page displaying platform-wide KPIs, charts, and quick actions.

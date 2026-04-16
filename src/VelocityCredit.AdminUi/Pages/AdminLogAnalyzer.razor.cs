@@ -1,12 +1,16 @@
 using Microsoft.AspNetCore.Components;
 using MudBlazor;
+using VelocityCredit.AdminApiClient.Services;
+using VelocityCredit.Contracts.AI;
 
-namespace VelocityCredit.Ui.Pages;
+namespace VelocityCredit.AdminUi.Pages;
 
 /// <summary>
 /// Admin Log Analyzer page.
-/// Displays aggregate financial analytics, anomaly alerts, and fraud indicators
-/// using mock data with realistic Indian financial context.
+/// Displays aggregate financial analytics and anomaly counts pulled from the Admin API
+/// (<see cref="IAdminDashboardApiClient"/> and <see cref="IAdminAiApiClient"/>).
+/// Distribution charts and the detailed anomaly alert table render empty states until
+/// the aggregate-analytics endpoint and the anomaly-alert listing endpoint are available.
 /// </summary>
 public partial class AdminLogAnalyzer : ComponentBase
 {
@@ -27,6 +31,14 @@ public partial class AdminLogAnalyzer : ComponentBase
     // Savings Rate Distribution chart data
     private List<ChartSeries> savingsChartSeries = [];
     private string[] savingsLabels = [];
+
+    /// <summary>Gets or sets the admin dashboard API client (borrower counts, KPIs).</summary>
+    [Inject]
+    public IAdminDashboardApiClient DashboardApiClient { get; set; } = default!;
+
+    /// <summary>Gets or sets the admin AI API client (alert aggregates).</summary>
+    [Inject]
+    public IAdminAiApiClient AiApiClient { get; set; } = default!;
 
     /// <summary>Gets or sets the navigation manager.</summary>
     [Inject]
@@ -49,57 +61,65 @@ public partial class AdminLogAnalyzer : ComponentBase
 
         try
         {
-            await Task.Delay(300);
+            // Run both API calls in parallel; neither depends on the other.
+            var dashboardTask = DashboardApiClient.GetStatsAsync();
+            var aiTask = AiApiClient.GetDashboardAsync();
+
+            await Task.WhenAll(dashboardTask, aiTask);
+
+            var dashboardResponse = dashboardTask.Result;
+            var aiResponse = aiTask.Result;
+
+            var totalBorrowers = dashboardResponse is { Success: true, Data: not null }
+                ? dashboardResponse.Data.TotalKycVerifiedUsers
+                : 0;
+
+            var alertSummary = aiResponse is { Success: true, Data: not null }
+                ? aiResponse.Data.RecentAlerts
+                : new AlertSummaryDto();
+
+            var anomaliesDetected = alertSummary.TotalActiveAlerts;
+            var criticalAlerts = alertSummary.HighSeverity;
 
             stats = new AggregateStatsModel(
-                AverageIncome: 65_400m,
-                AverageSavingsRate: 18.3m,
-                TotalBorrowers: 892,
-                AnomaliesDetected: 47,
-                CriticalAlerts: 5);
+                AverageIncome: 0m,
+                AverageSavingsRate: 0m,
+                TotalBorrowers: totalBorrowers,
+                AnomaliesDetected: anomaliesDetected,
+                CriticalAlerts: criticalAlerts);
 
-            // Income Distribution
+            // Distribution charts — no aggregate-analytics endpoint yet, so render
+            // empty labelled buckets. These light up automatically once the API is
+            // wired to return binned income/expense/savings distributions.
             incomeLabels = ["< ₹20K", "₹20K–40K", "₹40K–60K", "₹60K–80K", "₹80K–1L", "₹1L+"];
             incomeChartSeries =
             [
-                new ChartSeries { Name = "Borrowers", Data = [78, 185, 264, 198, 112, 55] }
+                new ChartSeries { Name = "Borrowers", Data = new double[incomeLabels.Length] }
             ];
 
-            // Expense Categories
             expenseLabels = ["Rent", "Food", "Utilities", "Transport", "Medical", "Education", "Others"];
-            expenseData = [32.5, 22.0, 12.5, 10.0, 8.5, 7.0, 7.5];
+            expenseData = new double[expenseLabels.Length];
 
-            // Savings Rate Distribution
             savingsLabels = ["0–10%", "10–20%", "20–30%", "30–40%", "40%+"];
             savingsChartSeries =
             [
-                new ChartSeries { Name = "Borrowers", Data = [142, 298, 256, 134, 62] }
+                new ChartSeries { Name = "Borrowers", Data = new double[savingsLabels.Length] }
             ];
 
-            var now = DateTime.UtcNow;
-            anomalyAlerts =
-            [
-                new AnomalyAlertModel(Guid.NewGuid(), "Critical", "Amit Patel", 4_85_000m,
-                    "Sudden large deposit", now.AddDays(-2), "Review"),
-                new AnomalyAlertModel(Guid.NewGuid(), "High", "Priya Singh", 1_20_000m,
-                    "Income mismatch", now.AddDays(-5), "Review"),
-                new AnomalyAlertModel(Guid.NewGuid(), "Medium", "Vikram Reddy", 75_000m,
-                    "Duplicate transaction", now.AddDays(-8), "Done"),
-                new AnomalyAlertModel(Guid.NewGuid(), "Critical", "Neha Gupta", 3_50_000m,
-                    "Circular fund transfer", now.AddDays(-1), "Review"),
-                new AnomalyAlertModel(Guid.NewGuid(), "High", "Suresh Mehta", 2_10_000m,
-                    "Unusual withdrawal pattern", now.AddDays(-3), "Review")
-            ];
+            // Per-borrower anomaly alert listing is not exposed at admin level yet.
+            // Keep the list empty so the table renders its NoRecords state honestly.
+            anomalyAlerts = [];
+            fraudIndicators = [];
 
-            fraudIndicators =
-            [
-                new FraudIndicatorModel(
-                    "Multiple loan applications from same IP address within 24 hours", 12),
-                new FraudIndicatorModel(
-                    "Income declared ₹80K+ but average account balance below ₹5,000", 8),
-                new FraudIndicatorModel(
-                    "Circular transfers detected between linked accounts before application", 3)
-            ];
+            // Surface any non-fatal issues without overriding successfully-loaded stats.
+            if (dashboardResponse is { Success: false })
+            {
+                errorMessage = dashboardResponse.Message;
+            }
+            else if (aiResponse is { Success: false })
+            {
+                errorMessage = aiResponse.Message;
+            }
         }
         catch (Exception ex)
         {

@@ -1,14 +1,17 @@
 using System;
 using System.Collections.Generic;
 using System.Threading;
+using System.Threading.Tasks;
 using Bunit;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
 using MudBlazor;
+using VelocityCredit.AdminApiClient.Services;
+using VelocityCredit.AdminUi.Pages;
+using VelocityCredit.Contracts.AI;
 using VelocityCredit.Contracts.Admin;
 using VelocityCredit.Contracts.Common;
-using VelocityCredit.Ui.Pages;
 using VelocityCredit.Ui.Tests.TestInfrastructure;
 using Xunit;
 
@@ -21,15 +24,64 @@ namespace VelocityCredit.Ui.Tests.Pages;
 public sealed class AdminAiDashboardPageTests : IDisposable
 {
     private readonly TestContext _ctx;
+    private readonly Mock<IAdminAiApiClient> _aiClient;
 
     public AdminAiDashboardPageTests()
     {
         _ctx = UiTestContextFactory.Create();
+
+        _aiClient = new Mock<IAdminAiApiClient>(MockBehavior.Strict);
+        _aiClient
+            .Setup(c => c.GetDashboardAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(BuildDashboardResponse());
+        _ctx.Services.AddSingleton(_aiClient.Object);
+
         UiTestContextFactory.SetAuthenticatedUser(_ctx, "admin-user");
 
-        // MudSelect requires MudPopoverProvider in the render tree
+        // MudSelect requires MudPopoverProvider in the render tree. Register services
+        // before this first RenderComponent call, otherwise the service provider locks.
         _ctx.RenderComponent<MudPopoverProvider>();
     }
+
+    private static ApiResponse<AiDashboardResponseDto> BuildDashboardResponse()
+    {
+        var dto = new AiDashboardResponseDto
+        {
+            Models =
+            [
+                BuildModelStatus("credit_scoring", "v1"),
+                BuildModelStatus("loan_recommendation", "v1"),
+                BuildModelStatus("anomaly_detection", "v1"),
+                BuildModelStatus("financial_health", "v3"),
+            ],
+            ChatbotUsage = new ChatbotUsageDto(),
+            RecentAlerts = new AlertSummaryDto
+            {
+                TotalActiveAlerts = 3,
+                HighSeverity = 1,
+                MediumSeverity = 1,
+                LowSeverity = 1,
+            },
+        };
+        return ApiResponse<AiDashboardResponseDto>.Ok(dto, "ok");
+    }
+
+    private static ModelStatusDto BuildModelStatus(string name, string version) => new()
+    {
+        Name = name,
+        Version = version,
+        Status = "Active",
+        TotalPredictions = 0,
+        AverageInferenceMs = 0,
+        ReportedMetrics = new Dictionary<string, double>
+        {
+            ["auc"] = 0.88,
+            ["precision"] = 0.82,
+            ["recall"] = 0.79,
+            ["f1"] = 0.80,
+            ["threshold"] = 0.5,
+        },
+    };
 
     public void Dispose() => _ctx.Dispose();
 
@@ -79,6 +131,65 @@ public sealed class AdminAiDashboardPageTests : IDisposable
         cut.Markup.Should().Contain("PREDICTIONS (24H)");
         cut.Markup.Should().Contain("PREDICTIONS (7D)");
         cut.Markup.Should().Contain("PREDICTIONS (30D)");
+    }
+
+    [Fact]
+    public void AdminAiDashboard_OnApiFailure_ShowsErrorMessage()
+    {
+        _aiClient
+            .Setup(c => c.GetDashboardAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ApiResponse<AiDashboardResponseDto>.Fail("Service offline"));
+
+        var cut = _ctx.RenderComponent<AdminAiDashboard>();
+
+        cut.Markup.Should().Contain("Service offline");
+    }
+
+    [Fact]
+    public void MapToDashboardView_PopulatesMetricsFromReportedMetricsDictionary()
+    {
+        var source = new AiDashboardResponseDto
+        {
+            Models =
+            [
+                new ModelStatusDto
+                {
+                    Name = "credit_scoring",
+                    Version = "v1",
+                    Status = "Active",
+                    TotalPredictions = 1234,
+                    ReportedMetrics = new Dictionary<string, double>
+                    {
+                        ["auc"] = 0.91,
+                        ["precision"] = 0.88,
+                        ["recall"] = 0.84,
+                        ["f1"] = 0.86,
+                        ["threshold"] = 0.4,
+                    },
+                },
+            ],
+            RecentAlerts = new AlertSummaryDto(),
+        };
+
+        var method = typeof(AdminAiDashboard).GetMethod(
+            "MapToDashboardView",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static
+                | System.Reflection.BindingFlags.Public);
+        method.Should().NotBeNull();
+        var view = (AiDashboardDto)method!.Invoke(null, [source])!;
+
+        view.Models.Should().HaveCount(1);
+        var model = view.Models[0];
+        model.ModelName.Should().Be("Credit Scoring");
+        model.ModelVersion.Should().Be("v1");
+        model.Status.Should().Be("Active");
+        model.Auc.Should().BeApproximately(0.91m, 0.001m);
+        model.Precision.Should().BeApproximately(0.88m, 0.001m);
+        model.Recall.Should().BeApproximately(0.84m, 0.001m);
+        model.F1Score.Should().BeApproximately(0.86m, 0.001m);
+        model.Threshold.Should().BeApproximately(0.4m, 0.001m);
+        model.PredictionsLast30d.Should().Be(1234);
+        view.PredictionVolume.Last30Days.Should().Be(1234);
     }
 
     // ── Computed Properties ───────────────────────────────────────────────

@@ -45,10 +45,10 @@
             <MudItem xs="12" sm="6" md="3">
                 <MudPaper Elevation="2" Class="pa-4 rounded-lg" Style="border-left: 4px solid var(--mud-palette-primary);">
                     <MudStack Spacing="1">
-                        <MudIcon Icon="@Icons.Material.Filled.CurrencyRupee" Color="Color.Primary" />
-                        <MudText Typo="Typo.caption" Color="Color.Secondary">Average Income</MudText>
-                        <MudText Typo="Typo.h5" Style="font-weight: 700;">₹@stats.AverageIncome.ToString("N0")</MudText>
-                        <MudText Typo="Typo.caption" Color="Color.Secondary">across @stats.TotalBorrowers borrowers</MudText>
+                        <MudIcon Icon="@Icons.Material.Filled.People" Color="Color.Primary" />
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">KYC-Verified Borrowers</MudText>
+                        <MudText Typo="Typo.h5" Style="font-weight: 700;">@stats.TotalBorrowers.ToString("N0")</MudText>
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">onboarded on the platform</MudText>
                     </MudStack>
                 </MudPaper>
             </MudItem>
@@ -58,8 +58,10 @@
                     <MudStack Spacing="1">
                         <MudIcon Icon="@Icons.Material.Filled.Savings" Color="Color.Success" />
                         <MudText Typo="Typo.caption" Color="Color.Secondary">Average Savings Rate</MudText>
-                        <MudText Typo="Typo.h5" Style="font-weight: 700;">@stats.AverageSavingsRate.ToString("F1")%</MudText>
-                        <MudText Typo="Typo.caption" Color="Color.Secondary">across @stats.TotalBorrowers borrowers</MudText>
+                        <MudText Typo="Typo.h5" Style="font-weight: 700;">
+                            @(stats.AverageSavingsRate > 0 ? stats.AverageSavingsRate.ToString("F1") + "%" : "N/A")
+                        </MudText>
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">aggregate analytics pending</MudText>
                     </MudStack>
                 </MudPaper>
             </MudItem>
@@ -169,6 +171,14 @@
                         }
                     </MudTd>
                 </RowTemplate>
+                <NoRecordsContent>
+                    <MudStack AlignItems="AlignItems.Center" Class="pa-6">
+                        <MudIcon Icon="@Icons.Material.Filled.CheckCircleOutline" Color="Color.Success" Size="Size.Large" />
+                        <MudText Typo="Typo.body2" Color="Color.Secondary">
+                            No anomaly alerts at this time.
+                        </MudText>
+                    </MudStack>
+                </NoRecordsContent>
             </MudTable>
         </MudPaper>
 
@@ -177,26 +187,38 @@
             <MudText Typo="Typo.h6" Class="mb-3">
                 🚩 Suspicious Patterns Detected
             </MudText>
-            <MudList T="string" Dense="true">
-                @foreach (var indicator in fraudIndicators)
-                {
-                    <MudListItem Icon="@Icons.Material.Filled.Flag" IconColor="Color.Error">
-                        <MudText>
-                            @indicator.Description
-                            <MudChip T="string" Size="Size.Small" Color="Color.Warning" Class="ml-2">
-                                @indicator.AffectedCount affected
-                            </MudChip>
-                        </MudText>
-                    </MudListItem>
-                }
-            </MudList>
-            <MudButton Variant="Variant.Text"
-                       Color="Color.Primary"
-                       EndIcon="@Icons.Material.Filled.ArrowForward"
-                       Class="mt-2"
-                       OnClick="HandleViewAffectedBorrowers">
-                View Affected Borrowers
-            </MudButton>
+            @if (fraudIndicators.Count == 0)
+            {
+                <MudStack AlignItems="AlignItems.Center" Class="pa-4">
+                    <MudIcon Icon="@Icons.Material.Filled.Shield" Color="Color.Success" Size="Size.Large" />
+                    <MudText Typo="Typo.body2" Color="Color.Secondary">
+                        No suspicious patterns detected.
+                    </MudText>
+                </MudStack>
+            }
+            else
+            {
+                <MudList T="string" Dense="true">
+                    @foreach (var indicator in fraudIndicators)
+                    {
+                        <MudListItem Icon="@Icons.Material.Filled.Flag" IconColor="Color.Error">
+                            <MudText>
+                                @indicator.Description
+                                <MudChip T="string" Size="Size.Small" Color="Color.Warning" Class="ml-2">
+                                    @indicator.AffectedCount affected
+                                </MudChip>
+                            </MudText>
+                        </MudListItem>
+                    }
+                </MudList>
+                <MudButton Variant="Variant.Text"
+                           Color="Color.Primary"
+                           EndIcon="@Icons.Material.Filled.ArrowForward"
+                           Class="mt-2"
+                           OnClick="HandleViewAffectedBorrowers">
+                    View Affected Borrowers
+                </MudButton>
+            }
         </MudPaper>
     }
 </MudContainer>

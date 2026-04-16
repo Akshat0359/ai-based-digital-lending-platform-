@@ -5,7 +5,7 @@ using VelocityCredit.Contracts.Admin;
 using VelocityCredit.Contracts.Lending;
 using VelocityCredit.Domain.Enums;
 
-namespace VelocityCredit.Ui.Pages;
+namespace VelocityCredit.AdminUi.Pages;
 
 public partial class AdminApplicationReview : ComponentBase
 {
