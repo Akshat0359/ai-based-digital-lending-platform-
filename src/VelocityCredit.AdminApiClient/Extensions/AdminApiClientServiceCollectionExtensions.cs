@@ -198,8 +198,9 @@ public static class AdminApiClientServiceCollectionExtensions
     }
 
     /// <summary>
-    /// A no-op <see cref="DelegatingHandler"/> used when token auto-attach is disabled. It simply
-    /// forwards the request down the pipeline without adding any Authorization header.
+    /// A no-op <see cref="DelegatingHandler"/> used when token auto-attach is disabled. It
+    /// relies on the base <see cref="DelegatingHandler.SendAsync"/> implementation, which
+    /// forwards the request to <c>InnerHandler</c> without adding an <c>Authorization</c> header.
     /// </summary>
     private sealed class PassthroughHandler : DelegatingHandler
     {
