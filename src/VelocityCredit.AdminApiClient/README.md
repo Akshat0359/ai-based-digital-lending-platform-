@@ -45,6 +45,10 @@ builder.Services.AddAdminApiClientForWasm(builder.Configuration);
 builder.Services.AddAdminApiClientForServer(builder.Configuration);
 ```
 
+### Dual Registration with ApiClient
+
+AdminWeb registers **both** `AddApiClientForWasm` (for shared UI authentication) and `AddAdminApiClientForWasm` (for admin operations). Four interface names overlap between the two libraries (`IAdminApplicationsApiClient`, `IAdminDashboardApiClient`, `IAdminReconciliationApiClient`, `IAdminAuditLogApiClient`). To avoid `HttpClient` factory name collisions, AdminApiClient registers its HttpClients using the fully qualified type name (e.g. `VelocityCredit.AdminApiClient.Services.IAdminApplicationsApiClient`) instead of the default short name. This is handled automatically by the DI extensions.
+
 ## Available Clients
 
 | Client | Endpoint Prefix |

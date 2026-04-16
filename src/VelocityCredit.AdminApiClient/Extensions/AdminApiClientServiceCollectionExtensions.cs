@@ -231,10 +231,15 @@ public static class AdminApiClientServiceCollectionExtensions
         where TInterface : class
         where TImplementation : class, TInterface
     {
-        // Use the (IServiceProvider, HttpClient) overload so BaseAddress is resolved from
-        // the DI options pipeline at runtime. This ensures IPostConfigureOptions<AdminApiClientOptions>
+        // Use the fully qualified type name as the HttpClient registration name to avoid
+        // collisions with VelocityCredit.ApiClient types that share the same short name
+        // (e.g. both projects have IAdminApplicationsApiClient). The default AddHttpClient<T>()
+        // uses the short type name, which collides when both libraries are registered together.
+        // Also use the (IServiceProvider, HttpClient) overload so BaseAddress is resolved from
+        // the DI options pipeline at runtime, ensuring IPostConfigureOptions<AdminApiClientOptions>
         // (e.g. Aspire service discovery fallback) has already applied by the time we read BaseUrl.
-        var httpClientBuilder = services.AddHttpClient<TInterface, TImplementation>((sp, client) =>
+        var clientName = typeof(TInterface).FullName!;
+        var httpClientBuilder = services.AddHttpClient<TInterface, TImplementation>(clientName, (sp, client) =>
         {
             var resolvedOptions = sp.GetRequiredService<IOptions<AdminApiClientOptions>>().Value;
             client.BaseAddress = new Uri(resolvedOptions.BaseUrl);
