@@ -1,0 +1,150 @@
+@page "/admin/notifications"
+@attribute [Authorize]
+
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="mt-6 mb-8">
+
+    @* ── Page Header ── *@
+    <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-6">
+        <MudStack Spacing="0">
+            <MudStack Row="true" AlignItems="AlignItems.Center">
+                <MudIcon Icon="@Icons.Material.Filled.NotificationsActive" Color="Color.Primary"
+                         Style="font-size: 2rem;" />
+                <MudText Typo="Typo.h4" Style="font-weight: 700;">Notifications</MudText>
+            </MudStack>
+            <MudText Typo="Typo.subtitle1" Color="Color.Secondary">
+                Review notification delivery status and retry failed sends across channels.
+            </MudText>
+        </MudStack>
+        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+            <MudChip T="string"
+                     Color="Color.Warning"
+                     Icon="@Icons.Material.Filled.MarkEmailUnread"
+                     Variant="Variant.Filled"
+                     Size="Size.Medium">
+                @((unreadCount?.Count ?? 0).ToString("N0")) pending delivery
+            </MudChip>
+            <MudButton Variant="Variant.Outlined"
+                       Color="Color.Default"
+                       StartIcon="@Icons.Material.Filled.Refresh"
+                       OnClick="ReloadAsync">
+                Refresh
+            </MudButton>
+        </MudStack>
+    </MudStack>
+
+    @* ── Error Alert ── *@
+    @if (!string.IsNullOrEmpty(errorMessage))
+    {
+        <MudAlert Severity="Severity.Error" Class="mb-4" ShowCloseIcon="true"
+                  CloseIconClicked="() => errorMessage = null">
+            @errorMessage
+        </MudAlert>
+    }
+
+    @* ── Data Table ── *@
+    <MudTable @ref="table"
+              T="NotificationDto"
+              ServerData="ServerReload"
+              Hover="true"
+              Dense="true"
+              Elevation="2"
+              Class="rounded-lg"
+              Loading="@isLoading"
+              LoadingProgressColor="Color.Primary"
+              Breakpoint="Breakpoint.Sm">
+        <HeaderContent>
+            <MudTh Style="width: 64px;">Channel</MudTh>
+            <MudTh>Type</MudTh>
+            <MudTh>Subject</MudTh>
+            <MudTh>Body</MudTh>
+            <MudTh Style="width: 112px;">Delivery</MudTh>
+            <MudTh>Created</MudTh>
+            <MudTh Style="width: 96px;">Actions</MudTh>
+        </HeaderContent>
+
+        <RowTemplate>
+            <MudTd DataLabel="Channel">
+                <MudTooltip Text="@context.Channel.ToString()">
+                    <MudIcon Icon="@NotificationDisplay.GetChannelIcon(context.Channel)"
+                             Color="@NotificationDisplay.GetChannelColor(context.Channel)"
+                             Size="Size.Medium" />
+                </MudTooltip>
+            </MudTd>
+            <MudTd DataLabel="Type">
+                <MudChip T="string"
+                         Size="Size.Small"
+                         Color="@NotificationDisplay.GetTypeColor(context.Type)"
+                         Variant="Variant.Filled"
+                         Icon="@NotificationDisplay.GetTypeIcon(context.Type)">
+                    @context.Type
+                </MudChip>
+            </MudTd>
+            <MudTd DataLabel="Subject">
+                <MudText Typo="Typo.body2" Style="font-weight: 600;">
+                    @(string.IsNullOrWhiteSpace(context.Subject) ? "—" : context.Subject)
+                </MudText>
+            </MudTd>
+            <MudTd DataLabel="Body">
+                <MudText Typo="Typo.body2" Color="Color.Secondary">
+                    @NotificationDisplay.Truncate(context.Body)
+                </MudText>
+            </MudTd>
+            <MudTd DataLabel="Delivery">
+                @if (context.IsRead)
+                {
+                    <MudChip T="string" Size="Size.Small" Color="Color.Success" Variant="Variant.Outlined"
+                             Icon="@Icons.Material.Filled.DoneAll">Delivered</MudChip>
+                }
+                else
+                {
+                    <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Filled"
+                             Icon="@Icons.Material.Filled.MarkEmailUnread">Pending</MudChip>
+                }
+            </MudTd>
+            <MudTd DataLabel="Created">
+                <MudText Typo="Typo.body2">@context.CreatedAtUtc.ToLocalTime().ToString("dd MMM yyyy HH:mm")</MudText>
+                @if (!string.IsNullOrEmpty(context.RelatedEntityType))
+                {
+                    <MudText Typo="Typo.caption" Color="Color.Secondary"
+                             Style="font-family: monospace;">
+                        @context.RelatedEntityType
+                    </MudText>
+                }
+            </MudTd>
+            <MudTd DataLabel="Actions">
+                <MudTooltip Text="@(context.IsRead ? "Already delivered" : "Retry delivery")">
+                    <MudIconButton Icon="@Icons.Material.Filled.Replay"
+                                   Size="Size.Small"
+                                   Color="Color.Primary"
+                                   Disabled="@(context.IsRead || retryingId == context.Id)"
+                                   OnClick="@(() => RetryAsync(context))" />
+                </MudTooltip>
+            </MudTd>
+        </RowTemplate>
+
+        <NoRecordsContent>
+            <MudStack AlignItems="AlignItems.Center" Class="pa-8">
+                <MudIcon Icon="@Icons.Material.Filled.NotificationsOff"
+                         Size="Size.Large" Color="Color.Secondary" />
+                <MudText Typo="Typo.h6" Color="Color.Secondary">No notifications</MudText>
+                <MudText Typo="Typo.body2" Color="Color.Secondary">
+                    Nothing has been queued for the current admin session.
+                </MudText>
+            </MudStack>
+        </NoRecordsContent>
+
+        <LoadingContent>
+            <MudStack AlignItems="AlignItems.Center" Class="pa-8">
+                <MudProgressCircular Indeterminate="true" Color="Color.Primary" />
+                <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mt-2">
+                    Loading notifications…
+                </MudText>
+            </MudStack>
+        </LoadingContent>
+
+        <PagerContent>
+            <MudTablePager PageSizeOptions="new[] { 10, 25, 50, 100 }" />
+        </PagerContent>
+    </MudTable>
+
+</MudContainer>

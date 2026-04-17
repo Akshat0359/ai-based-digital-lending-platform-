@@ -1,0 +1,115 @@
+@using MudBlazor
+@using VelocityCredit.Contracts.Admin
+
+<MudDialog>
+    <DialogContent>
+        <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-4">
+            Provide the beneficiary bank details for loan
+            <strong style="font-family: monospace;">@LoanId</strong>. A Razorpay Routes
+            transfer will be created for the sanctioned loan amount.
+        </MudText>
+
+        <MudForm @ref="form" @bind-IsValid="isValid">
+            <MudTextField @bind-Value="beneficiaryName"
+                          Label="Beneficiary Name"
+                          Variant="Variant.Outlined"
+                          Required="true"
+                          RequiredError="Beneficiary name is required"
+                          MaxLength="200"
+                          Class="mb-3" />
+
+            <MudTextField @bind-Value="accountNumber"
+                          Label="Account Number"
+                          Variant="Variant.Outlined"
+                          Required="true"
+                          RequiredError="Account number is required"
+                          Validation="@((string? v) => ValidateAccountNumber(v))"
+                          InputMode="InputMode.numeric"
+                          HelperText="6–20 digits"
+                          MaxLength="20"
+                          Class="mb-3" />
+
+            <MudTextField @bind-Value="ifsc"
+                          Label="IFSC Code"
+                          Variant="Variant.Outlined"
+                          Required="true"
+                          RequiredError="IFSC code is required"
+                          Validation="@((string? v) => ValidateIfsc(v))"
+                          HelperText="11-character IFSC (e.g. HDFC0001234)"
+                          MaxLength="11"
+                          Class="mb-3" />
+        </MudForm>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Cancel" Variant="Variant.Text">Cancel</MudButton>
+        <MudButton Color="Color.Primary"
+                   Variant="Variant.Filled"
+                   OnClick="Submit"
+                   Disabled="@(!isValid)">
+            Initiate
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    /// <summary>Loan ID shown in the confirmation text.</summary>
+    [Parameter]
+    public Guid LoanId { get; set; }
+
+    private MudForm form = null!;
+    private bool isValid;
+    private string? beneficiaryName;
+    private string? accountNumber;
+    private string? ifsc;
+
+    private static string? ValidateAccountNumber(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return null; // Required handled separately
+        var trimmed = value.Trim();
+        if (trimmed.Length < 6 || trimmed.Length > 20)
+            return "Account number must be between 6 and 20 digits.";
+        foreach (var c in trimmed)
+        {
+            if (!char.IsDigit(c))
+                return "Account number must contain digits only.";
+        }
+        return null;
+    }
+
+    private static string? ValidateIfsc(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return null;
+        var trimmed = value.Trim().ToUpperInvariant();
+        if (trimmed.Length != 11) return "IFSC must be exactly 11 characters.";
+        // IFSC: 4 letters + 0 + 6 alphanumeric
+        for (var i = 0; i < 4; i++)
+        {
+            if (!char.IsLetter(trimmed[i])) return "First 4 characters must be letters.";
+        }
+        if (trimmed[4] != '0') return "5th character must be '0'.";
+        for (var i = 5; i < 11; i++)
+        {
+            if (!char.IsLetterOrDigit(trimmed[i])) return "Last 6 characters must be alphanumeric.";
+        }
+        return null;
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+
+    private async Task Submit()
+    {
+        await form.Validate();
+        if (!isValid) return;
+
+        var request = new AdminDisbursementRequest
+        {
+            BeneficiaryName = beneficiaryName!.Trim(),
+            BeneficiaryAccountNumber = accountNumber!.Trim(),
+            BeneficiaryIfsc = ifsc!.Trim().ToUpperInvariant()
+        };
+        MudDialog.Close(DialogResult.Ok(request));
+    }
+}
