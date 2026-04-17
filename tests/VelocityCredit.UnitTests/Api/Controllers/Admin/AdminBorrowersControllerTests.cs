@@ -232,12 +232,20 @@ public sealed class AdminBorrowersControllerTests
     // against regressions where a class-level policy (additive with method
     // policies) would accidentally require BOTH.
 
+    public static TheoryData<string, string> ExpectedPolicyData()
+    {
+        return new TheoryData<string, string>
+        {
+            { nameof(AdminBorrowersController.GetBorrowers), AdminPolicyNames.Lending.ViewBorrowers },
+            { nameof(AdminBorrowersController.GetBorrower),  AdminPolicyNames.Lending.ViewBorrowers },
+            { nameof(AdminBorrowersController.VerifyKyc),    AdminPolicyNames.Lending.ReviewKyc },
+            { nameof(AdminBorrowersController.RejectKyc),    AdminPolicyNames.Lending.ReviewKyc },
+        };
+    }
+
     [Theory]
-    [InlineData(nameof(AdminBorrowersController.GetBorrowers), "ViewBorrowers")]
-    [InlineData(nameof(AdminBorrowersController.GetBorrower), "ViewBorrowers")]
-    [InlineData(nameof(AdminBorrowersController.VerifyKyc), "ReviewKyc")]
-    [InlineData(nameof(AdminBorrowersController.RejectKyc), "ReviewKyc")]
-    public void Action_HasExpectedAuthorizePolicy(string methodName, string expectedPolicySuffix)
+    [MemberData(nameof(ExpectedPolicyData))]
+    public void Action_HasExpectedAuthorizePolicy(string methodName, string expectedPolicy)
     {
         var method = typeof(AdminBorrowersController)
             .GetMethods(BindingFlags.Public | BindingFlags.Instance)
@@ -248,7 +256,7 @@ public sealed class AdminBorrowersControllerTests
                              .ToList();
 
         policies.Should().ContainSingle()
-                         .Which.Should().EndWith(expectedPolicySuffix);
+                         .Which.Should().Be(expectedPolicy);
     }
 
     [Fact]

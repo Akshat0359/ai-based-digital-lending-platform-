@@ -86,7 +86,7 @@ public partial class AdminFinancialStatements : ComponentBase, IDisposable
             // Superseded by newer search — ignore.
             return;
         }
-        catch (Exception ex) when (!cts.IsCancellationRequested)
+        catch (Exception ex)
         {
             borrowerError = $"Error loading borrowers: {ex.Message}";
             borrowers = [];
@@ -158,7 +158,7 @@ public partial class AdminFinancialStatements : ComponentBase, IDisposable
             // Superseded by newer selection — ignore.
             return;
         }
-        catch (Exception ex) when (!cts.IsCancellationRequested && selectedBorrower?.Id == targetBorrowerId)
+        catch (Exception ex) when (selectedBorrower?.Id == targetBorrowerId)
         {
             logsError = $"Error loading logs: {ex.Message}";
         }

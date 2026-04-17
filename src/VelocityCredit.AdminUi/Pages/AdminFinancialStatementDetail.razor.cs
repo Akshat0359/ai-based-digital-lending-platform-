@@ -71,7 +71,9 @@ public partial class AdminFinancialStatementDetail : ComponentBase
             var response = await AdminAnalyticsApiClient.GetFinancialStatementAsync(requestedLogId);
 
             // Guard against the user navigating to another log while this
-            // request was still in flight.
+            // request was still in flight. Data/error is only committed for
+            // the currently-displayed log; a fresh LoadAsync for the new
+            // LogId will have already reset isLoading/statement.
             if (requestedLogId != LogId)
                 return;
 
@@ -92,10 +94,10 @@ public partial class AdminFinancialStatementDetail : ComponentBase
         }
         finally
         {
-            if (requestedLogId == LogId)
-            {
-                isLoading = false;
-            }
+            // Always clear the spinner — leaving isLoading=true stuck would be
+            // worse than a one-frame flicker, and the fresh LoadAsync call for
+            // the new LogId will immediately re-set it to true if needed.
+            isLoading = false;
         }
     }
 
