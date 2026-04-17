@@ -137,6 +137,8 @@ This hub contains all essential guides, API references, architecture overviews, 
 1. ✅ **[Testing Guide](../tests/TESTING_GUIDE.md)** — Comprehensive testing strategy
 2. ✅ **[Integration Tests](../tests/INTEGRATION_TESTING_GUIDE.md)** — API integration testing
 3. ✅ **[tests/README.md](../tests/README.md)** — Testing overview for Velocity Credit
+4. ✅ **[Manual Testing Guide](testing/README.md)** — Step-by-step scripts covering auth, analytics, AI, orchestration and gaps
+5. ✅ **[Manual-Testing Readiness](readiness/README.md)** — Split documents describing every remaining item before the prototype is ready for manual testing, plus a consolidated go/no-go checklist
 
 ---
 

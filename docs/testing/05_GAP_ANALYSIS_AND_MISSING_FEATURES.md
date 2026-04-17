@@ -1,5 +1,7 @@
 # Document 5: Gap Analysis & Missing Features Report
 
+> 📋 **See also:** [`docs/readiness/`](../readiness/README.md) — the **forward-looking** counterpart to this document. Where this file catalogues gaps against the current build for test-planning purposes, `docs/readiness/` splits each remaining item into a focused "what to implement next, with exit criteria" document, culminating in a consolidated go/no-go checklist at [`08_MANUAL_TEST_READINESS_CHECKLIST.md`](../readiness/08_MANUAL_TEST_READINESS_CHECKLIST.md).
+
 ## Table of Contents
 
 1. [Summary of What's Implemented](#1-summary-of-whats-implemented)
@@ -132,9 +134,9 @@
 | Config | Location | Required For |
 |--------|----------|-------------|
 | **Database** | Aspire / appsettings | All features |
-| **OpenAI API Key** | AI:Chatbot:ApiKey in appsettings | Full chatbot testing |
-| **Razorpay Keys** | Razorpay:KeyId, KeySecret, WebhookSecret in appsettings | Payment testing |
-| **ONNX Models** | AI:ModelsPath directory | AI credit scoring, health, recommendations, anomaly detection |
+| **OpenAI API Key** | `AI:OpenAI:ApiKey` (User Secrets / env var) — shared by chatbot + transaction categorization | Full chatbot testing + GPT-based transaction categorization |
+| **Razorpay Keys** | `Razorpay:KeyId`, `Razorpay:KeySecret`, `Razorpay:WebhookSecret` | Payment testing |
+| **ONNX Models** | `AI:ModelsPath` directory | AI credit scoring, health, recommendations, anomaly detection |
 
 ### Configuration Checklist
 
@@ -143,10 +145,15 @@
 {
   "AI": {
     "ModelsPath": "AI/Models",
+    "OpenAI": {
+      "ApiKey": "<YOUR_OPENAI_API_KEY>"
+    },
     "Chatbot": {
       "Provider": "OpenAI",
-      "ApiKey": "<YOUR_OPENAI_API_KEY>",
-      "ModelId": "gpt-4o-mini"
+      "ModelId": "gpt-5.4-nano"
+    },
+    "TransactionCategorization": {
+      "ModelId": "gpt-5.4-nano"
     }
   },
   "Razorpay": {
@@ -156,6 +163,8 @@
   }
 }
 ```
+
+> 🔑 **Shared key:** Both the chatbot and the transaction categorization service read the same `AI:OpenAI:ApiKey`. Provide it via **User Secrets** in development, never in `appsettings.json`. See [`docs/readiness/06_AI_AND_CONFIGURATION.md`](../readiness/06_AI_AND_CONFIGURATION.md).
 
 ---
 
