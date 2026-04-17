@@ -103,7 +103,7 @@
 | # | Gap | Impact | Details |
 |---|-----|--------|---------|
 | 1 | **No XLSX/XLS/PDF Parser** | Only CSV bank statements can be tested | The `FileFormat` enum supports CSV, XLSX, XLS, PDF but only `CsvTransactionParser` is implemented. No `ExcelTransactionParser` or `PdfTransactionParser` exists. Users can only upload CSV files. |
-| 2 | **Payment Handlers Are Stubs** | Payment flow cannot be fully tested end-to-end | All payment command handlers in `PaymentCommandStubs.cs` are stub implementations. They currently return `Result.Failure(...)` with integration-required messages (for example, `"Payment order creation requires Razorpay SDK integration (Phase 4)"`). Actual Razorpay integration requires real Razorpay test mode credentials. |
+| 2 | **Payment Handlers Require Razorpay Credentials** | Payment flow cannot be tested end-to-end without Razorpay sandbox keys | All payment command handlers now talk to the real Razorpay API through `IRazorpayService` (the previous `PaymentCommandStubs.cs` has been deleted). To exercise them end-to-end, configure `Razorpay:KeyId`, `Razorpay:KeySecret`, and `Razorpay:WebhookSecret` — see [01 — Payments & Razorpay § 3](../readiness/01_PAYMENTS_AND_RAZORPAY.md#3-configuration-required-for-manual-testing). Auto-debit additionally requires `Razorpay:DefaultSubscriptionPlanId`. |
 | 3 | **Email/Notification Service Is Logging Only** | Email flows can't be tested in real email delivery | `LoggingNotificationSender` is used in all environments. Real email sending (e.g., SendGrid) is marked as `TODO`. Password reset tokens and email confirmations are logged to console instead of sent via email. |
 | 4 | **Razorpay Not Configured** | Payment gateway testing blocked | `RazorpayOptions` requires `KeyId`, `KeySecret`, and `WebhookSecret`. Without test mode Razorpay credentials, payment create/verify/webhook flows will fail. |
 
@@ -220,23 +220,23 @@
 
 ---
 
-## 5. Known Stub Implementations
+## 5. Former Stubs — Now Real Razorpay Handlers
 
-The following handlers are **stub implementations** that return `Result.Failure(...)` with Razorpay integration-required messages:
+The payment command handlers listed below previously returned `Result.Failure("... requires Razorpay SDK integration (Phase 4)")` from a single `PaymentCommandStubs.cs`. They have been replaced with real implementations and now talk to the Razorpay API through `IRazorpayService`. The stub file has been deleted.
 
-| Handler | Command | Impact |
-|---------|---------|--------|
-| `CreatePaymentOrderCommandHandler` | CreatePaymentOrderCommand | Payment order creation fails |
-| `VerifyPaymentCommandHandler` | VerifyPaymentCommand | Payment verification fails |
-| `ProcessWebhookCommandHandler` | ProcessWebhookCommand | Webhook processing fails |
-| `SetupAutoDebitCommandHandler` | SetupAutoDebitCommand | Auto-debit setup fails |
-| `CancelAutoDebitCommandHandler` | CancelAutoDebitCommand | Auto-debit cancellation fails |
-| `CreateForeclosureOrderCommandHandler` | CreateForeclosureOrderCommand | Foreclosure order fails |
-| `InitiateDisbursementCommandHandler` | InitiateDisbursementCommand | Loan disbursement fails |
-| `InitiateRefundCommandHandler` | InitiateRefundCommand | Payment refund fails |
-| `CompleteForeclosurePaymentCommandHandler` | CompleteForeclosurePaymentCommand | Foreclosure completion fails |
+| Handler | Command | Current behaviour |
+|---------|---------|-------------------|
+| `CreatePaymentOrderCommandHandler` | CreatePaymentOrderCommand | Creates a Razorpay order, persists `Payment` in `Processing`. |
+| `VerifyPaymentCommandHandler` | VerifyPaymentCommand | Verifies HMAC signature, captures the payment, applies it to the EMI + loan outstanding. |
+| `ProcessWebhookCommandHandler` | ProcessWebhookCommand | Verifies the webhook signature, handles `payment.captured` / `payment.authorized` / `payment.failed`, dedupes on `RazorpayPaymentId`. |
+| `SetupAutoDebitCommandHandler` | SetupAutoDebitCommand | Creates a Razorpay customer + subscription against `Razorpay:DefaultSubscriptionPlanId`. |
+| `CancelAutoDebitCommandHandler` | CancelAutoDebitCommand | Cancels the Razorpay subscription and transitions the mandate to `Cancelled`. |
+| `CreateForeclosureOrderCommandHandler` | CreateForeclosureOrderCommand | Computes foreclosure amount (outstanding + accrued interest + penalty) and opens a Razorpay order. |
+| `CompleteForeclosurePaymentCommandHandler` | CompleteForeclosurePaymentCommand | Verifies the signature, waives remaining EMIs, closes the loan. |
+| `InitiateDisbursementCommandHandler` | InitiateDisbursementCommand | Submits a Razorpay Routes transfer and marks the loan `Active`. |
+| `InitiateRefundCommandHandler` | InitiateRefundCommand | Calls `CreateRefundAsync` and records the refund on the payment. |
 
-> ⚠️ These stubs are in `src/VelocityCredit.Application/Payments/Handlers/PaymentCommandStubs.cs`. They need real Razorpay integration to function.
+> ℹ️ Each handler now lives in its own file under `src/VelocityCredit.Application/Payments/Handlers/`. See [01 — Payments & Razorpay](../readiness/01_PAYMENTS_AND_RAZORPAY.md) for the complete design.
 
 ---
 

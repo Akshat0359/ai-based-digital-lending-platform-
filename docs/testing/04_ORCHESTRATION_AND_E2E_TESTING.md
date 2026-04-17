@@ -456,9 +456,9 @@ Authorization: Bearer <borrower-token>
   "amount": 16607.00
 }
 ```
-⚠️ **Currently expected to fail** with an integration-required message (HTTP 400), because payment order creation is still stubbed and real Razorpay order creation has not yet been implemented.
+⚠️ Requires `Razorpay:KeyId` / `Razorpay:KeySecret` to be configured (see [01 — Payments & Razorpay § 3](../readiness/01_PAYMENTS_AND_RAZORPAY.md#3-configuration-required-for-manual-testing)). When configured against the Razorpay sandbox, the endpoint returns a Razorpay order ID that the UI feeds into Razorpay Checkout.
 
-> **Note:** This is the current expected behavior even if Razorpay credentials are configured. The `CreatePaymentOrderCommandHandler` in `PaymentCommandStubs.cs` returns `Result.Failure("Payment order creation requires Razorpay SDK integration (Phase 4)")`. Update this step to expect a successful order ID only after the stub is replaced with real Razorpay integration.
+> **Note:** The `CreatePaymentOrderCommandHandler` now talks to the real Razorpay API via `IRazorpayService` — the previous "requires Razorpay SDK integration" stub has been replaced. If Razorpay credentials are missing the handler surfaces a descriptive 400 explaining the misconfiguration rather than a 500.
 
 ### Step 5: View Payment History
 

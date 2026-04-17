@@ -36,7 +36,7 @@
 
 Choose **one** of:
 
-- [ ] **Real Razorpay test mode** — `Razorpay:KeyId`, `KeySecret`, `WebhookSecret` configured; 9 stubs in `PaymentCommandStubs.cs` replaced with real handlers.
+- [ ] **Real Razorpay test mode** — `Razorpay:KeyId`, `KeySecret`, `WebhookSecret` configured. *(The 9 payment handlers are no longer stubs — they call `IRazorpayService` directly; see [01 — Payments & Razorpay](01_PAYMENTS_AND_RAZORPAY.md).)*
 - [ ] **Fake client** — `Razorpay:UseFakeClient = true`, `FakeRazorpayService` registered, all 9 handlers return success via the fake; behaviour clearly flagged in the testing report.
 
 Regardless of choice:

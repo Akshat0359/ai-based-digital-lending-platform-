@@ -34,6 +34,8 @@ public class RazorpayService : IRazorpayService
         _logger = logger;
     }
 
+    public string DefaultSubscriptionPlanId => _options.DefaultSubscriptionPlanId ?? string.Empty;
+
     public async Task<RazorpayOrderResult> CreateOrderAsync(
         decimal amountInRupees, string receipt, string currency = "INR",
         Dictionary<string, string>? notes = null, CancellationToken ct = default)

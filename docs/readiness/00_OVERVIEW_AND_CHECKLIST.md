@@ -52,7 +52,7 @@ The prototype is considered testable when **every one of the following is true**
 All items below must be **✅** before manual testing starts (see [08 — Manual Test Readiness Checklist](08_MANUAL_TEST_READINESS_CHECKLIST.md) for the full list):
 
 - [ ] P0 #1–#4 resolved or covered by a written workaround.
-- [ ] All stubs in `PaymentCommandStubs.cs` either (a) call a real Razorpay test-mode client, or (b) replaced with an **explicit mock handler** that returns a success `Result` for prototype testing (feature-flagged).
+- [x] All stubs in `PaymentCommandStubs.cs` either (a) call a real Razorpay test-mode client, or (b) replaced with an **explicit mock handler** that returns a success `Result` for prototype testing (feature-flagged). *(Done — file deleted; the 9 handlers call the Razorpay API via `IRazorpayService`. See [01 — Payments & Razorpay](01_PAYMENTS_AND_RAZORPAY.md).)*
 - [ ] `LoggingNotificationSender` is either replaced with a real sender **or** the prototype test plan documents how testers retrieve tokens from the logs / dev-only admin endpoint.
 - [ ] On first startup, database is migrated and an admin + borrower test user are seeded deterministically.
 - [ ] ONNX models are committed / fetched and verified at app start.
@@ -65,7 +65,7 @@ All items below must be **✅** before manual testing starts (see [08 — Manual
 
 | Concern | Key file(s) |
 |---------|-------------|
-| Payment stubs | `src/VelocityCredit.Application/Payments/Handlers/PaymentCommandStubs.cs` |
+| Payment handlers (formerly stubs) | `src/VelocityCredit.Application/Payments/Handlers/CreatePaymentOrderCommandHandler.cs` (and siblings); abstraction at `src/VelocityCredit.Application/Abstractions/IRazorpayService.cs`; implementation at `src/VelocityCredit.Infrastructure/Services/RazorpayService.cs` |
 | Email delivery | `src/VelocityCredit.Infrastructure/DependencyInjection.cs` (LoggingNotificationSender), `src/VelocityCredit.Infrastructure/Authentication/AuthenticationService.cs` |
 | Admin TODO handlers | `src/VelocityCredit.AdminApi/Controllers/Admin*Controller*.cs` |
 | File parsers | `src/VelocityCredit.Infrastructure/Parsers/CsvTransactionParser.cs` (only one present) |
