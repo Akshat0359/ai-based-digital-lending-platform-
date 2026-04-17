@@ -307,8 +307,9 @@ public static partial class DependencyInjection
         // Derived risk-factor / improvement-suggestion narrative (GAP_03 §2.5).
         services.AddSingleton<IRiskFactorDeriver, RiskFactorDeriver>();
 
-        // Chatbot — Scoped (per-request conversation context)
-        services.AddSingleton<ChatbotKernelFactory>();
+        // Chatbot — Scoped: factory depends on scoped repositories + ICurrentUser
+        // so it must share the request lifetime.
+        services.AddScoped<ChatbotKernelFactory>();
         services.AddScoped<IChatbotService, SemanticKernelChatbotService>();
 
         // GPT Transaction Categorization — Scoped (reads options + uses HttpClient per request).

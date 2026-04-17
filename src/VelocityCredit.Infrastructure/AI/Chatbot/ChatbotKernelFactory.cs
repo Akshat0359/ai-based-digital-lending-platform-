@@ -2,6 +2,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Microsoft.SemanticKernel;
+using VelocityCredit.Application.Abstractions;
+using VelocityCredit.Application.Abstractions.Repositories.Lending;
 using VelocityCredit.Infrastructure.AI.Chatbot.Plugins;
 using VelocityCredit.Infrastructure.Options;
 
@@ -15,15 +17,26 @@ public sealed class ChatbotKernelFactory
 {
     private readonly ChatbotOptions _options;
     private readonly OpenAiOptions _openAiOptions;
+    private readonly ILoanProductRepository _loanProductRepository;
+    private readonly IBorrowerRepository _borrowerRepository;
+    private readonly ICurrentUser _currentUser;
+    private readonly ILoggerFactory _loggerFactory;
     private readonly ILogger<ChatbotKernelFactory> _logger;
 
     public ChatbotKernelFactory(
         IOptions<AiOptions> aiOptions,
-        ILogger<ChatbotKernelFactory> logger)
+        ILoanProductRepository loanProductRepository,
+        IBorrowerRepository borrowerRepository,
+        ICurrentUser currentUser,
+        ILoggerFactory loggerFactory)
     {
         _options = aiOptions.Value.Chatbot;
         _openAiOptions = aiOptions.Value.OpenAI;
-        _logger = logger;
+        _loanProductRepository = loanProductRepository;
+        _borrowerRepository = borrowerRepository;
+        _currentUser = currentUser;
+        _loggerFactory = loggerFactory;
+        _logger = loggerFactory.CreateLogger<ChatbotKernelFactory>();
     }
 
     /// <summary>
@@ -57,6 +70,16 @@ public sealed class ChatbotKernelFactory
         // Register plugins
         kernel.Plugins.AddFromObject(new EmiCalculatorPlugin(), "EmiCalculator");
         kernel.Plugins.AddFromObject(new FaqPlugin(), "FAQ");
+        kernel.Plugins.AddFromObject(
+            new LoanProductPlugin(_loanProductRepository, _loggerFactory.CreateLogger<LoanProductPlugin>()),
+            "LoanProducts");
+        kernel.Plugins.AddFromObject(
+            new EligibilityPlugin(
+                _loanProductRepository,
+                _borrowerRepository,
+                _currentUser,
+                _loggerFactory.CreateLogger<EligibilityPlugin>()),
+            "Eligibility");
 
         _logger.LogDebug("Semantic Kernel created with provider {Provider}", _options.Provider);
         return kernel;

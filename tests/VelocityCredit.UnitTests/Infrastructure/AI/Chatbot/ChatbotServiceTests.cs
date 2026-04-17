@@ -1,4 +1,7 @@
 using FluentAssertions;
+using Moq;
+using VelocityCredit.Application.Abstractions;
+using VelocityCredit.Application.Abstractions.Repositories.Lending;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using VelocityCredit.Infrastructure.AI.Chatbot;
@@ -21,7 +24,11 @@ public class ChatbotServiceTests
         });
 
         var factory = new ChatbotKernelFactory(
-            options, NullLogger<ChatbotKernelFactory>.Instance);
+            options,
+            Mock.Of<ILoanProductRepository>(),
+            Mock.Of<IBorrowerRepository>(),
+            Mock.Of<ICurrentUser>(),
+            NullLoggerFactory.Instance);
 
         factory.IsChatCompletionConfigured.Should().BeFalse();
     }
@@ -35,7 +42,11 @@ public class ChatbotServiceTests
         });
 
         var factory = new ChatbotKernelFactory(
-            options, NullLogger<ChatbotKernelFactory>.Instance);
+            options,
+            Mock.Of<ILoanProductRepository>(),
+            Mock.Of<IBorrowerRepository>(),
+            Mock.Of<ICurrentUser>(),
+            NullLoggerFactory.Instance);
 
         factory.IsChatCompletionConfigured.Should().BeTrue();
     }
@@ -53,7 +64,11 @@ public class ChatbotServiceTests
         });
 
         var factory = new ChatbotKernelFactory(
-            options, NullLogger<ChatbotKernelFactory>.Instance);
+            options,
+            Mock.Of<ILoanProductRepository>(),
+            Mock.Of<IBorrowerRepository>(),
+            Mock.Of<ICurrentUser>(),
+            NullLoggerFactory.Instance);
 
         factory.IsChatCompletionConfigured.Should().BeTrue();
     }
@@ -71,7 +86,11 @@ public class ChatbotServiceTests
         });
 
         var factory = new ChatbotKernelFactory(
-            options, NullLogger<ChatbotKernelFactory>.Instance);
+            options,
+            Mock.Of<ILoanProductRepository>(),
+            Mock.Of<IBorrowerRepository>(),
+            Mock.Of<ICurrentUser>(),
+            NullLoggerFactory.Instance);
 
         factory.IsChatCompletionConfigured.Should().BeTrue();
     }
@@ -94,7 +113,11 @@ public class ChatbotServiceTests
         });
 
         var factory = new ChatbotKernelFactory(
-            options, NullLogger<ChatbotKernelFactory>.Instance);
+            options,
+            Mock.Of<ILoanProductRepository>(),
+            Mock.Of<IBorrowerRepository>(),
+            Mock.Of<ICurrentUser>(),
+            NullLoggerFactory.Instance);
         var service = new SemanticKernelChatbotService(
             factory, options, NullLogger<SemanticKernelChatbotService>.Instance);
 
@@ -114,7 +137,11 @@ public class ChatbotServiceTests
         });
 
         var factory = new ChatbotKernelFactory(
-            options, NullLogger<ChatbotKernelFactory>.Instance);
+            options,
+            Mock.Of<ILoanProductRepository>(),
+            Mock.Of<IBorrowerRepository>(),
+            Mock.Of<ICurrentUser>(),
+            NullLoggerFactory.Instance);
         var service = new SemanticKernelChatbotService(
             factory, options, NullLogger<SemanticKernelChatbotService>.Instance);
 
