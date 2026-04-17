@@ -14,6 +14,7 @@ namespace VelocityCredit.Infrastructure.AI.Chatbot;
 public sealed class ChatbotKernelFactory
 {
     private readonly ChatbotOptions _options;
+    private readonly OpenAIOptions _openAiOptions;
     private readonly ILogger<ChatbotKernelFactory> _logger;
 
     public ChatbotKernelFactory(
@@ -21,8 +22,17 @@ public sealed class ChatbotKernelFactory
         ILogger<ChatbotKernelFactory> logger)
     {
         _options = aiOptions.Value.Chatbot;
+        _openAiOptions = aiOptions.Value.OpenAI;
         _logger = logger;
     }
+
+    /// <summary>
+    /// Resolves the OpenAI API key in this order:
+    /// 1. Chatbot-specific key (<c>AI:Chatbot:ApiKey</c>, legacy), then
+    /// 2. Shared key (<c>AI:OpenAI:ApiKey</c>).
+    /// </summary>
+    private string? ResolvedApiKey =>
+        !string.IsNullOrEmpty(_options.ApiKey) ? _options.ApiKey : _openAiOptions.ApiKey;
 
     /// <summary>
     /// Returns true when chat completion is properly configured (Ollama endpoint or OpenAI key).
@@ -30,7 +40,7 @@ public sealed class ChatbotKernelFactory
     public bool IsChatCompletionConfigured =>
         (_options.Provider.Equals("Ollama", StringComparison.OrdinalIgnoreCase)
          && !string.IsNullOrEmpty(_options.OllamaEndpoint))
-        || !string.IsNullOrEmpty(_options.ApiKey);
+        || !string.IsNullOrEmpty(ResolvedApiKey);
 
     /// <summary>
     /// Creates a configured Semantic Kernel instance with plugins registered.
@@ -68,7 +78,7 @@ public sealed class ChatbotKernelFactory
             return;
         }
 
-        var apiKey = _options.ApiKey;
+        var apiKey = ResolvedApiKey;
         if (string.IsNullOrEmpty(apiKey))
         {
             _logger.LogWarning(
