@@ -5,6 +5,7 @@ public record GetCreditScoreRequest
 {
     public Guid BorrowerId { get; init; }
     public Guid LoanProductId { get; init; }
+    public Guid? LoanApplicationId { get; init; }
     public decimal LoanAmount { get; init; }
     public int TenureMonths { get; init; }
     public decimal ProposedEmi { get; init; }

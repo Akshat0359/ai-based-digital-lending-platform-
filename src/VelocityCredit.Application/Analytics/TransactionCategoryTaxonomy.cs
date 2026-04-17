@@ -40,6 +40,7 @@ public static class TransactionCategoryTaxonomy
     public const string AtmCashWithdrawal = "ATM / Cash Withdrawal";
 
     // ── Transfer / Uncategorized (2) ──────────────────────────────────────────
+    public const string LegacyTransfer = "Transfer";
     public const string TransferInterAccount = "Transfer (Inter-Account)";
     public const string Uncategorized = "Uncategorized";
 

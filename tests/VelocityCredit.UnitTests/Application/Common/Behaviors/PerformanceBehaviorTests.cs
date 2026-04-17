@@ -53,7 +53,12 @@ public class PerformanceBehaviorTests
     }
 
     /// <summary>
-    /// Ensures short-running requests do not trigger warning logs while still awaiting the delegate's execution.
+    /// Ensures short-running requests do not trigger warning logs while still
+    /// awaiting the delegate's execution.
+    /// <para>
+    /// The delegate intentionally avoids any artificial delay to keep this test
+    /// deterministic across slower CI runners.
+    /// </para>
     /// </summary>
     [Fact]
     public async Task Handle_ShouldNotLogWarning_WhenRequestIsFast()
@@ -73,7 +78,7 @@ public class PerformanceBehaviorTests
             async ct =>
             {
                 ct.Should().Be(cancellationToken);
-                await Task.Delay(TimeSpan.FromMilliseconds(100), ct);
+                await Task.CompletedTask;
                 completionFlag = true;
                 return "handled";
             },

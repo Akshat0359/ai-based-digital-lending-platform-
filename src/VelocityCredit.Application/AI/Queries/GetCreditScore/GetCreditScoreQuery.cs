@@ -11,6 +11,7 @@ namespace VelocityCredit.Application.AI.Queries.GetCreditScore;
 public record GetCreditScoreQuery(
     Guid BorrowerId,
     Guid LoanProductId,
+    Guid? LoanApplicationId,
     decimal LoanAmount,
     int TenureMonths,
     decimal ProposedEmi

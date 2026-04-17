@@ -17,7 +17,7 @@ public class GetCreditScoreQueryValidatorTests
     public void Valid_Query_PassesValidation()
     {
         var query = new GetCreditScoreQuery(
-            Guid.NewGuid(), Guid.NewGuid(), 500_000m, 36, 15_000m);
+            Guid.NewGuid(), Guid.NewGuid(), null, 500_000m, 36, 15_000m);
 
         var result = _validator.TestValidate(query);
         result.ShouldNotHaveAnyValidationErrors();
@@ -27,7 +27,7 @@ public class GetCreditScoreQueryValidatorTests
     public void Empty_BorrowerId_Fails()
     {
         var query = new GetCreditScoreQuery(
-            Guid.Empty, Guid.NewGuid(), 500_000m, 36, 15_000m);
+            Guid.Empty, Guid.NewGuid(), null, 500_000m, 36, 15_000m);
 
         var result = _validator.TestValidate(query);
         result.ShouldHaveValidationErrorFor(x => x.BorrowerId);
@@ -37,10 +37,20 @@ public class GetCreditScoreQueryValidatorTests
     public void Empty_LoanProductId_Fails()
     {
         var query = new GetCreditScoreQuery(
-            Guid.NewGuid(), Guid.Empty, 500_000m, 36, 15_000m);
+            Guid.NewGuid(), Guid.Empty, null, 500_000m, 36, 15_000m);
 
         var result = _validator.TestValidate(query);
         result.ShouldHaveValidationErrorFor(x => x.LoanProductId);
+    }
+
+    [Fact]
+    public void Empty_LoanApplicationId_WhenProvided_Fails()
+    {
+        var query = new GetCreditScoreQuery(
+            Guid.NewGuid(), Guid.NewGuid(), Guid.Empty, 500_000m, 36, 15_000m);
+
+        var result = _validator.TestValidate(query);
+        result.ShouldHaveValidationErrorFor(x => x.LoanApplicationId);
     }
 
     [Theory]
@@ -49,7 +59,7 @@ public class GetCreditScoreQueryValidatorTests
     public void ZeroOrNegative_LoanAmount_Fails(decimal amount)
     {
         var query = new GetCreditScoreQuery(
-            Guid.NewGuid(), Guid.NewGuid(), amount, 36, 15_000m);
+            Guid.NewGuid(), Guid.NewGuid(), null, amount, 36, 15_000m);
 
         var result = _validator.TestValidate(query);
         result.ShouldHaveValidationErrorFor(x => x.LoanAmount);
@@ -59,7 +69,7 @@ public class GetCreditScoreQueryValidatorTests
     public void LoanAmount_ExceedsMax_Fails()
     {
         var query = new GetCreditScoreQuery(
-            Guid.NewGuid(), Guid.NewGuid(), 60_00_000m, 36, 15_000m);
+            Guid.NewGuid(), Guid.NewGuid(), null, 60_00_000m, 36, 15_000m);
 
         var result = _validator.TestValidate(query);
         result.ShouldHaveValidationErrorFor(x => x.LoanAmount);
@@ -71,7 +81,7 @@ public class GetCreditScoreQueryValidatorTests
     public void TenureMonths_OutOfRange_Fails(int months)
     {
         var query = new GetCreditScoreQuery(
-            Guid.NewGuid(), Guid.NewGuid(), 500_000m, months, 15_000m);
+            Guid.NewGuid(), Guid.NewGuid(), null, 500_000m, months, 15_000m);
 
         var result = _validator.TestValidate(query);
         result.ShouldHaveValidationErrorFor(x => x.TenureMonths);
@@ -83,7 +93,7 @@ public class GetCreditScoreQueryValidatorTests
     public void TenureMonths_AtBoundary_Passes(int months)
     {
         var query = new GetCreditScoreQuery(
-            Guid.NewGuid(), Guid.NewGuid(), 500_000m, months, 15_000m);
+            Guid.NewGuid(), Guid.NewGuid(), null, 500_000m, months, 15_000m);
 
         var result = _validator.TestValidate(query);
         result.ShouldNotHaveValidationErrorFor(x => x.TenureMonths);
@@ -95,7 +105,7 @@ public class GetCreditScoreQueryValidatorTests
     public void ZeroOrNegative_ProposedEmi_Fails(decimal emi)
     {
         var query = new GetCreditScoreQuery(
-            Guid.NewGuid(), Guid.NewGuid(), 500_000m, 36, emi);
+            Guid.NewGuid(), Guid.NewGuid(), null, 500_000m, 36, emi);
 
         var result = _validator.TestValidate(query);
         result.ShouldHaveValidationErrorFor(x => x.ProposedEmi);

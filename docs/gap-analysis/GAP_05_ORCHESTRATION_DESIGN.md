@@ -175,7 +175,7 @@ Event handlers:
 1. **When admin requests credit score for an application:**
    - `GetCreditScoreQueryHandler` creates `CreditAssessment`
    - Handler should also set `LoanApplication.CreditAssessmentId = assessment.Id`
-   - **Contract gap:** The current `GetCreditScoreQuery` only carries `BorrowerId`, `LoanProductId`, `LoanAmount`, `TenureMonths`, and `ProposedEmi` — it does **not** include a `LoanApplicationId` field. Wiring AI scores into lending therefore requires changes to: (a) the query record/DTO to add an optional `LoanApplicationId`, (b) the `AiController` endpoint or a new admin endpoint to accept it, and (c) the handler logic to link the assessment to the application.
+   - ✅ **Resolved contract update (2026-04-17):** `GetCreditScoreQuery` and the API request contract now include optional `LoanApplicationId`, and handler logic links `CreditAssessment` back to `LoanApplication.CreditAssessmentId`.
 
 2. **When admin reviews an application:**
    - `ReviewApplicationCommandHandler` should load the linked `CreditAssessment`

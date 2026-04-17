@@ -1,4 +1,5 @@
 using FluentValidation;
+using VelocityCredit.Application.Analytics;
 using VelocityCredit.Application.Analytics.Commands;
 
 namespace VelocityCredit.Application.Analytics.Validators;
@@ -6,7 +7,7 @@ namespace VelocityCredit.Application.Analytics.Validators;
 /// <summary>Validates <see cref="UploadTransactionLogCommand"/>.</summary>
 public class UploadTransactionLogCommandValidator : AbstractValidator<UploadTransactionLogCommand>
 {
-    private static readonly string[] AllowedExtensions = [".csv", ".xlsx", ".xls", ".pdf"];
+    private static readonly string[] AllowedExtensions = [".csv"];
     private const long MaxFileSizeBytes = 10 * 1024 * 1024; // 10 MB
 
     public UploadTransactionLogCommandValidator()
@@ -20,7 +21,7 @@ public class UploadTransactionLogCommandValidator : AbstractValidator<UploadTran
 
         RuleFor(x => x.FileName)
             .Must(BeAllowedExtension)
-            .WithMessage("Unsupported file format. Allowed: CSV, XLSX, XLS, PDF");
+            .WithMessage("Unsupported file format. Allowed: CSV");
     }
 
     private static bool BeAllowedExtension(string fileName)
@@ -34,13 +35,8 @@ public class UploadTransactionLogCommandValidator : AbstractValidator<UploadTran
 /// <summary>Validates <see cref="OverrideCategoryCommand"/>.</summary>
 public class OverrideCategoryCommandValidator : AbstractValidator<OverrideCategoryCommand>
 {
-    private static readonly HashSet<string> KnownCategories = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "Salary Income", "Freelance", "Interest Income", "Refund",
-        "EMI / Loan", "Rent", "Groceries", "Utilities", "Insurance",
-        "Fuel", "Education", "Medical", "Shopping", "Entertainment",
-        "ATM / Cash", "Transfer", "Other"
-    };
+    private static readonly HashSet<string> KnownCategories =
+        new(TransactionCategoryTaxonomy.All, StringComparer.OrdinalIgnoreCase);
 
     public OverrideCategoryCommandValidator()
     {

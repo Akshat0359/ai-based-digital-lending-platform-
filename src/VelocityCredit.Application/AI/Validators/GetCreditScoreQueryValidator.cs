@@ -14,6 +14,10 @@ public class GetCreditScoreQueryValidator : AbstractValidator<GetCreditScoreQuer
         RuleFor(x => x.LoanProductId)
             .NotEmpty().WithMessage("LoanProductId is required.");
 
+        RuleFor(x => x.LoanApplicationId)
+            .Must(x => x is null || x != Guid.Empty)
+            .WithMessage("LoanApplicationId, when provided, must be a non-empty GUID.");
+
         RuleFor(x => x.LoanAmount)
             .GreaterThan(0).WithMessage("Loan amount must be greater than zero.")
             .LessThanOrEqualTo(50_00_000).WithMessage("Loan amount cannot exceed ₹50,00,000.");

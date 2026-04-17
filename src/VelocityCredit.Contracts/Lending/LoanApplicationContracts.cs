@@ -64,6 +64,10 @@ public sealed class AdminApplicationDetailDto : LoanApplicationDetailDto
     public BorrowerProfileDto? Borrower { get; init; }
     public decimal DtiRatio { get; init; }
     public decimal ProposedEmi { get; init; }
+    public Guid? CreditAssessmentId { get; set; }
+    public int? VelocityScore { get; set; }
+    public string? RiskLevel { get; set; }
+    public decimal? DefaultProbability { get; set; }
 }
 
 // ── Supporting DTOs ───────────────────────────────────────────────────────────

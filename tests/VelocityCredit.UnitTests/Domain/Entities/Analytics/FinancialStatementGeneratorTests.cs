@@ -93,7 +93,7 @@ public class FinancialStatementGeneratorTests
     // ── Generate — Transfer Exclusion ─────────────────────────────────────────
 
     [Fact]
-    public void Generate_ExcludesTransfersFromTotals()
+    public void Generate_ExcludesLegacyAndTaxonomyTransfersFromTotals()
     {
         var transactions = new List<TransactionRecord>
         {
@@ -101,6 +101,8 @@ public class FinancialStatementGeneratorTests
                 new DateOnly(2026, 1, 1)),
             CreateRecord("NEFT TO SAVINGS", 20_000m, TransactionType.Debit, "Transfer",
                 new DateOnly(2026, 1, 5)),
+            CreateRecord("UPI TO OWN ACCOUNT", 5_000m, TransactionType.Debit, "Transfer (Inter-Account)",
+                new DateOnly(2026, 1, 7)),
             CreateRecord("RENT", 10_000m, TransactionType.Debit, "Rent",
                 new DateOnly(2026, 1, 10)),
         };
