@@ -116,4 +116,99 @@ public class GetCreditScoreQueryHandlerTests
         assessmentRepo.Verify(x => x.AddAsync(It.Is<CreditAssessment>(a => a.LoanApplicationId == applicationId), It.IsAny<CancellationToken>()), Times.Once);
         applicationRepo.Verify(x => x.UpdateAsync(application, It.IsAny<byte[]>(), It.IsAny<CancellationToken>()), Times.Once);
     }
+
+    [Fact]
+    public async Task Handle_WhenLoanApplicationProductDiffers_ReturnsFailure()
+    {
+        // Arrange
+        var userId = Guid.NewGuid();
+        var borrowerId = Guid.NewGuid();
+        var requestedProductId = Guid.NewGuid();
+        var applicationProductId = Guid.NewGuid();
+        var applicationId = Guid.NewGuid();
+
+        var borrowerRepo = new Mock<IBorrowerRepository>();
+        borrowerRepo.Setup(x => x.GetByUserIdAsync(userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Borrower
+            {
+                Id = borrowerId,
+                UserId = userId,
+                MonthlyIncome = 100_000m,
+                ExistingEmiAmount = 10_000m,
+                CibilScore = 760,
+                DateOfBirth = new DateOnly(1990, 1, 1),
+            });
+
+        var productRepo = new Mock<ILoanProductRepository>();
+        productRepo.Setup(x => x.GetByIdAsync(requestedProductId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new LoanProduct
+            {
+                Id = requestedProductId,
+                Name = "Personal Loan",
+                Code = "PL",
+                MinAmount = 50_000m,
+                MaxAmount = 500_000m,
+                MinTenureMonths = 6,
+                MaxTenureMonths = 60,
+                InterestRatePerAnnum = 12m,
+                ProcessingFeePercent = 1m,
+                MinAgeYears = 21,
+                MaxAgeYears = 65,
+                MinCibilScore = 650,
+                MinMonthlyIncome = 25_000m,
+            });
+
+        var applicationRepo = new Mock<ILoanApplicationRepository>();
+        applicationRepo.Setup(x => x.GetByIdAsync(applicationId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new LoanApplication
+            {
+                Id = applicationId,
+                BorrowerId = borrowerId,
+                LoanProductId = applicationProductId,
+                RequestedAmount = 200_000m,
+                RequestedTenureMonths = 24,
+                Purpose = "Test",
+                ApplicationNumber = "VC-20260417-00002",
+            });
+
+        var assessmentRepo = new Mock<ICreditAssessmentRepository>();
+        assessmentRepo.Setup(x => x.AddAsync(It.IsAny<CreditAssessment>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((CreditAssessment a, CancellationToken _) => a);
+
+        var unitOfWork = new Mock<IUnitOfWork>();
+        unitOfWork.SetupGet(x => x.Borrowers).Returns(borrowerRepo.Object);
+        unitOfWork.SetupGet(x => x.LoanProducts).Returns(productRepo.Object);
+        unitOfWork.SetupGet(x => x.LoanApplications).Returns(applicationRepo.Object);
+        unitOfWork.SetupGet(x => x.CreditAssessments).Returns(assessmentRepo.Object);
+
+        var currentUser = new Mock<ICurrentUser>();
+        currentUser.SetupGet(x => x.UserId).Returns(userId.ToString());
+
+        var scoringService = new Mock<ICreditScoringService>();
+        scoringService.Setup(x => x.PredictDefaultProbabilityAsync(It.IsAny<CreditScoringFeatures>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new CreditScoreResult(0.22m, new Dictionary<string, float>()));
+
+        var sut = new GetCreditScoreQueryHandler(
+            unitOfWork.Object,
+            scoringService.Object,
+            currentUser.Object,
+            Mock.Of<ILogger<GetCreditScoreQueryHandler>>());
+
+        var query = new GetCreditScoreQuery(
+            borrowerId,
+            requestedProductId,
+            applicationId,
+            200_000m,
+            24,
+            10_000m);
+
+        // Act
+        var result = await sut.Handle(query, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Should().Be("The provided loan application does not match the selected loan product.");
+        assessmentRepo.Verify(x => x.AddAsync(It.IsAny<CreditAssessment>(), It.IsAny<CancellationToken>()), Times.Never);
+        applicationRepo.Verify(x => x.UpdateAsync(It.IsAny<LoanApplication>(), It.IsAny<byte[]>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
 }

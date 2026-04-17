@@ -62,6 +62,10 @@ public class GetCreditScoreQueryHandler
             if (linkedApplication.BorrowerId != request.BorrowerId)
                 return Result<CreditScoreResponseDto>.Failure(
                     "The provided loan application does not belong to the borrower.");
+
+            if (linkedApplication.LoanProductId != request.LoanProductId)
+                return Result<CreditScoreResponseDto>.Failure(
+                    "The provided loan application does not match the selected loan product.");
         }
 
         // 4. Build features — DTI safe from divide-by-zero

@@ -10,7 +10,8 @@ namespace VelocityCredit.Domain.Entities.Analytics;
 /// </summary>
 public static class FinancialStatementGenerator
 {
-    private const string TransferCategory = "Transfer";
+    private const string LegacyTransferCategory = "Transfer";
+    private const string TaxonomyTransferCategory = "Transfer (Inter-Account)";
 
     /// <summary>
     /// Factory method that generates a FinancialStatement from parsed transaction records.
@@ -87,7 +88,7 @@ public static class FinancialStatementGenerator
 
         // Exclude transfers from income/expense totals
         var nonTransferTxns = transactions
-            .Where(t => !string.Equals(t.GetEffectiveCategory(), TransferCategory, StringComparison.OrdinalIgnoreCase))
+            .Where(t => !IsTransferCategory(t.GetEffectiveCategory()))
             .ToList();
 
         // Income & Expenses
@@ -203,4 +204,8 @@ public static class FinancialStatementGenerator
         int months = (end.Year - start.Year) * 12 + (end.Month - start.Month) + 1;
         return Math.Max(1, months);
     }
+
+    private static bool IsTransferCategory(string category) =>
+        string.Equals(category, LegacyTransferCategory, StringComparison.OrdinalIgnoreCase)
+        || string.Equals(category, TaxonomyTransferCategory, StringComparison.OrdinalIgnoreCase);
 }

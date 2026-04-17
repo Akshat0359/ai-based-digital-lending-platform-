@@ -165,4 +165,86 @@ public class UploadTransactionLogCommandHandlerTests
         result.IsSuccess.Should().BeTrue();
         result.Value!.ParseStatus.Should().Be(ParseStatus.PartiallyParsed);
     }
+
+    [Fact]
+    public async Task Handle_WhenRowsContainTransferInterAccount_ExcludesTransfersFromGeneratedStatement()
+    {
+        // Arrange
+        var userId = Guid.NewGuid();
+        var csvRows = new List<RawTransactionRow>
+        {
+            new(new DateOnly(2026, 01, 05), "SALARY CREDIT", 80_000m, TransactionType.Credit, 80_000m, 2),
+            new(new DateOnly(2026, 01, 06), "SELF TRANSFER TO SAVINGS", 20_000m, TransactionType.Debit, 60_000m, 3),
+            new(new DateOnly(2026, 01, 08), "HOUSE RENT", 20_000m, TransactionType.Debit, 40_000m, 4),
+        };
+
+        var parseResult = new ParseResult(csvRows, [], "HDFC Bank", null);
+        var parser = new Mock<ITransactionParser>();
+        parser.Setup(p => p.CanParse(It.IsAny<string>(), It.IsAny<string>())).Returns(true);
+        parser.Setup(p => p.ParseAsync(It.IsAny<Stream>(), It.IsAny<CancellationToken>())).ReturnsAsync(parseResult);
+
+        var transactionLogRepo = new Mock<ITransactionLogRepository>();
+        var transactionRecordRepo = new Mock<ITransactionRecordRepository>();
+        var statementRepo = new Mock<IFinancialStatementRepository>();
+        var borrowerRepo = new Mock<IBorrowerRepository>();
+
+        transactionLogRepo
+            .Setup(x => x.AddAsync(It.IsAny<TransactionLog>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((TransactionLog log, CancellationToken _) => log);
+
+        borrowerRepo
+            .Setup(x => x.GetByUserIdAsync(userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Borrower { Id = Guid.NewGuid(), UserId = userId });
+
+        var unitOfWork = new Mock<IUnitOfWork>();
+        unitOfWork.SetupGet(x => x.TransactionLogs).Returns(transactionLogRepo.Object);
+        unitOfWork.SetupGet(x => x.TransactionRecords).Returns(transactionRecordRepo.Object);
+        unitOfWork.SetupGet(x => x.FinancialStatements).Returns(statementRepo.Object);
+        unitOfWork.SetupGet(x => x.Borrowers).Returns(borrowerRepo.Object);
+        unitOfWork.Setup(x => x.SaveChangesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(1);
+
+        var currentUser = new Mock<ICurrentUser>();
+        currentUser.SetupGet(x => x.UserId).Returns(userId.ToString());
+
+        var categorizationAi = new Mock<ITransactionCategorizationAiService>();
+        categorizationAi
+            .Setup(x => x.CategorizeAsync(It.IsAny<IReadOnlyList<TransactionDescriptionInput>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(
+            [
+                new GptCategorizationResult("SALARY CREDIT", true, "Salary / Wages", null, 0.99m, true),
+                new GptCategorizationResult("SELF TRANSFER TO SAVINGS", false, "Transfer (Inter-Account)", null, 0.99m, false),
+                new GptCategorizationResult("HOUSE RENT", false, "Rent / Lease", null, 0.99m, true),
+            ]);
+
+        var sut = new UploadTransactionLogCommandHandler(
+            unitOfWork.Object,
+            new TransactionParserResolver([parser.Object]),
+            new TransactionCategorizationEngine(),
+            new RecurrenceDetector(),
+            categorizationAi.Object,
+            currentUser.Object,
+            Mock.Of<ILogger<UploadTransactionLogCommandHandler>>());
+
+        var command = new UploadTransactionLogCommand(
+            "statement.csv",
+            200,
+            "text/csv",
+            new MemoryStream(new byte[] { 1, 2, 3 }),
+            "HDFC");
+
+        // Act
+        var result = await sut.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        statementRepo.Verify(
+            x => x.AddAsync(
+                It.Is<FinancialStatement>(s =>
+                    s.TotalIncome == 80_000m &&
+                    s.TotalExpenses == 20_000m &&
+                    s.NetSavings == 60_000m &&
+                    s.TransactionCount == 2),
+                It.IsAny<CancellationToken>()),
+            Times.Once);
+    }
 }

@@ -20,6 +20,10 @@ The Domain layer is responsible for:
 - **Enums & Constants**: Domain-specific enumerations and constants
 - **Domain Extensions**: Helper methods for domain operations
 
+## Recent updates
+
+- `FinancialStatementGenerator` now excludes both legacy `Transfer` and taxonomy `Transfer (Inter-Account)` categories from analytics aggregates to prevent transfer inflation in income/expense metrics.
+
 ## 🏗️ Architecture Principle
 
 > **Independence**: The Domain layer should have **zero dependencies** on other layers, frameworks, or infrastructure concerns. It represents pure business logic.
@@ -1073,4 +1077,3 @@ Phase 5 introduces the Admin Panel Enhancement domain — immutable audit trails
 ---
 
 **Last Updated**: 2026-04-15
-

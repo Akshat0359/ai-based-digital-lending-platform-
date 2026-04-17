@@ -102,8 +102,12 @@ public class UploadTransactionLogCommandHandler
             {
                 await _unitOfWork.TransactionRecords.AddRangeAsync(transactionRecords, cancellationToken);
 
+                var statementRecords = transactionRecords
+                    .Where(r => !IsTransferCategory(r.GetEffectiveCategory()))
+                    .ToList();
+
                 var statement = FinancialStatementGenerator.Generate(
-                    transactionRecords,
+                    statementRecords,
                     userId,
                     log.BorrowerId,
                     log.Id);
@@ -264,6 +268,10 @@ public class UploadTransactionLogCommandHandler
     /// </summary>
     private static string BuildStoragePath(Guid userId) =>
         $"uploads/analytics/{userId:D}/{DateTime.UtcNow:yyyy/MM/dd}";
+
+    private static bool IsTransferCategory(string category) =>
+        string.Equals(category, TransactionCategoryTaxonomy.TransferInterAccount, StringComparison.OrdinalIgnoreCase)
+        || string.Equals(category, "Transfer", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Resolves file extension into domain file format enum.

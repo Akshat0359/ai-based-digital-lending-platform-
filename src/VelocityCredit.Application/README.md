@@ -19,6 +19,11 @@ The Application layer is responsible for:
 - **Abstractions**: Defining interfaces for infrastructure services
 - **DTOs & Mapping**: Converting between domain entities and contracts
 
+## Recent updates
+
+- `GetCreditScoreQueryHandler` now rejects `LoanApplicationId` links when the application's `LoanProductId` differs from the requested product, preventing inconsistent AI assessment linkage.
+- `UploadTransactionLogCommandHandler` now removes transfer-category rows (`Transfer`, `Transfer (Inter-Account)`) before generating financial statements.
+
 ## 🏗️ Architecture Principle
 
 > **Dependency Inversion**: This layer defines **what** the application needs (interfaces) without caring **how** it's implemented. The Infrastructure layer provides the concrete implementations.
@@ -1069,4 +1074,3 @@ Validation → Idempotency → Transaction → AdminAudit → Performance → Ha
 - For **create operations** where `TargetEntityId == Guid.Empty`, extracts the entity ID from `Result<Guid>` responses
 - Creates `AdminAuditLog` entries on success
 - On failure, uses `IServiceScopeFactory` to persist failure logs in a separate DI scope with `CancellationToken.None` (survives both transaction rollback and request cancellation)
-
