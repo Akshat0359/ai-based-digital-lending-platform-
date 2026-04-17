@@ -7,6 +7,15 @@ public interface IAutoDebitMandateRepository
 {
     Task<AutoDebitMandate?> GetByLoanIdAsync(Guid loanId, CancellationToken cancellationToken = default);
     Task<AutoDebitMandate?> GetActiveMandateByLoanIdAsync(Guid loanId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Returns the most recently created mandate for the loan regardless of
+    /// status, or <c>null</c> when the loan has never had a mandate. Used by
+    /// the setup flow to detect in-flight (Created/Authenticated) mandates in
+    /// addition to Active ones so a second setup call can't spawn a duplicate
+    /// Razorpay subscription.
+    /// </summary>
+    Task<AutoDebitMandate?> GetLatestByLoanIdAsync(Guid loanId, CancellationToken cancellationToken = default);
     Task<AutoDebitMandate?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
     Task<AutoDebitMandate> AddAsync(AutoDebitMandate mandate, CancellationToken cancellationToken = default);
     Task UpdateAsync(AutoDebitMandate mandate, byte[] originalRowVersion, CancellationToken cancellationToken = default);

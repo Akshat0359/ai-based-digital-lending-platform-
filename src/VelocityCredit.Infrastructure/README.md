@@ -708,6 +708,8 @@ All AI options are bound from `appsettings.json` section `"AI"`:
 | `CreateSubscriptionAsync` | Subscription creation with configurable `planId` |
 | `CreateCustomerAsync` | Creates a Razorpay customer |
 | `CreateRefundAsync` | Full/partial refund on a captured payment |
+| `KeyId` (property) | Razorpay public `key_id` surfaced to clients so Razorpay Checkout can be initialised without leaking the secret. |
+| `DefaultSubscriptionPlanId` (property) | Plan id used by `SetupAutoDebitCommandHandler` when none is supplied explicitly. |
 
 **Configuration** (`appsettings.json`):
 ```json
@@ -716,7 +718,8 @@ All AI options are bound from `appsettings.json` section `"AI"`:
     "KeyId": "rzp_test_...",
     "KeySecret": "...",
     "WebhookSecret": "whsec_...",
-    "BaseUrl": "https://api.razorpay.com/v1/"
+    "BaseUrl": "https://api.razorpay.com/v1/",
+    "DefaultSubscriptionPlanId": "plan_..."
   }
 }
 ```

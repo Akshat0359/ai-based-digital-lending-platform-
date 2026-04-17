@@ -7,6 +7,20 @@ namespace VelocityCredit.Application.Abstractions;
 /// </summary>
 public interface IRazorpayService
 {
+    /// <summary>
+    /// The Razorpay public <c>key_id</c>, surfaced to the client so the browser
+    /// checkout script can be initialised. Configured via <c>Razorpay:KeyId</c>.
+    /// </summary>
+    string KeyId { get; }
+
+    /// <summary>
+    /// Razorpay Subscriptions plan ID to use when none is supplied explicitly.
+    /// Configured via <c>Razorpay:DefaultSubscriptionPlanId</c>. Returns an
+    /// empty string when not configured — callers must treat this as a
+    /// configuration error when trying to create a subscription.
+    /// </summary>
+    string DefaultSubscriptionPlanId { get; }
+
     Task<RazorpayOrderResult> CreateOrderAsync(
         decimal amountInRupees,
         string receipt,
