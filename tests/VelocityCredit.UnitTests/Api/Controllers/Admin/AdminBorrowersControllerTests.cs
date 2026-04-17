@@ -7,8 +7,10 @@ using VelocityCredit.AdminApi.Controllers;
 using Xunit;
 using VelocityCredit.Application.Common;
 using VelocityCredit.Application.Lending.Commands.Borrower;
+using VelocityCredit.Application.Lending.Queries.Borrower;
 using VelocityCredit.Contracts.Common;
 using VelocityCredit.Contracts.Lending;
+using VelocityCredit.Domain.Enums;
 
 namespace VelocityCredit.UnitTests.Api.Controllers.Admin;
 
@@ -141,5 +143,83 @@ public sealed class AdminBorrowersControllerTests
         captured.Should().NotBeNull();
         captured!.BorrowerId.Should().Be(borrowerId);
         captured.RejectionReason.Should().Be(reason);
+    }
+
+    // ── GetBorrowers (queue) ──────────────────────────────────────────────────
+
+    [Fact]
+    public async Task GetBorrowers_ReturnsOkWithPagedResult()
+    {
+        var page = PagedResult<BorrowerSummaryDto>.Create(
+            new List<BorrowerSummaryDto> { new() { Id = Guid.NewGuid(), FullName = "Alice" } },
+            pageNumber: 1, pageSize: 20, totalCount: 1);
+
+        _mediator.Setup(m => m.Send(It.IsAny<GetAdminBorrowerQueueQuery>(), It.IsAny<CancellationToken>()))
+                 .ReturnsAsync(page);
+
+        var result = await _sut.GetBorrowers(
+            kycStatus: KycStatus.Submitted,
+            search: null,
+            pageNumber: 1,
+            pageSize: 20,
+            cancellationToken: CancellationToken.None);
+
+        var ok = result.Should().BeOfType<OkObjectResult>().Subject;
+        ok.StatusCode.Should().Be(200);
+        var body = ok.Value.Should().BeOfType<ApiResponse<PagedResult<BorrowerSummaryDto>>>().Subject;
+        body.Data!.Items.Should().HaveCount(1);
+        body.Data.TotalCount.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task GetBorrowers_PassesFiltersAndClampsPageSizeToQuery()
+    {
+        GetAdminBorrowerQueueQuery? captured = null;
+        _mediator.Setup(m => m.Send(It.IsAny<GetAdminBorrowerQueueQuery>(), It.IsAny<CancellationToken>()))
+                 .Callback<IRequest<PagedResult<BorrowerSummaryDto>>, CancellationToken>((q, _) =>
+                     captured = (GetAdminBorrowerQueueQuery)q)
+                 .ReturnsAsync(PagedResult<BorrowerSummaryDto>.Create(
+                     Array.Empty<BorrowerSummaryDto>(), 1, 100, 0));
+
+        await _sut.GetBorrowers(
+            kycStatus: KycStatus.Submitted,
+            search: "alice",
+            pageNumber: 0,        // should be clamped up to 1
+            pageSize: 500,        // should be clamped down to 100
+            cancellationToken: CancellationToken.None);
+
+        captured.Should().NotBeNull();
+        captured!.KycStatus.Should().Be(KycStatus.Submitted);
+        captured.Search.Should().Be("alice");
+        captured.PageNumber.Should().Be(1);
+        captured.PageSize.Should().Be(100);
+    }
+
+    // ── GetBorrower (detail) ──────────────────────────────────────────────────
+
+    [Fact]
+    public async Task GetBorrower_WhenFound_Returns200WithProfile()
+    {
+        var profile = new BorrowerProfileDto { Id = Guid.NewGuid(), FirstName = "Alice" };
+        _mediator.Setup(m => m.Send(It.IsAny<GetAdminBorrowerByIdQuery>(), It.IsAny<CancellationToken>()))
+                 .ReturnsAsync(Result<BorrowerProfileDto>.Success(profile));
+
+        var result = await _sut.GetBorrower(profile.Id, CancellationToken.None);
+
+        var ok = result.Should().BeOfType<OkObjectResult>().Subject;
+        ok.StatusCode.Should().Be(200);
+        var body = ok.Value.Should().BeOfType<ApiResponse<BorrowerProfileDto>>().Subject;
+        body.Data.Should().Be(profile);
+    }
+
+    [Fact]
+    public async Task GetBorrower_WhenNotFound_Returns404()
+    {
+        _mediator.Setup(m => m.Send(It.IsAny<GetAdminBorrowerByIdQuery>(), It.IsAny<CancellationToken>()))
+                 .ReturnsAsync(Result<BorrowerProfileDto>.Failure("Borrower not found"));
+
+        var result = await _sut.GetBorrower(Guid.NewGuid(), CancellationToken.None);
+
+        result.Should().BeOfType<NotFoundObjectResult>().Which.StatusCode.Should().Be(404);
     }
 }
