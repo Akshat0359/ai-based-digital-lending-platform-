@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Components;
 using MudBlazor;
 using VelocityCredit.ApiClient.Exceptions;
-using VelocityCredit.ApiClient.Services;
+using VelocityCredit.AdminApiClient.Services;
 using VelocityCredit.Contracts.Admin;
 using VelocityCredit.Domain.Enums;
 

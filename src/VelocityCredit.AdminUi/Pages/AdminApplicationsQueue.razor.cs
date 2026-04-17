@@ -4,6 +4,7 @@ using VelocityCredit.ApiClient.Services;
 using VelocityCredit.Contracts.Admin;
 using VelocityCredit.Contracts.Lending;
 using VelocityCredit.Domain.Enums;
+using IAdminApplicationsApiClient = VelocityCredit.AdminApiClient.Services.IAdminApplicationsApiClient;
 
 namespace VelocityCredit.AdminUi.Pages;
 
