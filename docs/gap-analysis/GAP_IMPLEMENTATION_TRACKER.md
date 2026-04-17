@@ -39,6 +39,11 @@
 | 3b | `IsLikelyRecurring` signal in keyword result (parity with GPT contract) | [GAP_01 §2A.3](./GAP_01_TRANSACTION_LOG_ANALYZER.md#2a3--how-gpt-categories-enhance-recurrence-detection) | ✅ |
 | 4 | Unit tests for new/updated components | [GAP_01 §4](./GAP_01_TRANSACTION_LOG_ANALYZER.md#4-test-coverage-gaps) | ✅ |
 | 5 | README / docs updates | — | ✅ |
+| 6 | Auto-regenerate `FinancialStatement` after manual category override | [GAP_02 §2.2](./GAP_02_SMART_FINANCIAL_STATEMENTS.md) | ✅ |
+| 7 | `TransactionLogParsedEvent` + MediatR notification handler (auto-run anomaly + health on parse) | [GAP_05 §3.2](./GAP_05_ORCHESTRATION_DESIGN.md) | ✅ |
+| 8 | `GetAiDashboardQueryHandler` aggregates live counts from each AI module | [GAP_03 §2.4](./GAP_03_AI_LOAN_DECISIONS.md) | ✅ |
+| 9 | `RiskFactorDeriver` → populated `RiskFactors` / `ImprovementSuggestions` on credit assessment | [GAP_03 §2.5](./GAP_03_AI_LOAN_DECISIONS.md) | ✅ |
+| 10 | Chatbot `LoanProductPlugin` + `EligibilityPlugin` (chatbot ↔ lending) | [GAP_04 §2.4](./GAP_04_AI_CHATBOT_OPENAI.md) | ✅ |
 
 ---
 

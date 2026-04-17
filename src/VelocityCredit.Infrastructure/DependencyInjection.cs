@@ -5,6 +5,7 @@ using VelocityCredit.Application.Abstractions.Authentication;
 using VelocityCredit.Application.Abstractions.Repositories;
 using VelocityCredit.Application.Abstractions.Repositories.Lending;
 using VelocityCredit.Application.Abstractions.Repositories.Payments;
+using VelocityCredit.Application.AI.Services;
 using VelocityCredit.Application.Analytics;
 using VelocityCredit.Domain.ValueObjects;
 using VelocityCredit.Infrastructure.AI.Chatbot;
@@ -303,8 +304,12 @@ public static partial class DependencyInjection
         services.AddSingleton<IAnomalyDetectionService, OnnxAnomalyDetectionService>();
         services.AddSingleton<IFinancialHealthService, OnnxFinancialHealthService>();
 
-        // Chatbot — Scoped (per-request conversation context)
-        services.AddSingleton<ChatbotKernelFactory>();
+        // Derived risk-factor / improvement-suggestion narrative (GAP_03 §2.5).
+        services.AddSingleton<IRiskFactorDeriver, RiskFactorDeriver>();
+
+        // Chatbot — Scoped: factory depends on scoped repositories + ICurrentUser
+        // so it must share the request lifetime.
+        services.AddScoped<ChatbotKernelFactory>();
         services.AddScoped<IChatbotService, SemanticKernelChatbotService>();
 
         // GPT Transaction Categorization — Scoped (reads options + uses HttpClient per request).

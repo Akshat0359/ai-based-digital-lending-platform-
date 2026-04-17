@@ -2,6 +2,7 @@ using FluentAssertions;
 using Microsoft.Extensions.Logging;
 using Moq;
 using VelocityCredit.Application.Abstractions;
+using VelocityCredit.Application.AI.Services;
 using VelocityCredit.Application.Abstractions.AI;
 using VelocityCredit.Application.AI.Queries.GetCreditScore;
 using VelocityCredit.Application.Abstractions.Repositories.AI;
@@ -95,6 +96,7 @@ public class GetCreditScoreQueryHandlerTests
         var sut = new GetCreditScoreQueryHandler(
             unitOfWork.Object,
             scoringService.Object,
+            new RiskFactorDeriver(),
             currentUser.Object,
             Mock.Of<ILogger<GetCreditScoreQueryHandler>>());
 
@@ -191,6 +193,7 @@ public class GetCreditScoreQueryHandlerTests
         var sut = new GetCreditScoreQueryHandler(
             unitOfWork.Object,
             scoringService.Object,
+            new RiskFactorDeriver(),
             currentUser.Object,
             Mock.Of<ILogger<GetCreditScoreQueryHandler>>());
 

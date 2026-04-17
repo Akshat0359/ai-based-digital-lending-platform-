@@ -16,16 +16,19 @@ public class GetCreditScoreQueryHandler
 {
     private readonly IUnitOfWork _unitOfWork;
     private readonly ICreditScoringService _scoringService;
+    private readonly IRiskFactorDeriver _riskFactorDeriver;
 
     public GetCreditScoreQueryHandler(
         IUnitOfWork unitOfWork,
         ICreditScoringService scoringService,
+        IRiskFactorDeriver riskFactorDeriver,
         ICurrentUser currentUser,
         ILogger<GetCreditScoreQueryHandler> logger)
         : base(currentUser, logger)
     {
         _unitOfWork = unitOfWork;
         _scoringService = scoringService;
+        _riskFactorDeriver = riskFactorDeriver;
     }
 
     public async Task<Result<CreditScoreResponseDto>> Handle(
@@ -97,6 +100,9 @@ public class GetCreditScoreQueryHandler
             features, cancellationToken);
 
         // 6. Create assessment entity
+        var (riskFactors, suggestions) = _riskFactorDeriver.Derive(
+            borrower, product, features, scoreResult, request.ProposedEmi);
+
         var assessment = new CreditAssessment
         {
             BorrowerId = request.BorrowerId,
@@ -105,8 +111,8 @@ public class GetCreditScoreQueryHandler
             RequestedAmount = request.LoanAmount,
             RequestedTenureMonths = request.TenureMonths,
             ProposedEmi = request.ProposedEmi,
-            RiskFactors = "[]",
-            ImprovementSuggestions = "[]",
+            RiskFactors = JsonSerializer.Serialize(riskFactors),
+            ImprovementSuggestions = JsonSerializer.Serialize(suggestions),
             FeatureImportance = JsonSerializer.Serialize(scoreResult.FeatureImportance),
             ModelVersion = "credit_scoring_v1",
             ModelName = "LightGBM Binary Classifier",
@@ -138,8 +144,8 @@ public class GetCreditScoreQueryHandler
             VelocityScore = assessment.VelocityScore,
             RiskLevel = assessment.RiskLevel.ToString(),
             DefaultProbability = assessment.DefaultProbability,
-            RiskFactors = [],
-            ImprovementSuggestions = [],
+            RiskFactors = [.. riskFactors],
+            ImprovementSuggestions = [.. suggestions],
             ApprovalProbability = assessment.ApprovalProbability,
             ModelVersion = assessment.ModelVersion,
             AssessedAt = assessment.AssessedAt

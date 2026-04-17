@@ -22,4 +22,8 @@ public interface IAnomalyAlertRepository
         IEnumerable<AnomalyAlert> alerts, CancellationToken cancellationToken = default);
 
     Task UpdateAsync(AnomalyAlert alert, CancellationToken cancellationToken = default);
+
+    /// <summary>Returns counts grouped by severity for active (non-dismissed) alerts.</summary>
+    Task<(int High, int Medium, int Low)> GetActiveCountsBySeverityAsync(
+        CancellationToken cancellationToken = default);
 }
