@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Microsoft.SemanticKernel;
+using VelocityCredit.Application.Abstractions;
 using VelocityCredit.Infrastructure.AI.Chatbot.Plugins;
 using VelocityCredit.Infrastructure.Options;
 
@@ -14,16 +15,24 @@ namespace VelocityCredit.Infrastructure.AI.Chatbot;
 public sealed class ChatbotKernelFactory
 {
     private readonly ChatbotOptions _options;
-    private readonly OpenAIOptions _openAiOptions;
+    private readonly OpenAiOptions _openAiOptions;
+    private readonly IUnitOfWork _unitOfWork;
+    private readonly ICurrentUser _currentUser;
+    private readonly ILoggerFactory _loggerFactory;
     private readonly ILogger<ChatbotKernelFactory> _logger;
 
     public ChatbotKernelFactory(
         IOptions<AiOptions> aiOptions,
-        ILogger<ChatbotKernelFactory> logger)
+        IUnitOfWork unitOfWork,
+        ICurrentUser currentUser,
+        ILoggerFactory loggerFactory)
     {
         _options = aiOptions.Value.Chatbot;
         _openAiOptions = aiOptions.Value.OpenAI;
-        _logger = logger;
+        _unitOfWork = unitOfWork;
+        _currentUser = currentUser;
+        _loggerFactory = loggerFactory;
+        _logger = loggerFactory.CreateLogger<ChatbotKernelFactory>();
     }
 
     /// <summary>
@@ -57,6 +66,15 @@ public sealed class ChatbotKernelFactory
         // Register plugins
         kernel.Plugins.AddFromObject(new EmiCalculatorPlugin(), "EmiCalculator");
         kernel.Plugins.AddFromObject(new FaqPlugin(), "FAQ");
+        kernel.Plugins.AddFromObject(
+            new LoanProductPlugin(_unitOfWork, _loggerFactory.CreateLogger<LoanProductPlugin>()),
+            "LoanProducts");
+        kernel.Plugins.AddFromObject(
+            new EligibilityPlugin(
+                _unitOfWork,
+                _currentUser,
+                _loggerFactory.CreateLogger<EligibilityPlugin>()),
+            "Eligibility");
 
         _logger.LogDebug("Semantic Kernel created with provider {Provider}", _options.Provider);
         return kernel;

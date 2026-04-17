@@ -52,4 +52,12 @@ public class TransactionRecordRepository : BaseRepository<TransactionRecord>, IT
         DbSet.Update(record);
         return Task.CompletedTask;
     }
+
+    public async Task<IReadOnlyList<TransactionRecord>> GetAllByLogIdAsync(
+        Guid logId, CancellationToken cancellationToken = default) =>
+        await DbSet.AsNoTracking()
+            .Where(r => r.TransactionLogId == logId)
+            .OrderBy(r => r.TransactionDate)
+            .ThenBy(r => r.RowNumber)
+            .ToListAsync(cancellationToken);
 }

@@ -31,4 +31,10 @@ public interface IChatConversationRepository
 
     Task<ChatMessage> AddMessageAsync(
         ChatMessage message, CancellationToken cancellationToken = default);
+
+    /// <summary>Returns the total number of conversations across all users.</summary>
+    Task<int> GetTotalConversationCountAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Returns the total number of chat messages across all conversations.</summary>
+    Task<int> GetTotalMessageCountAsync(CancellationToken cancellationToken = default);
 }

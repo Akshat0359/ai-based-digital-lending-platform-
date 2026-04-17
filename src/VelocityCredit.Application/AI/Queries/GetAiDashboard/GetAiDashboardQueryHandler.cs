@@ -6,6 +6,11 @@ using VelocityCredit.Contracts.AI;
 
 namespace VelocityCredit.Application.AI.Queries.GetAiDashboard;
 
+/// <summary>
+/// Builds the admin AI dashboard by aggregating live counts from every
+/// AI module (credit scoring, loan recommendations, anomaly detection,
+/// financial health, chatbot). See GAP_03 §2.4 and GAP_05 §3.5.
+/// </summary>
 public class GetAiDashboardQueryHandler
     : IRequestHandler<GetAiDashboardQuery, Result<AiDashboardResponseDto>>
 {
@@ -26,11 +31,29 @@ public class GetAiDashboardQueryHandler
     {
         _logger.LogInformation("Admin requested AI dashboard data");
 
-        // Total credit-scoring predictions = total credit assessments in the system.
-        // Other model totals are not yet backed by telemetry; return 0 until the
-        // model registry + prediction audit pipeline is wired up (Phase 5).
-        var (_, totalCreditAssessments) = await _unitOfWork.CreditAssessments
-            .GetAllPagedAsync(page: 1, pageSize: 1, cancellationToken);
+        // Model usage counts — one call per module.
+        var totalCreditAssessments = await _unitOfWork.CreditAssessments
+            .GetTotalCountAsync(cancellationToken);
+
+        var totalLoanRecommendations = await _unitOfWork.LoanRecommendations
+            .GetTotalCountAsync(cancellationToken);
+
+        var totalFinancialHealthAssessments = await _unitOfWork.FinancialHealthAssessments
+            .GetTotalCountAsync(cancellationToken);
+
+        // Anomaly detection predictions are not directly tracked; the number
+        // of persisted alerts is a reasonable proxy for model usage. The
+        // severity buckets already partition all active alerts, so the total
+        // is their sum — avoid a second round-trip.
+        var severityCounts = await _unitOfWork.AnomalyAlerts
+            .GetActiveCountsBySeverityAsync(cancellationToken);
+        var activeAlerts = severityCounts.High + severityCounts.Medium + severityCounts.Low;
+
+        // Chatbot stats.
+        var totalConversations = await _unitOfWork.ChatConversations
+            .GetTotalConversationCountAsync(cancellationToken);
+        var totalMessages = await _unitOfWork.ChatConversations
+            .GetTotalMessageCountAsync(cancellationToken);
 
         var dashboard = new AiDashboardResponseDto
         {
@@ -49,7 +72,7 @@ public class GetAiDashboardQueryHandler
                     Name = "loan_recommendation",
                     Version = "v1",
                     Status = "Active",
-                    TotalPredictions = 0,
+                    TotalPredictions = totalLoanRecommendations,
                     AverageInferenceMs = 0,
                 },
                 new ModelStatusDto
@@ -57,7 +80,7 @@ public class GetAiDashboardQueryHandler
                     Name = "anomaly_detection",
                     Version = "v1",
                     Status = "Active",
-                    TotalPredictions = 0,
+                    TotalPredictions = activeAlerts,
                     AverageInferenceMs = 0,
                 },
                 new ModelStatusDto
@@ -65,15 +88,24 @@ public class GetAiDashboardQueryHandler
                     Name = "financial_health",
                     Version = "v3",
                     Status = "Active",
-                    TotalPredictions = 0,
+                    TotalPredictions = totalFinancialHealthAssessments,
                     AverageInferenceMs = 0,
-                }
+                },
             ],
-            ChatbotUsage = new ChatbotUsageDto(),
-            RecentAlerts = new AlertSummaryDto(),
+            ChatbotUsage = new ChatbotUsageDto
+            {
+                TotalConversations = totalConversations,
+                TotalMessages = totalMessages,
+            },
+            RecentAlerts = new AlertSummaryDto
+            {
+                TotalActiveAlerts = activeAlerts,
+                HighSeverity = severityCounts.High,
+                MediumSeverity = severityCounts.Medium,
+                LowSeverity = severityCounts.Low,
+            },
         };
 
         return Result<AiDashboardResponseDto>.Success(dashboard);
     }
 }
-

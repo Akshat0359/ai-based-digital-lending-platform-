@@ -56,6 +56,9 @@ public class CreditAssessmentRepository : BaseRepository<CreditAssessment>, ICre
         return (items, total);
     }
 
+    public async Task<int> GetTotalCountAsync(CancellationToken cancellationToken = default) =>
+        await DbSet.AsNoTracking().CountAsync(cancellationToken);
+
     /// <inheritdoc />
     public async Task<int> GetRecentByRiskLevelAsync(
         Domain.Enums.RiskLevel riskLevel, TimeSpan window, CancellationToken cancellationToken = default)

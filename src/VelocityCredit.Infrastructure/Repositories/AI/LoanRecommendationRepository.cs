@@ -27,4 +27,7 @@ public class LoanRecommendationRepository : BaseRepository<LoanRecommendation>, 
         DbSet.Update(recommendation);
         return Task.CompletedTask;
     }
+
+    public async Task<int> GetTotalCountAsync(CancellationToken cancellationToken = default) =>
+        await DbSet.AsNoTracking().CountAsync(cancellationToken);
 }

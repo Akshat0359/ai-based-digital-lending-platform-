@@ -5,6 +5,7 @@ using System.Text.Json;
 using VelocityCredit.Application.Abstractions;
 using VelocityCredit.Application.Abstractions.AI;
 using VelocityCredit.Application.Analytics.Commands;
+using VelocityCredit.Application.Analytics.Events;
 using VelocityCredit.Application.Analytics;
 using VelocityCredit.Application.Common;
 using VelocityCredit.Contracts.Analytics;
@@ -28,6 +29,7 @@ public class UploadTransactionLogCommandHandler
     private readonly TransactionCategorizationEngine _categorizationEngine;
     private readonly RecurrenceDetector _recurrenceDetector;
     private readonly ITransactionCategorizationAiService _categorizationAiService;
+    private readonly IPublisher _publisher;
 
     public UploadTransactionLogCommandHandler(
         IUnitOfWork unitOfWork,
@@ -35,6 +37,7 @@ public class UploadTransactionLogCommandHandler
         TransactionCategorizationEngine categorizationEngine,
         RecurrenceDetector recurrenceDetector,
         ITransactionCategorizationAiService categorizationAiService,
+        IPublisher publisher,
         ICurrentUser currentUser,
         ILogger<UploadTransactionLogCommandHandler> logger)
         : base(currentUser, logger)
@@ -44,6 +47,7 @@ public class UploadTransactionLogCommandHandler
         _categorizationEngine = categorizationEngine;
         _recurrenceDetector = recurrenceDetector;
         _categorizationAiService = categorizationAiService;
+        _publisher = publisher;
     }
 
     /// <summary>
@@ -80,6 +84,7 @@ public class UploadTransactionLogCommandHandler
         await _unitOfWork.TransactionLogs.AddAsync(log, cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
+        FinancialStatement? generatedStatement = null;
         try
         {
             log.StartParsing();
@@ -106,12 +111,12 @@ public class UploadTransactionLogCommandHandler
                     .Where(r => !IsTransferCategory(r.GetEffectiveCategory()))
                     .ToList();
 
-                var statement = FinancialStatementGenerator.Generate(
+                generatedStatement = FinancialStatementGenerator.Generate(
                     statementRecords,
                     userId,
                     log.BorrowerId,
                     log.Id);
-                await _unitOfWork.FinancialStatements.AddAsync(statement, cancellationToken);
+                await _unitOfWork.FinancialStatements.AddAsync(generatedStatement, cancellationToken);
             }
 
             stopwatch.Stop();
@@ -125,6 +130,36 @@ public class UploadTransactionLogCommandHandler
         }
 
         await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        // Orchestration: notify downstream AI modules that a fresh log +
+        // financial statement are available. Subscribers (anomaly detection,
+        // financial health) run best-effort and their failures MUST NOT affect
+        // the upload outcome. We therefore:
+        //   * swallow any exception from inline handlers, and
+        //   * publish with CancellationToken.None so a client-abort after the
+        //     upload was already persisted does not skip orchestration.
+        if (log.ParseStatus is ParseStatus.Parsed or ParseStatus.PartiallyParsed)
+        {
+            try
+            {
+                await _publisher.Publish(
+                    new TransactionLogParsedEvent(
+                        TransactionLogId: log.Id,
+                        UserId: userId,
+                        BorrowerId: log.BorrowerId,
+                        RecordCount: log.RecordCount,
+                        FinancialStatementId: generatedStatement?.Id),
+                    CancellationToken.None);
+            }
+            catch (Exception ex)
+            {
+                Logger.LogWarning(
+                    ex,
+                    "Publishing TransactionLogParsedEvent for log {TransactionLogId} failed; upload result is unaffected.",
+                    log.Id);
+            }
+        }
+
         return Result<TransactionLogSummaryDto>.Success(log.ToSummaryDto());
     }
 

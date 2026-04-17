@@ -56,4 +56,19 @@ public class AnomalyAlertRepository : BaseRepository<AnomalyAlert>, IAnomalyAler
         DbSet.Update(alert);
         return Task.CompletedTask;
     }
+
+    public async Task<(int High, int Medium, int Low)> GetActiveCountsBySeverityAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var buckets = await DbSet.AsNoTracking()
+            .Where(a => a.Status != AlertStatus.Dismissed)
+            .GroupBy(a => a.Severity)
+            .Select(g => new { Severity = g.Key, Count = g.Count() })
+            .ToListAsync(cancellationToken);
+
+        int high = buckets.FirstOrDefault(b => b.Severity == AlertSeverity.High)?.Count ?? 0;
+        int medium = buckets.FirstOrDefault(b => b.Severity == AlertSeverity.Medium)?.Count ?? 0;
+        int low = buckets.FirstOrDefault(b => b.Severity == AlertSeverity.Low)?.Count ?? 0;
+        return (high, medium, low);
+    }
 }
