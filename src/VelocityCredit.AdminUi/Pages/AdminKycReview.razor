@@ -1,0 +1,253 @@
+@page "/admin/kyc/{BorrowerId:guid}"
+@attribute [Authorize]
+
+<MudContainer MaxWidth="MaxWidth.Large" Class="mt-6 mb-8">
+
+    @* ── Header ── *@
+    <MudStack Row="true" AlignItems="AlignItems.Center" Class="mb-4">
+        <MudIconButton Icon="@Icons.Material.Filled.ArrowBack"
+                       OnClick="NavigateBack"
+                       Variant="Variant.Outlined"
+                       Size="Size.Medium" />
+        <MudStack Spacing="0">
+            <MudText Typo="Typo.h5" Style="font-weight: 700;">KYC Review</MudText>
+            @if (borrower is not null)
+            {
+                <MudText Typo="Typo.caption" Color="Color.Secondary">
+                    Borrower: @borrower.FirstName @borrower.LastName · ID @BorrowerId.ToString("N")[..8].ToUpperInvariant()
+                </MudText>
+            }
+        </MudStack>
+        <MudSpacer />
+        @if (borrower is not null)
+        {
+            <MudChip T="string"
+                     Color="@AdminKycQueue.GetKycStatusColor(borrower.KycStatus)"
+                     Variant="Variant.Filled"
+                     Icon="@AdminKycQueue.GetKycStatusIcon(borrower.KycStatus)">
+                @borrower.KycStatus
+            </MudChip>
+        }
+    </MudStack>
+
+    @* ── Terminal-state notice ── *@
+    @if (borrower is not null && IsTerminalState)
+    {
+        <MudAlert Severity="@(borrower.KycStatus == KycStatus.Verified ? Severity.Success : Severity.Warning)"
+                  Variant="Variant.Filled"
+                  Class="mb-4"
+                  Dense="true">
+            @if (borrower.KycStatus == KycStatus.Verified)
+            {
+                <text>
+                    KYC was <strong>verified</strong>
+                    @if (borrower.KycVerifiedAt is not null)
+                    {
+                        <text> on @borrower.KycVerifiedAt.Value.ToLocalTime().ToString("dd MMM yyyy HH:mm")</text>
+                    }.
+                </text>
+            }
+            else
+            {
+                <text>
+                    KYC was <strong>rejected</strong>.
+                    @if (!string.IsNullOrWhiteSpace(borrower.KycRejectionReason))
+                    {
+                        <text>Reason: @borrower.KycRejectionReason</text>
+                    }
+                </text>
+            }
+        </MudAlert>
+    }
+
+    @* ── Loading / Error / Content ── *@
+    @if (isLoading)
+    {
+        <MudGrid Spacing="4">
+            <MudItem xs="12" md="8">
+                <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="500px" Class="rounded-lg" />
+            </MudItem>
+            <MudItem xs="12" md="4">
+                <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="500px" Class="rounded-lg" />
+            </MudItem>
+        </MudGrid>
+    }
+    else if (!string.IsNullOrEmpty(errorMessage))
+    {
+        <MudAlert Severity="Severity.Error" ShowCloseIcon="true" CloseIconClicked="() => errorMessage = null">
+            @errorMessage
+        </MudAlert>
+    }
+    else if (borrower is not null)
+    {
+        <MudGrid Spacing="4">
+
+            @* ══════════ LEFT PANEL — borrower details ══════════ *@
+            <MudItem xs="12" md="8">
+                <MudPaper Elevation="3" Class="rounded-lg">
+                    <MudTabs Elevation="0" Rounded="true" ApplyEffectsToContainer="true" PanelClass="pa-5">
+
+                        @* ── Personal ── *@
+                        <MudTabPanel Text="Personal" Icon="@Icons.Material.Filled.Person">
+                            <MudSimpleTable Dense="true" Hover="true" Bordered="true">
+                                <tbody>
+                                    <tr><td><strong>Full name</strong></td><td>@borrower.FirstName @borrower.LastName</td></tr>
+                                    <tr><td><strong>Date of birth</strong></td><td>@borrower.DateOfBirth.ToString("dd MMM yyyy") (@borrower.Age yrs)</td></tr>
+                                    <tr><td><strong>Gender</strong></td><td>@borrower.Gender</td></tr>
+                                    <tr><td><strong>Email</strong></td><td>@borrower.Email</td></tr>
+                                    <tr><td><strong>Phone</strong></td><td>@borrower.PhoneNumber</td></tr>
+                                </tbody>
+                            </MudSimpleTable>
+                        </MudTabPanel>
+
+                        @* ── Government IDs ── *@
+                        <MudTabPanel Text="Government IDs" Icon="@Icons.Material.Filled.Badge">
+                            <MudSimpleTable Dense="true" Hover="true" Bordered="true">
+                                <tbody>
+                                    <tr>
+                                        <td><strong>PAN number</strong></td>
+                                        <td>
+                                            <MudText Typo="Typo.body2" Style="font-family: monospace;">
+                                                @borrower.PanNumber
+                                            </MudText>
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <td><strong>Aadhaar (last 4 digits)</strong></td>
+                                        <td>
+                                            <MudText Typo="Typo.body2" Style="font-family: monospace;">
+                                                XXXX-XXXX-@borrower.AadhaarLastFourDigits
+                                            </MudText>
+                                            <MudText Typo="Typo.caption" Color="Color.Secondary">
+                                                Full Aadhaar number is never stored in plaintext.
+                                            </MudText>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </MudSimpleTable>
+                        </MudTabPanel>
+
+                        @* ── Address ── *@
+                        <MudTabPanel Text="Address" Icon="@Icons.Material.Filled.Home">
+                            <MudSimpleTable Dense="true" Hover="true" Bordered="true">
+                                <tbody>
+                                    <tr><td><strong>Line 1</strong></td><td>@borrower.AddressLine1</td></tr>
+                                    @if (!string.IsNullOrWhiteSpace(borrower.AddressLine2))
+                                    {
+                                        <tr><td><strong>Line 2</strong></td><td>@borrower.AddressLine2</td></tr>
+                                    }
+                                    <tr><td><strong>City</strong></td><td>@borrower.City</td></tr>
+                                    <tr><td><strong>State</strong></td><td>@borrower.State</td></tr>
+                                    <tr><td><strong>PIN code</strong></td><td>@borrower.PinCode</td></tr>
+                                </tbody>
+                            </MudSimpleTable>
+                        </MudTabPanel>
+
+                        @* ── Employment ── *@
+                        <MudTabPanel Text="Employment &amp; Credit" Icon="@Icons.Material.Filled.Work">
+                            <MudSimpleTable Dense="true" Hover="true" Bordered="true">
+                                <tbody>
+                                    <tr><td><strong>Employment type</strong></td><td>@borrower.EmploymentType</td></tr>
+                                    <tr><td><strong>Employer</strong></td><td>@(borrower.EmployerName ?? "—")</td></tr>
+                                    <tr><td><strong>Monthly income</strong></td><td>@FormatCurrency(borrower.MonthlyIncome)</td></tr>
+                                    <tr><td><strong>Existing EMI</strong></td><td>@FormatCurrency(borrower.ExistingEmiAmount)</td></tr>
+                                    <tr><td><strong>CIBIL score</strong></td><td>@(borrower.CibilScore?.ToString() ?? "—")</td></tr>
+                                </tbody>
+                            </MudSimpleTable>
+                        </MudTabPanel>
+
+                    </MudTabs>
+                </MudPaper>
+            </MudItem>
+
+            @* ══════════ RIGHT PANEL — KYC actions ══════════ *@
+            <MudItem xs="12" md="4">
+                <MudPaper Elevation="3" Class="pa-5 rounded-lg">
+                    <MudStack Spacing="4">
+                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                            <MudIcon Icon="@Icons.Material.Filled.VerifiedUser" Color="Color.Primary" />
+                            <MudText Typo="Typo.h6">KYC Decision</MudText>
+                        </MudStack>
+
+                        <MudSimpleTable Dense="true" Hover="true" Bordered="true">
+                            <tbody>
+                                <tr>
+                                    <td><strong>Submitted at</strong></td>
+                                    <td>
+                                        @(borrower.KycSubmittedAt?.ToLocalTime().ToString("dd MMM yyyy HH:mm") ?? "—")
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Verified at</strong></td>
+                                    <td>
+                                        @(borrower.KycVerifiedAt?.ToLocalTime().ToString("dd MMM yyyy HH:mm") ?? "—")
+                                    </td>
+                                </tr>
+                                @if (!string.IsNullOrWhiteSpace(borrower.KycRejectionReason))
+                                {
+                                    <tr>
+                                        <td><strong>Rejection reason</strong></td>
+                                        <td>@borrower.KycRejectionReason</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </MudSimpleTable>
+
+                        @if (borrower.KycStatus == KycStatus.Submitted)
+                        {
+                            <MudStack Row="true" Spacing="2">
+                                <MudButton Variant="Variant.Filled"
+                                           Color="Color.Success"
+                                           StartIcon="@Icons.Material.Filled.CheckCircle"
+                                           OnClick="HandleVerify"
+                                           Disabled="@isSubmitting"
+                                           FullWidth="true">
+                                    Verify
+                                </MudButton>
+                                <MudButton Variant="Variant.Filled"
+                                           Color="Color.Error"
+                                           StartIcon="@Icons.Material.Filled.Cancel"
+                                           OnClick="HandleReject"
+                                           Disabled="@isSubmitting"
+                                           FullWidth="true">
+                                    Reject
+                                </MudButton>
+                            </MudStack>
+                            @if (isSubmitting)
+                            {
+                                <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+                            }
+                        }
+                        else if (borrower.KycStatus == KycStatus.Pending)
+                        {
+                            <MudAlert Severity="Severity.Info" Dense="true">
+                                The borrower has not yet submitted their KYC documents.
+                                Verification will be available once they submit.
+                            </MudAlert>
+                        }
+                        else
+                        {
+                            <MudAlert Severity="Severity.Info" Dense="true">
+                                No further action available. KYC is in a terminal state.
+                            </MudAlert>
+                        }
+                    </MudStack>
+                </MudPaper>
+
+                <MudPaper Elevation="1" Class="pa-4 mt-4 rounded-lg">
+                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                        <MudIcon Icon="@Icons.Material.Filled.History" Color="Color.Default" />
+                        <MudText Typo="Typo.subtitle2">Profile Metadata</MudText>
+                    </MudStack>
+                    <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-2 d-block">
+                        Borrower ID: <span style="font-family: monospace;">@borrower.Id</span>
+                    </MudText>
+                    <MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block">
+                        User ID: <span style="font-family: monospace;">@borrower.UserId</span>
+                    </MudText>
+                </MudPaper>
+            </MudItem>
+        </MudGrid>
+    }
+
+</MudContainer>
