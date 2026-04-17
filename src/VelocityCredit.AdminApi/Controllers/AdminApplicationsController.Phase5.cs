@@ -1,6 +1,9 @@
 using VelocityCredit.AdminApi.Authorization;
+using VelocityCredit.Application.Admin.Commands.Application;
+using VelocityCredit.Application.Admin.Queries.Applications;
 using VelocityCredit.Contracts.Admin;
 using VelocityCredit.Contracts.Common;
+using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -31,15 +34,14 @@ public partial class AdminApplicationsController
     {
         LogGettingFullReview(id);
 
-        // TODO: Wire to GetApplicationFullReviewQuery via MediatR
-        // var result = await _mediator.Send(new GetApplicationFullReviewQuery(id), cancellationToken);
-        // if (result is null)
-        //     return NotFound(ApiResponse<object>.Fail($"Application {id} not found"));
-        // return Ok(ApiResponse<ApplicationReviewDto>.Ok(result, "Full review data retrieved successfully"));
+        var result = await _mediator.Send(new GetApplicationFullReviewQuery(id), cancellationToken);
+        if (!result.IsSuccess)
+        {
+            return NotFound(ApiResponse<object>.Fail(result.Error!));
+        }
 
-        await Task.CompletedTask;
-        return StatusCode(StatusCodes.Status501NotImplemented,
-            ApiResponse<object>.Fail("GetApplicationFullReviewQuery not yet implemented"));
+        return Ok(ApiResponse<ApplicationReviewDto>.Ok(
+            result.Value!, "Full review data retrieved successfully"));
     }
 
     // ── Phase 5 Commands ──────────────────────────────────────────────────────
@@ -70,13 +72,32 @@ public partial class AdminApplicationsController
 
         LogBatchReview(request.ApplicationIds.Count, request.Decision.ToString());
 
-        // TODO: Wire to BatchReviewApplicationsCommand via MediatR
-        // var result = await _mediator.Send(new BatchReviewApplicationsCommand(request), cancellationToken);
-        // return Ok(ApiResponse<BatchReviewResultDto>.Ok(result, "Batch review completed"));
+        var decision = request.Decision == ApplicationReviewDecision.Reject
+            ? ApplicationDecision.Reject
+            : ApplicationDecision.Approve;
 
-        await Task.CompletedTask;
-        return StatusCode(StatusCodes.Status501NotImplemented,
-            ApiResponse<object>.Fail("BatchReviewApplicationsCommand not yet implemented"));
+        var items = request.ApplicationIds
+            .Select(appId => new BatchReviewItem(appId, decision, request.Notes, request.Notes))
+            .ToList();
+
+        var result = await _mediator.Send(
+            new BatchReviewApplicationsCommand(items), cancellationToken);
+
+        if (!result.IsSuccess)
+        {
+            return BadRequest(ApiResponse<object>.Fail(result.Error!));
+        }
+
+        var dto = new BatchReviewResultDto
+        {
+            TotalRequested = request.ApplicationIds.Count,
+            Succeeded = request.ApplicationIds.Count,
+            Failed = 0,
+            Results = request.ApplicationIds
+                .Select(appId => new BatchReviewItemResultDto { ApplicationId = appId, Success = true })
+                .ToList(),
+        };
+        return Ok(ApiResponse<BatchReviewResultDto>.Ok(dto, "Batch review completed"));
     }
 
     /// <summary>
