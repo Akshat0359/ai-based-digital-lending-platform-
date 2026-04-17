@@ -14,6 +14,8 @@ Comprehensive step-by-step manual testing documentation for the VelocityCredit d
 | 4 | [Orchestration & E2E Testing](04_ORCHESTRATION_AND_E2E_TESTING.md) | Module connections, full end-to-end flows (registration → loan approval), lending system lifecycle, admin workflows, chatbot-to-application flow |
 | 5 | [Gap Analysis & Missing Features](05_GAP_ANALYSIS_AND_MISSING_FEATURES.md) | What's implemented vs. missing, stub implementations, configuration requirements, testing limitations, workarounds, pre-testing checklist |
 
+> 📋 **Before you start:** Check [`docs/readiness/`](../readiness/README.md) — a split set of documents describing every remaining item to implement before the prototype is considered manual-testing-ready, organised by priority, with a consolidated go/no-go checklist in [`08_MANUAL_TEST_READINESS_CHECKLIST.md`](../readiness/08_MANUAL_TEST_READINESS_CHECKLIST.md).
+
 ---
 
 ## Quick Start
