@@ -59,6 +59,33 @@ public class ChatbotServiceTests
     }
 
     [Fact]
+    public void KernelFactory_SharedOpenAiKey_ReportsConfigured()
+    {
+        // New behavior: when the chatbot-specific key is missing but the
+        // shared AI:OpenAI:ApiKey is set, the factory should still report
+        // "configured" so the chatbot uses the shared credential.
+        var options = Options.Create(new AiOptions
+        {
+            Chatbot = new ChatbotOptions { Provider = "OpenAI", ApiKey = null },
+            OpenAI = new OpenAIOptions { ApiKey = "sk-shared-key" }
+        });
+
+        var factory = new ChatbotKernelFactory(
+            options, NullLogger<ChatbotKernelFactory>.Instance);
+
+        factory.IsChatCompletionConfigured.Should().BeTrue();
+    }
+
+    [Fact]
+    public void ChatbotOptions_DefaultModelId_IsGpt54Nano()
+    {
+        // Regression guard for GAP_04 §2.2 — default must be gpt-5.4-nano.
+        var defaults = new ChatbotOptions();
+
+        defaults.ModelId.Should().Be("gpt-5.4-nano");
+    }
+
+    [Fact]
     public async Task ChatService_NoApiKey_ReturnsFallbackNotTechnicalError()
     {
         var options = Options.Create(new AiOptions
