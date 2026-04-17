@@ -11,56 +11,24 @@ public sealed class AiOptions
     /// <summary>Relative directory containing ONNX model files.</summary>
     public string ModelsPath { get; set; } = "AI/Models";
 
+    public OpenAiOptions OpenAI { get; set; } = new();
     public CreditScoringOptions CreditScoring { get; set; } = new();
     public FinancialHealthOptions FinancialHealth { get; set; } = new();
     public AnomalyDetectionOptions AnomalyDetection { get; set; } = new();
     public LoanRecommendationOptions LoanRecommendation { get; set; } = new();
     public ChatbotOptions Chatbot { get; set; } = new();
-
-    /// <summary>
-    /// Shared OpenAI credentials used by both the chatbot and the GPT-based
-    /// transaction categorization service. A single API key enables both
-    /// integrations so operators only need to configure one secret.
-    /// </summary>
-    public OpenAIOptions OpenAI { get; set; } = new();
-
-    /// <summary>
-    /// Configuration for the GPT-based transaction categorization service.
-    /// See GAP_01 §2A and GAP_04 §2.3 for the full specification.
-    /// </summary>
     public TransactionCategorizationOptions TransactionCategorization { get; set; } = new();
 }
 
 /// <summary>
-/// Shared OpenAI connection configuration. The <see cref="ApiKey"/> is a secret
-/// and must NOT be committed to source control. Use .NET User Secrets or the
-/// <c>AI__OpenAI__ApiKey</c> environment variable in production.
+/// Shared OpenAI credentials used by all OpenAI-backed services.
+/// The <see cref="ApiKey"/> is a secret and must NOT be committed to source control.
+/// Use .NET User Secrets (dev) or the <c>AI__OpenAI__ApiKey</c> environment variable (prod).
 /// </summary>
-public sealed class OpenAIOptions
+public sealed class OpenAiOptions
 {
     /// <summary>OpenAI API key used by chatbot and transaction categorization.</summary>
     public string? ApiKey { get; set; }
-}
-
-/// <summary>
-/// GPT-based transaction categorization service configuration.
-/// </summary>
-public sealed class TransactionCategorizationOptions
-{
-    /// <summary>OpenAI model to use for categorization. Defaults to GPT-5.4 Nano.</summary>
-    public string ModelId { get; set; } = "gpt-5.4-nano";
-
-    /// <summary>Max tokens for the categorization response.</summary>
-    public int MaxTokens { get; set; } = 4096;
-
-    /// <summary>Temperature for categorization (lower = more deterministic).</summary>
-    public float Temperature { get; set; } = 0.1f;
-
-    /// <summary>Timeout in seconds for the API call.</summary>
-    public int TimeoutSeconds { get; set; } = 30;
-
-    /// <summary>Maximum unique descriptions per API call batch.</summary>
-    public int MaxDescriptionsPerBatch { get; set; } = 100;
 }
 
 /// <summary>Credit scoring model configuration.</summary>
@@ -139,4 +107,31 @@ public sealed class ChatbotOptions
 
     /// <summary>Ollama model name for local development.</summary>
     public string? OllamaModel { get; set; }
+}
+
+/// <summary>
+/// Configuration for the GPT-based transaction categorization service.
+/// Bound from appsettings.json section "AI:TransactionCategorization".
+/// </summary>
+public sealed class TransactionCategorizationOptions
+{
+    /// <summary>OpenAI model identifier to use for categorization.</summary>
+    public string ModelId { get; set; } = "gpt-5.4-nano";
+
+    /// <summary>Maximum tokens in the GPT response.</summary>
+    public int MaxTokens { get; set; } = 4096;
+
+    /// <summary>
+    /// Temperature for categorization. Low value (0.1) for deterministic output.
+    /// </summary>
+    public float Temperature { get; set; } = 0.1f;
+
+    /// <summary>HTTP timeout for the GPT call in seconds.</summary>
+    public int TimeoutSeconds { get; set; } = 30;
+
+    /// <summary>
+    /// Maximum unique (Description, IsCredit) pairs sent per GPT batch.
+    /// Reduces API cost by deduplicating identical descriptions.
+    /// </summary>
+    public int MaxDescriptionsPerBatch { get; set; } = 100;
 }

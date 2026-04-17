@@ -1,29 +1,29 @@
 using System.Text;
 using VelocityCredit.Application.Abstractions;
+using VelocityCredit.Application.Abstractions.AI;
 using VelocityCredit.Application.Abstractions.Authentication;
 using VelocityCredit.Application.Abstractions.Repositories;
 using VelocityCredit.Application.Abstractions.Repositories.Lending;
 using VelocityCredit.Application.Abstractions.Repositories.Payments;
-using VelocityCredit.Infrastructure.Repositories.Payments;
 using VelocityCredit.Application.Analytics;
 using VelocityCredit.Domain.ValueObjects;
+using VelocityCredit.Infrastructure.AI.Categorization;
+using VelocityCredit.Infrastructure.AI.Chatbot;
+using VelocityCredit.Infrastructure.AI.Mappers;
+using VelocityCredit.Infrastructure.AI.Security;
+using VelocityCredit.Infrastructure.AI.Services;
 using VelocityCredit.Infrastructure.Authentication;
+using VelocityCredit.Infrastructure.HealthChecks;
 using VelocityCredit.Infrastructure.Jobs;
 using VelocityCredit.Infrastructure.Options;
 using VelocityCredit.Infrastructure.Parsers;
 using VelocityCredit.Infrastructure.Persistence;
 using VelocityCredit.Infrastructure.Repositories;
+using VelocityCredit.Infrastructure.Repositories.Payments;
 using VelocityCredit.Infrastructure.Services;
 using VelocityCredit.Infrastructure.Storage;
-using VelocityCredit.Infrastructure.Time;
-
-using VelocityCredit.Application.Abstractions.AI;
-using VelocityCredit.Infrastructure.AI.Chatbot;
-using VelocityCredit.Infrastructure.AI.Mappers;
-using VelocityCredit.Infrastructure.AI.Security;
-using VelocityCredit.Infrastructure.AI.Services;
-using VelocityCredit.Infrastructure.HealthChecks;
 using VelocityCredit.Infrastructure.Telemetry;
+using VelocityCredit.Infrastructure.Time;
 
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
@@ -45,57 +45,30 @@ public static partial class DependencyInjection
     /// <summary>
     /// Adds all Infrastructure layer services to the dependency injection container.
     /// </summary>
-    /// <param name="services">The service collection.</param>
-    /// <param name="configuration">The application configuration.</param>
-    /// <param name="environment">The hosting environment.</param>
-    /// <param name="enableBackgroundJobs">
-    /// When <c>true</c> (default), background hosted services are registered.
-    /// Pass <c>false</c> for hosts that should not run background jobs
-    /// (e.g., AdminApi) to avoid duplicate processing.
-    /// </param>
-    /// <returns>The service collection for chaining.</returns>
     public static IServiceCollection AddInfrastructure(
         this IServiceCollection services,
         IConfiguration configuration,
         IHostEnvironment environment,
         bool enableBackgroundJobs = true)
     {
-        // Add database context
         services.AddDatabase(configuration);
-
-        // Add authentication services
         services.AddAuthenticationServices(configuration, environment);
-
-        // Add repositories
         services.AddRepositories();
-
-        // Add other infrastructure services
         services.AddInfrastructureServices();
-
-        // Add Phase 3 services
         services.AddPhase3Services(configuration, environment, enableBackgroundJobs);
-
-        // Add Phase 4 AI services
         services.AddPhase4AiServices(configuration);
-
-        // Add Phase 5 Admin services
         services.AddPhase5AdminServices(configuration, enableBackgroundJobs);
 
-        // Add health checks
         services.AddPhase3HealthChecks();
         services.AddPhase4HealthChecks();
         services.AddPhase5HealthChecks();
 
-        // Add OpenTelemetry metrics
         services.AddPhase3Metrics();
         services.AddPhase5Metrics();
 
         return services;
     }
 
-    /// <summary>
-    /// Configures the database context with SQL Server.
-    /// </summary>
     private static IServiceCollection AddDatabase(
         this IServiceCollection services,
         IConfiguration configuration)
@@ -120,44 +93,33 @@ public static partial class DependencyInjection
         return services;
     }
 
-    /// <summary>
-    /// Configures JWT authentication services.
-    /// </summary>
     private static IServiceCollection AddAuthenticationServices(
         this IServiceCollection services,
         IConfiguration configuration,
         IHostEnvironment environment)
     {
-        // Register authentication services
         services.AddScoped<IPasswordHasher, PasswordHasher>();
         services.AddScoped<IJwtTokenService, JwtTokenService>();
         services.AddScoped<IAuthenticationService, AuthenticationService>();
 
-        // Bind registration options (controls email confirmation requirement)
         services.Configure<RegistrationOptions>(
             configuration.GetSection(RegistrationOptions.SectionName));
 
-        // Register password validator
         services.AddScoped<IPasswordValidator, PasswordValidator>();
-
-        // Configure JWT options
         services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.SectionName));
 
-        // Configure password policy options
         services.Configure<PasswordPolicyOptions>(options =>
         {
             configuration.GetSection(PasswordPolicyOptions.SectionName).Bind(options);
             options.Validate();
         });
 
-        // Validate JWT options on startup
         var jwtOptions = configuration
             .GetSection(JwtOptions.SectionName)
             .Get<JwtOptions>() ?? throw new InvalidOperationException("JWT configuration is missing");
 
         jwtOptions.Validate();
 
-        // Configure JWT Authentication
         services.AddAuthentication(options =>
         {
             options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
@@ -169,7 +131,7 @@ public static partial class DependencyInjection
             var key = Encoding.UTF8.GetBytes(jwtOptions.Secret);
 
             options.SaveToken = true;
-            options.RequireHttpsMetadata = !environment.IsDevelopment(); // Allow HTTP in development
+            options.RequireHttpsMetadata = !environment.IsDevelopment();
 
             options.TokenValidationParameters = new TokenValidationParameters
             {
@@ -177,49 +139,40 @@ public static partial class DependencyInjection
                 ValidateAudience = true,
                 ValidateLifetime = true,
                 ValidateIssuerSigningKey = true,
-                ClockSkew = TimeSpan.FromMinutes(5), // Allow 5-minute tolerance for clock skew
-
+                ClockSkew = TimeSpan.FromMinutes(5),
                 ValidIssuer = jwtOptions.Issuer,
                 ValidAudience = jwtOptions.Audience,
                 IssuerSigningKey = new SymmetricSecurityKey(key)
             };
 
-            // Configure event handlers for better logging and debugging
             options.Events = new JwtBearerEvents
             {
                 OnAuthenticationFailed = context =>
                 {
                     var logger = context.HttpContext.RequestServices
                         .GetRequiredService<ILogger<JwtTokenService>>();
-
                     logger.LogWarning(
                         context.Exception,
                         "JWT authentication failed: {Message}",
                         context.Exception.Message);
-
                     return Task.CompletedTask;
                 },
                 OnTokenValidated = context =>
                 {
                     var logger = context.HttpContext.RequestServices
                         .GetRequiredService<ILogger<JwtTokenService>>();
-
                     var userId = context.Principal?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
-
                     logger.LogDebug("JWT token validated successfully for user: {UserId}", userId);
-
                     return Task.CompletedTask;
                 },
                 OnChallenge = context =>
                 {
                     var logger = context.HttpContext.RequestServices
                         .GetRequiredService<ILogger<JwtTokenService>>();
-
                     logger.LogWarning(
                         "JWT authentication challenge: {Error} - {ErrorDescription}",
                         context.Error,
                         context.ErrorDescription);
-
                     return Task.CompletedTask;
                 }
             };
@@ -228,9 +181,6 @@ public static partial class DependencyInjection
         return services;
     }
 
-    /// <summary>
-    /// Registers repository implementations.
-    /// </summary>
     private static IServiceCollection AddRepositories(this IServiceCollection services)
     {
         services.AddScoped<IProductRepository, ProductRepository>();
@@ -248,16 +198,11 @@ public static partial class DependencyInjection
         return services;
     }
 
-    /// <summary>
-    /// Registers other infrastructure services.
-    /// </summary>
     private static IServiceCollection AddInfrastructureServices(this IServiceCollection services)
     {
         services.AddScoped<ICurrentUser, HttpContextCurrentUser>();
         services.AddSingleton(TimeProvider.System);
         services.AddScoped<ITimeProvider, SystemTimeProvider>();
-
-        // Document storage — LocalFile for dev; swap to AzureBlobDocumentStorageService in prod
         services.AddScoped<IDocumentStorageService, LocalFileDocumentStorageService>();
 
         return services;
@@ -265,9 +210,7 @@ public static partial class DependencyInjection
 
     /// <summary>
     /// Registers Phase 3 services: Razorpay, notifications, parsers, analytics, and background jobs.
-    /// Background jobs are only registered when <paramref name="enableBackgroundJobs"/> is <c>true</c>
-    /// (default). Set to <c>false</c> in hosts that should not run background processing
-    /// (e.g., AdminApi) to prevent duplicate job execution across multiple processes.
+    /// Background jobs are only registered when <paramref name="enableBackgroundJobs"/> is <c>true</c>.
     /// </summary>
     internal static IServiceCollection AddPhase3Services(
         this IServiceCollection services,
@@ -288,11 +231,11 @@ public static partial class DependencyInjection
         });
         services.AddScoped<IRazorpayService, RazorpayService>();
 
-        // Notification sender (dev mode)
+        // Notification sender
         if (environment.IsDevelopment())
             services.AddScoped<INotificationSender, LoggingNotificationSender>();
         else
-            services.AddScoped<INotificationSender, LoggingNotificationSender>(); // TODO: Use SendGridNotificationSender in prod
+            services.AddScoped<INotificationSender, LoggingNotificationSender>(); // TODO: SendGrid in prod
 
         // Parsers & Analytics
         services.AddScoped<ITransactionParser, CsvTransactionParser>();
@@ -300,8 +243,6 @@ public static partial class DependencyInjection
         services.AddSingleton<TransactionCategorizationEngine>();
         services.AddScoped<RecurrenceDetector>();
 
-        // Background jobs — only registered when enableBackgroundJobs is true.
-        // This prevents duplicate processing when multiple hosts share the same database.
         if (enableBackgroundJobs)
         {
             services.Configure<BackgroundJobOptions>(configuration.GetSection(BackgroundJobOptions.SectionName));
@@ -315,9 +256,6 @@ public static partial class DependencyInjection
         return services;
     }
 
-    /// <summary>
-    /// Registers Phase 3 health checks for Razorpay, notification queue, and stale payments.
-    /// </summary>
     private static IServiceCollection AddPhase3HealthChecks(this IServiceCollection services)
     {
         services.AddHealthChecks()
@@ -328,9 +266,6 @@ public static partial class DependencyInjection
         return services;
     }
 
-    /// <summary>
-    /// Registers OpenTelemetry metrics instrumentation for payments, analytics, and notifications.
-    /// </summary>
     private static IServiceCollection AddPhase3Metrics(this IServiceCollection services)
     {
         services.AddSingleton<PaymentMetrics>();
@@ -342,7 +277,7 @@ public static partial class DependencyInjection
 
     /// <summary>
     /// Registers Phase 4 AI services: ONNX inference engines, feature mappers, chatbot,
-    /// cross-cutting concerns (security, telemetry, warmup, health checks).
+    /// transaction categorization, cross-cutting concerns (security, telemetry, warmup).
     /// </summary>
     internal static IServiceCollection AddPhase4AiServices(
         this IServiceCollection services,
@@ -363,7 +298,7 @@ public static partial class DependencyInjection
         services.AddSingleton<AnomalyDetectionFeatureMapper>();
         services.AddSingleton<FinancialHealthFeatureMapper>();
 
-        // ONNX Services — Singleton (InferenceSession thread-safe)
+        // ONNX Services — Singleton (InferenceSession is thread-safe)
         services.AddSingleton<ICreditScoringService, OnnxCreditScoringService>();
         services.AddSingleton<ILoanRecommendationService, OnnxLoanRecommendationService>();
         services.AddSingleton<IAnomalyDetectionService, OnnxAnomalyDetectionService>();
@@ -373,10 +308,15 @@ public static partial class DependencyInjection
         services.AddSingleton<ChatbotKernelFactory>();
         services.AddScoped<IChatbotService, SemanticKernelChatbotService>();
 
-        // GPT-based Transaction Categorization — Singleton (stateless; uses
-        // shared AI:OpenAI:ApiKey). Falls back to TransactionCategorizationEngine
-        // (keyword-based) when the API key is missing or the call fails.
-        services.AddSingleton<ITransactionCategorizationAiService, OpenAiTransactionCategorizationService>();
+        // GPT Transaction Categorization — Scoped (reads options + uses HttpClient per request).
+        // Falls back to TransactionCategorizationEngine (keyword-based) when API key is missing or call fails.
+        services.AddHttpClient("OpenAI", client =>
+        {
+            client.BaseAddress = new Uri("https://api.openai.com/");
+            client.DefaultRequestHeaders.Add("Accept", "application/json");
+        });
+        services.AddScoped<ITransactionCategorizationAiService, OpenAiTransactionCategorizationService>();
+
 
         // Telemetry — AI-specific metrics
         services.AddSingleton<AiMetrics>();
@@ -392,9 +332,6 @@ public static partial class DependencyInjection
         return services;
     }
 
-    /// <summary>
-    /// Registers Phase 4 AI model health checks.
-    /// </summary>
     private static IServiceCollection AddPhase4HealthChecks(this IServiceCollection services)
     {
         services.AddHealthChecks()
@@ -403,4 +340,3 @@ public static partial class DependencyInjection
         return services;
     }
 }
-
