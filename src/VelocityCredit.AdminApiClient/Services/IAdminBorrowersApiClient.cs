@@ -1,5 +1,6 @@
 using VelocityCredit.Contracts.Common;
 using VelocityCredit.Contracts.Lending;
+using VelocityCredit.Domain.Enums;
 
 namespace VelocityCredit.AdminApiClient.Services;
 
@@ -8,6 +9,24 @@ namespace VelocityCredit.AdminApiClient.Services;
 /// </summary>
 public interface IAdminBorrowersApiClient
 {
+    /// <summary>
+    /// Returns the paged admin borrower queue, optionally filtered by KYC status
+    /// and/or a free-text search across name / email / phone / PAN.
+    /// </summary>
+    Task<ApiResponse<PagedResult<BorrowerSummaryDto>>> GetBorrowersAsync(
+        KycStatus? kycStatus = null,
+        string? search = null,
+        int pageNumber = 1,
+        int pageSize = 20,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Returns the full borrower profile for a single borrower (admin view).
+    /// </summary>
+    Task<ApiResponse<BorrowerProfileDto>> GetBorrowerAsync(
+        Guid borrowerId,
+        CancellationToken cancellationToken = default);
+
     /// <summary>
     /// Verifies the KYC for a borrower.
     /// </summary>

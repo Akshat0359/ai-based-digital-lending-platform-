@@ -1,4 +1,5 @@
 using VelocityCredit.Domain.Entities.Lending;
+using VelocityCredit.Domain.Enums;
 
 namespace VelocityCredit.Application.Abstractions.Repositories.Lending;
 
@@ -12,4 +13,17 @@ public interface IBorrowerRepository
     Task<bool> ExistsByUserIdAsync(Guid userId, CancellationToken cancellationToken = default);
     Task<bool> ExistsByPanNumberAsync(string panNumber, CancellationToken cancellationToken = default);
     Task<bool> ExistsByPanNumberExcludingAsync(string panNumber, Guid excludeId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Admin: returns a paged list of borrowers with optional KYC-status filter and
+    /// free-text search across name / email / phone / PAN.
+    /// Ordered by KycSubmittedAt descending (oldest submissions last), so pending
+    /// reviews bubble to the top.
+    /// </summary>
+    Task<(IEnumerable<Borrower> Items, int TotalCount)> GetAdminQueueAsync(
+        KycStatus? kycStatus,
+        string? search,
+        int pageNumber,
+        int pageSize,
+        CancellationToken cancellationToken = default);
 }
