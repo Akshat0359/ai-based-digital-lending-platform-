@@ -28,7 +28,7 @@ namespace VelocityCredit.Infrastructure.AI.Services;
 public sealed class OpenAiTransactionCategorizationService : ITransactionCategorizationAiService
 {
     private readonly TransactionCategorizationOptions _options;
-    private readonly OpenAIOptions _openAiOptions;
+    private readonly OpenAiOptions _openAiOptions;
     private readonly ILogger<OpenAiTransactionCategorizationService> _logger;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
