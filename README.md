@@ -73,12 +73,30 @@ Complete Blazor WebAssembly frontend across 9 modules — all screens planned an
 
 - ✅ **AI Domain Model** — 6 entities (`CreditAssessment`, `LoanRecommendation`, `AnomalyAlert`, `FinancialHealthAssessment`, `ChatConversation`, `ChatMessage`) with derived scores, severity, and category
 - ✅ **CQRS Handlers** — 10 handlers across 5 AI features (credit scoring, loan recommendations, anomaly detection, financial health, chatbot)
-- ✅ **Service Abstractions** — `ICreditScoringService`, `ILoanRecommendationService`, `IAnomalyDetectionService`, `IFinancialHealthService`, `IChatbotService`
+- ✅ **Service Abstractions** — `ICreditScoringService`, `ILoanRecommendationService`, `IAnomalyDetectionService`, `IFinancialHealthService`, `IChatbotService`, `ITransactionCategorizationAiService`
 - ✅ **Validators** — 6 FluentValidation validators with Aadhaar pattern detection
 - ✅ **AI Repositories** — 5 repository implementations with EF Core configurations and `AsNoTracking()` for reads
 - ✅ **Security** — All handlers enforce borrower/user ownership via `ICurrentUser`; no client-supplied identity accepted
+- ✅ **GPT Transaction Categorization** — `OpenAiTransactionCategorizationService` powered by OpenAI GPT-5.4 Nano (Semantic Kernel + JSON mode) with a 30-category taxonomy; automatic fallback to the keyword-based `TransactionCategorizationEngine` when the API is unavailable
 - 📋 **ML Model Integration** — ONNX model inference via ML.NET (planned)
 - 📋 **Semantic Kernel Chatbot** — OpenAI integration with MediatR tools (planned)
+
+### 🤖 AI & OpenAI Configuration
+
+All OpenAI-powered services (chatbot + transaction categorization) share a single API key configured under `AI:OpenAI:ApiKey`. Non-secret configuration lives in `appsettings.json`; the API key itself must be supplied via **User Secrets** (dev) or **environment variables** (prod/CI):
+
+```bash
+# Development (.NET User Secrets)
+cd src/VelocityCredit.Api
+dotnet user-secrets set "AI:OpenAI:ApiKey" "sk-your-openai-key-here"
+
+# Production / CI
+export AI__OpenAI__ApiKey="sk-your-openai-key-here"
+```
+
+The default model for both the chatbot and the transaction categorization service is **`gpt-5.4-nano`**. Override via `AI:Chatbot:ModelId` or `AI:TransactionCategorization:ModelId`. See [docs/gap-analysis/GAP_04_AI_CHATBOT_OPENAI.md](docs/gap-analysis/GAP_04_AI_CHATBOT_OPENAI.md) and [docs/gap-analysis/GAP_01_TRANSACTION_LOG_ANALYZER.md](docs/gap-analysis/GAP_01_TRANSACTION_LOG_ANALYZER.md) for the full specification.
+
+> ⚠️ **Never commit a real API key.** Placeholders in `appsettings.json` are always empty strings.
 
 See **[docs/PROJECT_ROADMAP.md](docs/PROJECT_ROADMAP.md)** for the full 6-phase delivery plan.
 

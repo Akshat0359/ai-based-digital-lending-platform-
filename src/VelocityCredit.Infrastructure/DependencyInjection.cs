@@ -373,6 +373,11 @@ public static partial class DependencyInjection
         services.AddSingleton<ChatbotKernelFactory>();
         services.AddScoped<IChatbotService, SemanticKernelChatbotService>();
 
+        // GPT-based Transaction Categorization — Singleton (stateless; uses
+        // shared AI:OpenAI:ApiKey). Falls back to TransactionCategorizationEngine
+        // (keyword-based) when the API key is missing or the call fails.
+        services.AddSingleton<ITransactionCategorizationAiService, OpenAiTransactionCategorizationService>();
+
         // Telemetry — AI-specific metrics
         services.AddSingleton<AiMetrics>();
 

@@ -16,6 +16,51 @@ public sealed class AiOptions
     public AnomalyDetectionOptions AnomalyDetection { get; set; } = new();
     public LoanRecommendationOptions LoanRecommendation { get; set; } = new();
     public ChatbotOptions Chatbot { get; set; } = new();
+
+    /// <summary>
+    /// Shared OpenAI credentials used by both the chatbot and the GPT-based
+    /// transaction categorization service. A single API key enables both
+    /// integrations so operators only need to configure one secret.
+    /// </summary>
+    public OpenAIOptions OpenAI { get; set; } = new();
+
+    /// <summary>
+    /// Configuration for the GPT-based transaction categorization service.
+    /// See GAP_01 §2A and GAP_04 §2.3 for the full specification.
+    /// </summary>
+    public TransactionCategorizationOptions TransactionCategorization { get; set; } = new();
+}
+
+/// <summary>
+/// Shared OpenAI connection configuration. The <see cref="ApiKey"/> is a secret
+/// and must NOT be committed to source control. Use .NET User Secrets or the
+/// <c>AI__OpenAI__ApiKey</c> environment variable in production.
+/// </summary>
+public sealed class OpenAIOptions
+{
+    /// <summary>OpenAI API key used by chatbot and transaction categorization.</summary>
+    public string? ApiKey { get; set; }
+}
+
+/// <summary>
+/// GPT-based transaction categorization service configuration.
+/// </summary>
+public sealed class TransactionCategorizationOptions
+{
+    /// <summary>OpenAI model to use for categorization. Defaults to GPT-5.4 Nano.</summary>
+    public string ModelId { get; set; } = "gpt-5.4-nano";
+
+    /// <summary>Max tokens for the categorization response.</summary>
+    public int MaxTokens { get; set; } = 4096;
+
+    /// <summary>Temperature for categorization (lower = more deterministic).</summary>
+    public float Temperature { get; set; } = 0.1f;
+
+    /// <summary>Timeout in seconds for the API call.</summary>
+    public int TimeoutSeconds { get; set; } = 30;
+
+    /// <summary>Maximum unique descriptions per API call batch.</summary>
+    public int MaxDescriptionsPerBatch { get; set; } = 100;
 }
 
 /// <summary>Credit scoring model configuration.</summary>
@@ -82,7 +127,7 @@ public sealed class ChatbotOptions
     /// <summary>"OpenAI" or "Ollama".</summary>
     public string Provider { get; set; } = "OpenAI";
 
-    public string ModelId { get; set; } = "gpt-4o-mini";
+    public string ModelId { get; set; } = "gpt-5.4-nano";
     public string? ApiKey { get; set; }
     public int MaxTokens { get; set; } = 1024;
     public float Temperature { get; set; } = 0.3f;
