@@ -26,6 +26,9 @@ public interface ICreditAssessmentRepository
     Task<(List<CreditAssessment> Items, int TotalCount)> GetAllPagedAsync(
         int page, int pageSize, CancellationToken cancellationToken = default);
 
+    /// <summary>Returns the total count of credit assessments across all borrowers.</summary>
+    Task<int> GetTotalCountAsync(CancellationToken cancellationToken = default);
+
     /// <summary>
     /// Returns the count of credit assessments with the specified risk level
     /// that were assessed within the given time window.

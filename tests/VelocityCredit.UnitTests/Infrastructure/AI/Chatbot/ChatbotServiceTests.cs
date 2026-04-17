@@ -1,7 +1,6 @@
 using FluentAssertions;
 using Moq;
 using VelocityCredit.Application.Abstractions;
-using VelocityCredit.Application.Abstractions.Repositories.Lending;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using VelocityCredit.Infrastructure.AI.Chatbot;
@@ -25,8 +24,7 @@ public class ChatbotServiceTests
 
         var factory = new ChatbotKernelFactory(
             options,
-            Mock.Of<ILoanProductRepository>(),
-            Mock.Of<IBorrowerRepository>(),
+            Mock.Of<IUnitOfWork>(),
             Mock.Of<ICurrentUser>(),
             NullLoggerFactory.Instance);
 
@@ -43,8 +41,7 @@ public class ChatbotServiceTests
 
         var factory = new ChatbotKernelFactory(
             options,
-            Mock.Of<ILoanProductRepository>(),
-            Mock.Of<IBorrowerRepository>(),
+            Mock.Of<IUnitOfWork>(),
             Mock.Of<ICurrentUser>(),
             NullLoggerFactory.Instance);
 
@@ -65,8 +62,7 @@ public class ChatbotServiceTests
 
         var factory = new ChatbotKernelFactory(
             options,
-            Mock.Of<ILoanProductRepository>(),
-            Mock.Of<IBorrowerRepository>(),
+            Mock.Of<IUnitOfWork>(),
             Mock.Of<ICurrentUser>(),
             NullLoggerFactory.Instance);
 
@@ -87,8 +83,7 @@ public class ChatbotServiceTests
 
         var factory = new ChatbotKernelFactory(
             options,
-            Mock.Of<ILoanProductRepository>(),
-            Mock.Of<IBorrowerRepository>(),
+            Mock.Of<IUnitOfWork>(),
             Mock.Of<ICurrentUser>(),
             NullLoggerFactory.Instance);
 
@@ -114,8 +109,7 @@ public class ChatbotServiceTests
 
         var factory = new ChatbotKernelFactory(
             options,
-            Mock.Of<ILoanProductRepository>(),
-            Mock.Of<IBorrowerRepository>(),
+            Mock.Of<IUnitOfWork>(),
             Mock.Of<ICurrentUser>(),
             NullLoggerFactory.Instance);
         var service = new SemanticKernelChatbotService(
@@ -138,8 +132,7 @@ public class ChatbotServiceTests
 
         var factory = new ChatbotKernelFactory(
             options,
-            Mock.Of<ILoanProductRepository>(),
-            Mock.Of<IBorrowerRepository>(),
+            Mock.Of<IUnitOfWork>(),
             Mock.Of<ICurrentUser>(),
             NullLoggerFactory.Instance);
         var service = new SemanticKernelChatbotService(

@@ -18,8 +18,7 @@ public class GetAiDashboardQueryHandlerTests
     {
         // Arrange
         var creditRepo = new Mock<ICreditAssessmentRepository>();
-        creditRepo.Setup(r => r.GetAllPagedAsync(1, 1, It.IsAny<CancellationToken>()))
-            .ReturnsAsync((new List<CreditAssessment>(), 42));
+        creditRepo.Setup(r => r.GetTotalCountAsync(It.IsAny<CancellationToken>())).ReturnsAsync(42);
 
         var recRepo = new Mock<ILoanRecommendationRepository>();
         recRepo.Setup(r => r.GetTotalCountAsync(It.IsAny<CancellationToken>())).ReturnsAsync(7);
@@ -28,7 +27,6 @@ public class GetAiDashboardQueryHandlerTests
         healthRepo.Setup(r => r.GetTotalCountAsync(It.IsAny<CancellationToken>())).ReturnsAsync(11);
 
         var alertRepo = new Mock<IAnomalyAlertRepository>();
-        alertRepo.Setup(r => r.GetTotalActiveCountAsync(It.IsAny<CancellationToken>())).ReturnsAsync(9);
         alertRepo.Setup(r => r.GetActiveCountsBySeverityAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync((High: 3, Medium: 4, Low: 2));
 

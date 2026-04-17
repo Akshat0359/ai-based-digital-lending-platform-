@@ -1,8 +1,7 @@
-using VelocityCredit.Application.Abstractions.AI;
 using VelocityCredit.Domain.Entities.Lending;
 using VelocityCredit.Domain.ValueObjects;
 
-namespace VelocityCredit.Application.AI.Services;
+namespace VelocityCredit.Application.Abstractions.AI;
 
 /// <summary>
 /// Derives human-readable risk factors and improvement suggestions from the

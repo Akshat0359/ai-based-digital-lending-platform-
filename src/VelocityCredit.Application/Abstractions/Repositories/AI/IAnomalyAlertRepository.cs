@@ -23,9 +23,6 @@ public interface IAnomalyAlertRepository
 
     Task UpdateAsync(AnomalyAlert alert, CancellationToken cancellationToken = default);
 
-    /// <summary>Returns the count of alerts that are not dismissed.</summary>
-    Task<int> GetTotalActiveCountAsync(CancellationToken cancellationToken = default);
-
     /// <summary>Returns counts grouped by severity for active (non-dismissed) alerts.</summary>
     Task<(int High, int Medium, int Low)> GetActiveCountsBySeverityAsync(
         CancellationToken cancellationToken = default);

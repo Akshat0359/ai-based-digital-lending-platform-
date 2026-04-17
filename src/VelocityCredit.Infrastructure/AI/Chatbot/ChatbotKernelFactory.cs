@@ -3,7 +3,6 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Microsoft.SemanticKernel;
 using VelocityCredit.Application.Abstractions;
-using VelocityCredit.Application.Abstractions.Repositories.Lending;
 using VelocityCredit.Infrastructure.AI.Chatbot.Plugins;
 using VelocityCredit.Infrastructure.Options;
 
@@ -17,23 +16,20 @@ public sealed class ChatbotKernelFactory
 {
     private readonly ChatbotOptions _options;
     private readonly OpenAiOptions _openAiOptions;
-    private readonly ILoanProductRepository _loanProductRepository;
-    private readonly IBorrowerRepository _borrowerRepository;
+    private readonly IUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
     private readonly ILoggerFactory _loggerFactory;
     private readonly ILogger<ChatbotKernelFactory> _logger;
 
     public ChatbotKernelFactory(
         IOptions<AiOptions> aiOptions,
-        ILoanProductRepository loanProductRepository,
-        IBorrowerRepository borrowerRepository,
+        IUnitOfWork unitOfWork,
         ICurrentUser currentUser,
         ILoggerFactory loggerFactory)
     {
         _options = aiOptions.Value.Chatbot;
         _openAiOptions = aiOptions.Value.OpenAI;
-        _loanProductRepository = loanProductRepository;
-        _borrowerRepository = borrowerRepository;
+        _unitOfWork = unitOfWork;
         _currentUser = currentUser;
         _loggerFactory = loggerFactory;
         _logger = loggerFactory.CreateLogger<ChatbotKernelFactory>();
@@ -71,12 +67,11 @@ public sealed class ChatbotKernelFactory
         kernel.Plugins.AddFromObject(new EmiCalculatorPlugin(), "EmiCalculator");
         kernel.Plugins.AddFromObject(new FaqPlugin(), "FAQ");
         kernel.Plugins.AddFromObject(
-            new LoanProductPlugin(_loanProductRepository, _loggerFactory.CreateLogger<LoanProductPlugin>()),
+            new LoanProductPlugin(_unitOfWork, _loggerFactory.CreateLogger<LoanProductPlugin>()),
             "LoanProducts");
         kernel.Plugins.AddFromObject(
             new EligibilityPlugin(
-                _loanProductRepository,
-                _borrowerRepository,
+                _unitOfWork,
                 _currentUser,
                 _loggerFactory.CreateLogger<EligibilityPlugin>()),
             "Eligibility");

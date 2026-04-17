@@ -133,18 +133,31 @@ public class UploadTransactionLogCommandHandler
 
         // Orchestration: notify downstream AI modules that a fresh log +
         // financial statement are available. Subscribers (anomaly detection,
-        // financial health) run best-effort and their failures must not affect
-        // the upload outcome.
+        // financial health) run best-effort and their failures MUST NOT affect
+        // the upload outcome. We therefore:
+        //   * swallow any exception from inline handlers, and
+        //   * publish with CancellationToken.None so a client-abort after the
+        //     upload was already persisted does not skip orchestration.
         if (log.ParseStatus is ParseStatus.Parsed or ParseStatus.PartiallyParsed)
         {
-            await _publisher.Publish(
-                new TransactionLogParsedEvent(
-                    TransactionLogId: log.Id,
-                    UserId: userId,
-                    BorrowerId: log.BorrowerId,
-                    RecordCount: log.RecordCount,
-                    FinancialStatementId: generatedStatement?.Id),
-                cancellationToken);
+            try
+            {
+                await _publisher.Publish(
+                    new TransactionLogParsedEvent(
+                        TransactionLogId: log.Id,
+                        UserId: userId,
+                        BorrowerId: log.BorrowerId,
+                        RecordCount: log.RecordCount,
+                        FinancialStatementId: generatedStatement?.Id),
+                    CancellationToken.None);
+            }
+            catch (Exception ex)
+            {
+                Logger.LogWarning(
+                    ex,
+                    "Publishing TransactionLogParsedEvent for log {TransactionLogId} failed; upload result is unaffected.",
+                    log.Id);
+            }
         }
 
         return Result<TransactionLogSummaryDto>.Success(log.ToSummaryDto());

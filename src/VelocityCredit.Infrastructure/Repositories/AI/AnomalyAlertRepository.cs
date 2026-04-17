@@ -57,10 +57,6 @@ public class AnomalyAlertRepository : BaseRepository<AnomalyAlert>, IAnomalyAler
         return Task.CompletedTask;
     }
 
-    public async Task<int> GetTotalActiveCountAsync(CancellationToken cancellationToken = default) =>
-        await DbSet.AsNoTracking()
-            .CountAsync(a => a.Status != AlertStatus.Dismissed, cancellationToken);
-
     public async Task<(int High, int Medium, int Low)> GetActiveCountsBySeverityAsync(
         CancellationToken cancellationToken = default)
     {

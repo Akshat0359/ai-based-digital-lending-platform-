@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
+using VelocityCredit.Application.Abstractions;
 using VelocityCredit.Application.Abstractions.Repositories.Lending;
 using VelocityCredit.Domain.Entities.Lending;
 using VelocityCredit.Domain.Enums;
@@ -33,14 +34,23 @@ public class LoanProductPluginTests
         IsActive = true,
     };
 
+
+    private static (Mock<IUnitOfWork> Uow, Mock<ILoanProductRepository> Repo) MakeUow()
+    {
+        var repo = new Mock<ILoanProductRepository>();
+        var uow = new Mock<IUnitOfWork>();
+        uow.SetupGet(u => u.LoanProducts).Returns(repo.Object);
+        return (uow, repo);
+    }
+
     [Fact]
     public async Task ListLoanProductsAsync_WithProducts_ReturnsFormattedList()
     {
-        var repo = new Mock<ILoanProductRepository>();
+        var (uow, repo) = MakeUow();
         repo.Setup(r => r.GetAllActiveAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync([MakeProduct("PERSONAL"), MakeProduct("BUSINESS")]);
 
-        var sut = new LoanProductPlugin(repo.Object, NullLogger<LoanProductPlugin>.Instance);
+        var sut = new LoanProductPlugin(uow.Object, NullLogger<LoanProductPlugin>.Instance);
         var result = await sut.ListLoanProductsAsync();
 
         result.Should().Contain("PERSONAL");
@@ -51,10 +61,10 @@ public class LoanProductPluginTests
     [Fact]
     public async Task ListLoanProductsAsync_Empty_ReturnsFriendlyMessage()
     {
-        var repo = new Mock<ILoanProductRepository>();
+        var (uow, repo) = MakeUow();
         repo.Setup(r => r.GetAllActiveAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync([]);
-        var sut = new LoanProductPlugin(repo.Object, NullLogger<LoanProductPlugin>.Instance);
+        var sut = new LoanProductPlugin(uow.Object, NullLogger<LoanProductPlugin>.Instance);
         var result = await sut.ListLoanProductsAsync();
         result.Should().Contain("No active loan products");
     }
@@ -62,10 +72,10 @@ public class LoanProductPluginTests
     [Fact]
     public async Task GetLoanProductDetailsAsync_UnknownCode_ReturnsNotFound()
     {
-        var repo = new Mock<ILoanProductRepository>();
+        var (uow, repo) = MakeUow();
         repo.Setup(r => r.GetByCodeAsync("XYZ", It.IsAny<CancellationToken>()))
             .ReturnsAsync((LoanProduct?)null);
-        var sut = new LoanProductPlugin(repo.Object, NullLogger<LoanProductPlugin>.Instance);
+        var sut = new LoanProductPlugin(uow.Object, NullLogger<LoanProductPlugin>.Instance);
         var result = await sut.GetLoanProductDetailsAsync("XYZ");
         result.Should().Contain("No loan product");
     }
@@ -73,10 +83,10 @@ public class LoanProductPluginTests
     [Fact]
     public async Task GetLoanProductDetailsAsync_Found_IncludesKeyFields()
     {
-        var repo = new Mock<ILoanProductRepository>();
+        var (uow, repo) = MakeUow();
         repo.Setup(r => r.GetByCodeAsync("PERSONAL", It.IsAny<CancellationToken>()))
             .ReturnsAsync(MakeProduct("PERSONAL"));
-        var sut = new LoanProductPlugin(repo.Object, NullLogger<LoanProductPlugin>.Instance);
+        var sut = new LoanProductPlugin(uow.Object, NullLogger<LoanProductPlugin>.Instance);
         var result = await sut.GetLoanProductDetailsAsync("PERSONAL");
         result.Should().Contain("Personal Loan");
         result.Should().Contain("650");
@@ -86,7 +96,7 @@ public class LoanProductPluginTests
     [Fact]
     public async Task GetLoanProductDetailsAsync_EmptyCode_PromptsForCode()
     {
-        var sut = new LoanProductPlugin(Mock.Of<ILoanProductRepository>(), NullLogger<LoanProductPlugin>.Instance);
+        var sut = new LoanProductPlugin(Mock.Of<IUnitOfWork>(), NullLogger<LoanProductPlugin>.Instance);
         var result = await sut.GetLoanProductDetailsAsync("");
         result.Should().Contain("product code");
     }
@@ -94,10 +104,10 @@ public class LoanProductPluginTests
     [Fact]
     public async Task ListLoanProductsAsync_WhenRepositoryThrows_ReturnsFriendlyError()
     {
-        var repo = new Mock<ILoanProductRepository>();
+        var (uow, repo) = MakeUow();
         repo.Setup(r => r.GetAllActiveAsync(It.IsAny<CancellationToken>()))
             .ThrowsAsync(new InvalidOperationException("db down"));
-        var sut = new LoanProductPlugin(repo.Object, NullLogger<LoanProductPlugin>.Instance);
+        var sut = new LoanProductPlugin(uow.Object, NullLogger<LoanProductPlugin>.Instance);
         var result = await sut.ListLoanProductsAsync();
         result.Should().Contain("Unable");
     }

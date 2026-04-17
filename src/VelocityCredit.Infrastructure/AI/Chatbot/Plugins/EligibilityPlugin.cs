@@ -4,7 +4,6 @@ using System.Text;
 using Microsoft.Extensions.Logging;
 using Microsoft.SemanticKernel;
 using VelocityCredit.Application.Abstractions;
-using VelocityCredit.Application.Abstractions.Repositories.Lending;
 
 namespace VelocityCredit.Infrastructure.AI.Chatbot.Plugins;
 
@@ -16,19 +15,16 @@ namespace VelocityCredit.Infrastructure.AI.Chatbot.Plugins;
 /// </summary>
 public sealed class EligibilityPlugin
 {
-    private readonly ILoanProductRepository _productRepository;
-    private readonly IBorrowerRepository _borrowerRepository;
+    private readonly IUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
     private readonly ILogger<EligibilityPlugin> _logger;
 
     public EligibilityPlugin(
-        ILoanProductRepository productRepository,
-        IBorrowerRepository borrowerRepository,
+        IUnitOfWork unitOfWork,
         ICurrentUser currentUser,
         ILogger<EligibilityPlugin> logger)
     {
-        _productRepository = productRepository;
-        _borrowerRepository = borrowerRepository;
+        _unitOfWork = unitOfWork;
         _currentUser = currentUser;
         _logger = logger;
     }
@@ -36,7 +32,8 @@ public sealed class EligibilityPlugin
     [KernelFunction("check_my_eligibility")]
     [Description("Check the currently signed-in user's eligibility for a loan product by its short code (PERSONAL, BUSINESS, EDUCATION, EMERGENCY)")]
     public async Task<string> CheckEligibilityAsync(
-        [Description("Loan product code, e.g. PERSONAL, BUSINESS, EDUCATION, EMERGENCY")] string code)
+        [Description("Loan product code, e.g. PERSONAL, BUSINESS, EDUCATION, EMERGENCY")] string code,
+        CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(code))
             return "Please tell me which product you're interested in (e.g. PERSONAL).";
@@ -49,11 +46,11 @@ public sealed class EligibilityPlugin
 
         try
         {
-            var product = await _productRepository.GetByCodeAsync(code.Trim(), CancellationToken.None);
+            var product = await _unitOfWork.LoanProducts.GetByCodeAsync(code.Trim(), cancellationToken);
             if (product is null)
                 return $"No loan product found with code '{code}'.";
 
-            var borrower = await _borrowerRepository.GetByUserIdAsync(userId, CancellationToken.None);
+            var borrower = await _unitOfWork.Borrowers.GetByUserIdAsync(userId, cancellationToken);
             if (borrower is null)
                 return "I don't see a borrower profile for your account yet. Please complete your KYC first.";
 

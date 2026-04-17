@@ -3,7 +3,7 @@ using System.Globalization;
 using System.Text;
 using Microsoft.Extensions.Logging;
 using Microsoft.SemanticKernel;
-using VelocityCredit.Application.Abstractions.Repositories.Lending;
+using VelocityCredit.Application.Abstractions;
 using VelocityCredit.Domain.Entities.Lending;
 
 namespace VelocityCredit.Infrastructure.AI.Chatbot.Plugins;
@@ -15,25 +15,25 @@ namespace VelocityCredit.Infrastructure.AI.Chatbot.Plugins;
 /// </summary>
 public sealed class LoanProductPlugin
 {
-    private readonly ILoanProductRepository _repository;
+    private readonly IUnitOfWork _unitOfWork;
     private readonly ILogger<LoanProductPlugin> _logger;
 
     public LoanProductPlugin(
-        ILoanProductRepository repository,
+        IUnitOfWork unitOfWork,
         ILogger<LoanProductPlugin> logger)
     {
-        _repository = repository;
+        _unitOfWork = unitOfWork;
         _logger = logger;
     }
 
     [KernelFunction("list_loan_products")]
     [Description("List all active loan products (name, code, interest-rate range, amount range, tenure range)")]
-    public async Task<string> ListLoanProductsAsync()
+    public async Task<string> ListLoanProductsAsync(CancellationToken cancellationToken = default)
     {
         IEnumerable<LoanProduct> products;
         try
         {
-            products = await _repository.GetAllActiveAsync(CancellationToken.None);
+            products = await _unitOfWork.LoanProducts.GetAllActiveAsync(cancellationToken);
         }
         catch (Exception ex)
         {
@@ -59,7 +59,8 @@ public sealed class LoanProductPlugin
     [KernelFunction("get_loan_product_details")]
     [Description("Get full details for a specific loan product by its short code (PERSONAL, BUSINESS, EDUCATION, EMERGENCY)")]
     public async Task<string> GetLoanProductDetailsAsync(
-        [Description("Loan product code, e.g. PERSONAL, BUSINESS, EDUCATION, EMERGENCY")] string code)
+        [Description("Loan product code, e.g. PERSONAL, BUSINESS, EDUCATION, EMERGENCY")] string code,
+        CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(code))
             return "Please specify a product code (e.g. PERSONAL).";
@@ -67,7 +68,7 @@ public sealed class LoanProductPlugin
         LoanProduct? product;
         try
         {
-            product = await _repository.GetByCodeAsync(code.Trim(), CancellationToken.None);
+            product = await _unitOfWork.LoanProducts.GetByCodeAsync(code.Trim(), cancellationToken);
         }
         catch (Exception ex)
         {

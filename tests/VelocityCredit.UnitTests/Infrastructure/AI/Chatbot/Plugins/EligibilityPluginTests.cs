@@ -15,6 +15,14 @@ namespace VelocityCredit.UnitTests.Infrastructure.AI.Chatbot.Plugins;
 [Trait("Component", "Chatbot")]
 public class EligibilityPluginTests
 {
+    private static IUnitOfWork WrapUow(Mock<ILoanProductRepository> productRepo, Mock<IBorrowerRepository> borrowerRepo)
+    {
+        var uow = new Mock<IUnitOfWork>();
+        uow.SetupGet(u => u.LoanProducts).Returns(productRepo.Object);
+        uow.SetupGet(u => u.Borrowers).Returns(borrowerRepo.Object);
+        return uow.Object;
+    }
+
     private static LoanProduct MakeProduct() => new()
     {
         Id = Guid.NewGuid(),
@@ -49,8 +57,7 @@ public class EligibilityPluginTests
         cu.SetupGet(x => x.IsAuthenticated).Returns(false);
 
         var sut = new EligibilityPlugin(
-            Mock.Of<ILoanProductRepository>(),
-            Mock.Of<IBorrowerRepository>(),
+            WrapUow(new Mock<ILoanProductRepository>(), new Mock<IBorrowerRepository>()),
             cu.Object,
             NullLogger<EligibilityPlugin>.Instance);
 
@@ -62,8 +69,7 @@ public class EligibilityPluginTests
     public async Task CheckEligibilityAsync_NoCode_PromptsForCode()
     {
         var sut = new EligibilityPlugin(
-            Mock.Of<ILoanProductRepository>(),
-            Mock.Of<IBorrowerRepository>(),
+            WrapUow(new Mock<ILoanProductRepository>(), new Mock<IBorrowerRepository>()),
             Mock.Of<ICurrentUser>(),
             NullLogger<EligibilityPlugin>.Instance);
 
@@ -83,8 +89,7 @@ public class EligibilityPluginTests
             .ReturnsAsync((Borrower?)null);
 
         var sut = new EligibilityPlugin(
-            productRepo.Object,
-            borrowerRepo.Object,
+            WrapUow(productRepo, borrowerRepo),
             AuthedUser(userId),
             NullLogger<EligibilityPlugin>.Instance);
 
@@ -115,8 +120,7 @@ public class EligibilityPluginTests
             .ReturnsAsync(borrower);
 
         var sut = new EligibilityPlugin(
-            productRepo.Object,
-            borrowerRepo.Object,
+            WrapUow(productRepo, borrowerRepo),
             AuthedUser(userId),
             NullLogger<EligibilityPlugin>.Instance);
 
@@ -147,8 +151,7 @@ public class EligibilityPluginTests
             .ReturnsAsync(borrower);
 
         var sut = new EligibilityPlugin(
-            productRepo.Object,
-            borrowerRepo.Object,
+            WrapUow(productRepo, borrowerRepo),
             AuthedUser(userId),
             NullLogger<EligibilityPlugin>.Instance);
 
@@ -165,8 +168,7 @@ public class EligibilityPluginTests
             .ReturnsAsync((LoanProduct?)null);
 
         var sut = new EligibilityPlugin(
-            productRepo.Object,
-            Mock.Of<IBorrowerRepository>(),
+            WrapUow(productRepo, new Mock<IBorrowerRepository>()),
             AuthedUser(userId),
             NullLogger<EligibilityPlugin>.Instance);
 

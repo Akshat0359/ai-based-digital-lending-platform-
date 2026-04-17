@@ -32,8 +32,8 @@ public class GetAiDashboardQueryHandler
         _logger.LogInformation("Admin requested AI dashboard data");
 
         // Model usage counts — one call per module.
-        var (_, totalCreditAssessments) = await _unitOfWork.CreditAssessments
-            .GetAllPagedAsync(page: 1, pageSize: 1, cancellationToken);
+        var totalCreditAssessments = await _unitOfWork.CreditAssessments
+            .GetTotalCountAsync(cancellationToken);
 
         var totalLoanRecommendations = await _unitOfWork.LoanRecommendations
             .GetTotalCountAsync(cancellationToken);
@@ -42,11 +42,12 @@ public class GetAiDashboardQueryHandler
             .GetTotalCountAsync(cancellationToken);
 
         // Anomaly detection predictions are not directly tracked; the number
-        // of persisted alerts is a reasonable proxy for model usage.
-        var activeAlerts = await _unitOfWork.AnomalyAlerts
-            .GetTotalActiveCountAsync(cancellationToken);
+        // of persisted alerts is a reasonable proxy for model usage. The
+        // severity buckets already partition all active alerts, so the total
+        // is their sum — avoid a second round-trip.
         var severityCounts = await _unitOfWork.AnomalyAlerts
             .GetActiveCountsBySeverityAsync(cancellationToken);
+        var activeAlerts = severityCounts.High + severityCounts.Medium + severityCounts.Low;
 
         // Chatbot stats.
         var totalConversations = await _unitOfWork.ChatConversations

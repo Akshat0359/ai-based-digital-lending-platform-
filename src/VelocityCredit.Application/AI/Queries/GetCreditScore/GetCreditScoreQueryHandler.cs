@@ -3,7 +3,6 @@ using MediatR;
 using Microsoft.Extensions.Logging;
 using VelocityCredit.Application.Abstractions;
 using VelocityCredit.Application.Abstractions.AI;
-using VelocityCredit.Application.AI.Services;
 using VelocityCredit.Application.Common;
 using VelocityCredit.Contracts.AI;
 using VelocityCredit.Domain.Entities.AI;
