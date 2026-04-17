@@ -26,7 +26,7 @@ public class OpenAiTransactionCategorizationServiceTests
     {
         var options = Options.Create(new AiOptions
         {
-            OpenAI = new OpenAIOptions { ApiKey = apiKey },
+            OpenAI = new OpenAiOptions { ApiKey = apiKey },
             TransactionCategorization = new TransactionCategorizationOptions
             {
                 ModelId = "gpt-5.4-nano",

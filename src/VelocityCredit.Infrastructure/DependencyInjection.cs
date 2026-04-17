@@ -7,7 +7,6 @@ using VelocityCredit.Application.Abstractions.Repositories.Lending;
 using VelocityCredit.Application.Abstractions.Repositories.Payments;
 using VelocityCredit.Application.Analytics;
 using VelocityCredit.Domain.ValueObjects;
-using VelocityCredit.Infrastructure.AI.Categorization;
 using VelocityCredit.Infrastructure.AI.Chatbot;
 using VelocityCredit.Infrastructure.AI.Mappers;
 using VelocityCredit.Infrastructure.AI.Security;

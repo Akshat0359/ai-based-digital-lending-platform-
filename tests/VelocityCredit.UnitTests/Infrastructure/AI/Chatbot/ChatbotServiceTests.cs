@@ -67,7 +67,7 @@ public class ChatbotServiceTests
         var options = Options.Create(new AiOptions
         {
             Chatbot = new ChatbotOptions { Provider = "OpenAI", ApiKey = null },
-            OpenAI = new OpenAIOptions { ApiKey = "sk-shared-key" }
+            OpenAI = new OpenAiOptions { ApiKey = "sk-shared-key" }
         });
 
         var factory = new ChatbotKernelFactory(

@@ -14,7 +14,7 @@ namespace VelocityCredit.Infrastructure.AI.Chatbot;
 public sealed class ChatbotKernelFactory
 {
     private readonly ChatbotOptions _options;
-    private readonly OpenAIOptions _openAiOptions;
+    private readonly OpenAiOptions _openAiOptions;
     private readonly ILogger<ChatbotKernelFactory> _logger;
 
     public ChatbotKernelFactory(
