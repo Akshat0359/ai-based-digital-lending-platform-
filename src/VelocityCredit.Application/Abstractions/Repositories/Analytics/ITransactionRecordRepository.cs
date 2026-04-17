@@ -14,4 +14,12 @@ public interface ITransactionRecordRepository
     Task<TransactionRecord?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
     Task AddRangeAsync(IEnumerable<TransactionRecord> records, CancellationToken cancellationToken = default);
     Task UpdateAsync(TransactionRecord record, byte[] originalRowVersion, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Returns every parsed transaction record belonging to the supplied
+    /// transaction log, without pagination. Used by statement regeneration
+    /// and orchestration flows that need the full list of records.
+    /// </summary>
+    Task<IReadOnlyList<TransactionRecord>> GetAllByLogIdAsync(
+        Guid logId, CancellationToken cancellationToken = default);
 }
