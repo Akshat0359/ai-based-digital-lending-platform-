@@ -15,6 +15,20 @@ var builder = WebApplication.CreateBuilder(args);
 // Add service defaults for Aspire (telemetry, health checks, service discovery)
 builder.AddServiceDefaults();
 
+// ✅ Configure CORS for Admin Blazor WebAssembly
+if (builder.Environment.IsDevelopment())
+{
+    builder.Services.AddCors(options =>
+    {
+        options.AddPolicy("AllowBlazorWasm", policy =>
+        {
+            policy.AllowAnyOrigin() // Allow any origin in development
+                  .AllowAnyMethod()
+                  .AllowAnyHeader();
+        });
+    });
+}
+
 // Add services to the container.
 builder.Services.AddHttpContextAccessor();
 
@@ -239,6 +253,12 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+
+// ✅ Enable CORS - Must be before Authentication/Authorization
+if (app.Environment.IsDevelopment())
+{
+    app.UseCors("AllowBlazorWasm");
+}
 
 // Authentication & Authorization Middleware (ORDER MATTERS!)
 app.UseAuthentication(); // First: Identify who you are
