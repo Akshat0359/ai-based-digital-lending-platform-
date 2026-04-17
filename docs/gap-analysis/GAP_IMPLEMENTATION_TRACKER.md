@@ -16,7 +16,7 @@
 | Symbol | Meaning |
 |--------|---------|
 | ✅ | Completed |
-| ✅ | In progress |
+| 🔄 | In progress |
 | ⏳ | Not started (planned) |
 | ⛔ | Blocked |
 | ➖ | Out of scope for this work order (tracked only for visibility) |
