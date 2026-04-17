@@ -42,6 +42,25 @@ internal static class LendingMappings
         RowVersion = b.RowVersion
     };
 
+    internal static BorrowerSummaryDto ToSummaryDto(this Borrower b) => new()
+    {
+        Id = b.Id,
+        UserId = b.UserId,
+        FullName = $"{b.FirstName} {b.LastName}".Trim(),
+        Email = b.Email,
+        PhoneNumber = b.PhoneNumber,
+        PanNumber = b.PanNumber,
+        City = b.City,
+        State = b.State,
+        KycStatus = b.KycStatus,
+        KycSubmittedAt = b.KycSubmittedAt,
+        KycVerifiedAt = b.KycVerifiedAt,
+        KycRejectionReason = b.KycRejectionReason,
+        MonthlyIncome = b.MonthlyIncome,
+        CibilScore = b.CibilScore,
+        CreatedAtUtc = b.CreatedAtUtc,
+    };
+
     // ── LoanProduct ───────────────────────────────────────────────────────────
 
     internal static LoanProductDto ToDto(this LoanProduct p) => new()

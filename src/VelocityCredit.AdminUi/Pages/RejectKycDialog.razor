@@ -1,0 +1,49 @@
+@using MudBlazor
+
+<MudDialog>
+    <DialogContent>
+        <MudText Typo="Typo.body1" Class="mb-4">
+            You are about to <strong>reject</strong> the KYC submission for
+            <strong>@BorrowerName</strong>. Please provide a clear reason — it will
+            be shown to the borrower so they can correct and resubmit.
+        </MudText>
+        <MudTextField @bind-Value="reason"
+                      Label="Rejection Reason"
+                      Variant="Variant.Outlined"
+                      Lines="3"
+                      Required="true"
+                      RequiredError="A rejection reason is required"
+                      MaxLength="500"
+                      Immediate="true"
+                      Placeholder="e.g. PAN card image is unreadable — please upload a clearer copy." />
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Cancel" Variant="Variant.Text">Cancel</MudButton>
+        <MudButton Color="Color.Error"
+                   Variant="Variant.Filled"
+                   OnClick="Submit"
+                   Disabled="@string.IsNullOrWhiteSpace(reason)">
+            Reject KYC
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    /// <summary>Borrower full name, shown in the confirmation prompt.</summary>
+    [Parameter]
+    public string BorrowerName { get; set; } = string.Empty;
+
+    private string? reason;
+
+    private void Cancel() => MudDialog.Cancel();
+
+    private void Submit()
+    {
+        if (string.IsNullOrWhiteSpace(reason))
+            return;
+        MudDialog.Close(DialogResult.Ok(reason.Trim()));
+    }
+}

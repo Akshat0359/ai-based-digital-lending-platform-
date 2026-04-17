@@ -107,3 +107,29 @@ public sealed class RejectKycRequest
 {
     public string RejectionReason { get; init; } = string.Empty;
 }
+
+// ── Admin Summary DTO ─────────────────────────────────────────────────────────
+
+/// <summary>
+/// Compact borrower summary used by the admin KYC queue.
+/// Includes just the fields needed to render the list without leaking
+/// full address, hashed Aadhaar, etc.
+/// </summary>
+public sealed class BorrowerSummaryDto
+{
+    public Guid Id { get; init; }
+    public Guid UserId { get; init; }
+    public string FullName { get; init; } = string.Empty;
+    public string Email { get; init; } = string.Empty;
+    public string PhoneNumber { get; init; } = string.Empty;
+    public string PanNumber { get; init; } = string.Empty;
+    public string City { get; init; } = string.Empty;
+    public string State { get; init; } = string.Empty;
+    public KycStatus KycStatus { get; init; }
+    public DateTime? KycSubmittedAt { get; init; }
+    public DateTime? KycVerifiedAt { get; init; }
+    public string? KycRejectionReason { get; init; }
+    public decimal MonthlyIncome { get; init; }
+    public int? CibilScore { get; init; }
+    public DateTime CreatedAtUtc { get; init; }
+}

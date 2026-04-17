@@ -46,6 +46,8 @@
                     <MudNavGroup Title="Admin" Icon="@Icons.Material.Filled.AdminPanelSettings" Expanded="false">
                         <MudNavLink Href="/admin" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Dashboard" TabIndex="0">Dashboard</MudNavLink>
                         <MudNavLink Href="/admin/applications" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Assignment" TabIndex="0">Applications</MudNavLink>
+                        <MudNavLink Href="/admin/kyc" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.VerifiedUser" TabIndex="0">KYC Verification</MudNavLink>
+                        <MudNavLink Href="/admin/financial-statements" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Assessment" TabIndex="0">Financial Statements</MudNavLink>
                         <Authorized Permission="@PermissionNames.Users.Read">
                             <MudNavLink Href="/admin/users" Icon="@Icons.Material.Filled.People" TabIndex="0">Users</MudNavLink>
                         </Authorized>

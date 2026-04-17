@@ -1,5 +1,6 @@
 using VelocityCredit.Contracts.Common;
 using VelocityCredit.Contracts.Lending;
+using VelocityCredit.Domain.Enums;
 using Microsoft.Extensions.Logging;
 
 namespace VelocityCredit.AdminApiClient.Services;
@@ -21,6 +22,31 @@ public sealed class AdminBorrowersApiClient : AdminApiClientServiceBase, IAdminB
 
     /// <inheritdoc />
     protected override string BasePath => "api/v1/admin/borrowers";
+
+    /// <inheritdoc />
+    public Task<ApiResponse<PagedResult<BorrowerSummaryDto>>> GetBorrowersAsync(
+        KycStatus? kycStatus = null,
+        string? search = null,
+        int pageNumber = 1,
+        int pageSize = 20,
+        CancellationToken cancellationToken = default)
+    {
+        var endpoint = $"?pageNumber={pageNumber}&pageSize={pageSize}";
+
+        if (kycStatus.HasValue)
+            endpoint += $"&kycStatus={kycStatus.Value}";
+
+        if (!string.IsNullOrWhiteSpace(search))
+            endpoint += $"&search={Uri.EscapeDataString(search)}";
+
+        return GetAsync<PagedResult<BorrowerSummaryDto>>(endpoint, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public Task<ApiResponse<BorrowerProfileDto>> GetBorrowerAsync(
+        Guid borrowerId,
+        CancellationToken cancellationToken = default)
+        => GetAsync<BorrowerProfileDto>($"{borrowerId}", cancellationToken);
 
     /// <inheritdoc />
     public Task<ApiResponse<BorrowerProfileDto>> VerifyKycAsync(

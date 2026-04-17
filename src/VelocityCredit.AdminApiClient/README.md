@@ -89,6 +89,26 @@ Four interface names overlap between `VelocityCredit.ApiClient` and `VelocityCre
 | `IAdminAnalyticsApiClient` | `/api/v1/admin/analytics` |
 | `IAdminInitializationApiClient` | `/api/v1/admin/initialization` |
 
+### `IAdminBorrowersApiClient` operations
+
+| Method | Purpose |
+|--------|---------|
+| `GetBorrowersAsync(kycStatus?, search?, pageNumber, pageSize, ct)` | Paged borrower queue — filter by `KycStatus`, free-text search across name / email / phone / PAN. |
+| `GetBorrowerAsync(id, ct)` | Full borrower profile by ID. |
+| `VerifyKycAsync(id, ct)` | Verify KYC (Submitted → Verified). |
+| `RejectKycAsync(id, request, ct)` | Reject KYC with a reason (Submitted → Rejected). |
+
+### `IAdminAnalyticsApiClient` operations
+
+| Method | Purpose |
+|--------|---------|
+| `GetBorrowerFinancialStatementsAsync(borrowerId, pageNumber, pageSize, ct)` | Paged list of a borrower's uploaded bank-statement logs. Only logs with `ParseStatus = Parsed` or `PartiallyParsed` have an associated statement. |
+| `GetFinancialStatementAsync(logId, ct)` | Full `FinancialStatementDto` for a transaction log. |
+
+> 💡 All client methods accept a `CancellationToken` — pass one down from
+> the caller (e.g. Blazor component lifetimes or per-request CTS) when you
+> need to cancel superseded requests.
+
 ## Tests
 
 ```bash
