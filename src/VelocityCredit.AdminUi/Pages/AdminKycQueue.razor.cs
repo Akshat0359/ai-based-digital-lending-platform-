@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Components;
 using MudBlazor;
 using VelocityCredit.AdminApiClient.Services;
+using VelocityCredit.AdminUi.Components;
 using VelocityCredit.Contracts.Lending;
 using VelocityCredit.Domain.Enums;
 
@@ -103,28 +104,9 @@ public partial class AdminKycQueue : ComponentBase
         }
     }
 
-    internal static Color GetKycStatusColor(KycStatus status) => status switch
-    {
-        KycStatus.Pending => Color.Default,
-        KycStatus.Submitted => Color.Warning,
-        KycStatus.Verified => Color.Success,
-        KycStatus.Rejected => Color.Error,
-        _ => Color.Default
-    };
+    internal static Color GetKycStatusColor(KycStatus status) => KycStatusDisplay.GetColor(status);
 
-    internal static string GetKycStatusIcon(KycStatus status) => status switch
-    {
-        KycStatus.Pending => Icons.Material.Filled.HourglassEmpty,
-        KycStatus.Submitted => Icons.Material.Filled.RateReview,
-        KycStatus.Verified => Icons.Material.Filled.VerifiedUser,
-        KycStatus.Rejected => Icons.Material.Filled.Cancel,
-        _ => Icons.Material.Filled.Help
-    };
+    internal static string GetKycStatusIcon(KycStatus status) => KycStatusDisplay.GetIcon(status);
 
-    internal static string FormatAmount(decimal amount) => amount switch
-    {
-        >= 1_00_00_000m => $"₹{amount / 1_00_00_000m:F2} Cr",
-        >= 1_00_000m => $"₹{amount / 1_00_000m:F2} L",
-        _ => $"₹{amount:N0}"
-    };
+    internal static string FormatAmount(decimal amount) => KycStatusDisplay.FormatAmount(amount);
 }

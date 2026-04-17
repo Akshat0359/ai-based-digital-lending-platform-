@@ -72,7 +72,7 @@
                                     <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center">
                                         <MudText Typo="Typo.body2" Style="font-weight: 600;">@b.FullName</MudText>
                                         <MudChip T="string" Size="Size.Small"
-                                                 Color="@AdminKycQueue.GetKycStatusColor(b.KycStatus)"
+                                                 Color="@KycStatusDisplay.GetColor(b.KycStatus)"
                                                  Variant="Variant.Text">
                                             @b.KycStatus
                                         </MudChip>
@@ -160,9 +160,9 @@
                             <MudTd DataLabel="Status">
                                 <MudChip T="string"
                                          Size="Size.Small"
-                                         Color="@GetParseStatusColor(context.ParseStatus)"
+                                         Color="@ParseStatusDisplay.GetColor(context.ParseStatus)"
                                          Variant="Variant.Filled"
-                                         Icon="@GetParseStatusIcon(context.ParseStatus)">
+                                         Icon="@ParseStatusDisplay.GetIcon(context.ParseStatus)">
                                     @context.ParseStatus
                                 </MudChip>
                             </MudTd>
@@ -173,7 +173,7 @@
                                 <MudIconButton Icon="@Icons.Material.Filled.ChevronRight"
                                                Size="Size.Small"
                                                Color="Color.Default"
-                                               Disabled="@(context.ParseStatus != ParseStatus.Parsed && context.ParseStatus != ParseStatus.PartiallyParsed)" />
+                                               Disabled="@(!ParseStatusDisplay.HasStatement(context.ParseStatus))" />
                             </MudTd>
                         </RowTemplate>
                     </MudTable>

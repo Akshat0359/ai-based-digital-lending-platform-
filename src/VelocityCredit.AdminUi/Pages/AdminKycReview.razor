@@ -22,9 +22,9 @@
         @if (borrower is not null)
         {
             <MudChip T="string"
-                     Color="@AdminKycQueue.GetKycStatusColor(borrower.KycStatus)"
+                     Color="@KycStatusDisplay.GetColor(borrower.KycStatus)"
                      Variant="Variant.Filled"
-                     Icon="@AdminKycQueue.GetKycStatusIcon(borrower.KycStatus)">
+                     Icon="@KycStatusDisplay.GetIcon(borrower.KycStatus)">
                 @borrower.KycStatus
             </MudChip>
         }

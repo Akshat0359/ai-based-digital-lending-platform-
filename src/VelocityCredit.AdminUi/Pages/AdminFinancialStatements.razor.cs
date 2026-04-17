@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Components;
 using MudBlazor;
 using VelocityCredit.AdminApiClient.Services;
+using VelocityCredit.AdminUi.Components;
 using VelocityCredit.Contracts.Analytics;
 using VelocityCredit.Contracts.Lending;
 using VelocityCredit.Domain.Enums;
@@ -9,8 +10,8 @@ namespace VelocityCredit.AdminUi.Pages;
 
 /// <summary>
 /// Admin financial statements index page — pick a borrower on the left, list
-/// their uploaded bank statements on the right. Clicking a successful log
-/// opens the detailed statement page.
+/// their uploaded bank statements on the right. Clicking a parsed log opens
+/// the detailed statement page.
 /// Route: /admin/financial-statements
 /// </summary>
 public partial class AdminFinancialStatements : ComponentBase, IDisposable
@@ -20,14 +21,14 @@ public partial class AdminFinancialStatements : ComponentBase, IDisposable
     private List<BorrowerSummaryDto> borrowers = [];
     private bool isBorrowerLoading;
     private string? borrowerError;
+    private CancellationTokenSource? searchCts;
 
     // Selected borrower + logs
     private BorrowerSummaryDto? selectedBorrower;
     private List<TransactionLogSummaryDto> logs = [];
     private bool isLogsLoading;
     private string? logsError;
-
-    private CancellationTokenSource? searchCts;
+    private CancellationTokenSource? logsCts;
 
     /// <summary>Gets or sets the admin borrowers API client.</summary>
     [Inject]
@@ -42,17 +43,17 @@ public partial class AdminFinancialStatements : ComponentBase, IDisposable
     public NavigationManager NavigationManager { get; set; } = default!;
 
     /// <inheritdoc/>
-    protected override async Task OnInitializedAsync()
-    {
-        await LoadBorrowersAsync();
-    }
+    protected override async Task OnInitializedAsync() => await LoadBorrowersAsync();
 
     private async Task LoadBorrowersAsync()
     {
-        // Cancel in-flight search to avoid races when the user types quickly.
-        searchCts?.Cancel();
-        searchCts = new CancellationTokenSource();
-        var ct = searchCts.Token;
+        // Cancel and dispose any in-flight borrower search so overlapping
+        // responses can't clobber a newer one, and we don't leak CTS timers.
+        var previous = searchCts;
+        var cts = new CancellationTokenSource();
+        searchCts = cts;
+        previous?.Cancel();
+        previous?.Dispose();
 
         isBorrowerLoading = true;
         borrowerError = null;
@@ -65,7 +66,10 @@ public partial class AdminFinancialStatements : ComponentBase, IDisposable
                 search: borrowerSearch,
                 pageNumber: 1,
                 pageSize: 25,
-                cancellationToken: ct);
+                cancellationToken: cts.Token);
+
+            if (cts.IsCancellationRequested)
+                return; // superseded by newer search
 
             if (response is { Success: true, Data: not null })
             {
@@ -80,15 +84,16 @@ public partial class AdminFinancialStatements : ComponentBase, IDisposable
         catch (OperationCanceledException)
         {
             // Superseded by newer search — ignore.
+            return;
         }
-        catch (Exception ex)
+        catch (Exception ex) when (!cts.IsCancellationRequested)
         {
             borrowerError = $"Error loading borrowers: {ex.Message}";
             borrowers = [];
         }
         finally
         {
-            if (!ct.IsCancellationRequested)
+            if (!cts.IsCancellationRequested)
             {
                 isBorrowerLoading = false;
                 StateHasChanged();
@@ -113,6 +118,17 @@ public partial class AdminFinancialStatements : ComponentBase, IDisposable
         if (selectedBorrower is null)
             return;
 
+        // Capture the borrower we're loading for so that a slow response for a
+        // previously-selected borrower can't overwrite the logs after the user
+        // has already clicked another one. We also cancel+dispose the previous
+        // CTS to release its timer.
+        var targetBorrowerId = selectedBorrower.Id;
+        var previous = logsCts;
+        var cts = new CancellationTokenSource();
+        logsCts = cts;
+        previous?.Cancel();
+        previous?.Dispose();
+
         isLogsLoading = true;
         logsError = null;
         logs = [];
@@ -121,7 +137,12 @@ public partial class AdminFinancialStatements : ComponentBase, IDisposable
         try
         {
             var response = await AdminAnalyticsApiClient.GetBorrowerFinancialStatementsAsync(
-                selectedBorrower.Id, pageNumber: 1, pageSize: 50);
+                targetBorrowerId, pageNumber: 1, pageSize: 50, cancellationToken: cts.Token);
+
+            // Drop the response if either the request was superseded or the
+            // user has since selected a different borrower.
+            if (cts.IsCancellationRequested || selectedBorrower?.Id != targetBorrowerId)
+                return;
 
             if (response is { Success: true, Data: not null })
             {
@@ -132,14 +153,22 @@ public partial class AdminFinancialStatements : ComponentBase, IDisposable
                 logsError = response.Message ?? "Failed to load transaction logs.";
             }
         }
-        catch (Exception ex)
+        catch (OperationCanceledException)
+        {
+            // Superseded by newer selection — ignore.
+            return;
+        }
+        catch (Exception ex) when (!cts.IsCancellationRequested && selectedBorrower?.Id == targetBorrowerId)
         {
             logsError = $"Error loading logs: {ex.Message}";
         }
         finally
         {
-            isLogsLoading = false;
-            StateHasChanged();
+            if (!cts.IsCancellationRequested && selectedBorrower?.Id == targetBorrowerId)
+            {
+                isLogsLoading = false;
+                StateHasChanged();
+            }
         }
     }
 
@@ -148,43 +177,35 @@ public partial class AdminFinancialStatements : ComponentBase, IDisposable
         if (args.Item is null)
             return;
 
-        // Only logs with a generated statement can be opened. Parsed and
-        // PartiallyParsed both produce a statement; Pending/Parsing/Failed do not.
-        if (args.Item.ParseStatus != ParseStatus.Parsed
-            && args.Item.ParseStatus != ParseStatus.PartiallyParsed)
-        {
+        // Only logs with a generated statement can be opened.
+        if (!ParseStatusDisplay.HasStatement(args.Item.ParseStatus))
             return;
-        }
 
         NavigationManager.NavigateTo($"/admin/financial-statements/{args.Item.Id}");
     }
 
-    internal static Color GetParseStatusColor(ParseStatus status) => status switch
-    {
-        ParseStatus.Pending => Color.Default,
-        ParseStatus.Parsing => Color.Info,
-        ParseStatus.Parsed => Color.Success,
-        ParseStatus.PartiallyParsed => Color.Warning,
-        ParseStatus.Failed => Color.Error,
-        _ => Color.Default
-    };
-
-    internal static string GetParseStatusIcon(ParseStatus status) => status switch
-    {
-        ParseStatus.Pending => Icons.Material.Filled.HourglassEmpty,
-        ParseStatus.Parsing => Icons.Material.Filled.Sync,
-        ParseStatus.Parsed => Icons.Material.Filled.CheckCircle,
-        ParseStatus.PartiallyParsed => Icons.Material.Filled.WarningAmber,
-        ParseStatus.Failed => Icons.Material.Filled.Error,
-        _ => Icons.Material.Filled.Help
-    };
-
     /// <inheritdoc/>
     public void Dispose()
     {
+        Dispose(disposing: true);
+        GC.SuppressFinalize(this);
+    }
+
+    /// <summary>
+    /// Disposes the CTS objects used to cancel in-flight borrower search and
+    /// transaction-log requests.
+    /// </summary>
+    protected virtual void Dispose(bool disposing)
+    {
+        if (!disposing)
+            return;
+
         searchCts?.Cancel();
         searchCts?.Dispose();
         searchCts = null;
-        GC.SuppressFinalize(this);
+
+        logsCts?.Cancel();
+        logsCts?.Dispose();
+        logsCts = null;
     }
 }

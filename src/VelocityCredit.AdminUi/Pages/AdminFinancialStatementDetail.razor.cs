@@ -21,6 +21,9 @@ public partial class AdminFinancialStatementDetail : ComponentBase
     private Dictionary<string, decimal> incomeBreakdown = [];
     private Dictionary<string, decimal> expenseBreakdown = [];
 
+    /// <summary>Tracks the log we most recently loaded so we can detect route changes.</summary>
+    private Guid loadedLogId;
+
     /// <summary>The transaction-log ID from the route.</summary>
     [Parameter]
     public Guid LogId { get; set; }
@@ -34,27 +37,44 @@ public partial class AdminFinancialStatementDetail : ComponentBase
     public NavigationManager NavigationManager { get; set; } = default!;
 
     /// <inheritdoc/>
-    protected override async Task OnInitializedAsync() => await LoadAsync();
-
-    /// <inheritdoc/>
+    /// <remarks>
+    /// All loading happens in <see cref="OnParametersSetAsync"/> so that
+    /// navigating between <c>/admin/financial-statements/{A}</c> and
+    /// <c>/admin/financial-statements/{B}</c> while Blazor reuses the same
+    /// component instance still triggers a reload. Without this, a previously
+    /// loaded statement would continue rendering under the new URL.
+    /// </remarks>
     protected override async Task OnParametersSetAsync()
     {
-        if (statement is not null && LogId != Guid.Empty)
-        {
-            // No-op — parameter hasn't changed materially; OnInitializedAsync already loaded it.
-            // If the user navigates to another detail URL Blazor re-initialises the page.
-            await Task.CompletedTask;
-        }
+        if (LogId == Guid.Empty || LogId == loadedLogId)
+            return;
+
+        await LoadAsync();
     }
 
     private async Task LoadAsync()
     {
+        var requestedLogId = LogId;
+        loadedLogId = requestedLogId;
+
         isLoading = true;
         errorMessage = null;
+        // Clear previous statement so the UI doesn't briefly show stale data
+        // for the old log while the new one is being fetched.
+        statement = null;
+        incomeBreakdown = [];
+        expenseBreakdown = [];
+        StateHasChanged();
 
         try
         {
-            var response = await AdminAnalyticsApiClient.GetFinancialStatementAsync(LogId);
+            var response = await AdminAnalyticsApiClient.GetFinancialStatementAsync(requestedLogId);
+
+            // Guard against the user navigating to another log while this
+            // request was still in flight.
+            if (requestedLogId != LogId)
+                return;
+
             if (response is { Success: true, Data: not null })
             {
                 statement = response.Data;
@@ -66,13 +86,16 @@ public partial class AdminFinancialStatementDetail : ComponentBase
                 errorMessage = response.Message ?? "Financial statement not found.";
             }
         }
-        catch (Exception ex)
+        catch (Exception ex) when (requestedLogId == LogId)
         {
             errorMessage = $"An error occurred: {ex.Message}";
         }
         finally
         {
-            isLoading = false;
+            if (requestedLogId == LogId)
+            {
+                isLoading = false;
+            }
         }
     }
 

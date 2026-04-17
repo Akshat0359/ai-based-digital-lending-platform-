@@ -13,12 +13,14 @@ namespace VelocityCredit.AdminApi.Controllers;
 
 /// <summary>
 /// Admin endpoints for borrower KYC review.
-/// Requires Administrator or Manager role.
+/// Read endpoints require the <see cref="AdminPolicyNames.Lending.ViewBorrowers"/>
+/// policy; verify / reject actions additionally require
+/// <see cref="AdminPolicyNames.Lending.ReviewKyc"/>.
 /// </summary>
 [ApiController]
 [Route("api/v{version:apiVersion}/admin/borrowers")]
 [ApiVersion("1.0")]
-[Authorize(Policy = AdminPolicyNames.Lending.ReviewKyc)]
+[Authorize]
 [Produces("application/json")]
 public partial class AdminBorrowersController : ControllerBase
 {
@@ -93,6 +95,7 @@ public partial class AdminBorrowersController : ControllerBase
     /// <response code="400">KYC not in Submitted status.</response>
     /// <response code="404">Borrower not found.</response>
     [HttpPost("{borrowerId:guid}/kyc/verify")]
+    [Authorize(Policy = AdminPolicyNames.Lending.ReviewKyc)]
     [ProducesResponseType(typeof(ApiResponse<BorrowerProfileDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
@@ -122,6 +125,7 @@ public partial class AdminBorrowersController : ControllerBase
     /// <response code="400">KYC not in Submitted status or missing rejection reason.</response>
     /// <response code="404">Borrower not found.</response>
     [HttpPost("{borrowerId:guid}/kyc/reject")]
+    [Authorize(Policy = AdminPolicyNames.Lending.ReviewKyc)]
     [ProducesResponseType(typeof(ApiResponse<BorrowerProfileDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]

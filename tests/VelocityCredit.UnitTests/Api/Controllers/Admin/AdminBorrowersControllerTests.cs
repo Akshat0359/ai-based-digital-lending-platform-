@@ -1,8 +1,11 @@
+using System.Reflection;
 using FluentAssertions;
 using MediatR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
 using Moq;
+using VelocityCredit.AdminApi.Authorization;
 using VelocityCredit.AdminApi.Controllers;
 using Xunit;
 using VelocityCredit.Application.Common;
@@ -221,5 +224,54 @@ public sealed class AdminBorrowersControllerTests
         var result = await _sut.GetBorrower(Guid.NewGuid(), CancellationToken.None);
 
         result.Should().BeOfType<NotFoundObjectResult>().Which.StatusCode.Should().Be(404);
+    }
+
+    // ── Authorization attributes ──────────────────────────────────────────────
+    // These tests lock in the per-action policy: read endpoints require
+    // ViewBorrowers, mutating KYC actions require ReviewKyc. They guard
+    // against regressions where a class-level policy (additive with method
+    // policies) would accidentally require BOTH.
+
+    [Theory]
+    [InlineData(nameof(AdminBorrowersController.GetBorrowers), "ViewBorrowers")]
+    [InlineData(nameof(AdminBorrowersController.GetBorrower), "ViewBorrowers")]
+    [InlineData(nameof(AdminBorrowersController.VerifyKyc), "ReviewKyc")]
+    [InlineData(nameof(AdminBorrowersController.RejectKyc), "ReviewKyc")]
+    public void Action_HasExpectedAuthorizePolicy(string methodName, string expectedPolicySuffix)
+    {
+        var method = typeof(AdminBorrowersController)
+            .GetMethods(BindingFlags.Public | BindingFlags.Instance)
+            .First(m => m.Name == methodName);
+
+        var policies = method.GetCustomAttributes<AuthorizeAttribute>(inherit: true)
+                             .Select(a => a.Policy)
+                             .ToList();
+
+        policies.Should().ContainSingle()
+                         .Which.Should().EndWith(expectedPolicySuffix);
+    }
+
+    [Fact]
+    public void Controller_ClassLevelAuthorize_DoesNotPinASpecificPolicy()
+    {
+        // The class attribute should only enforce authentication — per-action
+        // attributes pin the specific policy. A class-level policy here would
+        // stack additively with the method policies and force callers to
+        // satisfy both ViewBorrowers AND ReviewKyc.
+        var classPolicies = typeof(AdminBorrowersController)
+            .GetCustomAttributes<AuthorizeAttribute>(inherit: true)
+            .Select(a => a.Policy)
+            .ToList();
+
+        classPolicies.Should().OnlyContain(p => string.IsNullOrEmpty(p));
+    }
+
+    [Fact]
+    public void AdminPolicyNames_LendingPoliciesAreDistinct()
+    {
+        // Defensive sanity check — the reflection-based tests above compare
+        // suffixes, so make sure these two policies haven't converged on the
+        // same string (which would make the tests meaningless).
+        AdminPolicyNames.Lending.ReviewKyc.Should().NotBe(AdminPolicyNames.Lending.ViewBorrowers);
     }
 }

@@ -413,10 +413,22 @@ Lending admin policies use `AdminRoleRequirement` — each policy names the mini
 
 ### Borrower KYC Review — `/api/v1/admin/borrowers`
 
-| Method | Endpoint | Required Role | Description |
-|--------|----------|---------------|-------------|
-| `POST` | `/api/v1/admin/borrowers/{id}/kyc/verify` | Admin+ | Verify KYC (Submitted → Verified) |
-| `POST` | `/api/v1/admin/borrowers/{id}/kyc/reject` | Admin+ | Reject KYC with reason (Submitted → Rejected) |
+| Method | Endpoint | Required Policy | Description |
+|--------|----------|-----------------|-------------|
+| `GET` | `/api/v1/admin/borrowers` | `Lending.ViewBorrowers` | Paged borrower queue (filter by `kycStatus`, free-text `search` across name / email / phone / PAN) |
+| `GET` | `/api/v1/admin/borrowers/{id}` | `Lending.ViewBorrowers` | Full borrower profile (KYC status + metadata) |
+| `POST` | `/api/v1/admin/borrowers/{id}/kyc/verify` | `Lending.ReviewKyc` | Verify KYC (Submitted → Verified) |
+| `POST` | `/api/v1/admin/borrowers/{id}/kyc/reject` | `Lending.ReviewKyc` | Reject KYC with reason (Submitted → Rejected) |
+
+> ⚠️ Authorization policies are declared **per-action** on this controller; the
+> class-level `[Authorize]` only requires authentication. A class-level policy
+> here would stack additively with method-level policies and force callers to
+> satisfy both, which is why read vs. mutate policies are pinned on each
+> action individually.
+
+Queue-response ordering: rows in `KycStatus.Submitted` surface first (pending
+review bubbles up), then `KycSubmittedAt DESC`, with `CreatedAtUtc DESC` as the
+final tiebreaker for profiles that have never been submitted.
 
 ```json
 // POST /api/v1/admin/borrowers/{id}/kyc/reject
