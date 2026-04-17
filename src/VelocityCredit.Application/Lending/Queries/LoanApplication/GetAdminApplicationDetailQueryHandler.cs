@@ -30,6 +30,24 @@ public class GetAdminApplicationDetailQueryHandler
         var application = await _unitOfWork.LoanApplications
             .GetByIdWithDetailsAsync(request.ApplicationId, cancellationToken);
 
-        return application?.ToAdminDetailDto();
+        if (application is null)
+            return null;
+
+        // Enrich the admin detail response with linked AI credit assessment
+        // data so reviewers can make informed lending decisions in one view.
+        var dto = application.ToAdminDetailDto();
+        if (application.CreditAssessmentId is null)
+            return dto;
+
+        var assessment = await _unitOfWork.CreditAssessments
+            .GetByIdAsync(application.CreditAssessmentId.Value, cancellationToken);
+
+        if (assessment is null)
+            return dto;
+
+        dto.VelocityScore = assessment.VelocityScore;
+        dto.RiskLevel = assessment.RiskLevel.ToString();
+        dto.DefaultProbability = assessment.DefaultProbability;
+        return dto;
     }
 }

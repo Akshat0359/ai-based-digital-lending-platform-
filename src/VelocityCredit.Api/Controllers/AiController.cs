@@ -50,7 +50,7 @@ public partial class AiController : ControllerBase
     {
         LogRequestingCreditScore(request.BorrowerId);
         var query = new GetCreditScoreQuery(
-            request.BorrowerId, request.LoanProductId,
+            request.BorrowerId, request.LoanProductId, request.LoanApplicationId,
             request.LoanAmount, request.TenureMonths, request.ProposedEmi);
 
         var result = await _mediator.Send(query, cancellationToken);

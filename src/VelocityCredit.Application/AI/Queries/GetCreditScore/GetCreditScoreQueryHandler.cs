@@ -7,6 +7,7 @@ using VelocityCredit.Application.Common;
 using VelocityCredit.Contracts.AI;
 using VelocityCredit.Domain.Entities.AI;
 using VelocityCredit.Domain.ValueObjects;
+using LendingEntities = VelocityCredit.Domain.Entities.Lending;
 
 namespace VelocityCredit.Application.AI.Queries.GetCreditScore;
 
@@ -48,6 +49,21 @@ public class GetCreditScoreQueryHandler
         if (product is null)
             return Result<CreditScoreResponseDto>.Failure("Loan product not found.");
 
+        // 3b. Optionally validate and load loan application for linkage.
+        LendingEntities.LoanApplication? linkedApplication = null;
+        if (request.LoanApplicationId.HasValue)
+        {
+            linkedApplication = await _unitOfWork.LoanApplications
+                .GetByIdAsync(request.LoanApplicationId.Value, cancellationToken);
+
+            if (linkedApplication is null)
+                return Result<CreditScoreResponseDto>.Failure("Loan application not found.");
+
+            if (linkedApplication.BorrowerId != request.BorrowerId)
+                return Result<CreditScoreResponseDto>.Failure(
+                    "The provided loan application does not belong to the borrower.");
+        }
+
         // 4. Build features — DTI safe from divide-by-zero
         var dtiRatio = borrower.MonthlyIncome == 0
             ? 1.0m
@@ -81,6 +97,7 @@ public class GetCreditScoreQueryHandler
         {
             BorrowerId = request.BorrowerId,
             LoanProductId = request.LoanProductId,
+            LoanApplicationId = request.LoanApplicationId,
             RequestedAmount = request.LoanAmount,
             RequestedTenureMonths = request.TenureMonths,
             ProposedEmi = request.ProposedEmi,
@@ -96,6 +113,19 @@ public class GetCreditScoreQueryHandler
 
         // 7. Persist
         await _unitOfWork.CreditAssessments.AddAsync(assessment, cancellationToken);
+
+        // 7b. Bridge AI ↔ Lending by storing the generated assessment id onto
+        // the linked application when a loan-application context is supplied.
+        if (linkedApplication is not null)
+        {
+            var originalRowVersion = linkedApplication.RowVersion;
+            linkedApplication.CreditAssessmentId = assessment.Id;
+            await _unitOfWork.LoanApplications.UpdateAsync(
+                linkedApplication,
+                originalRowVersion,
+                cancellationToken);
+        }
+
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
         return Result<CreditScoreResponseDto>.Success(new CreditScoreResponseDto

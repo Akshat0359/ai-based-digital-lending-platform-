@@ -7,7 +7,7 @@
 >
 > Context documents: [`GAP_00_EXECUTIVE_SUMMARY`](./GAP_00_EXECUTIVE_SUMMARY.md), [`GAP_01_TRANSACTION_LOG_ANALYZER`](./GAP_01_TRANSACTION_LOG_ANALYZER.md), [`GAP_04_AI_CHATBOT_OPENAI`](./GAP_04_AI_CHATBOT_OPENAI.md).
 >
-> **Last updated:** 2026-04-17
+> **Last updated:** 2026-04-17 (upload orchestration + AI-lending linkage update)
 
 ---
 
@@ -111,9 +111,9 @@ These are documented in the gap analysis but are **not** part of this work order
 
 | Item | Status | Reference |
 |------|--------|-----------|
-| `UploadTransactionLogCommandHandler` end-to-end implementation | ➖ | [GAP_01 §2](./GAP_01_TRANSACTION_LOG_ANALYZER.md#2-the-critical-gap--uploadtransactionlogcommandhandler) |
+| `UploadTransactionLogCommandHandler` end-to-end implementation | ✅ | [GAP_01 §2](./GAP_01_TRANSACTION_LOG_ANALYZER.md#2-the-critical-gap--uploadtransactionlogcommandhandler) |
 | `FinancialStatementGenerator` expanded-category breakdowns | ➖ | [GAP_02 §2.3](./GAP_02_SMART_FINANCIAL_STATEMENTS.md) |
-| Link `CreditAssessment` → `LoanApplication` | ➖ | [GAP_03 §2.3](./GAP_03_AI_LOAN_DECISIONS.md) |
+| Link `CreditAssessment` → `LoanApplication` | ✅ | [GAP_03 §2.3](./GAP_03_AI_LOAN_DECISIONS.md) |
 | Additional chatbot plugins (`LoanProductPlugin`, `EligibilityPlugin`, …) | ➖ | [GAP_04 §2.4](./GAP_04_AI_CHATBOT_OPENAI.md) |
 | Cross-module orchestration (domain events, TransactionLogParsed) | ➖ | [GAP_05](./GAP_05_ORCHESTRATION_DESIGN.md) |
 

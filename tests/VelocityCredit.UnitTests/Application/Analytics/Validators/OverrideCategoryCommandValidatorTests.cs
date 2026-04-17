@@ -13,7 +13,7 @@ public class OverrideCategoryCommandValidatorTests
 
     private static OverrideCategoryCommand ValidCommand() => new(
         TransactionRecordId: Guid.NewGuid(),
-        NewCategory: "Groceries");
+        NewCategory: "Groceries & Essentials");
 
     [Fact]
     public void TransactionRecordId_Empty_HasValidationError()
@@ -47,11 +47,11 @@ public class OverrideCategoryCommandValidatorTests
     }
 
     [Theory]
-    [InlineData("Salary Income")]
-    [InlineData("Groceries")]
-    [InlineData("EMI / Loan")]
-    [InlineData("Transfer")]
-    [InlineData("Other")]
+    [InlineData("Salary / Wages")]
+    [InlineData("Groceries & Essentials")]
+    [InlineData("EMI / Loan Repayment")]
+    [InlineData("Transfer (Inter-Account)")]
+    [InlineData("Other Income")]
     public void NewCategory_KnownCategory_NoValidationError(string category)
     {
         var cmd = ValidCommand() with { NewCategory = category };
@@ -61,7 +61,7 @@ public class OverrideCategoryCommandValidatorTests
     [Fact]
     public void NewCategory_KnownCategory_CaseInsensitive_NoValidationError()
     {
-        var cmd = ValidCommand() with { NewCategory = "groceries" };
+        var cmd = ValidCommand() with { NewCategory = "groceries & essentials" };
         _sut.TestValidate(cmd).ShouldNotHaveValidationErrorFor(x => x.NewCategory);
     }
 

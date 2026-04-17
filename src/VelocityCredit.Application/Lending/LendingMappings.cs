@@ -171,7 +171,8 @@ internal static class LendingMappings
             RowVersion = a.RowVersion,
             Borrower = a.Borrower?.ToDto(),
             DtiRatio = dtiRatio,
-            ProposedEmi = proposedEmi
+            ProposedEmi = proposedEmi,
+            CreditAssessmentId = a.CreditAssessmentId,
         };
     }
 

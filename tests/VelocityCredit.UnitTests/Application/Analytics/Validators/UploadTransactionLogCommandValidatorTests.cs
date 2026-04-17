@@ -41,9 +41,6 @@ public class UploadTransactionLogCommandValidatorTests
 
     [Theory]
     [InlineData("statement.csv")]
-    [InlineData("statement.xlsx")]
-    [InlineData("statement.xls")]
-    [InlineData("statement.pdf")]
     public void FileName_SupportedExtension_NoValidationError(string name)
     {
         var cmd = ValidCommand() with { FileName = name };

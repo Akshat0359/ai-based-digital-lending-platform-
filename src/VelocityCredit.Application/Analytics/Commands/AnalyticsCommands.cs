@@ -1,5 +1,6 @@
 using MediatR;
 using VelocityCredit.Application.Common;
+using VelocityCredit.Application.Common.Behaviors;
 using VelocityCredit.Contracts.Analytics;
 
 namespace VelocityCredit.Application.Analytics.Commands;
@@ -11,7 +12,7 @@ public record UploadTransactionLogCommand(
     string ContentType,
     Stream FileStream,
     string? BankName = null
-) : IRequest<Result<TransactionLogSummaryDto>>;
+) : IRequest<Result<TransactionLogSummaryDto>>, ITransactionalCommand;
 
 /// <summary>Overrides the auto-categorised category of a transaction record.</summary>
 public record OverrideCategoryCommand(
