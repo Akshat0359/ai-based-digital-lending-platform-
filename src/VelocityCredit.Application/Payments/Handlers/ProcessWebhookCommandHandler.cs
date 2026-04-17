@@ -66,8 +66,15 @@ public class ProcessWebhookCommandHandler
             switch (eventType)
             {
                 case "payment.captured":
-                case "payment.authorized":
                     await HandlePaymentSuccessAsync(root, eventType, cancellationToken);
+                    break;
+
+                case "payment.authorized":
+                    // In Razorpay, authorized != captured — funds are held but not yet
+                    // moved. Capture is confirmed via payment.captured. Ack the event
+                    // (200 OK) but don't transition Payment to Captured here.
+                    _logger.LogInformation(
+                        "Ignoring Razorpay webhook event payment.authorized — waiting for payment.captured");
                     break;
 
                 case "payment.failed":
@@ -114,8 +121,20 @@ public class ProcessWebhookCommandHandler
             return;
         }
 
-        if (payment.Status == PaymentStatus.Captured)
-            return;
+        // Guard for out-of-order or terminal states: a payment that has already
+        // been marked Failed or Refunded must not flip back to Captured, and
+        // MarkAsCaptured would throw in those cases. Ack the event quietly.
+        switch (payment.Status)
+        {
+            case PaymentStatus.Captured:
+                return;
+            case PaymentStatus.Failed:
+            case PaymentStatus.Refunded:
+                _logger.LogInformation(
+                    "Ignoring out-of-order {EventType} for payment {PaymentId} in non-capturable status {PaymentStatus}",
+                    eventType, payment.Id, payment.Status);
+                return;
+        }
 
         var capturedAt = entity.TryGetProperty("captured_at", out var ca)
                 && ca.ValueKind == JsonValueKind.Number
@@ -128,11 +147,13 @@ public class ProcessWebhookCommandHandler
         var card = entity.TryGetProperty("card", out var cd) && cd.TryGetProperty("network", out var n)
             ? n.GetString() : null;
 
-        // Signature from the webhook event is used; if we can't compute it we still trust
-        // the verified body (signature was checked at envelope level).
+        // Preserve any real checkout signature we already stored; otherwise mark this
+        // capture as webhook-originated rather than storing a non-signature placeholder
+        // (the envelope signature was already verified by VerifyWebhookSignature above).
+        var priorStatus = payment.Status;
         payment.MarkAsCaptured(
             razorpayPaymentId,
-            payment.RazorpaySignature ?? razorpayPaymentId,
+            payment.RazorpaySignature ?? "Razorpay-Webhook",
             method,
             vpa ?? bank ?? card,
             capturedAt);
@@ -144,7 +165,7 @@ public class ProcessWebhookCommandHandler
 
         await _unitOfWork.PaymentStatusHistory.AddAsync(
             PaymentStatusHistory.Create(
-                payment.Id, PaymentStatus.Processing, PaymentStatus.Captured,
+                payment.Id, priorStatus, PaymentStatus.Captured,
                 "Razorpay-Webhook", $"Event {eventType}"),
             ct);
 

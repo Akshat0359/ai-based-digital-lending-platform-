@@ -14,7 +14,10 @@ namespace VelocityCredit.Application.Payments.Handlers;
 /// <summary>
 /// Computes the foreclosure amount (outstanding principal + accrued interest +
 /// prepayment penalty) and opens a Razorpay order so the borrower can pay off
-/// the loan in a single transaction.
+/// the loan in a single transaction. Mirrors
+/// <see cref="CreatePaymentOrderCommandHandler"/> in its handling of the
+/// unique <c>Receipt</c> index: a Failed payment row is reset via
+/// <see cref="Payment.PrepareRetry"/> rather than duplicated.
 /// </summary>
 public class CreateForeclosureOrderCommandHandler
     : BaseCommandHandler, IRequestHandler<CreateForeclosureOrderCommand, Result<PaymentOrderDto>>
@@ -37,17 +40,20 @@ public class CreateForeclosureOrderCommandHandler
         CreateForeclosureOrderCommand request,
         CancellationToken cancellationToken)
     {
-        GetCurrentUserId("create foreclosure order");
+        var userId = GetCurrentUserId("create foreclosure order");
 
         var loan = await _unitOfWork.Loans.GetByIdAsync(request.LoanId, cancellationToken);
         if (loan is null)
+            return Result<PaymentOrderDto>.Failure("Loan not found");
+
+        var borrower = await _unitOfWork.Borrowers.GetByUserIdAsync(userId, cancellationToken);
+        if (borrower is null || loan.BorrowerId != borrower.Id)
             return Result<PaymentOrderDto>.Failure("Loan not found");
 
         if (loan.Status != LoanStatus.Active)
             return Result<PaymentOrderDto>.Failure(
                 $"Only Active loans can be foreclosed (current status: {loan.Status}).");
 
-        // Apply the product's prepayment penalty percent to the outstanding principal.
         var product = await _unitOfWork.LoanProducts.GetByIdAsync(loan.LoanProductId, cancellationToken);
         decimal penaltyPercent = product?.PrepaymentPenaltyPercent ?? 0m;
 
@@ -56,13 +62,13 @@ public class CreateForeclosureOrderCommandHandler
         decimal penalty = MoneyConstants.Round(loan.OutstandingPrincipal * penaltyPercent / 100m);
         decimal total = MoneyConstants.Round(loan.OutstandingPrincipal + accruedInterest + penalty);
 
-        // Allow ± Rs 1 rounding tolerance between client-computed and server-computed amount.
         if (Math.Abs(request.Amount - total) > 1m)
             return Result<PaymentOrderDto>.Failure(
                 $"Foreclosure amount mismatch — expected {total:0.00}, got {request.Amount:0.00}.");
 
         var receipt = request.IdempotencyKey;
         var existing = await _unitOfWork.Payments.GetByReceiptAsync(receipt, cancellationToken);
+
         if (existing is not null && existing.Status != PaymentStatus.Failed)
         {
             return Result<PaymentOrderDto>.Success(new PaymentOrderDto
@@ -72,7 +78,7 @@ public class CreateForeclosureOrderCommandHandler
                 Amount = existing.Amount,
                 Currency = existing.Currency,
                 Receipt = existing.Receipt,
-                KeyId = string.Empty,
+                KeyId = _razorpay.KeyId,
             });
         }
 
@@ -95,31 +101,51 @@ public class CreateForeclosureOrderCommandHandler
             return Result<PaymentOrderDto>.Failure($"Razorpay order creation failed: {ex.Message}");
         }
 
-        var sequence = await _unitOfWork.Payments.GetNextPaymentNumberSequenceAsync(cancellationToken);
-        var payment = new Payment
+        Payment payment;
+        if (existing is not null)
         {
-            LoanId = loan.Id,
-            EmiId = null,
-            BorrowerId = loan.BorrowerId,
-            PaymentNumber = $"VCP-{DateTime.UtcNow:yyyyMMdd}-{sequence:D5}",
-            Amount = total,
-            Currency = "INR",
-            PaymentType = PaymentType.Foreclosure,
-            Status = PaymentStatus.Initiated,
-            Receipt = receipt,
-            RazorpayOrderId = order.OrderId,
-            InitiatedAt = DateTime.UtcNow,
-        };
-        payment.MarkAsProcessing(order.OrderId);
+            var tracked = await _unitOfWork.Payments.GetByIdAsync(existing.Id, cancellationToken);
+            if (tracked is null)
+                return Result<PaymentOrderDto>.Failure("Payment row disappeared between lookup and retry.");
 
-        await _unitOfWork.Payments.AddAsync(payment, cancellationToken);
-        await _unitOfWork.PaymentStatusHistory.AddAsync(
-            PaymentStatusHistory.Create(
-                payment.Id, PaymentStatus.Initiated, PaymentStatus.Processing,
-                CurrentUser.UserId ?? "System", "Foreclosure order created"),
-            cancellationToken);
+            tracked.Amount = total;
+            tracked.PrepareRetry();
+            tracked.MarkAsProcessing(order.OrderId);
+            await _unitOfWork.Payments.UpdateAsync(tracked, tracked.RowVersion, cancellationToken);
+            payment = tracked;
 
-        // Persist the computed figures on the loan so the foreclosure completion step uses them.
+            await _unitOfWork.PaymentStatusHistory.AddAsync(
+                PaymentStatusHistory.Create(
+                    payment.Id, PaymentStatus.Failed, PaymentStatus.Processing,
+                    CurrentUser.UserId ?? "System", "Foreclosure order re-created after previous failure"),
+                cancellationToken);
+        }
+        else
+        {
+            var sequence = await _unitOfWork.Payments.GetNextPaymentNumberSequenceAsync(cancellationToken);
+            payment = new Payment
+            {
+                LoanId = loan.Id,
+                EmiId = null,
+                BorrowerId = loan.BorrowerId,
+                PaymentNumber = $"VCP-{DateTime.UtcNow:yyyyMMdd}-{sequence:D5}",
+                Amount = total,
+                Currency = "INR",
+                PaymentType = PaymentType.Foreclosure,
+                Status = PaymentStatus.Initiated,
+                Receipt = receipt,
+                InitiatedAt = DateTime.UtcNow,
+            };
+            payment.MarkAsProcessing(order.OrderId);
+
+            await _unitOfWork.Payments.AddAsync(payment, cancellationToken);
+            await _unitOfWork.PaymentStatusHistory.AddAsync(
+                PaymentStatusHistory.Create(
+                    payment.Id, PaymentStatus.Initiated, PaymentStatus.Processing,
+                    CurrentUser.UserId ?? "System", "Foreclosure order created"),
+                cancellationToken);
+        }
+
         loan.ForeclosureAmount = total;
         loan.ForeclosurePenalty = penalty;
         await _unitOfWork.Loans.UpdateAsync(loan, loan.RowVersion, cancellationToken);
@@ -137,7 +163,7 @@ public class CreateForeclosureOrderCommandHandler
             Amount = total,
             Currency = order.Currency,
             Receipt = receipt,
-            KeyId = string.Empty,
+            KeyId = _razorpay.KeyId,
         });
     }
 }

@@ -126,6 +126,55 @@ public class PaymentTests
         act.Should().Throw<InvalidOperationException>();
     }
 
+    // ── PrepareRetry ──────────────────────────────────────────────────────────
+
+    [Fact]
+    public void PrepareRetry_WhenFailed_ResetsToInitiatedAndClearsGatewayFields()
+    {
+        var payment = CreatePayment(PaymentStatus.Failed);
+        payment.RazorpayOrderId = "order_old";
+        payment.RazorpayPaymentId = "pay_old";
+        payment.RazorpaySignature = "sig_old";
+        payment.PaymentMethod = "upi";
+        payment.PaymentMethodDetail = "user@okbank";
+        payment.FailureReason = "insufficient_funds";
+
+        payment.PrepareRetry();
+
+        payment.Status.Should().Be(PaymentStatus.Initiated);
+        payment.RazorpayOrderId.Should().BeNull();
+        payment.RazorpayPaymentId.Should().BeNull();
+        payment.RazorpaySignature.Should().BeNull();
+        payment.PaymentMethod.Should().BeNull();
+        payment.PaymentMethodDetail.Should().BeNull();
+        payment.FailureReason.Should().BeNull();
+    }
+
+    [Fact]
+    public void PrepareRetry_ThenMarkAsProcessing_AttachesNewOrderId()
+    {
+        var payment = CreatePayment(PaymentStatus.Failed);
+        payment.RazorpayOrderId = "order_old";
+
+        payment.PrepareRetry();
+        payment.MarkAsProcessing("order_new");
+
+        payment.Status.Should().Be(PaymentStatus.Processing);
+        payment.RazorpayOrderId.Should().Be("order_new");
+    }
+
+    [Theory]
+    [InlineData(PaymentStatus.Initiated)]
+    [InlineData(PaymentStatus.Processing)]
+    [InlineData(PaymentStatus.Captured)]
+    [InlineData(PaymentStatus.Refunded)]
+    public void PrepareRetry_WhenNotFailed_ThrowsInvalidOperation(PaymentStatus status)
+    {
+        var payment = CreatePayment(status);
+        var act = () => payment.PrepareRetry();
+        act.Should().Throw<InvalidOperationException>();
+    }
+
     // ── Refund ────────────────────────────────────────────────────────────────
 
     [Fact]

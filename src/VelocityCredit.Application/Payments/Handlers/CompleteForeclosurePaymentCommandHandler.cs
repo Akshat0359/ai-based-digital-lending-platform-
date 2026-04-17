@@ -35,7 +35,16 @@ public class CompleteForeclosurePaymentCommandHandler
         CompleteForeclosurePaymentCommand request,
         CancellationToken cancellationToken)
     {
-        GetCurrentUserId("complete foreclosure");
+        var userId = GetCurrentUserId("complete foreclosure");
+
+        // Ownership first: a borrower can only complete foreclosure for their own loan.
+        var borrower = await _unitOfWork.Borrowers.GetByUserIdAsync(userId, cancellationToken);
+        if (borrower is null)
+            return Result<PaymentDetailDto>.Failure("Borrower not found.");
+
+        var loanOwnership = await _unitOfWork.Loans.GetByIdAsync(request.LoanId, cancellationToken);
+        if (loanOwnership is null || loanOwnership.BorrowerId != borrower.Id)
+            return Result<PaymentDetailDto>.Failure("Loan not found.");
 
         // Locate the in-flight foreclosure payment for this loan — the command doesn't
         // ship an order ID, so we look it up by the foreclosure receipt convention.
@@ -75,6 +84,7 @@ public class CompleteForeclosurePaymentCommandHandler
                       ?? throw new InvalidOperationException("Payment disappeared");
 
         var capturedAt = detail?.CapturedAt ?? DateTime.UtcNow;
+        var priorStatus = tracked.Status;
         tracked.MarkAsCaptured(
             request.RazorpayPaymentId,
             request.RazorpaySignature,
@@ -90,7 +100,7 @@ public class CompleteForeclosurePaymentCommandHandler
 
         await _unitOfWork.PaymentStatusHistory.AddAsync(
             PaymentStatusHistory.Create(
-                tracked.Id, PaymentStatus.Processing, PaymentStatus.Captured,
+                tracked.Id, priorStatus, PaymentStatus.Captured,
                 CurrentUser.UserId ?? "System", "Foreclosure payment captured"),
             cancellationToken);
 

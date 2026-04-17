@@ -17,8 +17,13 @@ namespace VelocityCredit.Application.Payments.Handlers;
 /// </summary>
 /// <remarks>
 /// Idempotency is enforced via <see cref="CreatePaymentOrderCommand.IdempotencyKey"/>
-/// and <see cref="Payment.Receipt"/>. Double-clicks on the "Pay EMI" button return the
-/// existing order rather than creating a duplicate at the gateway.
+/// and <see cref="Payment.Receipt"/>. Because Receipt is unique at the DB level:
+/// <list type="bullet">
+///   <item>a non-failed existing payment short-circuits and returns that order;</item>
+///   <item>a Failed existing payment is reset via <see cref="Payment.PrepareRetry"/>
+///   and attached to a fresh Razorpay order on the same row (preventing a
+///   unique-index violation on retry).</item>
+/// </list>
 /// </remarks>
 public class CreatePaymentOrderCommandHandler
     : BaseCommandHandler, IRequestHandler<CreatePaymentOrderCommand, Result<PaymentOrderDto>>
@@ -41,10 +46,15 @@ public class CreatePaymentOrderCommandHandler
         CreatePaymentOrderCommand request,
         CancellationToken cancellationToken)
     {
-        GetCurrentUserId("create payment order");
+        var userId = GetCurrentUserId("create payment order");
 
         var loan = await _unitOfWork.Loans.GetByIdWithDetailsAsync(request.LoanId, cancellationToken);
         if (loan is null)
+            return Result<PaymentOrderDto>.Failure("Loan not found");
+
+        // Ownership: verify the authenticated user is the borrower on this loan.
+        var borrower = await _unitOfWork.Borrowers.GetByUserIdAsync(userId, cancellationToken);
+        if (borrower is null || loan.BorrowerId != borrower.Id)
             return Result<PaymentOrderDto>.Failure("Loan not found");
 
         if (loan.Status != LoanStatus.Active)
@@ -63,9 +73,10 @@ public class CreatePaymentOrderCommandHandler
             return Result<PaymentOrderDto>.Failure(
                 $"Payment amount {request.Amount:0.00} does not match EMI dues ({emi.TotalAmount + emi.LateFee:0.00}).");
 
-        // Idempotency — return the existing non-failed order rather than opening a new one.
         var receipt = request.IdempotencyKey;
         var existing = await _unitOfWork.Payments.GetByReceiptAsync(receipt, cancellationToken);
+
+        // Non-failed existing order → return the same order so the gateway never sees a duplicate.
         if (existing is not null && existing.Status != PaymentStatus.Failed)
         {
             return Result<PaymentOrderDto>.Success(new PaymentOrderDto
@@ -75,7 +86,7 @@ public class CreatePaymentOrderCommandHandler
                 Amount = existing.Amount,
                 Currency = existing.Currency,
                 Receipt = existing.Receipt,
-                KeyId = string.Empty,
+                KeyId = _razorpay.KeyId,
             });
         }
 
@@ -99,29 +110,51 @@ public class CreatePaymentOrderCommandHandler
             return Result<PaymentOrderDto>.Failure($"Razorpay order creation failed: {ex.Message}");
         }
 
-        var sequence = await _unitOfWork.Payments.GetNextPaymentNumberSequenceAsync(cancellationToken);
-        var payment = new Payment
+        Payment payment;
+        if (existing is not null)
         {
-            LoanId = loan.Id,
-            EmiId = emi.Id,
-            BorrowerId = loan.BorrowerId,
-            PaymentNumber = $"VCP-{DateTime.UtcNow:yyyyMMdd}-{sequence:D5}",
-            Amount = request.Amount,
-            Currency = "INR",
-            PaymentType = PaymentType.EmiPayment,
-            Status = PaymentStatus.Initiated,
-            Receipt = receipt,
-            RazorpayOrderId = order.OrderId,
-            InitiatedAt = DateTime.UtcNow,
-        };
-        payment.MarkAsProcessing(order.OrderId);
+            // Failed retry — reuse the existing row to avoid violating IX_Payments_Receipt.
+            var tracked = await _unitOfWork.Payments.GetByIdAsync(existing.Id, cancellationToken);
+            if (tracked is null)
+                return Result<PaymentOrderDto>.Failure("Payment row disappeared between lookup and retry.");
 
-        await _unitOfWork.Payments.AddAsync(payment, cancellationToken);
-        await _unitOfWork.PaymentStatusHistory.AddAsync(
-            PaymentStatusHistory.Create(
-                payment.Id, PaymentStatus.Initiated, PaymentStatus.Processing,
-                CurrentUser.UserId ?? "System", "Razorpay order created"),
-            cancellationToken);
+            tracked.Amount = request.Amount;
+            tracked.PrepareRetry();
+            tracked.MarkAsProcessing(order.OrderId);
+            await _unitOfWork.Payments.UpdateAsync(tracked, tracked.RowVersion, cancellationToken);
+            payment = tracked;
+
+            await _unitOfWork.PaymentStatusHistory.AddAsync(
+                PaymentStatusHistory.Create(
+                    payment.Id, PaymentStatus.Failed, PaymentStatus.Processing,
+                    CurrentUser.UserId ?? "System", "Razorpay order re-created after previous failure"),
+                cancellationToken);
+        }
+        else
+        {
+            var sequence = await _unitOfWork.Payments.GetNextPaymentNumberSequenceAsync(cancellationToken);
+            payment = new Payment
+            {
+                LoanId = loan.Id,
+                EmiId = emi.Id,
+                BorrowerId = loan.BorrowerId,
+                PaymentNumber = $"VCP-{DateTime.UtcNow:yyyyMMdd}-{sequence:D5}",
+                Amount = request.Amount,
+                Currency = "INR",
+                PaymentType = PaymentType.EmiPayment,
+                Status = PaymentStatus.Initiated,
+                Receipt = receipt,
+                InitiatedAt = DateTime.UtcNow,
+            };
+            payment.MarkAsProcessing(order.OrderId);
+
+            await _unitOfWork.Payments.AddAsync(payment, cancellationToken);
+            await _unitOfWork.PaymentStatusHistory.AddAsync(
+                PaymentStatusHistory.Create(
+                    payment.Id, PaymentStatus.Initiated, PaymentStatus.Processing,
+                    CurrentUser.UserId ?? "System", "Razorpay order created"),
+                cancellationToken);
+        }
 
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
@@ -136,7 +169,7 @@ public class CreatePaymentOrderCommandHandler
             Amount = request.Amount,
             Currency = order.Currency,
             Receipt = receipt,
-            KeyId = string.Empty,
+            KeyId = _razorpay.KeyId,
         });
     }
 }

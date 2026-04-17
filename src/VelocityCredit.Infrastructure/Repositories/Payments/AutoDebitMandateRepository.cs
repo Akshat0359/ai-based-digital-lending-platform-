@@ -18,6 +18,12 @@ public class AutoDebitMandateRepository : BaseRepository<AutoDebitMandate>, IAut
             m => m.LoanId == loanId && m.Status == MandateStatus.Active,
             cancellationToken);
 
+    public async Task<AutoDebitMandate?> GetLatestByLoanIdAsync(Guid loanId, CancellationToken cancellationToken = default) =>
+        await DbSet.AsNoTracking()
+            .Where(m => m.LoanId == loanId)
+            .OrderByDescending(m => m.CreatedAtUtc)
+            .FirstOrDefaultAsync(cancellationToken);
+
     public async Task<AutoDebitMandate?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
         await DbSet.FirstOrDefaultAsync(m => m.Id == id, cancellationToken);
 

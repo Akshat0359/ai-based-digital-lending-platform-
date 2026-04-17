@@ -38,7 +38,7 @@ public class SetupAutoDebitCommandHandler
         SetupAutoDebitCommand request,
         CancellationToken cancellationToken)
     {
-        GetCurrentUserId("setup auto-debit");
+        var userId = GetCurrentUserId("setup auto-debit");
 
         var planId = _razorpay.DefaultSubscriptionPlanId;
         if (string.IsNullOrWhiteSpace(planId))
@@ -49,20 +49,40 @@ public class SetupAutoDebitCommandHandler
         if (loan is null)
             return Result<AutoDebitSetupDto>.Failure("Loan not found");
 
+        // Ownership: only the borrower on the loan can set up auto-debit for it.
+        var borrowerForOwnership = await _unitOfWork.Borrowers.GetByUserIdAsync(userId, cancellationToken);
+        if (borrowerForOwnership is null || loan.BorrowerId != borrowerForOwnership.Id)
+            return Result<AutoDebitSetupDto>.Failure("Loan not found");
+
         if (loan.Status != LoanStatus.Active)
             return Result<AutoDebitSetupDto>.Failure(
                 $"Auto-debit can only be set up for Active loans (current status: {loan.Status}).");
 
-        var existing = await _unitOfWork.AutoDebitMandates.GetActiveMandateByLoanIdAsync(
+        // Detect any in-flight mandate (Created/Authenticated/Active), not just Active,
+        // so a retry on the setup endpoint doesn't spawn a duplicate Razorpay subscription.
+        var existing = await _unitOfWork.AutoDebitMandates.GetLatestByLoanIdAsync(
             loan.Id, cancellationToken);
         if (existing is not null
-            && existing.Status is MandateStatus.Active or MandateStatus.Authenticated or MandateStatus.Created)
+            && existing.Status is MandateStatus.Active
+                or MandateStatus.Authenticated
+                or MandateStatus.Created)
         {
-            return Result<AutoDebitSetupDto>.Success(new AutoDebitSetupDto
+            // Active mandate — no further action needed.
+            if (existing.Status == MandateStatus.Active)
             {
-                SubscriptionId = existing.RazorpaySubscriptionId ?? string.Empty,
-                AuthorizationUrl = string.Empty,
-            });
+                return Result<AutoDebitSetupDto>.Success(new AutoDebitSetupDto
+                {
+                    SubscriptionId = existing.RazorpaySubscriptionId ?? string.Empty,
+                    AuthorizationUrl = string.Empty,
+                });
+            }
+
+            // In-flight mandate (Created/Authenticated) — don't create a duplicate
+            // subscription. The borrower must either complete the original e-mandate
+            // flow or cancel it first.
+            return Result<AutoDebitSetupDto>.Failure(
+                $"Auto-debit setup is already in progress for this loan (status: {existing.Status}). "
+                + "Complete the existing e-mandate authorisation or cancel the mandate before retrying.");
         }
 
         var borrower = await _unitOfWork.Borrowers.GetByIdAsync(loan.BorrowerId, cancellationToken);

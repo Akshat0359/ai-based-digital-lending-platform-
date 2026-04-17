@@ -34,6 +34,8 @@ public class RazorpayService : IRazorpayService
         _logger = logger;
     }
 
+    public string KeyId => _options.KeyId ?? string.Empty;
+
     public string DefaultSubscriptionPlanId => _options.DefaultSubscriptionPlanId ?? string.Empty;
 
     public async Task<RazorpayOrderResult> CreateOrderAsync(

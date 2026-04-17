@@ -37,7 +37,7 @@ public class VerifyPaymentCommandHandler
         VerifyPaymentCommand request,
         CancellationToken cancellationToken)
     {
-        GetCurrentUserId("verify payment");
+        var userId = GetCurrentUserId("verify payment");
 
         if (!_razorpay.VerifyPaymentSignature(
                 request.RazorpayOrderId, request.RazorpayPaymentId, request.RazorpaySignature))
@@ -55,6 +55,12 @@ public class VerifyPaymentCommandHandler
         var payment = await _unitOfWork.Payments.GetByRazorpayOrderIdAsync(
             request.RazorpayOrderId, cancellationToken);
         if (payment is null)
+            return Result<PaymentVerificationDto>.Failure(
+                $"No payment found for Razorpay order {request.RazorpayOrderId}");
+
+        // Ownership: a borrower can only verify payments for their own loans.
+        var borrower = await _unitOfWork.Borrowers.GetByUserIdAsync(userId, cancellationToken);
+        if (borrower is null || payment.BorrowerId != borrower.Id)
             return Result<PaymentVerificationDto>.Failure(
                 $"No payment found for Razorpay order {request.RazorpayOrderId}");
 
@@ -86,6 +92,10 @@ public class VerifyPaymentCommandHandler
         var method = detail?.Method;
         var methodDetail = detail?.Vpa ?? detail?.Bank ?? detail?.CardNetwork;
 
+        // Capture the prior status BEFORE mutating, so the audit row is accurate
+        // (it's almost always Processing, but preserve the real value).
+        var priorStatus = payment.Status;
+
         payment.MarkAsCaptured(
             request.RazorpayPaymentId,
             request.RazorpaySignature,
@@ -102,7 +112,7 @@ public class VerifyPaymentCommandHandler
         // Record the state transition.
         await _unitOfWork.PaymentStatusHistory.AddAsync(
             PaymentStatusHistory.Create(
-                payment.Id, PaymentStatus.Processing, PaymentStatus.Captured,
+                payment.Id, priorStatus, PaymentStatus.Captured,
                 CurrentUser.UserId ?? "System", "Razorpay signature verified"),
             cancellationToken);
 

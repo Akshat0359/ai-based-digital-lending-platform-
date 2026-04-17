@@ -122,6 +122,29 @@ public class Payment : BaseEntity
     }
 
     /// <summary>
+    /// Transitions Failed → Initiated so a fresh Razorpay order can be attached
+    /// to the same <see cref="Payment"/> row without violating the unique
+    /// <c>Receipt</c> index. Clears the prior order id, failure reason, and
+    /// gateway metadata. The caller must follow up with <see cref="MarkAsProcessing"/>
+    /// using the new order id.
+    /// </summary>
+    public void PrepareRetry()
+    {
+        if (Status != PaymentStatus.Failed)
+            throw new InvalidOperationException(
+                $"Cannot retry payment from status '{Status}' — only Failed payments can be retried.");
+
+        Status = PaymentStatus.Initiated;
+        RazorpayOrderId = null;
+        RazorpayPaymentId = null;
+        RazorpaySignature = null;
+        PaymentMethod = null;
+        PaymentMethodDetail = null;
+        FailureReason = null;
+        InitiatedAt = DateTime.UtcNow;
+    }
+
+    /// <summary>
     /// Transitions Initiated/Processing → Failed.
     /// Idempotent: if already Failed, ignores (Razorpay may send multiple failure webhooks).
     /// </summary>

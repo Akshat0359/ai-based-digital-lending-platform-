@@ -32,10 +32,15 @@ public class CancelAutoDebitCommandHandler
         CancelAutoDebitCommand request,
         CancellationToken cancellationToken)
     {
-        GetCurrentUserId("cancel auto-debit");
+        var userId = GetCurrentUserId("cancel auto-debit");
 
         var mandate = await _unitOfWork.AutoDebitMandates.GetByIdAsync(request.MandateId, cancellationToken);
         if (mandate is null)
+            return Result.Failure("Auto-debit mandate not found");
+
+        // Ownership: the borrower must own the mandate before cancelling.
+        var borrower = await _unitOfWork.Borrowers.GetByUserIdAsync(userId, cancellationToken);
+        if (borrower is null || mandate.BorrowerId != borrower.Id)
             return Result.Failure("Auto-debit mandate not found");
 
         if (mandate.Status is MandateStatus.Cancelled or MandateStatus.Expired)

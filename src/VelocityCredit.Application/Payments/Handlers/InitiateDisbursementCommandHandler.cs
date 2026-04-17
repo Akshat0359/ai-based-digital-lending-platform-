@@ -16,6 +16,18 @@ namespace VelocityCredit.Application.Payments.Handlers;
 /// and marks it as <c>Processing</c>. The background
 /// <c>DisbursementPollingJob</c> monitors the transfer for UTR completion.
 /// </summary>
+/// <remarks>
+/// Retry semantics:
+/// <list type="bullet">
+///   <item>If a prior transfer is <c>Processing</c>/<c>Completed</c>, return it as-is.</item>
+///   <item>If a prior transfer is <c>Failed</c>, reset it via <c>IncrementRetry()</c>
+///   (Failed → Initiated) and attempt a fresh Razorpay transfer on the same row.</item>
+///   <item>Otherwise insert a brand-new transfer row.</item>
+/// </list>
+/// All mutations use the tracked entity fetched via <c>GetByIdAsync</c> — the
+/// initial <c>GetByLoanIdAsync</c> uses <c>AsNoTracking</c>, so we only use it
+/// to discover existence + current status.
+/// </remarks>
 public class InitiateDisbursementCommandHandler
     : BaseCommandHandler, IRequestHandler<InitiateDisbursementCommand, Result<DisbursementTransferDto>>
 {
@@ -47,29 +59,67 @@ public class InitiateDisbursementCommandHandler
             return Result<DisbursementTransferDto>.Failure(
                 $"Only loans in PendingDisbursement can be disbursed (current status: {loan.Status}).");
 
-        var existing = await _unitOfWork.DisbursementTransfers.GetByLoanIdAsync(
+        // Discover existing transfer (AsNoTracking) so we can decide new vs retry vs short-circuit.
+        var snapshot = await _unitOfWork.DisbursementTransfers.GetByLoanIdAsync(
             loan.Id, cancellationToken);
-        if (existing is not null
-            && existing.Status is DisbursementStatus.Processing or DisbursementStatus.Completed)
+
+        if (snapshot is not null
+            && snapshot.Status is DisbursementStatus.Processing or DisbursementStatus.Completed)
         {
-            return Result<DisbursementTransferDto>.Success(existing.ToDto());
+            return Result<DisbursementTransferDto>.Success(snapshot.ToDto());
         }
 
-        var transfer = existing ?? new DisbursementTransfer
+        // Resolve a tracked entity we can mutate + persist.
+        DisbursementTransfer transfer;
+        bool isNew;
+        if (snapshot is null)
         {
-            LoanId = loan.Id,
-            BorrowerId = loan.BorrowerId,
-            Amount = loan.DisbursedAmount,
-            Status = DisbursementStatus.Initiated,
-            BeneficiaryName = request.BeneficiaryName,
-            BeneficiaryAccountNumber = request.BeneficiaryAccountNumber,
-            BeneficiaryIfsc = request.BeneficiaryIfsc,
-            InitiatedAt = DateTime.UtcNow,
-            InitiatedBy = adminUserId.ToString(),
-        };
-
-        if (existing is null)
+            transfer = new DisbursementTransfer
+            {
+                LoanId = loan.Id,
+                BorrowerId = loan.BorrowerId,
+                Amount = loan.DisbursedAmount,
+                Status = DisbursementStatus.Initiated,
+                BeneficiaryName = request.BeneficiaryName,
+                BeneficiaryAccountNumber = request.BeneficiaryAccountNumber,
+                BeneficiaryIfsc = request.BeneficiaryIfsc,
+                InitiatedAt = DateTime.UtcNow,
+                InitiatedBy = adminUserId.ToString(),
+            };
             await _unitOfWork.DisbursementTransfers.AddAsync(transfer, cancellationToken);
+            isNew = true;
+        }
+        else
+        {
+            // Re-fetch the tracked entity so domain mutations are persisted on save.
+            var tracked = await _unitOfWork.DisbursementTransfers.GetByIdAsync(snapshot.Id, cancellationToken);
+            if (tracked is null)
+                return Result<DisbursementTransferDto>.Failure(
+                    "Disbursement transfer row disappeared between lookup and retry.");
+
+            if (tracked.Status == DisbursementStatus.Failed)
+            {
+                if (!tracked.CanRetry())
+                    return Result<DisbursementTransferDto>.Failure(
+                        $"Disbursement has exhausted retries ({tracked.RetryCount}/{tracked.MaxRetries}).");
+
+                // Reset Failed → Initiated so MarkAsProcessing can transition from there.
+                tracked.IncrementRetry(adminUserId, "Admin retry");
+            }
+            else if (tracked.Status != DisbursementStatus.Initiated)
+            {
+                return Result<DisbursementTransferDto>.Failure(
+                    $"Disbursement transfer is in unexpected status '{tracked.Status}' for retry.");
+            }
+
+            // Refresh beneficiary details if the admin re-entered them.
+            tracked.BeneficiaryName = request.BeneficiaryName;
+            tracked.BeneficiaryAccountNumber = request.BeneficiaryAccountNumber;
+            tracked.BeneficiaryIfsc = request.BeneficiaryIfsc;
+
+            transfer = tracked;
+            isNew = false;
+        }
 
         RazorpayTransferResult result;
         try
@@ -85,18 +135,30 @@ public class InitiateDisbursementCommandHandler
         catch (Exception ex)
         {
             Logger.LogError(ex, "Razorpay transfer creation failed for loan {LoanId}", loan.Id);
+
             transfer.MarkAsFailed(ex.Message);
+            if (!isNew)
+                await _unitOfWork.DisbursementTransfers.UpdateAsync(
+                    transfer, transfer.RowVersion, cancellationToken);
+
             await _unitOfWork.SaveChangesAsync(cancellationToken);
             return Result<DisbursementTransferDto>.Failure(
                 $"Razorpay transfer failed: {ex.Message}");
         }
 
         transfer.MarkAsProcessing(result.TransferId);
+        if (!isNew)
+            await _unitOfWork.DisbursementTransfers.UpdateAsync(
+                transfer, transfer.RowVersion, cancellationToken);
 
         // Transition the loan to Active now that the gateway has accepted the transfer;
-        // the polling job later records UTR + completion timestamps.
-        loan.MarkDisbursed(result.TransferId, DateTime.UtcNow);
-        await _unitOfWork.Loans.UpdateAsync(loan, loan.RowVersion, cancellationToken);
+        // the polling job later records UTR + completion timestamps. A retry after the
+        // loan was already marked Active is a no-op on the loan side.
+        if (loan.Status == LoanStatus.PendingDisbursement)
+        {
+            loan.MarkDisbursed(result.TransferId, DateTime.UtcNow);
+            await _unitOfWork.Loans.UpdateAsync(loan, loan.RowVersion, cancellationToken);
+        }
 
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
