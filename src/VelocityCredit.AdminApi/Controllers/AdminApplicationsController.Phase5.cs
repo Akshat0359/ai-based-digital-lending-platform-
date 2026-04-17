@@ -121,15 +121,24 @@ public partial class AdminApplicationsController
     {
         LogAssigningApplication(id, request.AdminUserId);
 
-        // TODO: Wire to AssignApplicationCommand via MediatR
-        // var result = await _mediator.Send(new AssignApplicationCommand(id, request), cancellationToken);
-        // if (!result.IsSuccess)
-        //     return BadRequest(ApiResponse<object>.Fail(result.Error!));
-        // return Ok(ApiResponse<ApplicationAssignmentDto>.Ok(result.Value!, "Application assigned successfully"));
+        var result = await _mediator.Send(
+            new AssignApplicationToReviewerCommand(id, request.AdminUserId), cancellationToken);
 
-        await Task.CompletedTask;
-        return StatusCode(StatusCodes.Status501NotImplemented,
-            ApiResponse<object>.Fail("AssignApplicationCommand not yet implemented"));
+        if (!result.IsSuccess)
+        {
+            if (result.Error!.Contains("not found", StringComparison.OrdinalIgnoreCase))
+                return NotFound(ApiResponse<object>.Fail(result.Error!));
+            return BadRequest(ApiResponse<object>.Fail(result.Error!));
+        }
+
+        var dto = new ApplicationAssignmentDto
+        {
+            ApplicationId = result.Value,
+            AssignedToAdminId = request.AdminUserId,
+            AssignedToAdminName = request.AdminUserId.ToString(),
+            AssignedAt = DateTime.UtcNow,
+        };
+        return Ok(ApiResponse<ApplicationAssignmentDto>.Ok(dto, "Application assigned successfully"));
     }
 
     /// <summary>
@@ -156,15 +165,23 @@ public partial class AdminApplicationsController
 
         LogRequestingInfo(id, request.RequestedDocumentTypes.Count);
 
-        // TODO: Wire to RequestInfoCommand via MediatR
-        // var result = await _mediator.Send(new RequestInfoCommand(id, request), cancellationToken);
-        // if (!result.IsSuccess)
-        //     return BadRequest(ApiResponse<object>.Fail(result.Error!));
-        // return Ok(ApiResponse<RequestInfoResultDto>.Ok(result.Value!, "Information requested from applicant"));
+        var result = await _mediator.Send(
+            new RequestInfoCommand(
+                id,
+                request.RequestedDocumentTypes,
+                request.Message,
+                request.ResponseDeadlineDays),
+            cancellationToken);
 
-        await Task.CompletedTask;
-        return StatusCode(StatusCodes.Status501NotImplemented,
-            ApiResponse<object>.Fail("RequestInfoCommand not yet implemented"));
+        if (!result.IsSuccess)
+        {
+            if (result.Error!.Contains("not found", StringComparison.OrdinalIgnoreCase))
+                return NotFound(ApiResponse<object>.Fail(result.Error!));
+            return BadRequest(ApiResponse<object>.Fail(result.Error!));
+        }
+
+        return Ok(ApiResponse<RequestInfoResultDto>.Ok(
+            result.Value!, "Information requested from applicant"));
     }
 
     #region Phase 5 Logging
