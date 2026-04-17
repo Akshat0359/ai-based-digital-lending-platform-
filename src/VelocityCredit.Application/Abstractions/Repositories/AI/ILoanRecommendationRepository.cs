@@ -12,4 +12,7 @@ public interface ILoanRecommendationRepository
         LoanRecommendation recommendation, CancellationToken cancellationToken = default);
 
     Task UpdateAsync(LoanRecommendation recommendation, CancellationToken cancellationToken = default);
+
+    /// <summary>Returns the total count of recommendations across all borrowers.</summary>
+    Task<int> GetTotalCountAsync(CancellationToken cancellationToken = default);
 }

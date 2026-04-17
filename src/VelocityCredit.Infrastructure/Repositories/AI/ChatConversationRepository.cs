@@ -65,4 +65,11 @@ public class ChatConversationRepository : BaseRepository<ChatConversation>, ICha
         Context.Set<ChatMessage>().Add(message);
         return Task.FromResult(message);
     }
+
+    public async Task<int> GetTotalConversationCountAsync(CancellationToken cancellationToken = default) =>
+        await DbSet.AsNoTracking().CountAsync(cancellationToken);
+
+    public async Task<int> GetTotalMessageCountAsync(CancellationToken cancellationToken = default) =>
+        await Context.Set<ChatMessage>().AsNoTracking()
+            .CountAsync(m => m.Role != ChatRole.System, cancellationToken);
 }

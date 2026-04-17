@@ -34,4 +34,7 @@ public class FinancialHealthAssessmentRepository
         DbSet.Update(assessment);
         return Task.CompletedTask;
     }
+
+    public async Task<int> GetTotalCountAsync(CancellationToken cancellationToken = default) =>
+        await DbSet.AsNoTracking().CountAsync(cancellationToken);
 }

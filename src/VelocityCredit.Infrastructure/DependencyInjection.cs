@@ -5,6 +5,7 @@ using VelocityCredit.Application.Abstractions.Authentication;
 using VelocityCredit.Application.Abstractions.Repositories;
 using VelocityCredit.Application.Abstractions.Repositories.Lending;
 using VelocityCredit.Application.Abstractions.Repositories.Payments;
+using VelocityCredit.Application.AI.Services;
 using VelocityCredit.Application.Analytics;
 using VelocityCredit.Domain.ValueObjects;
 using VelocityCredit.Infrastructure.AI.Chatbot;
@@ -302,6 +303,9 @@ public static partial class DependencyInjection
         services.AddSingleton<ILoanRecommendationService, OnnxLoanRecommendationService>();
         services.AddSingleton<IAnomalyDetectionService, OnnxAnomalyDetectionService>();
         services.AddSingleton<IFinancialHealthService, OnnxFinancialHealthService>();
+
+        // Derived risk-factor / improvement-suggestion narrative (GAP_03 §2.5).
+        services.AddSingleton<IRiskFactorDeriver, RiskFactorDeriver>();
 
         // Chatbot — Scoped (per-request conversation context)
         services.AddSingleton<ChatbotKernelFactory>();

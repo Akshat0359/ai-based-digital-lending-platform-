@@ -16,4 +16,7 @@ public interface IFinancialHealthAssessmentRepository
 
     Task UpdateAsync(
         FinancialHealthAssessment assessment, CancellationToken cancellationToken = default);
+
+    /// <summary>Returns the total count of financial health assessments across all borrowers.</summary>
+    Task<int> GetTotalCountAsync(CancellationToken cancellationToken = default);
 }
