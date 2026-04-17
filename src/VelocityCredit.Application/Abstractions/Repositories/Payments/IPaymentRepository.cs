@@ -34,4 +34,12 @@ public interface IPaymentRepository
 
     /// <summary>Returns the count of payments matching the specified status with <c>InitiatedAt</c> before the cutoff time.</summary>
     Task<int> CountByStatusBeforeAsync(PaymentStatus status, DateTime initiatedBefore, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Returns all <see cref="PaymentStatus.Captured"/> and <see cref="PaymentStatus.Refunded"/>
+    /// payments whose <see cref="Payment.CapturedAt"/> falls within [<paramref name="from"/>, <paramref name="to"/>]
+    /// (inclusive). Used by reconciliation to compare DB payments against Razorpay settlements.
+    /// </summary>
+    Task<IReadOnlyList<Payment>> GetCapturedInRangeAsync(
+        DateTime from, DateTime to, CancellationToken cancellationToken = default);
 }

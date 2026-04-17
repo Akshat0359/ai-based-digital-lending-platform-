@@ -1,4 +1,7 @@
 using VelocityCredit.AdminApi.Authorization;
+using VelocityCredit.Application.Admin.Commands.Export;
+using VelocityCredit.Application.Admin.Commands.Reconciliation;
+using VelocityCredit.Application.Admin.Queries.Reconciliation;
 using VelocityCredit.Contracts.Admin;
 using VelocityCredit.Contracts.Common;
 using VelocityCredit.Domain.Enums;
@@ -47,7 +50,7 @@ public partial class AdminReconciliationController : ControllerBase
     [Authorize(Policy = AdminPolicyNames.Reconciliation.View)]
     [ProducesResponseType(typeof(ApiResponse<PagedResult<ReconciliationReportSummaryDto>>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status422UnprocessableEntity)]
-    public Task<IActionResult> GetReports(
+    public async Task<IActionResult> GetReports(
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
         [FromQuery] ReconciliationReportStatus? status = null,
@@ -60,23 +63,23 @@ public partial class AdminReconciliationController : ControllerBase
 
         if (from.HasValue && to.HasValue && from.Value > to.Value)
         {
-            IActionResult bad = UnprocessableEntity(
+            return UnprocessableEntity(
                 ApiResponse<object>.Fail("'from' date must be on or before 'to' date."));
-            return Task.FromResult(bad);
         }
 
         LogGettingReports(page, pageSize, status);
 
-        // TODO: dispatch GetReconciliationReportsQuery via MediatR when handler is implemented
-        // var result = await _mediator.Send(
-        //     new GetReconciliationReportsQuery(page, pageSize, status, from, to), cancellationToken);
+        var result = await _mediator.Send(
+            new GetReconciliationReportsQuery(page, pageSize, status, from, to),
+            cancellationToken);
 
-        var stub = PagedResult<ReconciliationReportSummaryDto>.Create(
-            [], page, pageSize, totalCount: 0);
+        if (!result.IsSuccess)
+        {
+            return UnprocessableEntity(ApiResponse<object>.Fail(result.Error!));
+        }
 
-        IActionResult ok = Ok(ApiResponse<PagedResult<ReconciliationReportSummaryDto>>.Ok(
-            stub, "Reconciliation reports retrieved successfully"));
-        return Task.FromResult(ok);
+        return Ok(ApiResponse<PagedResult<ReconciliationReportSummaryDto>>.Ok(
+            result.Value!, "Reconciliation reports retrieved successfully"));
     }
 
     /// <summary>
@@ -95,7 +98,7 @@ public partial class AdminReconciliationController : ControllerBase
     [ProducesResponseType(typeof(ApiResponse<ReconciliationReportDetailDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status501NotImplemented)]
-    public Task<IActionResult> GetReportDetail(
+    public async Task<IActionResult> GetReportDetail(
         [FromRoute] Guid id,
         [FromQuery] int itemPage = 1,
         [FromQuery] int itemPageSize = 20,
@@ -104,14 +107,21 @@ public partial class AdminReconciliationController : ControllerBase
     {
         LogGettingReportDetail(id);
 
-        // TODO: dispatch GetReconciliationReportDetailQuery via MediatR when handler is implemented
-        // var result = await _mediator.Send(
-        //     new GetReconciliationReportDetailQuery(id, Math.Max(1, itemPage),
-        //         Math.Clamp(itemPageSize, 1, 100), matchStatus), cancellationToken);
+        var result = await _mediator.Send(
+            new GetReconciliationReportDetailQuery(
+                id, Math.Max(1, itemPage), Math.Clamp(itemPageSize, 1, 100), matchStatus),
+            cancellationToken);
 
-        IActionResult notImpl = StatusCode(StatusCodes.Status501NotImplemented,
-            ApiResponse<object>.Fail("Reconciliation report detail handler not yet implemented."));
-        return Task.FromResult(notImpl);
+        if (!result.IsSuccess)
+        {
+            if (result.Error!.Contains("not found", StringComparison.OrdinalIgnoreCase))
+                return NotFound(ApiResponse<object>.Fail(result.Error!));
+
+            return BadRequest(ApiResponse<object>.Fail(result.Error!));
+        }
+
+        return Ok(ApiResponse<ReconciliationReportDetailDto>.Ok(
+            result.Value!, "Reconciliation report detail retrieved successfully"));
     }
 
     // ── Commands ──────────────────────────────────────────────────────────────
@@ -127,51 +137,51 @@ public partial class AdminReconciliationController : ControllerBase
     [Authorize(Policy = AdminPolicyNames.Reconciliation.Run)]
     [ProducesResponseType(typeof(ApiResponse<ReconciliationRunResultDto>), StatusCodes.Status202Accepted)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status422UnprocessableEntity)]
-    public Task<IActionResult> RunReconciliation(
+    public async Task<IActionResult> RunReconciliation(
         [FromBody] RunReconciliationRequest request,
         CancellationToken cancellationToken)
     {
         if (request.PeriodStart > request.PeriodEnd)
         {
-            IActionResult bad = UnprocessableEntity(
+            return UnprocessableEntity(
                 ApiResponse<object>.Fail("PeriodStart must be on or before PeriodEnd."));
-            return Task.FromResult(bad);
         }
 
         if (request.PeriodEnd > DateOnly.FromDateTime(DateTime.UtcNow))
         {
-            IActionResult bad = UnprocessableEntity(
+            return UnprocessableEntity(
                 ApiResponse<object>.Fail("PeriodEnd must not be in the future."));
-            return Task.FromResult(bad);
         }
 
         var daySpan = request.PeriodEnd.DayNumber - request.PeriodStart.DayNumber;
         if (daySpan > 90)
         {
-            IActionResult bad = UnprocessableEntity(
+            return UnprocessableEntity(
                 ApiResponse<object>.Fail("Reconciliation period must not exceed 90 days."));
-            return Task.FromResult(bad);
         }
 
         LogRunningReconciliation(request.PeriodStart, request.PeriodEnd);
 
-        // TODO: dispatch RunReconciliationCommand via MediatR when handler is implemented
-        // var result = await _mediator.Send(
-        //     new RunReconciliationCommand(request.PeriodStart, request.PeriodEnd,
-        //         request.IncludeSettlementData), cancellationToken);
+        var result = await _mediator.Send(
+            new RunReconciliationReportCommand(request.PeriodStart, request.PeriodEnd),
+            cancellationToken);
 
-        var stub = new ReconciliationRunResultDto
+        if (!result.IsSuccess)
         {
-            ReportId = Guid.NewGuid(),
-            Status = ReconciliationReportStatus.InProgress,
-            EstimatedCompletionAt = DateTime.UtcNow.AddMinutes(5),
+            return UnprocessableEntity(ApiResponse<object>.Fail(result.Error!));
+        }
+
+        var dto = new ReconciliationRunResultDto
+        {
+            ReportId = result.Value,
+            Status = ReconciliationReportStatus.Completed,
+            EstimatedCompletionAt = DateTime.UtcNow,
         };
 
-        IActionResult accepted = AcceptedAtAction(
+        return AcceptedAtAction(
             nameof(GetReportDetail),
-            new { id = stub.ReportId },
-            ApiResponse<ReconciliationRunResultDto>.Ok(stub, "Reconciliation run initiated"));
-        return Task.FromResult(accepted);
+            new { id = dto.ReportId },
+            ApiResponse<ReconciliationRunResultDto>.Ok(dto, "Reconciliation run completed"));
     }
 
     /// <summary>
@@ -186,20 +196,35 @@ public partial class AdminReconciliationController : ControllerBase
     [Authorize(Policy = AdminPolicyNames.Reconciliation.Resolve)]
     [ProducesResponseType(typeof(ApiResponse<ResolveReconciliationItemResultDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status501NotImplemented)]
-    public Task<IActionResult> ResolveItem(
+    public async Task<IActionResult> ResolveItem(
         [FromRoute] Guid id,
         [FromBody] ResolveReconciliationItemRequest request,
         CancellationToken cancellationToken)
     {
         LogResolvingItem(id, request.Resolution);
 
-        // TODO: dispatch ResolveReconciliationItemCommand via MediatR when handler is implemented
-        // var result = await _mediator.Send(
-        //     new ResolveReconciliationItemCommand(id, request.Resolution, request.Notes), cancellationToken);
+        var result = await _mediator.Send(
+            new ResolveReconciliationItemCommand(id, request.Resolution, request.Notes),
+            cancellationToken);
 
-        IActionResult notImpl = StatusCode(StatusCodes.Status501NotImplemented,
-            ApiResponse<object>.Fail("Resolve reconciliation item handler not yet implemented."));
-        return Task.FromResult(notImpl);
+        if (!result.IsSuccess)
+        {
+            if (result.Error!.Contains("not found", StringComparison.OrdinalIgnoreCase))
+                return NotFound(ApiResponse<object>.Fail(result.Error!));
+            return BadRequest(ApiResponse<object>.Fail(result.Error!));
+        }
+
+        var dto = new ResolveReconciliationItemResultDto
+        {
+            Id = result.Value,
+            MatchStatus = ReconciliationMatchStatus.Matched,
+            Resolution = request.Resolution,
+            ResolvedBy = User?.Identity?.Name ?? "admin",
+            ResolvedAt = DateTime.UtcNow,
+            Notes = request.Notes,
+        };
+
+        return Ok(ApiResponse<ResolveReconciliationItemResultDto>.Ok(dto, "Item resolved successfully"));
     }
 
     /// <summary>
@@ -213,19 +238,23 @@ public partial class AdminReconciliationController : ControllerBase
     [Authorize(Policy = AdminPolicyNames.Reconciliation.View)]
     [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status501NotImplemented)]
-    public Task<IActionResult> ExportReport(
+    public async Task<IActionResult> ExportReport(
         [FromRoute] Guid id,
         CancellationToken cancellationToken)
     {
         LogExportingReport(id);
 
-        // TODO: dispatch ExportReconciliationReportQuery via MediatR when handler is implemented
-        // var csv = await _mediator.Send(new ExportReconciliationReportQuery(id), cancellationToken);
-        // return File(csv, "text/csv", $"reconciliation-{id}.csv");
+        var result = await _mediator.Send(
+            new ExportReconciliationReportCommand(id, ExportFormat.CSV), cancellationToken);
 
-        IActionResult notImpl = StatusCode(StatusCodes.Status501NotImplemented,
-            ApiResponse<object>.Fail("Reconciliation report export handler not yet implemented."));
-        return Task.FromResult(notImpl);
+        if (!result.IsSuccess)
+        {
+            if (result.Error!.Contains("not found", StringComparison.OrdinalIgnoreCase))
+                return NotFound(ApiResponse<object>.Fail(result.Error!));
+            return BadRequest(ApiResponse<object>.Fail(result.Error!));
+        }
+
+        return File(result.Value!, "text/csv", $"reconciliation-{id}.csv");
     }
 
     /// <summary>
@@ -242,48 +271,43 @@ public partial class AdminReconciliationController : ControllerBase
     [ProducesResponseType(typeof(ApiResponse<SettlementUploadResultDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
     [RequestSizeLimit(10 * 1024 * 1024)]
-    public Task<IActionResult> UploadSettlement(
+    public async Task<IActionResult> UploadSettlement(
         IFormFile file,
         [FromForm] DateOnly settlementDate,
         CancellationToken cancellationToken)
     {
         if (file is null || file.Length == 0)
         {
-            IActionResult bad = BadRequest(ApiResponse<object>.Fail("A non-empty file is required."));
-            return Task.FromResult(bad);
+            return BadRequest(ApiResponse<object>.Fail("A non-empty file is required."));
         }
 
         if (!Path.GetExtension(file.FileName).Equals(".csv", StringComparison.OrdinalIgnoreCase))
         {
-            IActionResult bad = BadRequest(ApiResponse<object>.Fail("Only .csv files are accepted."));
-            return Task.FromResult(bad);
+            return BadRequest(ApiResponse<object>.Fail("Only .csv files are accepted."));
         }
 
         const long maxFileSize = 10L * 1024 * 1024;
         if (file.Length > maxFileSize)
         {
-            IActionResult bad = BadRequest(ApiResponse<object>.Fail("File size must not exceed 10 MB."));
-            return Task.FromResult(bad);
+            return BadRequest(ApiResponse<object>.Fail("File size must not exceed 10 MB."));
         }
 
         LogUploadingSettlement(settlementDate, file.Length);
 
-        // TODO: dispatch UploadSettlementCommand via MediatR when handler is implemented
-        // var result = await _mediator.Send(
-        //     new UploadSettlementCommand(file, settlementDate), cancellationToken);
+        using var ms = new MemoryStream();
+        await file.CopyToAsync(ms, cancellationToken);
 
-        var stub = new SettlementUploadResultDto
+        var result = await _mediator.Send(
+            new UploadSettlementCommand(ms.ToArray(), file.FileName, settlementDate),
+            cancellationToken);
+
+        if (!result.IsSuccess)
         {
-            UploadId = Guid.NewGuid(),
-            TotalRows = 0,
-            ValidRows = 0,
-            SkippedRows = 0,
-            Warnings = [],
-        };
+            return BadRequest(ApiResponse<object>.Fail(result.Error!));
+        }
 
-        IActionResult ok = Ok(ApiResponse<SettlementUploadResultDto>.Ok(
-            stub, "Settlement file uploaded — processing stubbed"));
-        return Task.FromResult(ok);
+        return Ok(ApiResponse<SettlementUploadResultDto>.Ok(
+            result.Value!, "Settlement file processed successfully"));
     }
 
     #region Logging
