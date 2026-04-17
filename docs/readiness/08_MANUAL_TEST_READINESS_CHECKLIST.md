@@ -9,8 +9,8 @@
 - [ ] .NET 10 SDK installed (`dotnet --version` ≥ 10.0)
 - [ ] Docker Desktop running (required for the Aspire SQL Server container)
 - [ ] Repo clones and builds cleanly: `dotnet build VelocityCredit.sln` → 0 errors
-- [ ] All existing tests pass: `dotnet test` → 1990 passed, 1 skipped (current baseline)
-- [ ] Aspire boots: `dotnet run --project src/VelocityCredit.AppHost` → Aspire dashboard reachable at http://localhost:15001
+- [ ] All existing tests pass: `dotnet test` completes successfully (refer to CI for the current expected pass count rather than embedding it here)
+- [ ] Aspire boots: `dotnet run --project src/VelocityCredit.AppHost` → Aspire dashboard reachable (typically http://localhost:15001 — check the Aspire host console output for the actual port if 15001 is in use)
 
 ---
 

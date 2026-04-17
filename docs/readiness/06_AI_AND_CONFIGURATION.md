@@ -113,12 +113,14 @@ dotnet user-secrets set "AI:OpenAI:ApiKey" "sk-..."
   "AI": {
     "Chatbot": {
       "Provider": "Ollama",
-      "ModelId": "llama3.1",
-      "Endpoint": "http://localhost:11434"
+      "OllamaEndpoint": "http://localhost:11434",
+      "OllamaModel": "llama3.1:8b"
     }
   }
 }
 ```
+
+> The chatbot kernel reads `AI:Chatbot:OllamaEndpoint` and `AI:Chatbot:OllamaModel` (see `ChatbotKernelFactory`). Using `Endpoint` / `ModelId` here will silently leave the Ollama endpoint unset and the kernel will fall back to the OpenAI provider (or FAQ-only if no key is set).
 
 ---
 

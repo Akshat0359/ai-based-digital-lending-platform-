@@ -135,7 +135,7 @@
 |--------|----------|-------------|
 | **Database** | Aspire / appsettings | All features |
 | **OpenAI API Key** | `AI:OpenAI:ApiKey` (User Secrets / env var) — shared by chatbot + transaction categorization | Full chatbot testing + GPT-based transaction categorization |
-| **Razorpay Keys** | `Razorpay:KeyId`, `KeySecret`, `WebhookSecret` | Payment testing |
+| **Razorpay Keys** | `Razorpay:KeyId`, `Razorpay:KeySecret`, `Razorpay:WebhookSecret` | Payment testing |
 | **ONNX Models** | `AI:ModelsPath` directory | AI credit scoring, health, recommendations, anomaly detection |
 
 ### Configuration Checklist

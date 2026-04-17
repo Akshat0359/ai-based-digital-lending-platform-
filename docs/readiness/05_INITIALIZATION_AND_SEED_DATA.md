@@ -71,15 +71,22 @@ dotnet ef database update \
   --project src/VelocityCredit.Infrastructure \
   --startup-project src/VelocityCredit.Api
 
-# 2. Create an admin user (one-off)
-#    via the InitializationController, e.g.:
-curl -X POST http://localhost:<admin-api-port>/admin/initialization/seed \
+# 2. Bootstrap the super admin user (one-off; can only be called when no users exist)
+#    Endpoint: POST /api/v1/admin/initialization/initialize on the AdminApi.
+#    Request body matches InitializeSystemRequest (userName, email, password).
+curl -X POST "http://localhost:<admin-api-port>/api/v1/admin/initialization/initialize" \
   -H "Content-Type: application/json" \
-  -d '{ "adminEmail": "admin@velocitycredit.com", "adminPassword": "Admin@12345" }'
+  -d '{
+        "userName": "superadmin",
+        "email": "admin@velocitycredit.com",
+        "password": "Admin@12345!"
+      }'
 
 # 3. (Optional) Confirm loan products
 curl http://localhost:<api-port>/api/v1/loan-products?pageSize=100
 ```
+
+> Step 2 creates the 5 system roles (Guest, User, Manager, Administrator, SuperAdmin) and a SuperAdmin user. It rejects subsequent calls — re-running it after users exist returns a 400. Find the actual `<admin-api-port>` and `<api-port>` in the Aspire dashboard.
 
 Document these exact commands verbatim in testing doc 1 §2.
 
