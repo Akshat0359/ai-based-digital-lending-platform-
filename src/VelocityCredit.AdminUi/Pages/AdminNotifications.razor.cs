@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Components;
 using MudBlazor;
+using VelocityCredit.AdminApiClient.Exceptions;
 using VelocityCredit.AdminApiClient.Services;
 using VelocityCredit.AdminUi.Components;
 using VelocityCredit.Contracts.Notifications;
@@ -124,9 +125,14 @@ public partial class AdminNotifications : ComponentBase
             else
             {
                 Snackbar.Add(
-                    response.Message ?? "Retry failed — the backend command is not yet implemented.",
+                    response.Message ?? "Retry is not yet implemented on the backend.",
                     Severity.Warning);
             }
+        }
+        catch (ValidationException ex)
+        {
+            // Backend currently returns 400 with a stub message; surface it as a warning.
+            Snackbar.Add(ex.Message, Severity.Warning);
         }
         catch (Exception ex)
         {

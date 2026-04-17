@@ -25,7 +25,8 @@
                           RequiredError="Account number is required"
                           Validation="@((string? v) => ValidateAccountNumber(v))"
                           InputMode="InputMode.numeric"
-                          MaxLength="30"
+                          HelperText="6–20 digits"
+                          MaxLength="20"
                           Class="mb-3" />
 
             <MudTextField @bind-Value="ifsc"

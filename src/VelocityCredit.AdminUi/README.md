@@ -95,6 +95,13 @@ protected override async Task OnParametersSetAsync()
 }
 ```
 
+For pages that accept the route parameter as **optional** (e.g.
+`AdminDisbursements` served at both `/admin/disbursements` and
+`/admin/disbursements/loan/{LoanIdRoute}`), additionally clear the loaded-entity
+state when the parameter transitions from a value back to null. Without this,
+navigating from the deep-link to the base route continues to render data for
+the previously selected entity and lets admins act on stale context.
+
 ## Building / running
 
 This library has no runnable entry point; build the host project:

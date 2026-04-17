@@ -21,7 +21,7 @@
                      Icon="@Icons.Material.Filled.MarkEmailUnread"
                      Variant="Variant.Filled"
                      Size="Size.Medium">
-                @((unreadCount?.Count ?? 0).ToString("N0")) unread
+                @((unreadCount?.Count ?? 0).ToString("N0")) pending delivery
             </MudChip>
             <MudButton Variant="Variant.Outlined"
                        Color="Color.Default"
@@ -57,7 +57,7 @@
             <MudTh>Type</MudTh>
             <MudTh>Subject</MudTh>
             <MudTh>Body</MudTh>
-            <MudTh Style="width: 96px;">Read</MudTh>
+            <MudTh Style="width: 112px;">Delivery</MudTh>
             <MudTh>Created</MudTh>
             <MudTh Style="width: 96px;">Actions</MudTh>
         </HeaderContent>
@@ -89,16 +89,16 @@
                     @NotificationDisplay.Truncate(context.Body)
                 </MudText>
             </MudTd>
-            <MudTd DataLabel="Read">
+            <MudTd DataLabel="Delivery">
                 @if (context.IsRead)
                 {
                     <MudChip T="string" Size="Size.Small" Color="Color.Success" Variant="Variant.Outlined"
-                             Icon="@Icons.Material.Filled.DoneAll">Read</MudChip>
+                             Icon="@Icons.Material.Filled.DoneAll">Delivered</MudChip>
                 }
                 else
                 {
                     <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Filled"
-                             Icon="@Icons.Material.Filled.MarkEmailUnread">Unread</MudChip>
+                             Icon="@Icons.Material.Filled.MarkEmailUnread">Pending</MudChip>
                 }
             </MudTd>
             <MudTd DataLabel="Created">
@@ -112,11 +112,11 @@
                 }
             </MudTd>
             <MudTd DataLabel="Actions">
-                <MudTooltip Text="Retry delivery">
+                <MudTooltip Text="@(context.IsRead ? "Already delivered" : "Retry delivery")">
                     <MudIconButton Icon="@Icons.Material.Filled.Replay"
                                    Size="Size.Small"
                                    Color="Color.Primary"
-                                   Disabled="@(retryingId == context.Id)"
+                                   Disabled="@(context.IsRead || retryingId == context.Id)"
                                    OnClick="@(() => RetryAsync(context))" />
                 </MudTooltip>
             </MudTd>

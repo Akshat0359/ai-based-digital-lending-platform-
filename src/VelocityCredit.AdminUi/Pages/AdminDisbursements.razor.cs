@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Components;
 using MudBlazor;
+using VelocityCredit.AdminApiClient.Exceptions;
 using VelocityCredit.AdminApiClient.Services;
 using VelocityCredit.AdminUi.Components;
 using VelocityCredit.Contracts.Admin;
@@ -45,12 +46,26 @@ public partial class AdminDisbursements : ComponentBase
     /// <remarks>
     /// Loading is driven from <see cref="OnParametersSetAsync"/> so the page
     /// reacts to route-parameter changes when Blazor reuses the component
-    /// instance between <c>/admin/disbursements/loan/{A}</c> and <c>{B}</c>.
+    /// instance between <c>/admin/disbursements/loan/{A}</c> and <c>{B}</c>,
+    /// and — critically — clears state when navigating back to the base
+    /// <c>/admin/disbursements</c> route so the admin is not shown stale data
+    /// for the previously deep-linked loan.
     /// </remarks>
     protected override async Task OnParametersSetAsync()
     {
         if (LoanIdRoute is null || LoanIdRoute == Guid.Empty)
+        {
+            // Navigated from deep-link → base route; clear any prior loan context.
+            if (loadedLoanId is not null)
+            {
+                loadedLoanId = null;
+                currentLoanId = null;
+                loanIdInput = null;
+                disbursement = null;
+                errorMessage = null;
+            }
             return;
+        }
 
         if (LoanIdRoute == loadedLoanId)
             return;
@@ -100,13 +115,19 @@ public partial class AdminDisbursements : ComponentBase
             {
                 disbursement = response.Data;
             }
-            else if (IsNotFound(response))
-            {
-                disbursement = null;
-            }
             else
             {
                 errorMessage = response.Message ?? "Failed to load disbursement.";
+            }
+        }
+        catch (ResourceNotFoundException)
+        {
+            // No disbursement on file for this loan is a valid state — the
+            // page renders the "initiate" CTA rather than surfacing an error.
+            if (currentLoanId == targetLoanId)
+            {
+                disbursement = null;
+                errorMessage = null;
             }
         }
         catch (Exception ex)
@@ -167,6 +188,11 @@ public partial class AdminDisbursements : ComponentBase
                 Snackbar.Add(errorMessage, Severity.Error);
             }
         }
+        catch (ValidationException ex)
+        {
+            errorMessage = ex.Message;
+            Snackbar.Add(ex.Message, Severity.Warning);
+        }
         catch (Exception ex)
         {
             errorMessage = $"Error initiating disbursement: {ex.Message}";
@@ -196,9 +222,14 @@ public partial class AdminDisbursements : ComponentBase
             else
             {
                 Snackbar.Add(
-                    response.Message ?? "Retry failed — the backend command is not yet implemented.",
+                    response.Message ?? "Retry is not yet implemented on the backend.",
                     Severity.Warning);
             }
+        }
+        catch (ValidationException ex)
+        {
+            // Backend currently returns 400 with a stub message; surface it as a warning.
+            Snackbar.Add(ex.Message, Severity.Warning);
         }
         catch (Exception ex)
         {
@@ -222,13 +253,5 @@ public partial class AdminDisbursements : ComponentBase
             _ => "var(--mud-palette-info)"
         };
         return $"border-left: 4px solid {cssColor}; height: 100%;";
-    }
-
-    private static bool IsNotFound<T>(VelocityCredit.Contracts.Common.ApiResponse<T> response)
-    {
-        if (response.Success) return false;
-        var msg = response.Message;
-        return !string.IsNullOrEmpty(msg)
-            && msg.Contains("not found", StringComparison.OrdinalIgnoreCase);
     }
 }
