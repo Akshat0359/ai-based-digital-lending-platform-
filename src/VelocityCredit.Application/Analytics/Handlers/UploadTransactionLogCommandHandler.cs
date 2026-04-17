@@ -271,7 +271,7 @@ public class UploadTransactionLogCommandHandler
 
     private static bool IsTransferCategory(string category) =>
         string.Equals(category, TransactionCategoryTaxonomy.TransferInterAccount, StringComparison.OrdinalIgnoreCase)
-        || string.Equals(category, "Transfer", StringComparison.OrdinalIgnoreCase);
+        || string.Equals(category, TransactionCategoryTaxonomy.LegacyTransfer, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Resolves file extension into domain file format enum.
