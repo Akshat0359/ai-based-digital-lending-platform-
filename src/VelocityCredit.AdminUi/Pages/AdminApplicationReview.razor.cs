@@ -1,18 +1,17 @@
 using Microsoft.AspNetCore.Components;
 using MudBlazor;
-using VelocityCredit.ApiClient.Services;
+using VelocityCredit.AdminApiClient.Services;
 using VelocityCredit.Contracts.Admin;
 using VelocityCredit.Contracts.Lending;
 using VelocityCredit.Domain.Enums;
 
-namespace VelocityCredit.Ui.Pages;
+namespace VelocityCredit.AdminUi.Pages;
 
 public partial class AdminApplicationReview : ComponentBase
 {
     [Parameter] public Guid ApplicationId { get; set; }
 
     [Inject] public IAdminApplicationsApiClient AdminApplicationsApiClient { get; set; } = default!;
-    [Inject] public ILoanApplicationsApiClient LoanApplicationsApiClient { get; set; } = default!;
     [Inject] public NavigationManager NavigationManager { get; set; } = default!;
     [Inject] public ISnackbar Snackbar { get; set; } = default!;
     [Inject] public IDialogService DialogService { get; set; } = default!;
@@ -94,7 +93,7 @@ public partial class AdminApplicationReview : ComponentBase
                 ApprovalConditions = data.Conditions
             };
 
-            var response = await LoanApplicationsApiClient.ReviewApplicationAsync(ApplicationId, request);
+            var response = await AdminApplicationsApiClient.ReviewAsync(ApplicationId, request);
 
             if (response is { Success: true })
             {
@@ -147,7 +146,7 @@ public partial class AdminApplicationReview : ComponentBase
                 Notes = reason
             };
 
-            var response = await LoanApplicationsApiClient.ReviewApplicationAsync(ApplicationId, request);
+            var response = await AdminApplicationsApiClient.ReviewAsync(ApplicationId, request);
 
             if (response is { Success: true })
             {

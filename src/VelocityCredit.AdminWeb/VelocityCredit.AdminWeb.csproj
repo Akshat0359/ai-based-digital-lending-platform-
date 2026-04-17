@@ -17,6 +17,7 @@
 
         <ItemGroup>
           <ProjectReference Include="..\VelocityCredit.AdminApiClient\VelocityCredit.AdminApiClient.csproj" />
+          <ProjectReference Include="..\VelocityCredit.AdminUi\VelocityCredit.AdminUi.csproj" />
           <ProjectReference Include="..\VelocityCredit.Ui\VelocityCredit.Ui.csproj" />
         </ItemGroup>
 

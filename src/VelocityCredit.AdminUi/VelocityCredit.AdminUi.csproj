@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AddRazorSupportForMvc>true</AddRazorSupportForMvc>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <SupportedPlatform Include="browser" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Components.Authorization" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.Web" />
+    <PackageReference Include="MudBlazor" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\VelocityCredit.AdminApiClient\VelocityCredit.AdminApiClient.csproj" />
+    <ProjectReference Include="..\VelocityCredit.ApiClient\VelocityCredit.ApiClient.csproj" />
+    <ProjectReference Include="..\VelocityCredit.Contracts\VelocityCredit.Contracts.csproj" />
+    <ProjectReference Include="..\VelocityCredit.Ui\VelocityCredit.Ui.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,5 +1,6 @@
 using MediatR;
 using Microsoft.Extensions.Logging;
+using VelocityCredit.Application.Abstractions;
 using VelocityCredit.Application.Common;
 using VelocityCredit.Contracts.AI;
 
@@ -8,20 +9,29 @@ namespace VelocityCredit.Application.AI.Queries.GetAiDashboard;
 public class GetAiDashboardQueryHandler
     : IRequestHandler<GetAiDashboardQuery, Result<AiDashboardResponseDto>>
 {
+    private readonly IUnitOfWork _unitOfWork;
     private readonly ILogger<GetAiDashboardQueryHandler> _logger;
 
-    public GetAiDashboardQueryHandler(ILogger<GetAiDashboardQueryHandler> logger)
+    public GetAiDashboardQueryHandler(
+        IUnitOfWork unitOfWork,
+        ILogger<GetAiDashboardQueryHandler> logger)
     {
+        _unitOfWork = unitOfWork;
         _logger = logger;
     }
 
-    public Task<Result<AiDashboardResponseDto>> Handle(
+    public async Task<Result<AiDashboardResponseDto>> Handle(
         GetAiDashboardQuery request,
         CancellationToken cancellationToken)
     {
         _logger.LogInformation("Admin requested AI dashboard data");
 
-        // Return placeholder data — real implementation will query model registry
+        // Total credit-scoring predictions = total credit assessments in the system.
+        // Other model totals are not yet backed by telemetry; return 0 until the
+        // model registry + prediction audit pipeline is wired up (Phase 5).
+        var (_, totalCreditAssessments) = await _unitOfWork.CreditAssessments
+            .GetAllPagedAsync(page: 1, pageSize: 1, cancellationToken);
+
         var dashboard = new AiDashboardResponseDto
         {
             Models =
@@ -31,8 +41,8 @@ public class GetAiDashboardQueryHandler
                     Name = "credit_scoring",
                     Version = "v1",
                     Status = "Active",
-                    TotalPredictions = 0,
-                    AverageInferenceMs = 0
+                    TotalPredictions = totalCreditAssessments,
+                    AverageInferenceMs = 0,
                 },
                 new ModelStatusDto
                 {
@@ -40,7 +50,7 @@ public class GetAiDashboardQueryHandler
                     Version = "v1",
                     Status = "Active",
                     TotalPredictions = 0,
-                    AverageInferenceMs = 0
+                    AverageInferenceMs = 0,
                 },
                 new ModelStatusDto
                 {
@@ -48,7 +58,7 @@ public class GetAiDashboardQueryHandler
                     Version = "v1",
                     Status = "Active",
                     TotalPredictions = 0,
-                    AverageInferenceMs = 0
+                    AverageInferenceMs = 0,
                 },
                 new ModelStatusDto
                 {
@@ -56,13 +66,14 @@ public class GetAiDashboardQueryHandler
                     Version = "v3",
                     Status = "Active",
                     TotalPredictions = 0,
-                    AverageInferenceMs = 0
+                    AverageInferenceMs = 0,
                 }
             ],
             ChatbotUsage = new ChatbotUsageDto(),
-            RecentAlerts = new AlertSummaryDto()
+            RecentAlerts = new AlertSummaryDto(),
         };
 
-        return Task.FromResult(Result<AiDashboardResponseDto>.Success(dashboard));
+        return Result<AiDashboardResponseDto>.Success(dashboard);
     }
 }
+
