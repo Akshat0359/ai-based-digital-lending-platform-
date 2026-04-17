@@ -1,0 +1,86 @@
+@*
+    Hero section for the VelocityCredit landing page.
+    Headline, lead copy, CTAs and a floating visual on the right.
+    Anonymous visitors see Log in / Get started CTAs, authenticated users
+    see a shortcut into the Dashboard.
+*@
+<section class="vc-landing-hero" aria-labelledby="vc-landing-hero-heading">
+    <div class="vc-landing-hero-bg" aria-hidden="true"></div>
+    <div class="vc-landing-hero-grid" aria-hidden="true"></div>
+
+    <div class="vc-landing-container vc-landing-hero-inner">
+        <div>
+            <span class="vc-landing-hero-eyebrow vc-landing-animate-in">
+                <span aria-hidden="true">✨</span>
+                AI-powered lending, built for speed
+            </span>
+
+            <h1 id="vc-landing-hero-heading" class="vc-landing-hero-title vc-landing-animate-in vc-landing-animate-delay-1">
+                Credit at the speed of
+                <span class="vc-landing-hero-title-accent">ambition.</span>
+            </h1>
+
+            <p class="vc-landing-hero-lead vc-landing-animate-in vc-landing-animate-delay-2">
+                VelocityCredit helps you apply for loans, track EMIs and get personalized
+                financial insights &mdash; all in one modern, secure platform powered by
+                real-time credit assessment.
+            </p>
+
+            <div class="vc-landing-hero-actions vc-landing-animate-in vc-landing-animate-delay-3">
+                <AuthorizeView>
+                    <Authorized>
+                        <a class="vc-landing-btn vc-landing-btn-primary" href="/dashboard">
+                            Open Dashboard
+                            <span aria-hidden="true">&rarr;</span>
+                        </a>
+                        <a class="vc-landing-btn vc-landing-btn-ghost" href="/loans/apply">Apply for a loan</a>
+                    </Authorized>
+                    <NotAuthorized>
+                        <a class="vc-landing-btn vc-landing-btn-primary" href="/register">
+                            Create your account
+                            <span aria-hidden="true">&rarr;</span>
+                        </a>
+                        <a class="vc-landing-btn vc-landing-btn-ghost" href="/login">I already have one</a>
+                    </NotAuthorized>
+                </AuthorizeView>
+            </div>
+
+            <div class="vc-landing-hero-trust vc-landing-animate-in vc-landing-animate-delay-4">
+                <span class="vc-landing-hero-trust-dots" aria-hidden="true">
+                    <span></span><span></span><span></span>
+                </span>
+                Bank-grade security &middot; Instant decisions &middot; Zero hidden fees
+            </div>
+        </div>
+
+        <div class="vc-landing-hero-visual" aria-hidden="true">
+            <div class="vc-landing-float-card vc-landing-float-card-primary">
+                <div class="vc-landing-float-card-label">Pre-approved limit</div>
+                <div class="vc-landing-float-card-value">₹ 4,50,000</div>
+                <div class="vc-landing-float-card-bar"><div class="vc-landing-float-card-bar-inner"></div></div>
+                <div class="vc-landing-float-card-meta">
+                    <span>Credit score 782</span>
+                    <span>9.4% p.a.</span>
+                </div>
+            </div>
+
+            <div class="vc-landing-float-card vc-landing-float-card-secondary">
+                <div class="vc-landing-float-card-label">EMI this month</div>
+                <div class="vc-landing-float-card-value">₹ 12,480</div>
+                <div class="vc-landing-float-card-meta">
+                    <span>Auto-debit on 5th</span>
+                    <span style="color: var(--vc-landing-accent-2);">On track</span>
+                </div>
+            </div>
+
+            <div class="vc-landing-float-card vc-landing-float-card-tertiary">
+                <div class="vc-landing-float-card-label">AI insight</div>
+                <div class="vc-landing-float-card-value">Save ₹ 2,300 / mo</div>
+                <div class="vc-landing-float-card-meta">
+                    <span>Refinance suggestion</span>
+                    <span>New</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>

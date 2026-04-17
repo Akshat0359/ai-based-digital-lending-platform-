@@ -1,0 +1,32 @@
+@*
+    Top navigation bar for the public landing page.
+    Transparent by default, turns into a frosted translucent bar when the user
+    scrolls (toggled from landing.js via the `.is-scrolled` class).
+*@
+<header class="vc-landing-nav" role="banner">
+    <div class="vc-landing-container vc-landing-nav-inner">
+        <a href="/" class="vc-landing-brand" aria-label="VelocityCredit home">
+            <span class="vc-landing-brand-mark" aria-hidden="true">V</span>
+            <span>VelocityCredit</span>
+        </a>
+
+        <nav class="vc-landing-nav-links" aria-label="Primary">
+            <a href="#features" class="vc-landing-nav-link">Features</a>
+            <a href="#how-it-works" class="vc-landing-nav-link">How it works</a>
+            <a href="#products" class="vc-landing-nav-link">Products</a>
+            <a href="#testimonials" class="vc-landing-nav-link">Reviews</a>
+        </nav>
+
+        <div class="vc-landing-nav-cta">
+            <AuthorizeView>
+                <Authorized>
+                    <a class="vc-landing-btn vc-landing-btn-primary" href="/dashboard">Go to Dashboard</a>
+                </Authorized>
+                <NotAuthorized>
+                    <a class="vc-landing-nav-link" href="/login">Log in</a>
+                    <a class="vc-landing-btn vc-landing-btn-primary" href="/register">Get started</a>
+                </NotAuthorized>
+            </AuthorizeView>
+        </div>
+    </div>
+</header>

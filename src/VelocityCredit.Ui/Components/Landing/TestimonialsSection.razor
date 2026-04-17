@@ -1,0 +1,50 @@
+@*
+    Customer testimonials section with scroll-reveal cards.
+*@
+<section id="testimonials" class="vc-landing-section" aria-labelledby="vc-landing-testimonials-heading">
+    <div class="vc-landing-container">
+        <ScrollReveal>
+            <div class="vc-landing-section-header">
+                <span class="vc-landing-section-eyebrow">Testimonials</span>
+                <h2 id="vc-landing-testimonials-heading" class="vc-landing-section-title">
+                    Loved by thousands of borrowers.
+                </h2>
+            </div>
+        </ScrollReveal>
+
+        <div class="vc-landing-testimonials">
+            @foreach (var t in Testimonials)
+            {
+                <ScrollReveal Delay="t.Delay">
+                    <figure class="vc-landing-testimonial">
+                        <blockquote class="vc-landing-testimonial-quote">&ldquo;@t.Quote&rdquo;</blockquote>
+                        <figcaption class="vc-landing-testimonial-author">
+                            <div class="vc-landing-testimonial-avatar" aria-hidden="true">@t.Initial</div>
+                            <div>
+                                <div class="vc-landing-testimonial-name">@t.Name</div>
+                                <div class="vc-landing-testimonial-role">@t.Role</div>
+                            </div>
+                        </figcaption>
+                    </figure>
+                </ScrollReveal>
+            }
+        </div>
+    </div>
+</section>
+
+@code {
+    private record TestimonialItem(string Quote, string Name, string Role, string Initial, int Delay);
+
+    private static readonly TestimonialItem[] Testimonials = new[]
+    {
+        new TestimonialItem(
+            "I got a pre-approved offer in under two minutes. The EMI calculator helped me pick a tenure that actually fits my budget.",
+            "Priya Ramesh", "Product Designer", "P", 0),
+        new TestimonialItem(
+            "The AI insights flagged a refinance opportunity I'd have missed. Saved me nearly two thousand every month.",
+            "Arjun Mehta", "Small Business Owner", "A", 100),
+        new TestimonialItem(
+            "Transparent, fast, and genuinely useful. VelocityCredit made borrowing feel modern for the first time.",
+            "Nisha Kapoor", "Senior Engineer", "N", 200)
+    };
+}

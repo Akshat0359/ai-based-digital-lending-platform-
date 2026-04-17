@@ -1,24 +1,67 @@
 @page "/"
-@attribute [Authorize]
+@layout LandingLayout
+@inject IJSRuntime JS
+@implements IAsyncDisposable
 
-<PageTitle>Home</PageTitle>
+<PageTitle>VelocityCredit &mdash; Modern, AI-powered lending</PageTitle>
 
-<AuthorizeView>
-    <Authorized>
-        <MudText Typo="Typo.h3" GutterBottom="true">Welcome, @context.User.Identity?.Name!</MudText>
-        <MudText Class="mb-8">You have successfully logged into VelocityCredit.</MudText>
+<HeroSection />
+<FeaturesSection />
+<HowItWorksSection />
+<StatsSection />
+<ProductsSection />
+<TestimonialsSection />
+<div class="vc-landing-section">
+    <div class="vc-landing-container">
+        <CtaSection />
+    </div>
+</div>
 
-        <MudPaper Class="pa-4 mb-4">
-            <MudText Typo="Typo.h6" GutterBottom="true">Your Profile</MudText>
-            <MudText>Email: @context.User.FindFirst("email")?.Value</MudText>
-            <MudText>Roles: @string.Join(", ", context.User.Claims.Where(c => c.Type == "role").Select(c => c.Value))</MudText>
-        </MudPaper>
+@code {
+    /// <summary>
+    /// Initializes the landing JavaScript helpers (scroll reveal, nav scroll, count-up)
+    /// after each render so DOM nodes added by Blazor are observed.
+    /// <c>window.vcLanding.init()</c> is idempotent and safe to re-run.
+    /// </summary>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("vcLanding.init");
+        }
+        catch (JSDisconnectedException)
+        {
+            // Expected if the circuit / component is disposed during async initialization.
+        }
+        catch (TaskCanceledException)
+        {
+            // Expected during prerendering or when the user navigates away quickly.
+        }
+        catch (JSException)
+        {
+            // vcLanding not yet loaded (e.g. script still downloading); will retry on next render.
+        }
+    }
 
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" Href="/products" StartIcon="@Icons.Material.Filled.ShoppingCart">
-            View Products
-        </MudButton>
-    </Authorized>
-    <NotAuthorized>
-        <RedirectToLogin />
-    </NotAuthorized>
-</AuthorizeView>
+    /// <summary>
+    /// Tears down any DOM listeners/observers created by the landing script when
+    /// the user navigates away from the landing page.
+    /// </summary>
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("vcLanding.dispose");
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+        catch (TaskCanceledException)
+        {
+        }
+        catch (JSException)
+        {
+        }
+    }
+}
+
