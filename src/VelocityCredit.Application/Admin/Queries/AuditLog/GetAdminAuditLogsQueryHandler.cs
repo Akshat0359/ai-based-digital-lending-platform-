@@ -49,6 +49,23 @@ public sealed class GetAdminAuditLogsQueryHandler
             ? new DateTimeOffset(DateTime.SpecifyKind(request.To.Value, DateTimeKind.Utc))
             : null;
 
+        // Severity is derived from Action, so we expand it to the matching
+        // action set and hand the expansion to the repository. This keeps
+        // filtering + paging consistent (previously the handler filtered
+        // post-page, producing a TotalCount that did not match Items and
+        // dropping matches on other pages).
+        IReadOnlyCollection<AdminAction>? severityActions = null;
+        if (request.Severity.HasValue)
+        {
+            severityActions = AdminActionCatalogue.ActionsForSeverity(request.Severity.Value);
+            if (severityActions.Count == 0)
+            {
+                // No action maps to this severity → empty page.
+                return PagedResult<AdminAuditLogDto>.Create(
+                    Array.Empty<AdminAuditLogDto>(), page, pageSize, 0);
+            }
+        }
+
         var (items, totalCount) = await _unitOfWork.AdminAuditLogs.GetPagedAsync(
             adminUserId: request.AdminUserId,
             action: actionFilter,
@@ -59,29 +76,21 @@ public sealed class GetAdminAuditLogsQueryHandler
             isSuccess: null,
             pageNumber: page,
             pageSize: pageSize,
-            ct: cancellationToken);
+            ct: cancellationToken,
+            targetEntityId: request.EntityId,
+            actions: severityActions);
 
         var materialised = items.ToList();
 
-        // Additional in-memory filters the repository does not know about.
-        if (request.EntityId.HasValue)
-        {
-            materialised = materialised.Where(l => l.TargetEntityId == request.EntityId.Value).ToList();
-        }
-
-        if (request.Severity.HasValue)
-        {
-            materialised = materialised.Where(l => MapSeverity(l.Action) == request.Severity.Value).ToList();
-        }
-
         var adminIds = materialised.Select(l => l.AdminUserId).Distinct().ToList();
         var users = new Dictionary<Guid, ApplicationUser>();
-        foreach (var id in adminIds)
+        if (adminIds.Count > 0)
         {
-            var user = await _unitOfWork.Users.GetByIdAsync(id, cancellationToken);
-            if (user is not null)
+            // Single batch lookup avoids the N+1 round-trip per audit page.
+            var loaded = await _unitOfWork.Users.GetByIdsAsync(adminIds, cancellationToken);
+            foreach (var user in loaded)
             {
-                users[id] = user;
+                users[user.Id] = user;
             }
         }
 
@@ -110,7 +119,7 @@ public sealed class GetAdminAuditLogsQueryHandler
             Action = entry.Action.ToString(),
             EntityType = entry.TargetEntityType,
             EntityId = entry.TargetEntityId == Guid.Empty ? null : entry.TargetEntityId,
-            Severity = MapSeverity(entry.Action),
+            Severity = AdminActionCatalogue.SeverityOf(entry.Action),
             OldValue = entry.PreviousState,
             NewValue = entry.NewState,
             IpAddress = entry.IpAddress,
@@ -119,24 +128,6 @@ public sealed class GetAdminAuditLogsQueryHandler
         };
     }
 
-    internal static AuditSeverity MapSeverity(AdminAction action) => action switch
-    {
-        AdminAction.ApplicationRejected => AuditSeverity.Critical,
-        AdminAction.ApplicationBatchRejected => AuditSeverity.Critical,
-        AdminAction.KycRejected => AuditSeverity.Critical,
-        AdminAction.DocumentRejected => AuditSeverity.Warning,
-        AdminAction.LoanDisbursed => AuditSeverity.Critical,
-        AdminAction.DisbursementRetried => AuditSeverity.Warning,
-        AdminAction.RefundInitiated => AuditSeverity.Critical,
-        AdminAction.CreditScoreOverridden => AuditSeverity.Critical,
-        AdminAction.UserDisabled => AuditSeverity.Critical,
-        AdminAction.RoleAssigned => AuditSeverity.Critical,
-        AdminAction.RoleRemoved => AuditSeverity.Critical,
-        AdminAction.PermissionAssigned => AuditSeverity.Critical,
-        AdminAction.PermissionRemoved => AuditSeverity.Critical,
-        AdminAction.ApplicationBatchApproved => AuditSeverity.Warning,
-        AdminAction.NotificationRetried => AuditSeverity.Info,
-        AdminAction.AnomalyDetectionTriggered => AuditSeverity.Warning,
-        _ => AuditSeverity.Info,
-    };
+    internal static AuditSeverity MapSeverity(AdminAction action)
+        => AdminActionCatalogue.SeverityOf(action);
 }

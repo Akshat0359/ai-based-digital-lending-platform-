@@ -128,14 +128,16 @@ public partial class AdminReconciliationController : ControllerBase
 
     /// <summary>
     /// Initiates a new reconciliation run for the specified date range.
+    /// The run executes synchronously, so a successful response is returned
+    /// only after the report has reached <c>Completed</c>.
     /// </summary>
     /// <param name="request">Reconciliation run parameters.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
-    /// <response code="202">Reconciliation run accepted.</response>
+    /// <response code="200">Reconciliation run completed.</response>
     /// <response code="422">Invalid period parameters.</response>
     [HttpPost("reports/run")]
     [Authorize(Policy = AdminPolicyNames.Reconciliation.Run)]
-    [ProducesResponseType(typeof(ApiResponse<ReconciliationRunResultDto>), StatusCodes.Status202Accepted)]
+    [ProducesResponseType(typeof(ApiResponse<ReconciliationRunResultDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> RunReconciliation(
         [FromBody] RunReconciliationRequest request,
@@ -174,14 +176,17 @@ public partial class AdminReconciliationController : ControllerBase
         var dto = new ReconciliationRunResultDto
         {
             ReportId = result.Value,
+            // The reconciliation command is executed synchronously by the
+            // handler (IReconciliationEngine.RunAsync completes before we
+            // return), so the report is already in a Completed state by the
+            // time we respond. Return 200 OK to match the actual lifecycle
+            // rather than 202 Accepted + InProgress, which would mislead
+            // clients into polling for a run that has already finished.
             Status = ReconciliationReportStatus.Completed,
             EstimatedCompletionAt = DateTime.UtcNow,
         };
 
-        return AcceptedAtAction(
-            nameof(GetReportDetail),
-            new { id = dto.ReportId },
-            ApiResponse<ReconciliationRunResultDto>.Ok(dto, "Reconciliation run completed"));
+        return Ok(ApiResponse<ReconciliationRunResultDto>.Ok(dto, "Reconciliation run completed"));
     }
 
     /// <summary>
@@ -214,17 +219,8 @@ public partial class AdminReconciliationController : ControllerBase
             return BadRequest(ApiResponse<object>.Fail(result.Error!));
         }
 
-        var dto = new ResolveReconciliationItemResultDto
-        {
-            Id = result.Value,
-            MatchStatus = ReconciliationMatchStatus.Matched,
-            Resolution = request.Resolution,
-            ResolvedBy = User?.Identity?.Name ?? "admin",
-            ResolvedAt = DateTime.UtcNow,
-            Notes = request.Notes,
-        };
-
-        return Ok(ApiResponse<ResolveReconciliationItemResultDto>.Ok(dto, "Item resolved successfully"));
+        return Ok(ApiResponse<ResolveReconciliationItemResultDto>.Ok(
+            result.Value!, "Item resolved successfully"));
     }
 
     /// <summary>

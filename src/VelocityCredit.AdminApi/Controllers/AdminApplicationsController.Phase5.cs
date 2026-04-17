@@ -70,14 +70,40 @@ public partial class AdminApplicationsController
         if (request.ApplicationIds.Count > 50)
             return BadRequest(ApiResponse<object>.Fail("Batch review supports a maximum of 50 applications"));
 
+        // ApproveWithConditions requires a non-empty conditions list — otherwise
+        // we would silently downgrade a conditional approval to an unconditional
+        // one (and ignore the payload contract). Fail loudly instead.
+        if (request.Decision == ApplicationReviewDecision.ApproveWithConditions
+            && (request.Conditions is null || request.Conditions.Count == 0
+                || request.Conditions.All(string.IsNullOrWhiteSpace)))
+        {
+            return UnprocessableEntity(ApiResponse<object>.Fail(
+                "Conditions are required when Decision is ApproveWithConditions."));
+        }
+
         LogBatchReview(request.ApplicationIds.Count, request.Decision.ToString());
 
-        var decision = request.Decision == ApplicationReviewDecision.Reject
-            ? ApplicationDecision.Reject
-            : ApplicationDecision.Approve;
+        var decision = request.Decision switch
+        {
+            ApplicationReviewDecision.Reject => ApplicationDecision.Reject,
+            ApplicationReviewDecision.ApproveWithConditions => ApplicationDecision.ApproveWithConditions,
+            ApplicationReviewDecision.Approve => ApplicationDecision.Approve,
+            _ => ApplicationDecision.Approve,
+        };
+
+        // Join the conditions into a single string so the domain method can
+        // store them as part of the application record. Empty / whitespace
+        // entries are discarded to keep the persisted text clean.
+        string? conditions = null;
+        if (decision == ApplicationDecision.ApproveWithConditions && request.Conditions is not null)
+        {
+            conditions = string.Join(
+                "; ",
+                request.Conditions.Where(c => !string.IsNullOrWhiteSpace(c)));
+        }
 
         var items = request.ApplicationIds
-            .Select(appId => new BatchReviewItem(appId, decision, request.Notes, request.Notes))
+            .Select(appId => new BatchReviewItem(appId, decision, request.Notes, request.Notes, conditions))
             .ToList();
 
         var result = await _mediator.Send(
@@ -88,16 +114,7 @@ public partial class AdminApplicationsController
             return BadRequest(ApiResponse<object>.Fail(result.Error!));
         }
 
-        var dto = new BatchReviewResultDto
-        {
-            TotalRequested = request.ApplicationIds.Count,
-            Succeeded = request.ApplicationIds.Count,
-            Failed = 0,
-            Results = request.ApplicationIds
-                .Select(appId => new BatchReviewItemResultDto { ApplicationId = appId, Success = true })
-                .ToList(),
-        };
-        return Ok(ApiResponse<BatchReviewResultDto>.Ok(dto, "Batch review completed"));
+        return Ok(ApiResponse<BatchReviewResultDto>.Ok(result.Value!, "Batch review completed"));
     }
 
     /// <summary>

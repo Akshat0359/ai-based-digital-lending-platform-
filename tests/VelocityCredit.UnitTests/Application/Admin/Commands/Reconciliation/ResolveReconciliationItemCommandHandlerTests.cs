@@ -130,7 +130,9 @@ public class ResolveReconciliationItemCommandHandlerTests
             CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
-        result.Value.Should().Be(item.Id);
+        result.Value!.Id.Should().Be(item.Id);
+        result.Value!.Resolution.Should().Be(ReconciliationResolution.Ignored);
+        result.Value!.ResolvedBy.Should().Be(adminId.ToString());
 
         item.Resolution.Should().Be(ReconciliationResolution.Ignored);
         item.ResolvedBy.Should().Be(adminId);

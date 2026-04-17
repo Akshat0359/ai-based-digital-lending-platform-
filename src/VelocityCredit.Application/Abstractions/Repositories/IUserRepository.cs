@@ -17,6 +17,18 @@ public interface IUserRepository
     Task<ApplicationUser?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Gets users by their unique identifiers, including role relationships.
+    /// Used to batch-load admin display fields (e.g., from the audit log) and
+    /// avoid N+1 query patterns. Only users that exist are returned; missing
+    /// ids are silently skipped.
+    /// </summary>
+    /// <param name="ids">The users' unique identifiers.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The users found for the supplied ids.</returns>
+    Task<IReadOnlyList<ApplicationUser>> GetByIdsAsync(
+        IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Gets a user by their email address, including role relationships.
     /// </summary>
     /// <param name="email">The user's email address.</param>

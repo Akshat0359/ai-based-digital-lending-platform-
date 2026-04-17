@@ -24,6 +24,23 @@ public sealed class UserRepository : BaseRepository<ApplicationUser>, IUserRepos
     }
 
     /// <inheritdoc />
+    public async Task<IReadOnlyList<ApplicationUser>> GetByIdsAsync(
+        IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default)
+    {
+        if (ids is null || ids.Count == 0)
+        {
+            return Array.Empty<ApplicationUser>();
+        }
+
+        var distinct = ids.Distinct().ToArray();
+        return await DbSet
+            .Include(u => u.UserRoles)
+            .ThenInclude(ur => ur.Role)
+            .Where(u => distinct.Contains(u.Id))
+            .ToListAsync(cancellationToken);
+    }
+
+    /// <inheritdoc />
     public async Task<ApplicationUser?> GetByEmailAsync(string email, CancellationToken cancellationToken = default)
     {
         var normalizedEmail = email.ToUpperInvariant();

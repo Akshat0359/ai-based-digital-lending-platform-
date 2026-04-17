@@ -38,7 +38,9 @@ public class AdminAuditLogRepository : IAdminAuditLogRepository
         bool? isSuccess,
         int pageNumber,
         int pageSize,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        Guid? targetEntityId = null,
+        IReadOnlyCollection<AdminAction>? actions = null)
     {
         var query = _dbSet.AsNoTracking().AsQueryable();
 
@@ -46,8 +48,15 @@ public class AdminAuditLogRepository : IAdminAuditLogRepository
             query = query.Where(a => a.AdminUserId == adminUserId.Value);
         if (action.HasValue)
             query = query.Where(a => a.Action == action.Value);
+        if (actions is { Count: > 0 })
+        {
+            var actionSet = actions.Distinct().ToArray();
+            query = query.Where(a => actionSet.Contains(a.Action));
+        }
         if (!string.IsNullOrWhiteSpace(targetEntityType))
             query = query.Where(a => a.TargetEntityType == targetEntityType);
+        if (targetEntityId.HasValue)
+            query = query.Where(a => a.TargetEntityId == targetEntityId.Value);
         if (dateFrom.HasValue)
             query = query.Where(a => a.CreatedAtUtc >= dateFrom.Value.UtcDateTime);
         if (dateTo.HasValue)

@@ -80,15 +80,24 @@ public class AuditLogArchiveJob : BackgroundService
             var archiveDir = ResolveArchiveDirectory();
             Directory.CreateDirectory(archiveDir);
 
+            // Include ticks + short GUID suffix so concurrent / same-second
+            // invocations produce distinct file names and FileMode.CreateNew
+            // never collides.
+            var nowUtc = DateTime.UtcNow;
+            var uniqueSuffix = Guid.NewGuid().ToString("N").AsSpan(0, 8).ToString();
             var archivePath = Path.Combine(
                 archiveDir,
-                $"admin-audit-{DateTime.UtcNow:yyyyMMddHHmmss}.csv.gz");
+                $"admin-audit-{nowUtc:yyyyMMddHHmmss}-{nowUtc.Ticks}-{uniqueSuffix}.csv.gz");
 
             var totalArchived = 0;
             int batchNumber = 0;
 
             // Write each batch to a single gzip-compressed CSV file. We stream so
             // memory usage stays bounded even when millions of rows qualify.
+            // Rows are only deleted from the source table AFTER the batch has
+            // been flushed through the writer/gzip layer and synced to disk —
+            // this guarantees we never lose audit rows if the process is
+            // interrupted between write and delete.
             await using (var fileStream = new FileStream(
                 archivePath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             await using (var gzip = new GZipStream(fileStream, CompressionLevel.Optimal))
@@ -122,6 +131,17 @@ public class AuditLogArchiveJob : BackgroundService
                     {
                         writer.WriteLine(FormatRow(row));
                     }
+
+                    // Push all buffered bytes through the writer → gzip → file
+                    // stream chain, then force the OS to fsync the file so the
+                    // batch is durably persisted before we delete the source
+                    // rows. Without this, an abrupt process exit between the
+                    // writes above and ExecuteDeleteAsync below would silently
+                    // lose the audit rows that were deleted but not flushed.
+                    await writer.FlushAsync(ct);
+                    await gzip.FlushAsync(ct);
+                    await fileStream.FlushAsync(ct);
+                    fileStream.Flush(flushToDisk: true);
 
                     var ids = batch.Select(r => r.Id).ToList();
                     var deleted = await context.AdminAuditLogs

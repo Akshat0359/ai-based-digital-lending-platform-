@@ -101,20 +101,27 @@ public sealed class RequestInfoCommandHandler
         await _unitOfWork.LoanApplications.UpdateAsync(application, originalRowVersion, cancellationToken);
 
         // Best-effort: queue an in-app notification so the applicant sees the request.
+        // Only send when we can resolve an actual ApplicationUser id — never fall
+        // back to BorrowerId (entity key, NOT an ApplicationUser id) as that would
+        // target the wrong user / an invalid user.
         var notificationSent = false;
-        if (application.Borrower is not null)
+        Guid? resolvedUserId = application.Borrower?.UserId;
+        if (resolvedUserId is null)
         {
-            await TryQueueNotificationAsync(application, documentList, deadline, cancellationToken);
+            var borrower = await _unitOfWork.Borrowers.GetByIdAsync(application.BorrowerId, cancellationToken);
+            resolvedUserId = borrower?.UserId;
+        }
+
+        if (resolvedUserId is Guid userId && userId != Guid.Empty)
+        {
+            await TryQueueNotificationAsync(application, documentList, deadline, userId, cancellationToken);
             notificationSent = true;
         }
         else
         {
-            var borrower = await _unitOfWork.Borrowers.GetByIdAsync(application.BorrowerId, cancellationToken);
-            if (borrower is not null)
-            {
-                await TryQueueNotificationAsync(application, documentList, deadline, cancellationToken, borrower.UserId);
-                notificationSent = true;
-            }
+            _logger.LogWarning(
+                "Skipping request-info notification for application {ApplicationId}: no borrower user id could be resolved.",
+                application.Id);
         }
 
         await _unitOfWork.SaveChangesAsync(cancellationToken);
@@ -139,13 +146,9 @@ public sealed class RequestInfoCommandHandler
         LoanApplication application,
         string documentList,
         DateTime deadline,
-        CancellationToken cancellationToken,
-        Guid? userIdOverride = null)
+        Guid userId,
+        CancellationToken cancellationToken)
     {
-        var userId = userIdOverride
-            ?? application.Borrower?.UserId
-            ?? application.BorrowerId;
-
         var body = $"Additional documents are required for your loan application {application.ApplicationNumber}. "
             + $"Please upload the following by {deadline:yyyy-MM-dd}: {documentList}.";
 

@@ -19,7 +19,7 @@ public sealed record UploadSettlementCommand(
     : IRequest<Result<SettlementUploadResultDto>>, IAuditableAdminCommand
 {
     /// <inheritdoc />
-    public AdminAction AuditAction => AdminAction.ReconciliationReportGenerated;
+    public AdminAction AuditAction => AdminAction.SettlementUploaded;
 
     /// <inheritdoc />
     public string TargetEntityType => "SettlementUpload";
