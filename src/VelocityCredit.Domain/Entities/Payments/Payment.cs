@@ -125,8 +125,9 @@ public class Payment : BaseEntity
     /// Transitions Failed → Initiated so a fresh Razorpay order can be attached
     /// to the same <see cref="Payment"/> row without violating the unique
     /// <c>Receipt</c> index. Clears the prior order id, failure reason, and
-    /// gateway metadata. The caller must follow up with <see cref="MarkAsProcessing"/>
-    /// using the new order id.
+    /// gateway metadata. <see cref="InitiatedAt"/> is preserved so the audit
+    /// trail keeps the original initiation timestamp. The caller must follow
+    /// up with <see cref="MarkAsProcessing"/> using the new order id.
     /// </summary>
     public void PrepareRetry()
     {
@@ -141,7 +142,6 @@ public class Payment : BaseEntity
         PaymentMethod = null;
         PaymentMethodDetail = null;
         FailureReason = null;
-        InitiatedAt = DateTime.UtcNow;
     }
 
     /// <summary>

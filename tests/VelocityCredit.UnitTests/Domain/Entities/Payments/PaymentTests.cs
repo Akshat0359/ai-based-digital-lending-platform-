@@ -163,6 +163,18 @@ public class PaymentTests
         payment.RazorpayOrderId.Should().Be("order_new");
     }
 
+    [Fact]
+    public void PrepareRetry_PreservesOriginalInitiatedAt()
+    {
+        var originalInitiatedAt = DateTime.UtcNow.AddDays(-2);
+        var payment = CreatePayment(PaymentStatus.Failed);
+        payment.InitiatedAt = originalInitiatedAt;
+
+        payment.PrepareRetry();
+
+        payment.InitiatedAt.Should().Be(originalInitiatedAt);
+    }
+
     [Theory]
     [InlineData(PaymentStatus.Initiated)]
     [InlineData(PaymentStatus.Processing)]
