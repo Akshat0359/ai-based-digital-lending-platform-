@@ -35,6 +35,8 @@ public static partial class DependencyInjection
 
         // Dashboard aggregation
         services.AddScoped<IDashboardAggregationService, DashboardAggregationService>();
+        services.AddMemoryCache();
+        services.AddSingleton<IDashboardCache, MemoryDashboardCache>();
 
         // Background jobs — only registered when enableBackgroundJobs is true.
         // The host intended to execute these admin-specific jobs should set enableBackgroundJobs = true.

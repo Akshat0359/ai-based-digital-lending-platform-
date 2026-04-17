@@ -1,4 +1,6 @@
 using VelocityCredit.AdminApi.Authorization;
+using VelocityCredit.Application.Admin.Commands.Dashboard;
+using VelocityCredit.Application.Admin.Queries.Dashboard;
 using VelocityCredit.Contracts.Admin;
 using VelocityCredit.Contracts.Common;
 using VelocityCredit.Domain.Enums;
@@ -39,45 +41,14 @@ public partial class AdminDashboardController : ControllerBase
     [HttpGet("stats")]
     [Authorize(Policy = AdminPolicyNames.Dashboard.View)]
     [ProducesResponseType(typeof(ApiResponse<DashboardStatsDto>), StatusCodes.Status200OK)]
-    public Task<IActionResult> GetStats(CancellationToken cancellationToken)
+    public async Task<IActionResult> GetStats(CancellationToken cancellationToken)
     {
         LogGettingStats();
 
-        // TODO: dispatch GetDashboardStatsQuery via MediatR when handler is implemented
-        // var result = await _mediator.Send(new GetDashboardStatsQuery(), cancellationToken);
+        var stats = await _mediator.Send(new GetDashboardStatsQuery(), cancellationToken);
 
-        var stub = new DashboardStatsDto
-        {
-            TotalRegisteredUsers = 0,
-            TotalKycVerifiedUsers = 0,
-            ApplicationsPipeline = new ApplicationPipelineDto(),
-            ActiveLoansCount = 0,
-            TotalDisbursedAmount = 0m,
-            MonthlyDisbursedAmount = 0m,
-            EmiExpectedThisMonth = 0m,
-            EmiCollectedThisMonth = 0m,
-            EmiOverdueAmount = 0m,
-            DefaultRate = 0m,
-            CollectionEfficiency = 0m,
-            RevenueThisMonth = 0m,
-            RevenueThisQuarter = 0m,
-            RevenueThisYear = 0m,
-            PortfolioBreakdown = new PortfolioBreakdownDto
-            {
-                Active = new PortfolioSegmentDto(),
-                Overdue = new PortfolioSegmentDto(),
-                Npa = new PortfolioSegmentDto(),
-                Closed = new PortfolioSegmentDto(),
-            },
-            HighRiskApplicationsCount = 0,
-            AiPredictionsToday = 0,
-            SnapshotGeneratedAt = DateTime.UtcNow,
-            IsCachedData = false,
-        };
-
-        IActionResult result = Ok(ApiResponse<DashboardStatsDto>.Ok(
-            stub, "Dashboard statistics retrieved successfully"));
-        return Task.FromResult(result);
+        return Ok(ApiResponse<DashboardStatsDto>.Ok(
+            stats, "Dashboard statistics retrieved successfully"));
     }
 
     /// <summary>
@@ -94,7 +65,7 @@ public partial class AdminDashboardController : ControllerBase
     [Authorize(Policy = AdminPolicyNames.Dashboard.View)]
     [ProducesResponseType(typeof(ApiResponse<ChartDataDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status422UnprocessableEntity)]
-    public Task<IActionResult> GetChart(
+    public async Task<IActionResult> GetChart(
         [FromRoute] DashboardChartMetric metric,
         [FromQuery] ChartPeriod period = ChartPeriod.Monthly,
         [FromQuery] DateOnly? from = null,
@@ -107,35 +78,22 @@ public partial class AdminDashboardController : ControllerBase
         {
             if (from.Value > to.Value)
             {
-                IActionResult bad = UnprocessableEntity(
+                return UnprocessableEntity(
                     ApiResponse<object>.Fail("'from' date must be on or before 'to' date."));
-                return Task.FromResult(bad);
             }
 
             var daySpan = to.Value.DayNumber - from.Value.DayNumber;
             if (daySpan > 730)
             {
-                IActionResult bad = UnprocessableEntity(
+                return UnprocessableEntity(
                     ApiResponse<object>.Fail("Date range must not exceed 2 years (730 days)."));
-                return Task.FromResult(bad);
             }
         }
 
-        // TODO: dispatch GetDashboardChartQuery via MediatR when handler is implemented
-        // var result = await _mediator.Send(
-        //     new GetDashboardChartQuery(metric, period, from, to), cancellationToken);
+        var chart = await _mediator.Send(
+            new GetDashboardChartQuery(metric, period, from, to), cancellationToken);
 
-        var stub = new ChartDataDto
-        {
-            ChartType = "line",
-            Title = $"{metric} chart",
-            Labels = [],
-            Datasets = [],
-        };
-
-        IActionResult ok = Ok(ApiResponse<ChartDataDto>.Ok(
-            stub, "Chart data retrieved successfully"));
-        return Task.FromResult(ok);
+        return Ok(ApiResponse<ChartDataDto>.Ok(chart, "Chart data retrieved successfully"));
     }
 
     // ── Commands ──────────────────────────────────────────────────────────────
@@ -147,24 +105,19 @@ public partial class AdminDashboardController : ControllerBase
     [HttpPost("refresh")]
     [Authorize(Policy = AdminPolicyNames.Dashboard.Refresh)]
     [ProducesResponseType(typeof(ApiResponse<DashboardRefreshResultDto>), StatusCodes.Status202Accepted)]
-    public Task<IActionResult> Refresh(CancellationToken cancellationToken)
+    public async Task<IActionResult> Refresh(CancellationToken cancellationToken)
     {
         LogRefreshRequested();
 
-        // TODO: dispatch RefreshDashboardCommand via MediatR when handler is implemented
-        // var result = await _mediator.Send(new RefreshDashboardCommand(), cancellationToken);
-
-        var stub = new DashboardRefreshResultDto
+        var result = await _mediator.Send(new RefreshDashboardCommand(), cancellationToken);
+        if (result.IsFailure)
         {
-            Accepted = true,
-            PreviousRefreshAt = null,
-            EstimatedCompletionAt = DateTime.UtcNow.AddSeconds(30),
-        };
+            return UnprocessableEntity(ApiResponse<object>.Fail(result.Error ?? "Refresh failed"));
+        }
 
-        IActionResult accepted = AcceptedAtAction(
+        return AcceptedAtAction(
             nameof(GetStats),
-            ApiResponse<DashboardRefreshResultDto>.Ok(stub, "Dashboard refresh initiated"));
-        return Task.FromResult(accepted);
+            ApiResponse<DashboardRefreshResultDto>.Ok(result.Value!, "Dashboard refresh initiated"));
     }
 
     #region Logging
