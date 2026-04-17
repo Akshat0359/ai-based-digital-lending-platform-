@@ -22,6 +22,10 @@ public class NotificationRepository : BaseRepository<Notification>, INotificatio
             .Take(batchSize)
             .ToListAsync(cancellationToken);
 
+    public async Task<Notification?> GetByIdAsync(
+        Guid id, CancellationToken cancellationToken = default) =>
+        await DbSet.FirstOrDefaultAsync(n => n.Id == id, cancellationToken);
+
     public async Task<(IEnumerable<Notification> Items, int TotalCount)> GetByUserIdAsync(
         Guid userId, int pageNumber, int pageSize,
         CancellationToken cancellationToken = default)
