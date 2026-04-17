@@ -27,22 +27,22 @@
             </p>
 
             <div class="vc-landing-hero-actions vc-landing-animate-in vc-landing-animate-delay-3">
-                <AuthorizeView>
-                    <Authorized>
-                        <a class="vc-landing-btn vc-landing-btn-primary" href="/dashboard">
-                            Open Dashboard
-                            <span aria-hidden="true">&rarr;</span>
-                        </a>
-                        <a class="vc-landing-btn vc-landing-btn-ghost" href="/loans/apply">Apply for a loan</a>
-                    </Authorized>
-                    <NotAuthorized>
-                        <a class="vc-landing-btn vc-landing-btn-primary" href="/register">
-                            Create your account
-                            <span aria-hidden="true">&rarr;</span>
-                        </a>
-                        <a class="vc-landing-btn vc-landing-btn-ghost" href="/login">I already have one</a>
-                    </NotAuthorized>
-                </AuthorizeView>
+                @if (_isAuthenticated)
+                {
+                    <a class="vc-landing-btn vc-landing-btn-primary" href="/dashboard">
+                        Open Dashboard
+                        <span aria-hidden="true">&rarr;</span>
+                    </a>
+                    <a class="vc-landing-btn vc-landing-btn-ghost" href="/loans/apply">Apply for a loan</a>
+                }
+                else
+                {
+                    <a class="vc-landing-btn vc-landing-btn-primary" href="/register">
+                        Create your account
+                        <span aria-hidden="true">&rarr;</span>
+                    </a>
+                    <a class="vc-landing-btn vc-landing-btn-ghost" href="/login">I already have one</a>
+                }
             </div>
 
             <div class="vc-landing-hero-trust vc-landing-animate-in vc-landing-animate-delay-4">
@@ -84,3 +84,26 @@
         </div>
     </div>
 </section>
+
+@code {
+    /// <summary>
+    /// Cascading authentication state from <c>CascadingAuthenticationState</c>.
+    /// Consumed directly instead of via <c>&lt;AuthorizeView&gt;</c> so anonymous
+    /// visits to the public landing page don't hit <c>IAuthorizationService</c>
+    /// and emit info-level "Authorization failed" log entries.
+    /// </summary>
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthenticationStateTask { get; set; }
+
+    private bool _isAuthenticated;
+
+    /// <inheritdoc />
+    protected override async Task OnParametersSetAsync()
+    {
+        if (AuthenticationStateTask is not null)
+        {
+            var state = await AuthenticationStateTask;
+            _isAuthenticated = state.User.Identity?.IsAuthenticated == true;
+        }
+    }
+}

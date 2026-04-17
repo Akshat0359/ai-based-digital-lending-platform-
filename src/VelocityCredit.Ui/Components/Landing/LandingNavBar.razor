@@ -18,15 +18,40 @@
         </nav>
 
         <div class="vc-landing-nav-cta">
-            <AuthorizeView>
-                <Authorized>
-                    <a class="vc-landing-btn vc-landing-btn-primary" href="/dashboard">Go to Dashboard</a>
-                </Authorized>
-                <NotAuthorized>
-                    <a class="vc-landing-nav-link" href="/login">Log in</a>
-                    <a class="vc-landing-btn vc-landing-btn-primary" href="/register">Get started</a>
-                </NotAuthorized>
-            </AuthorizeView>
+            @if (_isAuthenticated)
+            {
+                <a class="vc-landing-btn vc-landing-btn-primary" href="/dashboard">Go to Dashboard</a>
+            }
+            else
+            {
+                <a class="vc-landing-nav-link" href="/login">Log in</a>
+                <a class="vc-landing-btn vc-landing-btn-primary" href="/register">Get started</a>
+            }
         </div>
     </div>
 </header>
+
+@code {
+    /// <summary>
+    /// Cascading authentication state from <c>CascadingAuthenticationState</c> in
+    /// App.razor. Consumed directly (instead of via <c>&lt;AuthorizeView&gt;</c>) so
+    /// anonymous visits to the public landing page don't trip
+    /// <c>IAuthorizationService</c> and emit an info-level "Authorization failed"
+    /// log for every render.
+    /// </summary>
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthenticationStateTask { get; set; }
+
+    private bool _isAuthenticated;
+
+    /// <inheritdoc />
+    protected override async Task OnParametersSetAsync()
+    {
+        if (AuthenticationStateTask is not null)
+        {
+            var state = await AuthenticationStateTask;
+            _isAuthenticated = state.User.Identity?.IsAuthenticated == true;
+        }
+    }
+}
+
