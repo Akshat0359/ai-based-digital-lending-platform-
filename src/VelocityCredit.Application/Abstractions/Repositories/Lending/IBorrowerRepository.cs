@@ -17,8 +17,13 @@ public interface IBorrowerRepository
     /// <summary>
     /// Admin: returns a paged list of borrowers with optional KYC-status filter and
     /// free-text search across name / email / phone / PAN.
-    /// Ordered by KycSubmittedAt descending (oldest submissions last), so pending
-    /// reviews bubble to the top.
+    /// <para>
+    /// Results are sorted so that KYC submissions awaiting review surface first:
+    /// rows in <c>KycStatus.Submitted</c> come before all other statuses, then
+    /// rows are ordered by <c>KycSubmittedAt</c> descending (newest submissions
+    /// first), with <c>CreatedAtUtc</c> descending as the final tiebreaker for
+    /// rows that have never been submitted.
+    /// </para>
     /// </summary>
     Task<(IEnumerable<Borrower> Items, int TotalCount)> GetAdminQueueAsync(
         KycStatus? kycStatus,

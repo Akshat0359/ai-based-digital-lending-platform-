@@ -61,8 +61,11 @@ public class BorrowerRepository : BaseRepository<Borrower>, IBorrowerRepository
                 EF.Functions.Like(b.PanNumber, $"%{term}%"));
         }
 
-        // Submitted (pending review) bubble to the top, then newest submissions first,
-        // finally newest profile creations for rows without a submission time.
+        // Ordering: Submitted (pending review) surfaces first, followed by all
+        // other statuses grouped together (Pending, Verified, Rejected are
+        // treated equally in this secondary bucket). Within each bucket rows
+        // are newest-submission-first, with creation time as the final
+        // tiebreaker for profiles that have never been submitted.
         query = query
             .OrderBy(b => b.KycStatus == KycStatus.Submitted ? 0 : 1)
             .ThenByDescending(b => b.KycSubmittedAt)
