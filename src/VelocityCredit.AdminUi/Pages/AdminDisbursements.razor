@@ -1,0 +1,227 @@
+@page "/admin/disbursements"
+@page "/admin/disbursements/loan/{LoanIdRoute:guid}"
+@attribute [Authorize]
+
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="mt-6 mb-8">
+
+    @* ── Page Header ── *@
+    <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-6">
+        <MudStack Spacing="0">
+            <MudStack Row="true" AlignItems="AlignItems.Center">
+                <MudIcon Icon="@Icons.Material.Filled.AccountBalanceWallet" Color="Color.Primary"
+                         Style="font-size: 2rem;" />
+                <MudText Typo="Typo.h4" Style="font-weight: 700;">Disbursements</MudText>
+            </MudStack>
+            <MudText Typo="Typo.subtitle1" Color="Color.Secondary">
+                Initiate, track, and retry Razorpay Routes disbursement transfers for sanctioned loans.
+            </MudText>
+        </MudStack>
+    </MudStack>
+
+    @* ── Loan Lookup ── *@
+    <MudPaper Elevation="2" Class="pa-4 rounded-lg mb-4">
+        <MudGrid Spacing="3" Justify="Justify.FlexStart">
+            <MudItem xs="12" md="8">
+                <MudTextField T="string"
+                              Value="@loanIdInput"
+                              ValueChanged="HandleLoanIdChanged"
+                              Label="Loan ID"
+                              Placeholder="e.g. 3fa85f64-5717-4562-b3fc-2c963f66afa6"
+                              Variant="Variant.Outlined"
+                              Clearable="true"
+                              Adornment="Adornment.Start"
+                              AdornmentIcon="@Icons.Material.Filled.Search" />
+            </MudItem>
+            <MudItem xs="12" md="4" Class="d-flex align-end">
+                <MudButton Variant="Variant.Filled"
+                           Color="Color.Primary"
+                           StartIcon="@Icons.Material.Filled.ManageSearch"
+                           OnClick="LookupAsync"
+                           Disabled="@(isLookupBusy || !Guid.TryParse(loanIdInput, out _))"
+                           FullWidth="true">
+                    Look up
+                </MudButton>
+            </MudItem>
+        </MudGrid>
+        @if (hasLoanId && !isLookupBusy)
+        {
+            <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-2 d-block">
+                Viewing disbursement for loan
+                <MudLink Href="@($"/admin/disbursements/loan/{currentLoanId}")"
+                         Style="font-family: monospace;">@currentLoanId</MudLink>
+            </MudText>
+        }
+    </MudPaper>
+
+    @* ── Error Alert ── *@
+    @if (!string.IsNullOrEmpty(errorMessage))
+    {
+        <MudAlert Severity="Severity.Error" Class="mb-4" ShowCloseIcon="true"
+                  CloseIconClicked="() => errorMessage = null">
+            @errorMessage
+        </MudAlert>
+    }
+
+    @if (!hasLoanId && !isLookupBusy)
+    {
+        <MudPaper Elevation="0" Class="pa-8 rounded-lg"
+                  Style="background: var(--mud-palette-background-grey);">
+            <MudStack AlignItems="AlignItems.Center" Spacing="2">
+                <MudIcon Icon="@Icons.Material.Filled.SavedSearch"
+                         Size="Size.Large" Color="Color.Secondary" />
+                <MudText Typo="Typo.h6" Color="Color.Secondary">Look up a loan to begin</MudText>
+                <MudText Typo="Typo.body2" Color="Color.Secondary">
+                    Enter a sanctioned loan ID to view its disbursement status or initiate a new transfer.
+                </MudText>
+            </MudStack>
+        </MudPaper>
+    }
+    else if (isLookupBusy)
+    {
+        <MudPaper Elevation="2" Class="pa-8 rounded-lg">
+            <MudStack AlignItems="AlignItems.Center">
+                <MudProgressCircular Indeterminate="true" Color="Color.Primary" />
+                <MudText Typo="Typo.body2" Color="Color.Secondary">Loading disbursement…</MudText>
+            </MudStack>
+        </MudPaper>
+    }
+    else if (disbursement is null && hasLoanId)
+    {
+        @* ── No disbursement yet → initiate ── *@
+        <MudPaper Elevation="2" Class="pa-6 rounded-lg">
+            <MudStack AlignItems="AlignItems.Center" Spacing="3" Class="pa-4">
+                <MudIcon Icon="@Icons.Material.Filled.RocketLaunch"
+                         Size="Size.Large" Color="Color.Primary" />
+                <MudText Typo="Typo.h6">No disbursement on file for this loan</MudText>
+                <MudText Typo="Typo.body2" Color="Color.Secondary" Align="Align.Center">
+                    If the loan is in <strong>Sanctioned</strong> status you can initiate a transfer to the
+                    borrower's bank account. The command will create a Razorpay Routes transfer for the
+                    sanctioned amount.
+                </MudText>
+                <MudButton Variant="Variant.Filled"
+                           Color="Color.Primary"
+                           Size="Size.Large"
+                           StartIcon="@Icons.Material.Filled.PlayArrow"
+                           OnClick="InitiateAsync"
+                           Disabled="@isMutating">
+                    Initiate Disbursement
+                </MudButton>
+            </MudStack>
+        </MudPaper>
+    }
+    else if (disbursement is not null)
+    {
+        @* ── Status Card ── *@
+        <MudGrid Spacing="3">
+            <MudItem xs="12" md="8">
+                <MudPaper Elevation="2" Class="pa-4 rounded-lg" Style="@StatusBorderStyle()">
+                    <MudStack Spacing="3">
+                        <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+                            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                                <MudIcon Icon="@DisbursementStatusDisplay.GetIcon(disbursement.Status)"
+                                         Color="@DisbursementStatusDisplay.GetColor(disbursement.Status)"
+                                         Style="font-size: 2rem;" />
+                                <MudStack Spacing="0">
+                                    <MudText Typo="Typo.overline" Color="Color.Secondary">STATUS</MudText>
+                                    <MudChip T="string"
+                                             Color="@DisbursementStatusDisplay.GetColor(disbursement.Status)"
+                                             Variant="Variant.Filled"
+                                             Size="Size.Large">
+                                        @disbursement.Status
+                                    </MudChip>
+                                </MudStack>
+                            </MudStack>
+                            @if (DisbursementStatusDisplay.CanRetry(disbursement.Status))
+                            {
+                                <MudButton Variant="Variant.Filled"
+                                           Color="Color.Warning"
+                                           StartIcon="@Icons.Material.Filled.Replay"
+                                           OnClick="RetryAsync"
+                                           Disabled="@isMutating">
+                                    Retry
+                                </MudButton>
+                            }
+                        </MudStack>
+
+                        <MudDivider />
+
+                        <MudGrid Spacing="2">
+                            <MudItem xs="12" sm="6">
+                                <MudText Typo="Typo.caption" Color="Color.Secondary">AMOUNT</MudText>
+                                <MudText Typo="Typo.h6" Style="font-weight: 700;">
+                                    ₹@disbursement.Amount.ToString("N2")
+                                </MudText>
+                            </MudItem>
+                            <MudItem xs="12" sm="6">
+                                <MudText Typo="Typo.caption" Color="Color.Secondary">UTR</MudText>
+                                <MudText Typo="Typo.body1" Style="font-family: monospace;">
+                                    @(string.IsNullOrWhiteSpace(disbursement.UtrNumber) ? "—" : disbursement.UtrNumber)
+                                </MudText>
+                            </MudItem>
+                            <MudItem xs="12" sm="6">
+                                <MudText Typo="Typo.caption" Color="Color.Secondary">INITIATED</MudText>
+                                <MudText Typo="Typo.body2">
+                                    @disbursement.InitiatedAt.ToLocalTime().ToString("dd MMM yyyy HH:mm")
+                                </MudText>
+                                <MudText Typo="Typo.caption" Color="Color.Secondary">
+                                    by @disbursement.InitiatedBy
+                                </MudText>
+                            </MudItem>
+                            <MudItem xs="12" sm="6">
+                                <MudText Typo="Typo.caption" Color="Color.Secondary">COMPLETED</MudText>
+                                <MudText Typo="Typo.body2">
+                                    @(disbursement.CompletedAt?.ToLocalTime().ToString("dd MMM yyyy HH:mm") ?? "—")
+                                </MudText>
+                            </MudItem>
+                        </MudGrid>
+
+                        @if (!string.IsNullOrWhiteSpace(disbursement.FailureReason))
+                        {
+                            <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Class="mt-2">
+                                <strong>Failure reason:</strong> @disbursement.FailureReason
+                            </MudAlert>
+                        }
+                    </MudStack>
+                </MudPaper>
+            </MudItem>
+
+            @* ── Beneficiary Card ── *@
+            <MudItem xs="12" md="4">
+                <MudPaper Elevation="2" Class="pa-4 rounded-lg" Style="height: 100%;">
+                    <MudStack Spacing="2">
+                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
+                            <MudIcon Icon="@Icons.Material.Filled.Person" Color="Color.Primary" Size="Size.Small" />
+                            <MudText Typo="Typo.subtitle2" Style="font-weight: 600;">BENEFICIARY</MudText>
+                        </MudStack>
+                        <MudDivider />
+                        <MudStack Spacing="0">
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">NAME</MudText>
+                            <MudText Typo="Typo.body1" Style="font-weight: 600;">
+                                @disbursement.BeneficiaryName
+                            </MudText>
+                        </MudStack>
+                        <MudStack Spacing="0">
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">ACCOUNT</MudText>
+                            <MudText Typo="Typo.body1" Style="font-family: monospace;">
+                                @disbursement.MaskedAccountNumber
+                            </MudText>
+                        </MudStack>
+                        <MudStack Spacing="0">
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">IFSC</MudText>
+                            <MudText Typo="Typo.body1" Style="font-family: monospace;">
+                                @disbursement.BeneficiaryIfsc
+                            </MudText>
+                        </MudStack>
+                        <MudStack Spacing="0">
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">LOAN</MudText>
+                            <MudText Typo="Typo.body2" Style="font-family: monospace;">
+                                @disbursement.LoanId
+                            </MudText>
+                        </MudStack>
+                    </MudStack>
+                </MudPaper>
+            </MudItem>
+        </MudGrid>
+    }
+
+</MudContainer>

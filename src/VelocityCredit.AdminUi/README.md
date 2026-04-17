@@ -23,6 +23,9 @@ src/VelocityCredit.AdminUi/
 | `/admin/kyc/{borrowerId}` | `AdminKycReview` | Borrower profile + Verify / Reject actions |
 | `/admin/financial-statements` | `AdminFinancialStatements` | Borrower picker → list of uploaded bank statements |
 | `/admin/financial-statements/{logId}` | `AdminFinancialStatementDetail` | Parsed income / expense / savings breakdown for a single log |
+| `/admin/disbursements` | `AdminDisbursements` | Loan-ID lookup → view disbursement status, initiate transfer, retry failed sends |
+| `/admin/disbursements/loan/{loanId}` | `AdminDisbursements` | Deep link to the disbursement workspace for a specific loan |
+| `/admin/notifications` | `AdminNotifications` | Paginated notification inbox with unread stats and per-row retry |
 | `/admin/applications`, `/admin/users`, `/admin/roles`, … | *(existing pages)* | See source for the full list |
 
 ## Conventions
@@ -39,6 +42,10 @@ Current shared helpers:
   the rupee `FormatAmount` helper used in borrower tables.
 - `Components/ParseStatusDisplay.cs` — `ParseStatus → (Color, Icon)` mappings
   and `HasStatement(status)` predicate (true for `Parsed` / `PartiallyParsed`).
+- `Components/DisbursementStatusDisplay.cs` — `DisbursementStatus → (Color, Icon)`
+  mappings and the `CanRetry(status)` predicate (true for `Failed`).
+- `Components/NotificationDisplay.cs` — `NotificationChannel / NotificationType`
+  colour + icon mappings and a body-text `Truncate(text, maxLength)` helper.
 
 Both are registered in `_Imports.razor` so they're directly usable from
 markup; add `using VelocityCredit.AdminUi.Components;` to any `.razor.cs`
