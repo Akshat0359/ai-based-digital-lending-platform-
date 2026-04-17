@@ -1,10 +1,9 @@
 using Microsoft.AspNetCore.Components;
 using MudBlazor;
-using VelocityCredit.ApiClient.Services;
+using VelocityCredit.AdminApiClient.Services;
 using VelocityCredit.Contracts.Admin;
 using VelocityCredit.Contracts.Lending;
 using VelocityCredit.Domain.Enums;
-using IAdminApplicationsApiClient = VelocityCredit.AdminApiClient.Services.IAdminApplicationsApiClient;
 
 namespace VelocityCredit.AdminUi.Pages;
 
@@ -22,10 +21,6 @@ public partial class AdminApplicationsQueue : ComponentBase
     private bool isBatchProcessing;
     private string? errorMessage;
     private MudTable<LoanApplicationSummaryDto> table = null!;
-
-    /// <summary>Gets or sets the loan applications API client.</summary>
-    [Inject]
-    public ILoanApplicationsApiClient ApplicationsApiClient { get; set; } = default!;
 
     /// <summary>Gets or sets the admin applications API client.</summary>
     [Inject]
@@ -57,10 +52,10 @@ public partial class AdminApplicationsQueue : ComponentBase
             var ascending = state.SortDirection != SortDirection.Descending;
             var pageNumber = state.Page + 1; // MudTable is 0-based, API is 1-based
 
-            var response = await ApplicationsApiClient.GetApplicationsAsync(
-                status: statusFilter,
-                dateFrom: dateRange?.Start,
-                dateTo: dateRange?.End,
+            var response = await AdminApplicationsApiClient.GetQueueAsync(
+                status: statusFilter?.ToString(),
+                dateFrom: dateRange?.Start is { } df ? DateOnly.FromDateTime(df) : null,
+                dateTo: dateRange?.End is { } dt ? DateOnly.FromDateTime(dt) : null,
                 minAmount: minAmount,
                 maxAmount: maxAmount,
                 sortBy: sortBy,
