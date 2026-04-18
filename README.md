@@ -138,13 +138,14 @@ A **Semantic Kernel** chatbot powered by **OpenAI GPT‑5.4 Nano** (API key requ
 </td>
 <td>
 
-A single **`LoanDecisionOrchestrator`** runs the end‑to‑end pipeline: *Upload → Parse → Categorize → Smart Statement → Credit Score → Anomaly Check → Financial Health → Product Recommendation → Underwriting → Notify*. Every step is observable in the Aspire Dashboard.
+**Event‑driven orchestration** via MediatR `INotification`: when a statement upload finishes, `TransactionLogParsedEvent` is published and `RunAiAssessmentsOnParsedLogHandler` auto‑runs anomaly detection + financial health for the borrower. Cross‑cutting MediatR behaviors (`Validation`, `Transaction`, `Idempotency`, `Performance`, `AdminAudit`) wrap every command. Every step is observable in the Aspire Dashboard.
 
 </td>
 <td>
 
-`Application/Orchestration/*`<br/>
-MediatR pipeline behaviors (`Validation`, `Transaction`, `Idempotency`, `Performance`)
+`Application/Analytics/Events/TransactionLogParsedEvent.cs`<br/>
+`Application/Analytics/Events/RunAiAssessmentsOnParsedLogHandler.cs`<br/>
+`Application/Common/Behaviors/*`
 
 </td>
 </tr>
@@ -154,33 +155,47 @@ MediatR pipeline behaviors (`Validation`, `Transaction`, `Idempotency`, `Perform
 
 ## 🔗 Orchestration‑Based Design
 
-Instead of four silos, every user action flows through **one pipeline**. Each step publishes an event and passes a typed context object to the next.
+The app is wired together with **event‑driven MediatR orchestration** rather than a single monolithic orchestrator class. Each user action flows through a sequence of handlers; notifications fan out to downstream modules asynchronously.
 
 ```
   ┌──────────────┐   ┌──────────────┐   ┌──────────────┐   ┌──────────────┐
-  │ 1. Upload    │ → │ 2. Parse &   │ → │ 3. Smart     │ → │ 4. AI Models │
-  │   Statement  │   │  Categorize  │   │   Statement  │   │  (4× ONNX)   │
-  └──────────────┘   └──────────────┘   └──────────────┘   └──────────────┘
-                                                                   │
-                                                                   ▼
+  │ 1. Upload    │ → │ 2. Parse &   │ → │ 3. Smart     │ → │ 4. Publish   │
+  │   Statement  │   │  Categorize  │   │   Statement  │   │  Parsed Evt  │
+  │ (Analytics   │   │ (GPT-5.4 +   │   │ (Income /    │   │ (MediatR     │
+  │  controller) │   │  rule back.) │   │ Expense / …) │   │ notification)│
+  └──────────────┘   └──────────────┘   └──────────────┘   └──────┬───────┘
+                                                                   │ fan-out
+                                 ┌─────────────────────────────────┼──────────────┐
+                                 ▼                                 ▼              ▼
+                       ┌──────────────────┐              ┌──────────────────┐  ┌──────────────────┐
+                       │ 5a. Anomaly Scan │              │ 5b. Financial    │  │ 5c. (future)     │
+                       │ (OnnxAnomaly…)   │              │    Health Query  │  │ Credit re-score  │
+                       └──────────────────┘              │ (OnnxFinancial…) │  └──────────────────┘
+                                                         └──────────────────┘
+  On-demand (from Loan Application or UI):
   ┌──────────────┐   ┌──────────────┐   ┌──────────────┐   ┌──────────────┐
-  │ 8. Notify &  │ ← │ 7. Underwrite│ ← │ 6. Decision  │ ← │ 5. Explain & │
-  │  Chatbot     │   │  & EMI Plan  │   │   Matrix     │   │  Risk Flags  │
+  │ Credit Score │ → │ Loan Product │ → │ Underwriting │ → │ Notify &     │
+  │ (linked to   │   │ Recommend    │   │ Decision     │   │  Chatbot     │
+  │ Application) │   │              │   │              │   │              │
   └──────────────┘   └──────────────┘   └──────────────┘   └──────────────┘
 
-  Cross‑cutting:  ValidationBehavior · TransactionBehavior · IdempotencyBehavior
-                  PerformanceBehavior · OpenTelemetry traces · Polly retries
+  Cross-cutting MediatR behaviors (Api + AdminApi):
+    ValidationBehavior · TransactionBehavior · IdempotencyBehavior
+    PerformanceBehavior · AdminAuditBehaviour
+  Observability:
+    OpenTelemetry spans · Aspire Dashboard · /health/ai · Polly retries
 ```
 
 Why it matters:
 
 | Benefit | How orchestration delivers it |
 |---|---|
-| 🧭 **Single source of truth** | A `LoanDecisionContext` value‑object threads every step; no hidden state. |
-| 🔁 **Safe retries** | `IdempotencyBehavior` + `TransactionBehavior` make each step replayable. |
-| 🔍 **Full observability** | Every step emits OpenTelemetry spans — visible in the Aspire Dashboard. |
-| 🧩 **Pluggable AI** | Adding a 5th model is *one* MediatR handler, no refactor of the pipeline. |
-| 🛡️ **Graceful degradation** | If OpenAI is down, categorization falls back to rules; if an ONNX model is missing, `/health/ai` reports **Degraded** and the endpoint still serves. |
+| 🧭 **Clear contracts** | `TransactionLogParsedEvent` carries `TransactionLogId`, `BorrowerId`, `RecordCount` — downstream handlers are pure consumers, no hidden state. |
+| 🔁 **Safe retries** | `IdempotencyBehavior` (payment commands) + `TransactionBehavior` (DB scope) make each step replayable. |
+| 🛡️ **Best‑effort AI fan‑out** | Anomaly / health failures are **logged, never propagated** — the upload itself is already persisted, so AI side‑effects never roll back user data. |
+| 🔍 **Full observability** | Every handler emits OpenTelemetry spans — visible in the Aspire Dashboard and tagged with the correlation id from `CorrelationIdProvider`. |
+| 🧩 **Pluggable AI** | A new model becomes *one* `INotificationHandler<TransactionLogParsedEvent>` — the pipeline does not need to change. |
+| 🩺 **Graceful degradation** | If OpenAI is down, categorization falls back to the 30‑category keyword engine; if an ONNX model is missing or its SHA‑256 mismatches, `/health/ai` reports **Degraded** and non‑AI endpoints keep serving. |
 
 📖 Deep dive: **[`docs/gap-analysis/GAP_05_ORCHESTRATION_DESIGN.md`](docs/gap-analysis/GAP_05_ORCHESTRATION_DESIGN.md)**
 
@@ -240,24 +255,32 @@ Random Forest · Pipeline‑calibrated
 | **Why no CIBIL as input?** | Avoids data leakage — CIBIL itself encodes repayment history, which **is** the target. VelocityCredit *computes* the score rather than consuming it. |
 | **Output** | Probability of default (PD) → mapped to a 300–900 Velocity Credit score |
 
-**How it is used in the project:** when a borrower submits an application, the orchestrator extracts **9 features** (age, employment, income, existing EMIs, delinquencies, …) from the smart statement and loan profile, invokes the ONNX session, and feeds the PD into the decision matrix.
+**How it is used in the project:** when a borrower submits a loan application, the orchestrator extracts **9 features** (age, employment, income, existing EMIs, delinquencies, …) from the borrower profile + smart statement, invokes the ONNX session via `OnnxCreditScoringService`, persists a `CreditAssessment` **linked to the `LoanApplicationId`**, and the `RiskFactorDeriver` populates human‑readable risk factors + improvement suggestions.
 
 ```csharp
-// Example (conceptual) — pipeline step 5
+// Orchestrated through GetCreditScoreQuery → GetCreditScoreQueryHandler
 var features = _featureMapper.MapToCreditScoring(borrower, smartStatement);
-var pd       = _creditScoring.PredictAsync(features);          // ONNX call
+var pd        = await _creditScoring.PredictAsync(features);   // ONNX call
 var cibilLike = _scoreMapper.ToCibilScale(pd);                  // 300–900
-orchestrationCtx.SetAttribute("CreditScore", cibilLike);
+assessment.LinkToApplication(request.LoanApplicationId);
+assessment.SetRiskFactors(_riskFactorDeriver.Derive(features, pd));
 ```
 
 **Example request → response:**
 ```http
 POST /api/v1/ai/credit-score
-{ "borrowerId": "…", "includeExplanation": true }
+{ "borrowerId": "…", "loanApplicationId": "…", "loanAmount": 500000, "tenureMonths": 36 }
 
 200 OK
 { "score": 742, "band": "Good", "probabilityOfDefault": 0.081,
-  "topReasons": ["low_utilization_ratio", "stable_tenure", "no_recent_delinquency"] }
+  "riskFactors": ["high_existing_emi_ratio"],
+  "improvementSuggestions": ["Close dormant credit cards to lower utilization"] }
+```
+
+Retrieve the latest assessment:
+```http
+GET  /api/v1/ai/credit-score/{borrowerId}
+GET  /api/v1/ai/credit-score/application/{applicationId}
 ```
 
 ---
@@ -273,12 +296,11 @@ POST /api/v1/ai/credit-score
 | **Tricky bit** | Raw data is 97.8% Personal → we use **inverse‑frequency class weights** instead of SMOTE, and exclude rejected rows (no ground‑truth product labels). |
 | **Status** | ⚠️ Marked as *synthetic prototype*; true product recommendation retraining is planned once production data arrives. |
 
-**How it is used in the project:** after the credit score is known, the orchestrator asks this model *"which product suits this borrower?"*. The top prediction drives the **Loan Application wizard** to pre‑fill the product, amount range, and tenure.
+**How it is used in the project:** after the credit score is known, the orchestrator asks this model *"which product suits this borrower?"*. The top prediction powers the **`/loan-recommendations`** UI page and is surfaced to the chatbot's `LoanProductPlugin`.
 
 **Example:**
 ```http
-POST /api/v1/ai/loan-recommendation
-{ "borrowerId": "…", "requestedAmount": 250000 }
+GET /api/v1/ai/recommendations/{borrowerId}
 
 200 OK
 { "recommendedProduct": "Business", "confidence": 0.71,
@@ -299,12 +321,12 @@ POST /api/v1/ai/loan-recommendation
 | **Benchmark** | 0.92+ AUC‑ROC (Fraud Dataset Benchmark, arXiv 2208.14417) |
 | **Purpose** | Catches **suspicious spending spikes**, round‑tripping, structuring, and sudden behavioural changes in a borrower's transactions. |
 
-**How it is used in the project:** step 5 of the orchestration pipeline. Every transaction from the uploaded statement is scored; any row above the threshold creates an `AnomalyAlert` entity and is attached to the loan application for the underwriter to review. The chatbot can also surface *"Was there anything unusual in my last statement?"*.
+**How it is used in the project:** auto‑runs **immediately after a statement upload** via `RunAiAssessmentsOnParsedLogHandler` subscribing to `TransactionLogParsedEvent`. Every flagged row is persisted as an `AnomalyAlert`; underwriters can dismiss false positives.
 
 **Example:**
 ```http
-POST /api/v1/ai/anomaly-scan
-{ "statementId": "…" }
+GET  /api/v1/ai/anomalies/{borrowerId}?status=open
+POST /api/v1/ai/anomalies/{alertId}/dismiss
 
 200 OK
 { "flaggedCount": 3,
@@ -326,12 +348,11 @@ POST /api/v1/ai/anomaly-scan
 | **v3 improvements** | 80/20 held‑out split (honest test eval), pipeline‑based preprocessing (no CV leakage), unbiased calibration curves |
 | **Output** | `HealthBand ∈ {Excellent, Good, Fair, Poor}` + probability, savings‑rate signal, DTI signal |
 
-**How it is used in the project:** drives the **"Financial Health" widget** on the borrower dashboard, and feeds the chatbot's profile plugin so it can say *"Your financial health is **Fair** — lowering EMIs by ₹3,000/mo would move you to **Good**."*.
+**How it is used in the project:** the same `TransactionLogParsedEvent` fan‑out triggers `GetFinancialHealthQuery`. The result powers the `FinancialInsights.razor` borrower page, the Admin AI Dashboard aggregation, and the chatbot's `BorrowerProfilePlugin`.
 
 **Example:**
 ```http
-POST /api/v1/ai/financial-health
-{ "borrowerId": "…" }
+GET /api/v1/ai/financial-health/{borrowerId}
 
 200 OK
 { "band": "Good", "score": 0.78,
@@ -365,6 +386,8 @@ The chatbot is a **Semantic Kernel** agent that talks to the borrower in natural
 | `EmiCalculatorPlugin` | *"What's the EMI for ₹5 L over 36 months at 12%?"* |
 | `FaqPlugin` | 15 lending FAQs — CIBIL, documents, processing time, prepayment |
 | `BorrowerProfilePlugin` | *"Show my active loans"*, *"What's my latest credit score?"*, *"Summarize my last statement"* |
+| `LoanProductPlugin` | *"What loan products do you offer?"*, *"Show me business loans"* — queries `LoanProduct` entities |
+| `EligibilityPlugin` | *"Am I eligible for a ₹5 L personal loan?"* — combines credit score + income + DTI |
 
 </td>
 </tr>
@@ -438,11 +461,15 @@ GET /health/ai
    ┌───────────────────────────────────────────────────────────────┐
    │              VelocityCredit.Application (MediatR)              │
    │  ┌─────────────────────────────────────────────────────────┐  │
-   │  │  LoanDecisionOrchestrator                                │  │
-   │  │   └─ Upload → Parse → Categorize → SmartStatement →     │  │
-   │  │      CreditScore → Anomaly → Health → Recommend →        │  │
-   │  │      Underwrite → Notify                                 │  │
-   │  │  Cross‑cutting: Validation · Transaction · Idempotency  │  │
+   │  │  Event-driven orchestration:                             │  │
+   │  │   Upload → Parse → Categorize (GPT-5.4 + keyword         │  │
+   │  │   fallback) → SmartStatement → TransactionLogParsedEvent │  │
+   │  │    ↳ RunAiAssessmentsOnParsedLogHandler fans out to      │  │
+   │  │      Anomaly + FinancialHealth                           │  │
+   │  │   On-demand: CreditScore (linked to LoanApplicationId)   │  │
+   │  │   + LoanRecommendation + Chatbot plugins                 │  │
+   │  │  Behaviors: Validation · Transaction · Idempotency ·     │  │
+   │  │             Performance · AdminAudit                     │  │
    │  └─────────────────────────────────────────────────────────┘  │
    └───────────┬────────────────────────┬───────────────────────────┘
                ▼                        ▼
@@ -461,16 +488,18 @@ GET /health/ai
 
 ## 🗺️ Project Status Dashboard
 
+> **Note:** `docs/PROJECT_ROADMAP.md` is historical and predates Phases 2–5. The status below reflects the **actual state of the `src/` tree** (verified April 2026).
+
 <table>
 <tr>
 <th>Phase</th><th>Scope</th><th>Status</th>
 </tr>
-<tr><td><b>1 · Foundation</b></td><td>Clean Architecture, Aspire, Auth, CQRS, tests</td><td>✅ Complete</td></tr>
-<tr><td><b>2 · Lending</b></td><td>Loan lifecycle, EMI engine, KYC, admin review</td><td>✅ Complete</td></tr>
-<tr><td><b>3 · Payments + Log Analyzer</b></td><td>Razorpay orchestration, statement parsing, 30‑category taxonomy</td><td>✅ Complete</td></tr>
-<tr><td><b>4 · AI Features</b></td><td>4 ONNX models, Semantic Kernel chatbot, health probes</td><td>🔨 In Progress</td></tr>
-<tr><td><b>5 · Admin</b></td><td>Reconciliation engine, audit trail, officer workflow</td><td>📋 Planned</td></tr>
-<tr><td><b>6 · Profile</b></td><td>TOTP 2FA, document vault, notifications</td><td>📋 Planned</td></tr>
+<tr><td><b>1 · Foundation</b></td><td>Clean Architecture, Aspire, Auth, CQRS pipeline, tests, Scalar/OpenAPI</td><td>✅ Complete</td></tr>
+<tr><td><b>2 · Lending</b></td><td>Domain (Borrower, LoanApplication, Loan, EMI, Guarantor, Document, LoanProduct), multi-step application wizard, EMI engine, KYC upload</td><td>✅ Complete</td></tr>
+<tr><td><b>3 · Payments + Log Analyzer</b></td><td>Razorpay orchestration, webhook verification, auto-debit mandates, disbursements, CSV/XLS/PDF parsers, 30-category GPT categorization with keyword fallback, smart statement generator</td><td>✅ Complete</td></tr>
+<tr><td><b>4 · AI Features</b></td><td>4 ONNX models (credit, recommendation, anomaly, health) + feature mappers + SHA-256 integrity + warmup, Semantic Kernel chatbot with <b>5 plugins</b>, credit assessment linked to <code>LoanApplicationId</code>, risk factor deriver, AI dashboard aggregation, event-driven orchestration (<code>TransactionLogParsedEvent</code>)</td><td>✅ Largely Complete</td></tr>
+<tr><td><b>5 · Admin</b></td><td>Separate <code>AdminApi</code> / <code>AdminWeb</code> / <code>AdminUi</code> / <code>AdminApiClient</code> projects, reconciliation engine, audit log, KYC queue & review, RBAC (roles, permissions, user-roles, user-permissions), admin AI dashboard</td><td>✅ Largely Complete</td></tr>
+<tr><td><b>6 · Profile</b></td><td>Identity entities for roles/permissions in place; TOTP 2FA, document vault, notification preferences</td><td>🔨 In Progress</td></tr>
 </table>
 
 📋 Full roadmap: **[`docs/PROJECT_ROADMAP.md`](docs/PROJECT_ROADMAP.md)**

@@ -120,9 +120,10 @@ dotnet run --project src/VelocityCredit.AppHost
 |---|---|---|
 | 1 | 🐳 SQL Server container | Persistent DB with volume mount |
 | 2 | 🔧 `VelocityCredit.Api` | Main borrower REST API |
-| 3 | 👨‍💼 `VelocityCredit.AdminApi` | Loan officer / admin API |
-| 4 | 🌐 `VelocityCredit.Web` | Blazor WebAssembly UI |
-| 5 | 📊 **Aspire Dashboard** | Logs · Traces · Metrics · Health |
+| 3 | 👨‍💼 `VelocityCredit.AdminApi` | Loan officer / admin REST API |
+| 4 | 🌐 `VelocityCredit.Web` | Blazor WebAssembly borrower UI |
+| 5 | 🛠️ `VelocityCredit.AdminWeb` | Blazor WebAssembly admin UI |
+| 6 | 📊 **Aspire Dashboard** | Logs · Traces · Metrics · Health |
 
 **Open** → [http://localhost:15001](http://localhost:15001) and click each endpoint (ports are dynamic).
 
@@ -173,17 +174,20 @@ This is the **Log Analyzer → Smart Statement** flow — steps 1–3 of the orc
 ### 🛠️ From the API
 
 ```http
-POST /api/v1/analytics/statements
+POST /api/v1/analytics/upload
 Content-Type: multipart/form-data
 
 file=@statement.csv
 
-202 Accepted
-{ "statementId": "…", "status": "Processing" }
+200 OK
+{ "transactionLogId": "…", "status": "Parsed",
+  "recordCount": 142 }
 ```
 
+> 🔔 Under the hood, a successful upload publishes `TransactionLogParsedEvent`, which fans out to **anomaly detection** and **financial health** automatically.
+
 ```http
-GET /api/v1/analytics/statements/{id}
+GET /api/v1/analytics/logs/{logId}/statement
 
 200 OK
 { "income": 82500, "expenses": 64320, "savings": 18180,
@@ -191,6 +195,12 @@ GET /api/v1/analytics/statements/{id}
     {"category":"Groceries","amount":12400},
     {"category":"Rent","amount":22000}],
   "recurringPayments": [ … ] }
+```
+
+```http
+GET /api/v1/analytics/logs/{logId}/income
+GET /api/v1/analytics/logs/{logId}/expenses
+GET /api/v1/analytics/logs/{logId}/savings
 ```
 
 </td>
@@ -211,26 +221,26 @@ All four models ship as **ONNX** files under
 <tr>
 <td>1</td>
 <td>🎯 <b>Credit Scoring</b><br/><code>credit_scoring_v1.onnx</code></td>
-<td><code>POST /api/v1/ai/credit-score</code></td>
-<td>Decision matrix input — approve / review / reject</td>
+<td><code>POST /api/v1/ai/credit-score</code><br/><code>GET&nbsp; /api/v1/ai/credit-score/{borrowerId}</code><br/><code>GET&nbsp; /api/v1/ai/credit-score/application/{applicationId}</code></td>
+<td>Decision input — persisted as a <code>CreditAssessment</code> linked to the <code>LoanApplicationId</code>; risk factors & improvement suggestions auto-derived</td>
 </tr>
 <tr>
 <td>2</td>
 <td>🛍️ <b>Loan Recommendation</b><br/><code>loan_recommendation_v1.onnx</code></td>
-<td><code>POST /api/v1/ai/loan-recommendation</code></td>
-<td>Pre‑fill the loan application wizard</td>
+<td><code>GET /api/v1/ai/recommendations/{borrowerId}</code></td>
+<td>Powers the <code>/loan-recommendations</code> page and the chatbot's <code>LoanProductPlugin</code></td>
 </tr>
 <tr>
 <td>3</td>
 <td>🚨 <b>Anomaly Detection</b><br/><code>anomaly_detection_v1.onnx</code></td>
-<td><code>POST /api/v1/ai/anomaly-scan</code></td>
-<td>Flag suspicious transactions for the underwriter</td>
+<td><code>GET&nbsp; /api/v1/ai/anomalies/{borrowerId}</code><br/><code>POST /api/v1/ai/anomalies/{alertId}/dismiss</code></td>
+<td>Auto-runs on statement upload via <code>TransactionLogParsedEvent</code>; underwriter dismisses false positives</td>
 </tr>
 <tr>
 <td>4</td>
 <td>❤️ <b>Financial Health</b><br/><code>financial_health_v3_rf_processed_input.onnx</code></td>
-<td><code>POST /api/v1/ai/financial-health</code></td>
-<td>Borrower dashboard widget + chatbot answers</td>
+<td><code>GET /api/v1/ai/financial-health/{borrowerId}</code></td>
+<td>Borrower <code>FinancialInsights.razor</code> + chatbot answers + Admin AI Dashboard aggregation</td>
 </tr>
 </table>
 
@@ -303,35 +313,43 @@ POST /api/v1/chatbot/message
 | 🧮 `EmiCalculatorPlugin` | *"Calculate EMI for ₹3 L / 24 mo / 13%"* |
 | 📚 `FaqPlugin` | *"What documents do I need?"* |
 | 👤 `BorrowerProfilePlugin` | *"Show my profile summary"* |
+| 🛍️ `LoanProductPlugin` | *"What business loans do you offer?"* |
+| ✅ `EligibilityPlugin` | *"Am I eligible for a ₹5 L personal loan?"* |
 
 📖 Full plugin reference: [`docs/gap-analysis/GAP_04_AI_CHATBOT_OPENAI.md`](docs/gap-analysis/GAP_04_AI_CHATBOT_OPENAI.md)
 
 ---
 
-## 🔗 8. Trigger the Full Orchestration
+## 🔗 8. How the Orchestration Is Triggered
 
-The end‑to‑end pipeline runs automatically when a borrower submits a **loan application backed by an uploaded statement**:
+Velocity Credit uses **event-driven MediatR orchestration** rather than a single monolithic pipeline call. Two flows make this visible end-to-end:
+
+### 8a. Statement upload → auto AI fan-out
 
 ```
-Upload → Parse → Categorize → SmartStatement → CreditScore
-   → Anomaly → FinancialHealth → Recommend → Underwrite → Notify
+POST /api/v1/analytics/upload
+   └─ UploadTransactionLogCommandHandler persists the log
+      └─ publishes TransactionLogParsedEvent (MediatR INotification)
+         ├─ RunAiAssessmentsOnParsedLogHandler → DetectAnomaliesCommand
+         └─ RunAiAssessmentsOnParsedLogHandler → GetFinancialHealthQuery
 ```
+
+AI failures in the fan-out are **logged, never propagated** — the upload stays persisted.
+
+### 8b. Loan application → on-demand AI calls
 
 ```http
-POST /api/v1/loans/apply
-{
-  "statementId": "…",
-  "requestedAmount": 500000,
-  "tenureMonths": 36,
-  "purpose": "Business"
-}
+POST /api/v1/applications                # create
+POST /api/v1/applications/{id}/submit    # submit
 
-202 Accepted
-{ "applicationId": "…", "status": "Processing",
-  "pipelineTraceId": "…" }   ← follow this in the Aspire Dashboard
+# Then, linked to the same applicationId:
+POST /api/v1/ai/credit-score             # runs credit scoring, persists
+                                         # CreditAssessment with LoanApplicationId
+GET  /api/v1/ai/recommendations/{borrowerId}
+GET  /api/v1/ai/credit-score/application/{applicationId}
 ```
 
-Every step emits an **OpenTelemetry span**. Open the Aspire Dashboard → **Traces** → filter by `pipelineTraceId` to see the full timeline.
+Every handler emits an **OpenTelemetry span**. Open the Aspire Dashboard → **Traces** to see the full timeline (all API + AdminApi + DB + ONNX + OpenAI calls).
 
 📖 Design: [`docs/gap-analysis/GAP_05_ORCHESTRATION_DESIGN.md`](docs/gap-analysis/GAP_05_ORCHESTRATION_DESIGN.md)
 
@@ -388,9 +406,10 @@ With Aspire, every port is dynamic — always check the **Aspire Dashboard** (ht
 | Service | Where |
 |---|---|
 | Aspire Dashboard | `http://localhost:15001` |
-| Web App | Click **web** in dashboard |
+| Web App (borrower) | Click **web** in dashboard |
+| Admin Web | Click **adminweb** in dashboard |
 | Borrower API (Scalar docs) | Click **api** → append `/scalar/v1` |
-| Admin API | Click **admin-api** |
+| Admin API (Scalar docs) | Click **adminapi** → append `/scalar/v1` |
 | AI Chatbot | `/ai/chat` on the Web endpoint |
 | Log Analyzer | `/analytics/upload` on the Web endpoint |
 
@@ -467,14 +486,18 @@ velocity_credit/
 │   ├── VelocityCredit.AppHost/          # .NET Aspire entry — run this!
 │   ├── VelocityCredit.Api/              # Borrower REST API
 │   ├── VelocityCredit.AdminApi/         # Admin/officer REST API
-│   ├── VelocityCredit.Web/              # Blazor WebAssembly UI
-│   ├── VelocityCredit.ApiClient/        # Typed HTTP client
-│   ├── VelocityCredit.Application/      # CQRS handlers, orchestrator, behaviors
+│   ├── VelocityCredit.Web/              # Blazor WebAssembly borrower UI
+│   ├── VelocityCredit.AdminWeb/         # Blazor WebAssembly admin UI
+│   ├── VelocityCredit.ApiClient/        # Typed HTTP client (borrower)
+│   ├── VelocityCredit.AdminApiClient/   # Typed HTTP client (admin)
+│   ├── VelocityCredit.Application/      # CQRS handlers · MediatR behaviors · event orchestration
 │   ├── VelocityCredit.Contracts/        # DTOs shared across the wire
 │   ├── VelocityCredit.Domain/           # Entities · Value Objects · Result<T>
-│   ├── VelocityCredit.Infrastructure/   # EF Core · Razorpay · ONNX · SK · OpenAI
+│   ├── VelocityCredit.Infrastructure/   # EF Core · Razorpay · ONNX · SK · OpenAI · Reconciliation
 │   ├── VelocityCredit.ServiceDefaults/  # Shared Aspire config
-│   └── VelocityCredit.Ui/               # Shared MudBlazor components
+│   ├── VelocityCredit.SharedKernel/     # Cross-cutting constants & primitives
+│   ├── VelocityCredit.Ui/               # Shared MudBlazor borrower components
+│   └── VelocityCredit.AdminUi/          # Shared MudBlazor admin components
 ├── tests/
 │   ├── VelocityCredit.UnitTests/
 │   ├── VelocityCredit.IntegrationTests/

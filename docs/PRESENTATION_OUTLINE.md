@@ -46,10 +46,10 @@
 
 ### Slide 4 · The Outcome
 - **Visual:** 4 KPI tiles:
-  - ⏱️ Statement → decision: **< 60 s**
-  - 🧠 AI models live: **4**
-  - 🔗 Orchestration steps: **10**
-  - 💬 Chatbot plugins: **3**
+  - ⏱️ Upload → AI fan-out: **< 5 s** (anomaly + health run automatically)
+  - 🧠 AI models live: **4** (credit · recommend · anomaly · health)
+  - 💬 Chatbot plugins: **5** (EMI · FAQ · Borrower Profile · Loan Product · Eligibility)
+  - 🗂️ Phases complete: **1–5** (Phase 6 Profile in progress)
 - **Talking points:** Concrete measurables we'll deep‑dive into.
 
 ---
@@ -75,13 +75,17 @@
 - **Talking points:** Monthly aggregation · savings rate · burn rate · trend arrows · export to downstream models.
 
 ### Slide 8 · Orchestration‑Based Design
-- **Visual:** The 10‑step pipeline diagram from `README.md` with an OpenTelemetry trace waterfall beneath it.
-- **Source in repo:** `docs/gap-analysis/GAP_05_ORCHESTRATION_DESIGN.md`.
+- **Visual:** The event-driven fan-out diagram from `README.md` with an OpenTelemetry trace waterfall beneath it.
+- **Source in repo:**
+  - `src/VelocityCredit.Application/Analytics/Events/TransactionLogParsedEvent.cs`
+  - `src/VelocityCredit.Application/Analytics/Events/RunAiAssessmentsOnParsedLogHandler.cs`
+  - `src/VelocityCredit.Application/Common/Behaviors/*` (Validation · Transaction · Idempotency · Performance · AdminAudit)
+  - `docs/gap-analysis/GAP_05_ORCHESTRATION_DESIGN.md`
 - **Talking points:**
-  - `LoanDecisionOrchestrator` threads a typed `LoanDecisionContext`.
-  - Cross‑cutting behaviors: `Validation`, `Transaction`, `Idempotency`, `Performance`.
-  - Full observability in the Aspire Dashboard (every step is a span).
-  - Graceful degradation (OpenAI down → rule fallback; model missing → `/health/ai` Degraded).
+  - We use **event-driven MediatR orchestration**, not a monolithic orchestrator class. The upload handler publishes `TransactionLogParsedEvent`; `RunAiAssessmentsOnParsedLogHandler` fans it out to anomaly + financial health.
+  - Cross-cutting behaviors wrap every command: `Validation`, `Transaction`, `Idempotency`, `Performance`, `AdminAudit`.
+  - Full observability in the Aspire Dashboard (every handler is a span, correlation id from `CorrelationIdProvider`).
+  - Graceful degradation: OpenAI down → keyword fallback; ONNX missing → `/health/ai` Degraded; AI fan-out failures are **logged, never propagated**, so uploads never roll back.
 
 ---
 
@@ -142,15 +146,17 @@ Each model gets **one slide** with the same layout:
   - **Graceful fallback:** without an API key → FAQ‑only mode; `/health/ai` reports Degraded; non‑AI endpoints keep serving.
 
 ### Slide 15 · Chatbot Plugins & Example Dialogs
-- **Visual:** 3 plugin cards + a transcript.
+- **Visual:** 5 plugin cards + a transcript.
 
 | Plugin | Example answer |
 |---|---|
 | 🧮 EMI Calculator | *"EMI for ₹5 L / 36 mo @ 14% = **₹17,088**"* |
 | 📚 FAQ (15 entries) | *"Min CIBIL for personal loan is **700** with us."* |
 | 👤 Borrower Profile | *"Score **712** (Good), down from 738 — top driver: utilization 47% vs 28%."* |
+| 🛍️ Loan Product | *"We have 3 business loan products. The **Business Growth** loan fits your profile."* |
+| ✅ Eligibility | *"For ₹5 L over 36 months — **Eligible** — approx rate 13.5%."* |
 
-- **Source in repo:** `docs/gap-analysis/GAP_04_AI_CHATBOT_OPENAI.md`, `Infrastructure/AI/Chatbot/Plugins/*`.
+- **Source in repo:** `docs/gap-analysis/GAP_04_AI_CHATBOT_OPENAI.md`, `src/VelocityCredit.Infrastructure/AI/Chatbot/Plugins/` (5 plugin files: `EmiCalculatorPlugin`, `FaqPlugin`, `BorrowerProfilePlugin`, `LoanProductPlugin`, `EligibilityPlugin`).
 
 ---
 
@@ -158,21 +164,23 @@ Each model gets **one slide** with the same layout:
 
 ### Slide 16 · Where We Are Today (Status Dashboard)
 - **Visual:** Phase widget (six tiles) + a donut chart *"Requirement coverage"*.
+- **Note to presenter:** `docs/PROJECT_ROADMAP.md` is a historical doc; the table below reflects the **actual state of `src/`** verified April 2026.
 
 | Phase | Status |
 |---|---|
 | 1 · Foundation | ✅ Complete |
 | 2 · Lending | ✅ Complete |
 | 3 · Payments + Log Analyzer | ✅ Complete |
-| 4 · AI Features | 🔨 In Progress |
-| 5 · Admin | 📋 Planned |
-| 6 · Profile | 📋 Planned |
+| 4 · AI Features | ✅ Largely Complete |
+| 5 · Admin | ✅ Largely Complete |
+| 6 · Profile | 🔨 In Progress |
 
 - **Talking points:**
-  - **Log analyzer** and **smart statements** are live.
-  - **All four ONNX models** exist and are integrated; explanations & calibration UI are the last polish.
-  - **Chatbot** is live with 3 plugins; API key required.
-  - **Orchestration**: payment pipeline is done; the loan‑decision orchestrator is the current in‑flight milestone.
+  - **Log analyzer** and **smart statements** are live (CSV/XLS/PDF parsers + 30-category GPT categorizer + keyword fallback + statement generator).
+  - **All four ONNX models** are integrated, SHA-256 verified, and warmed up on startup. `CreditAssessment` is linked to `LoanApplicationId`; `RiskFactorDeriver` populates risk factors and improvement suggestions.
+  - **Chatbot** is live with **5 plugins** (EMI, FAQ, Borrower Profile, Loan Product, Eligibility).
+  - **Orchestration** is event-driven via MediatR notifications (`TransactionLogParsedEvent` → `RunAiAssessmentsOnParsedLogHandler`); anomaly + financial health auto-run on every upload.
+  - **Admin** is a separate API + Web + Ui project set with reconciliation engine, audit log, KYC queue, and full RBAC (roles, permissions, user-roles, user-permissions).
 
 ### Slide 17 · What's Working (Demo Screens)
 - **Visual:** 4 screenshots, 2×2 grid:
