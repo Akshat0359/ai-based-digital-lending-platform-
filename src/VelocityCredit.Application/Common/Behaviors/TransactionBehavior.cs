@@ -42,40 +42,49 @@ public class TransactionBehavior<TRequest, TResponse> : IPipelineBehavior<TReque
         var requestName = typeof(TRequest).Name;
         _logger.LogDebug("Beginning transaction for {RequestName}", requestName);
 
-        // Track whether we successfully started a transaction so we only
-        // roll back our own transaction — not an outer caller's.
-        var transactionStarted = false;
-        try
+        // The DbContext is configured with EnableRetryOnFailure, which installs
+        // SqlServerRetryingExecutionStrategy. That strategy does not allow
+        // user-initiated transactions unless the whole unit of work is executed
+        // through the execution strategy (see EF Core docs). We therefore run
+        // the begin/next/commit flow inside ExecuteWithRetryAsync so the entire
+        // transactional block is treated as a single retriable unit.
+        return await _unitOfWork.ExecuteWithRetryAsync(async () =>
         {
-            await _unitOfWork.BeginTransactionAsync(cancellationToken);
-            transactionStarted = true;
-
-            var response = await next(cancellationToken).ConfigureAwait(false);
-            await _unitOfWork.CommitTransactionAsync(cancellationToken);
-
-            _logger.LogDebug("Committed transaction for {RequestName}", requestName);
-            return response;
-        }
-        catch (Exception ex)
-        {
-            if (transactionStarted)
+            // Track whether we successfully started a transaction so we only
+            // roll back our own transaction — not an outer caller's.
+            var transactionStarted = false;
+            try
             {
-                _logger.LogError(ex, "Rolling back transaction for {RequestName}", requestName);
-                try
-                {
-                    await _unitOfWork.RollbackTransactionAsync(cancellationToken);
-                }
-                catch (Exception rollbackEx)
-                {
-                    _logger.LogError(rollbackEx, "Rollback also failed for {RequestName}", requestName);
-                }
-            }
-            else
-            {
-                _logger.LogError(ex, "Transaction could not be started for {RequestName}", requestName);
-            }
+                await _unitOfWork.BeginTransactionAsync(cancellationToken);
+                transactionStarted = true;
 
-            throw;
-        }
+                var response = await next(cancellationToken).ConfigureAwait(false);
+                await _unitOfWork.CommitTransactionAsync(cancellationToken);
+
+                _logger.LogDebug("Committed transaction for {RequestName}", requestName);
+                return response;
+            }
+            catch (Exception ex)
+            {
+                if (transactionStarted)
+                {
+                    _logger.LogError(ex, "Rolling back transaction for {RequestName}", requestName);
+                    try
+                    {
+                        await _unitOfWork.RollbackTransactionAsync(cancellationToken);
+                    }
+                    catch (Exception rollbackEx)
+                    {
+                        _logger.LogError(rollbackEx, "Rollback also failed for {RequestName}", requestName);
+                    }
+                }
+                else
+                {
+                    _logger.LogError(ex, "Transaction could not be started for {RequestName}", requestName);
+                }
+
+                throw;
+            }
+        }, cancellationToken);
     }
 }

@@ -15,6 +15,19 @@ public class TransactionBehaviorTests
 {
     private readonly Mock<IUnitOfWork> _unitOfWorkMock = new();
 
+    public TransactionBehaviorTests()
+    {
+        // TransactionBehavior now runs its begin/next/commit flow through
+        // IUnitOfWork.ExecuteWithRetryAsync so it plays nicely with
+        // SqlServerRetryingExecutionStrategy. The mock must therefore actually
+        // invoke the operation it's given.
+        _unitOfWorkMock
+            .Setup(u => u.ExecuteWithRetryAsync(
+                It.IsAny<Func<Task<string>>>(),
+                It.IsAny<CancellationToken>()))
+            .Returns((Func<Task<string>> op, CancellationToken _) => op());
+    }
+
     // ── Non-transactional command passthrough ─────────────────────────────────
 
     [Fact]
