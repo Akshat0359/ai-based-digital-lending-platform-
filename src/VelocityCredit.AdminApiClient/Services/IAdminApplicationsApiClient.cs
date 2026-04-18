@@ -110,4 +110,12 @@ public interface IAdminApplicationsApiClient
         Guid applicationId,
         RequestInfoRequest request,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Downloads the binary content of a document attached to a loan application.
+    /// </summary>
+    Task<DocumentDownload> DownloadDocumentAsync(
+        Guid applicationId,
+        Guid documentId,
+        CancellationToken cancellationToken = default);
 }

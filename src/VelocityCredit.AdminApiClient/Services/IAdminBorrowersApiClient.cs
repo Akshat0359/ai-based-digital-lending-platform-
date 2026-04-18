@@ -48,4 +48,21 @@ public interface IAdminBorrowersApiClient
         Guid borrowerId,
         RejectKycRequest request,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Lists every document uploaded by a borrower (typically their KYC
+    /// documents) so an admin can review them alongside the profile.
+    /// </summary>
+    Task<ApiResponse<IReadOnlyList<DocumentDto>>> GetBorrowerDocumentsAsync(
+        Guid borrowerId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Downloads the binary content of a borrower-owned document (e.g. PAN
+    /// card, Aadhaar) so the admin reviewer can inspect the uploaded file.
+    /// </summary>
+    Task<DocumentDownload> DownloadBorrowerDocumentAsync(
+        Guid borrowerId,
+        Guid documentId,
+        CancellationToken cancellationToken = default);
 }

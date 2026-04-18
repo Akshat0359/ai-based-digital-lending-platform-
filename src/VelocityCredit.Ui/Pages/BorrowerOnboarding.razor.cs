@@ -363,6 +363,17 @@ public partial class BorrowerOnboarding : ComponentBase
                 return;
             }
 
+            // Transition KYC status from Pending → Submitted so the admin queue
+            // can pick this borrower up. Without this call the admin KYC review
+            // page keeps showing "Borrower has not yet submitted their KYC
+            // documents", even though the files have been uploaded.
+            var submitError = await SubmitKycForReviewAsync();
+            if (submitError is not null)
+            {
+                errorMessage = submitError;
+                return;
+            }
+
             currentStep = 6;
         }
         catch (ApiClient.Exceptions.ValidationException ex)
@@ -389,6 +400,69 @@ public partial class BorrowerOnboarding : ComponentBase
         catch (ResourceNotFoundException)
         {
             return null;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Transitions the borrower's KYC from Pending (or Rejected, on resubmission)
+    /// to Submitted so the admin KYC queue can pick this borrower up for review.
+    /// Idempotent: if KYC is already Submitted or Verified, no error is raised.
+    /// </summary>
+    private async Task<string?> SubmitKycForReviewAsync()
+    {
+        try
+        {
+            // If the profile we already have shows KYC is past Pending/Rejected,
+            // the API would return 400; skip the call to keep retries idempotent.
+            var profile = existingProfile ?? await TryGetLatestProfileAsync();
+            if (profile is not null &&
+                profile.KycStatus is KycStatus.Submitted or KycStatus.Verified)
+            {
+                return null;
+            }
+
+            var response = await BorrowerApiClient.SubmitKycAsync();
+            if (response.Success)
+            {
+                existingProfile = response.Data;
+                return null;
+            }
+
+            // A "not in Pending/Rejected" error from the API is not fatal here —
+            // it just means KYC is already in review.
+            var message = response.Message ?? "Failed to submit KYC for review.";
+            if (message.Contains("submit", StringComparison.OrdinalIgnoreCase) &&
+                message.Contains("status", StringComparison.OrdinalIgnoreCase))
+            {
+                return null;
+            }
+
+            return $"Documents were uploaded, but submitting KYC for review failed: {message}";
+        }
+        catch (ApiClient.Exceptions.ValidationException ex)
+        {
+            // Same tolerance as above — a "already submitted" validation error
+            // shouldn't block the wizard's success path.
+            if (ex.Message.Contains("submit", StringComparison.OrdinalIgnoreCase))
+                return null;
+            return $"Documents were uploaded, but submitting KYC for review failed: {ex.Message}";
+        }
+        catch (Exception ex)
+        {
+            return $"Documents were uploaded, but submitting KYC for review failed: {ex.Message}";
+        }
+    }
+
+    private async Task<BorrowerProfileDto?> TryGetLatestProfileAsync()
+    {
+        try
+        {
+            var response = await BorrowerApiClient.GetProfileAsync();
+            return response.Success ? response.Data : null;
         }
         catch
         {

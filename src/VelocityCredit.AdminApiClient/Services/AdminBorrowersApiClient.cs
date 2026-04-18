@@ -66,4 +66,22 @@ public sealed class AdminBorrowersApiClient : AdminApiClientServiceBase, IAdminB
             $"{borrowerId}/kyc/reject",
             request,
             cancellationToken);
+
+    /// <inheritdoc />
+    public Task<ApiResponse<IReadOnlyList<DocumentDto>>> GetBorrowerDocumentsAsync(
+        Guid borrowerId,
+        CancellationToken cancellationToken = default)
+        => GetAsync<IReadOnlyList<DocumentDto>>(
+            $"{borrowerId}/documents", cancellationToken);
+
+    /// <inheritdoc />
+    public async Task<DocumentDownload> DownloadBorrowerDocumentAsync(
+        Guid borrowerId,
+        Guid documentId,
+        CancellationToken cancellationToken = default)
+    {
+        var (bytes, contentType, fileName) = await GetRawAsync(
+            $"{borrowerId}/documents/{documentId}/download", cancellationToken);
+        return new DocumentDownload(bytes, contentType, fileName);
+    }
 }

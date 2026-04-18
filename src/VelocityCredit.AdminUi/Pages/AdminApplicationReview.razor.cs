@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Components;
+using Microsoft.JSInterop;
 using MudBlazor;
 using VelocityCredit.AdminApiClient.Services;
 using VelocityCredit.Contracts.Admin;
@@ -15,12 +16,14 @@ public partial class AdminApplicationReview : ComponentBase
     [Inject] public NavigationManager NavigationManager { get; set; } = default!;
     [Inject] public ISnackbar Snackbar { get; set; } = default!;
     [Inject] public IDialogService DialogService { get; set; } = default!;
+    [Inject] public IJSRuntime JS { get; set; } = default!;
 
     private ApplicationReviewDto? review;
     private bool isLoading = true;
     private bool isSubmitting;
     private string? errorMessage;
     private int activeTab;
+    private readonly HashSet<Guid> downloadingDocumentIds = [];
 
     private bool IsAlreadyReviewed => review?.Application.CurrentStatus
         is ApplicationStatus.Approved
@@ -217,6 +220,42 @@ public partial class AdminApplicationReview : ComponentBase
     }
 
     private void NavigateBack() => NavigationManager.NavigateTo("/admin/applications");
+
+    private async Task HandleDownloadDocument(ApplicationDocumentDto document)
+    {
+        if (downloadingDocumentIds.Contains(document.Id))
+            return;
+
+        downloadingDocumentIds.Add(document.Id);
+        StateHasChanged();
+
+        try
+        {
+            var file = await AdminApplicationsApiClient.DownloadDocumentAsync(
+                ApplicationId, document.Id);
+
+            var downloadName = !string.IsNullOrWhiteSpace(file.FileName)
+                ? file.FileName
+                : $"{document.DocumentType}-{document.Id}";
+
+            await JS.InvokeVoidAsync(
+                "velocityCreditDownloads.saveAs",
+                downloadName,
+                file.ContentType,
+                Convert.ToBase64String(file.Content));
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Failed to download document: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            downloadingDocumentIds.Remove(document.Id);
+            StateHasChanged();
+        }
+    }
+
+    private bool IsDownloadingDocument(Guid documentId) => downloadingDocumentIds.Contains(documentId);
 
     // ── Helpers ──
 

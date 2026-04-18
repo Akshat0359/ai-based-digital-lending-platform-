@@ -156,6 +156,65 @@
                             </MudSimpleTable>
                         </MudTabPanel>
 
+                        @* ── KYC Documents ── *@
+                        <MudTabPanel Text="Documents" Icon="@Icons.Material.Filled.Description">
+                            @if (areDocumentsLoading)
+                            {
+                                <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="my-4" />
+                            }
+                            else if (documents.Count == 0)
+                            {
+                                <MudAlert Severity="Severity.Info" Dense="true">
+                                    No KYC documents have been uploaded for this borrower yet.
+                                </MudAlert>
+                            }
+                            else
+                            {
+                                <MudSimpleTable Dense="true" Hover="true" Bordered="true">
+                                    <thead>
+                                        <tr>
+                                            <th>Type</th>
+                                            <th>File name</th>
+                                            <th>Size</th>
+                                            <th>Status</th>
+                                            <th>Uploaded</th>
+                                            <th style="width: 140px;">Action</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach (var doc in documents)
+                                        {
+                                            <tr>
+                                                <td>@doc.DocumentType</td>
+                                                <td>
+                                                    <MudText Typo="Typo.body2" Style="font-family: monospace;">
+                                                        @doc.FileName
+                                                    </MudText>
+                                                </td>
+                                                <td>@FormatFileSize(doc.FileSizeBytes)</td>
+                                                <td>
+                                                    <MudChip T="string" Size="Size.Small" Color="@DocumentStatusColor(doc.VerificationStatus)">
+                                                        @doc.VerificationStatus
+                                                    </MudChip>
+                                                </td>
+                                                <td>@doc.CreatedAtUtc.ToLocalTime().ToString("dd MMM yyyy HH:mm")</td>
+                                                <td>
+                                                    <MudButton Size="Size.Small"
+                                                               Variant="Variant.Outlined"
+                                                               Color="Color.Primary"
+                                                               StartIcon="@Icons.Material.Filled.Download"
+                                                               OnClick="@(() => HandleDownloadDocument(doc))"
+                                                               Disabled="@IsDownloading(doc.Id)">
+                                                        @(IsDownloading(doc.Id) ? "..." : "Download")
+                                                    </MudButton>
+                                                </td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </MudSimpleTable>
+                            }
+                        </MudTabPanel>
+
                     </MudTabs>
                 </MudPaper>
             </MudItem>
@@ -220,10 +279,21 @@
                         }
                         else if (borrower.KycStatus == KycStatus.Pending)
                         {
-                            <MudAlert Severity="Severity.Info" Dense="true">
-                                The borrower has not yet submitted their KYC documents.
-                                Verification will be available once they submit.
-                            </MudAlert>
+                            @if (documents.Count == 0)
+                            {
+                                <MudAlert Severity="Severity.Info" Dense="true">
+                                    The borrower has not yet uploaded any KYC documents.
+                                    Verification will be available once they submit.
+                                </MudAlert>
+                            }
+                            else
+                            {
+                                <MudAlert Severity="Severity.Warning" Dense="true">
+                                    KYC documents have been uploaded but the borrower has not
+                                    submitted them for review yet. Verification will be available
+                                    once they complete the onboarding wizard.
+                                </MudAlert>
+                            }
                         }
                         else
                         {
