@@ -24,7 +24,7 @@ public partial class CreditAssessment : ComponentBase
     private string? scoringError;
     private AiStatusDto? aiStatus;
 
-    /// <summary>True when ONNX models are missing — we hide "Generate Score" and show a banner.</summary>
+    /// <summary>True when ONNX models are missing — we show a banner, and disable + relabel the **Get AI Credit Score** button.</summary>
     private bool IsCreditScoringOffline =>
         aiStatus is not null && !aiStatus.OnnxModelsReady;
 

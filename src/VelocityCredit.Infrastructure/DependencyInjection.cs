@@ -286,8 +286,10 @@ public static partial class DependencyInjection
         // Configuration
         services.Configure<AiOptions>(configuration.GetSection(AiOptions.SectionName));
 
-        // Security — Model integrity verification
+        // Security — Model integrity verification + debounced cache in front
+        // of it (shared between /health/ai, /api/v1/ai/status, and warmup).
         services.AddSingleton<ModelIntegrityVerifier>();
+        services.AddSingleton<ModelIntegrityCache>();
 
         // Feature Vector Sanitizer — Singleton (stateless)
         services.AddSingleton<FeatureVectorSanitizer>();

@@ -144,6 +144,8 @@ public class AiReadinessHealthCheckTests : IDisposable
     {
         var verifier = new ModelIntegrityVerifier(
             options, NullLogger<ModelIntegrityVerifier>.Instance);
+        var cache = new ModelIntegrityCache(
+            verifier, options, NullLogger<ModelIntegrityCache>.Instance);
 
         // The ChatbotKernelFactory only dereferences IUnitOfWork / ICurrentUser
         // when plugins invoke them at chat time — CreateKernel() just constructs
@@ -159,7 +161,7 @@ public class AiReadinessHealthCheckTests : IDisposable
         var provider = services.BuildServiceProvider();
 
         return new AiReadinessHealthCheck(
-            verifier,
+            cache,
             options,
             provider,
             NullLogger<AiReadinessHealthCheck>.Instance);

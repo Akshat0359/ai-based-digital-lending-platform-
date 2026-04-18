@@ -24,16 +24,16 @@ namespace VelocityCredit.Api.Controllers;
 [Produces("application/json")]
 public sealed class AiStatusController : ControllerBase
 {
-    private readonly ModelIntegrityVerifier _modelVerifier;
+    private readonly ModelIntegrityCache _modelIntegrityCache;
     private readonly AiOptions _aiOptions;
     private readonly ILogger<AiStatusController> _logger;
 
     public AiStatusController(
-        ModelIntegrityVerifier modelVerifier,
+        ModelIntegrityCache modelIntegrityCache,
         IOptions<AiOptions> aiOptions,
         ILogger<AiStatusController> logger)
     {
-        _modelVerifier = modelVerifier;
+        _modelIntegrityCache = modelIntegrityCache;
         _aiOptions = aiOptions.Value;
         _logger = logger;
     }
@@ -65,18 +65,15 @@ public sealed class AiStatusController : ControllerBase
 
     private bool CheckOnnxReady()
     {
-        try
-        {
-            _modelVerifier.VerifyAllModels();
-            return true;
-        }
-        catch (Exception ex) when (ex is FileNotFoundException
-                                    or InvalidOperationException
-                                    or System.Text.Json.JsonException)
+        // Delegates to the shared memoised cache so hitting /api/v1/ai/status
+        // from multiple pages on every page-load does not trigger an SHA-256
+        // rehash of every ONNX file. See ModelIntegrityCache.
+        var result = _modelIntegrityCache.GetOrVerify();
+        if (!result.IsValid && result.Error is { } ex)
         {
             _logger.LogWarning(ex, "AI status: ONNX model verification failed");
-            return false;
         }
+        return result.IsValid;
     }
 
     private string ResolveChatbotMode()

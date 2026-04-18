@@ -23,18 +23,18 @@ namespace VelocityCredit.Infrastructure.HealthChecks;
 /// </summary>
 public sealed class AiReadinessHealthCheck : IHealthCheck
 {
-    private readonly ModelIntegrityVerifier _modelVerifier;
+    private readonly ModelIntegrityCache _modelIntegrityCache;
     private readonly AiOptions _aiOptions;
     private readonly IServiceProvider _serviceProvider;
     private readonly ILogger<AiReadinessHealthCheck> _logger;
 
     public AiReadinessHealthCheck(
-        ModelIntegrityVerifier modelVerifier,
+        ModelIntegrityCache modelIntegrityCache,
         IOptions<AiOptions> aiOptions,
         IServiceProvider serviceProvider,
         ILogger<AiReadinessHealthCheck> logger)
     {
-        _modelVerifier = modelVerifier;
+        _modelIntegrityCache = modelIntegrityCache;
         _aiOptions = aiOptions.Value;
         _serviceProvider = serviceProvider;
         _logger = logger;
@@ -70,26 +70,27 @@ public sealed class AiReadinessHealthCheck : IHealthCheck
         IDictionary<string, object> data,
         ICollection<string> reasons)
     {
-        try
+        // Uses the memoised cache so repeated /health/ai or /health probes
+        // don't rehash every ONNX file on every request — see ModelIntegrityCache.
+        var result = _modelIntegrityCache.GetOrVerify();
+        if (result.IsValid)
         {
-            _modelVerifier.VerifyAllModels();
             data["onnxModels"] = "Verified";
             data["onnxModelsPath"] = _aiOptions.ModelsPath;
             return HealthStatus.Healthy;
         }
-        catch (Exception ex) when (ex is FileNotFoundException
-                                    or InvalidOperationException
-                                    or System.Text.Json.JsonException)
-        {
+
+        var ex = result.Error;
+        if (ex is not null)
             _logger.LogWarning(ex, "AI readiness: ONNX model verification failed");
-            data["onnxModels"] = "Missing or tampered";
+        data["onnxModels"] = "Missing or tampered";
+        if (ex is not null)
             data["onnxModelsError"] = ex.Message;
-            reasons.Add(
-                "ONNX model files are missing or their SHA-256 does not match the registry " +
-                "(credit-score / health / recommendation / anomaly endpoints will return errors)");
-            // Degraded, not Unhealthy, so non-AI endpoints remain "ready to serve".
-            return HealthStatus.Degraded;
-        }
+        reasons.Add(
+            "ONNX model files are missing or their SHA-256 does not match the registry " +
+            "(credit-score / health / recommendation / anomaly endpoints will return errors)");
+        // Degraded, not Unhealthy, so non-AI endpoints remain "ready to serve".
+        return HealthStatus.Degraded;
     }
 
     private HealthStatus CheckOpenAiKey(
@@ -148,6 +149,10 @@ public sealed class AiReadinessHealthCheck : IHealthCheck
             {
                 _ = factory.CreateKernel();
                 data["semanticKernel"] = "FAQ-only (no provider configured)";
+                data["chatbotMode"] = "FaqFallback";
+                reasons.Add(
+                    "Semantic Kernel is running in FAQ-only mode because no chat-completion " +
+                    "provider is configured");
                 return HealthStatus.Degraded;
             }
             catch (Exception ex)
@@ -164,6 +169,9 @@ public sealed class AiReadinessHealthCheck : IHealthCheck
         {
             _ = factory.CreateKernel();
             data["semanticKernel"] = $"Ready ({_aiOptions.Chatbot.Provider})";
+            data["chatbotMode"] =
+                _aiOptions.Chatbot.Provider.Equals("Ollama", StringComparison.OrdinalIgnoreCase)
+                    ? "Ollama" : "OpenAI";
             return HealthStatus.Healthy;
         }
         catch (Exception ex)

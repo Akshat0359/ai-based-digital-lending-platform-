@@ -145,7 +145,7 @@ public class GetCreditScoreQueryHandler
             // placeholders (documented in §2.3).
             EducationLevel: 2,
             MaritalStatus: 0,
-            Gender: (int)borrower.Gender);
+            Gender: NormalizeGenderForModel(borrower.Gender));
 
         // 5. Call ML service
         var scoreResult = await _scoringService.PredictDefaultProbabilityAsync(
@@ -222,4 +222,19 @@ public class GetCreditScoreQueryHandler
             EmploymentType.Unemployed => 0,
             _ => 0
         };
+
+    /// <summary>
+    /// Clamps <see cref="Gender"/> to the 0/1 domain the credit-scoring ONNX
+    /// model was trained on (<c>gender_encoded</c>: 0=Male, 1=Female).
+    /// <see cref="Gender.Other"/> is not present in the training distribution;
+    /// we map it to <c>0</c> — the majority class — to avoid feeding an
+    /// out-of-domain value that could destabilise model output for that user
+    /// segment. Revisit once the model is re-trained on a richer label set.
+    /// </summary>
+    private static int NormalizeGenderForModel(Gender gender) => gender switch
+    {
+        Gender.Male => 0,
+        Gender.Female => 1,
+        _ => 0
+    };
 }
