@@ -5,7 +5,7 @@ This folder contains hand-crafted CSV files for manually testing the bank-statem
 - **Parser:** `src/VelocityCredit.Infrastructure/Parsers/CsvTransactionParser.cs`
 - **Upload handler:** `src/VelocityCredit.Application/Analytics/Handlers/UploadTransactionLogCommandHandler.cs`
 - **UI entry point:** `/analytics/upload` (page `UploadTransactionLog.razor`)
-- **API:** `POST /api/v1/analytics/transaction-logs` (see `AnalyticsController`)
+- **API:** `POST /api/v1/analytics/upload` (see `AnalyticsController`)
 
 The files are organised so you can walk through them in order — start with the happy-path
 positive cases, move through negative cases, and finish with edge cases.
@@ -35,7 +35,7 @@ positive cases, move through negative cases, and finish with edge cases.
 | 05 | `05_negative_invalid_rows.csv` | Valid header but every row has either an unparseable date or a non-numeric amount | — | **Parsed** with `RecordCount = 0` | Every row is silently skipped (current parser drops unparseable rows without reporting row errors); no transactions or financial statement are produced. This highlights a gap: consider surfacing these as row errors |
 | 06 | `06_negative_empty_header_only.csv` | Header line only, no data rows | — | **Parsed** (empty) | No rows, no errors; verify the UI handles an empty statement gracefully (no analytics / no financial statement generated) |
 | 07 | `07_mixed_partial_parse.csv` | ~10 valid rows interleaved with 4 malformed rows (bad dates, non-numeric amount, missing date) | — | **Parsed** (malformed rows silently skipped) | Good rows are imported; malformed rows are dropped by the parser without appearing in `ParseErrors`. `RecordCount` equals the number of valid rows only. Useful for verifying the happy-path rows are unaffected by neighbouring bad rows |
-| 08 | `08_edge_currency_symbols_and_quoted_fields.csv` | Amounts with `₹`, `Rs.`, `INR`, thousands separators, leading/trailing spaces; descriptions quoted and containing commas and escaped quotes | — | **Parsed** | All amounts parsed correctly after currency-symbol stripping; quoted descriptions retain commas (the parser's CSV quote handling is exercised) |
+| 08 | `08_edge_currency_symbols_and_quoted_fields.csv` | Amounts with `₹`, `Rs`, `INR`, thousands separators, leading/trailing spaces; descriptions quoted and containing commas and escaped quotes | — | **Parsed** | All amounts parsed correctly after currency-symbol stripping; quoted descriptions retain commas and escaped `""` quotes (the parser's CSV quote handling is exercised). Note: the parser's `CleanAmount` strips `₹`, `Rs`, `INR`, commas, and spaces, but does **not** strip a trailing `.` after `Rs` — so the samples use `Rs 425.50` (no dot), not `Rs. 425.50` |
 | 09 | `09_edge_various_date_formats.csv` | Single file mixing all 5 supported date formats | — | **Parsed** | Every row is imported; dates are normalised to `DateOnly` regardless of format |
 | 10 | `10_edge_large_volume.csv` | ~192 rows covering 6 months (Oct 2025 – Mar 2026), mixing recurring fixtures with ~120 random irregular transactions | — | **Parsed** | Upload & analytics complete in reasonable time; recurrence detection identifies monthly patterns; transaction viewer pagination works; financial statement rollups look realistic |
 
@@ -54,13 +54,20 @@ positive cases, move through negative cases, and finish with edge cases.
 6. For successful uploads, click **Transactions** and **Statement** to inspect categorisation & rollups
 
 ### Via the API (Scalar / curl)
-```http
-POST /api/v1/analytics/transaction-logs
-Content-Type: multipart/form-data; boundary=---X
-Authorization: Bearer <your-jwt>
 
-(multipart body containing the CSV as `file` and optional `bankName` field)
+The upload endpoint is `POST /api/v1/analytics/upload` and accepts a `multipart/form-data` body with two form fields:
+
+- `file` *(required)* — the CSV bank statement
+- `bankName` *(optional)* — bank hint to improve parsing accuracy
+
+```sh
+curl -X POST "https://localhost:51xx/api/v1/analytics/upload" \
+  -H "Authorization: Bearer <your-jwt>" \
+  -F "file=@samples/transactions/01_positive_hdfc_debit_credit_columns.csv" \
+  -F "bankName=HDFC Bank"
 ```
+
+Or from Scalar (`/scalar/v1`), pick the `Upload` operation under `Analytics`, attach the CSV as `file`, and (optionally) fill in `bankName`.
 
 ---
 
