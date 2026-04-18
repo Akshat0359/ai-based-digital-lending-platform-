@@ -173,6 +173,25 @@ public partial class BorrowerOnboarding : ComponentBase
         !isReadingPanFile &&
         !isReadingAadhaarFile;
 
+    /// <summary>
+    /// Last four digits of the borrower's Aadhaar number to display on the
+    /// Review step. Falls back to the saved profile's
+    /// <c>AadhaarLastFourDigits</c> when the form model wasn't populated with a
+    /// full Aadhaar — e.g. on the resume-onboarding flow, where we only have
+    /// the masked value back from the API. Always returns a string of length
+    /// &lt;= 4 so the caller can render it directly without a substring.
+    /// </summary>
+    private string AadhaarLastFourForReview
+    {
+        get
+        {
+            var aadhaar = model.AadhaarNumber;
+            if (!string.IsNullOrEmpty(aadhaar) && aadhaar.Length >= 4)
+                return aadhaar[^4..];
+            return existingProfile?.AadhaarLastFourDigits ?? string.Empty;
+        }
+    }
+
     private void GoToStep1()
     {
         if (!IsStep0Valid) return;

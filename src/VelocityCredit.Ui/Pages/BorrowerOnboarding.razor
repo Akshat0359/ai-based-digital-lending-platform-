@@ -416,7 +416,7 @@
                     <MudSimpleTable Dense="true" Class="mb-3">
                         <tbody>
                             <tr><td>PAN</td><td><strong>@model.PanNumber</strong></td></tr>
-                            <tr><td>Aadhaar</td><td><strong>**** **** @model.AadhaarNumber[^4..]</strong></td></tr>
+                            <tr><td>Aadhaar</td><td><strong>**** **** @AadhaarLastFourForReview</strong></td></tr>
                         </tbody>
                     </MudSimpleTable>
                     <MudText Typo="Typo.overline" Color="Color.Secondary">Address</MudText>
