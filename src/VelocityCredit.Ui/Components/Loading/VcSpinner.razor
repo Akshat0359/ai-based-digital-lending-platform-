@@ -1,0 +1,52 @@
+@*
+    VcSpinner — small, dependency-free animated spinner.
+
+    Picks up its colour from `currentColor` by default so it works inside
+    buttons, alerts, headings, etc. Use the Size and Color parameters for
+    quick presets, or pass extra classes via `Class` for one-offs.
+*@
+<span class="vc-spinner @SizeClass @ColorClass @Class"
+      role="status"
+      aria-live="polite"
+      aria-label="@AriaLabel">
+    <span class="vc-spinner-ring" aria-hidden="true"></span>
+</span>
+
+@code {
+    /// <summary>Spinner size variant.</summary>
+    public enum SpinnerSize { ExtraSmall, Small, Medium, Large, ExtraLarge }
+
+    /// <summary>Spinner colour variant. <see cref="SpinnerColor.Inherit"/> uses the surrounding text colour.</summary>
+    public enum SpinnerColor { Inherit, Primary, Secondary, Accent, OnDark, OnLight }
+
+    /// <summary>Spinner size; defaults to <see cref="SpinnerSize.Medium"/>.</summary>
+    [Parameter] public SpinnerSize Size { get; set; } = SpinnerSize.Medium;
+
+    /// <summary>Spinner colour; defaults to <see cref="SpinnerColor.Inherit"/>.</summary>
+    [Parameter] public SpinnerColor Color { get; set; } = SpinnerColor.Inherit;
+
+    /// <summary>Optional additional CSS classes.</summary>
+    [Parameter] public string? Class { get; set; }
+
+    /// <summary>Accessible label announced by screen readers. Defaults to a generic "Loading" message.</summary>
+    [Parameter] public string AriaLabel { get; set; } = "Loading";
+
+    private string SizeClass => Size switch
+    {
+        SpinnerSize.ExtraSmall => "vc-spinner-xs",
+        SpinnerSize.Small      => "vc-spinner-sm",
+        SpinnerSize.Large      => "vc-spinner-lg",
+        SpinnerSize.ExtraLarge => "vc-spinner-xl",
+        _                      => "vc-spinner-md"
+    };
+
+    private string ColorClass => Color switch
+    {
+        SpinnerColor.Primary   => "vc-spinner-primary",
+        SpinnerColor.Secondary => "vc-spinner-secondary",
+        SpinnerColor.Accent    => "vc-spinner-accent",
+        SpinnerColor.OnDark    => "vc-spinner-on-dark",
+        SpinnerColor.OnLight   => "vc-spinner-on-light",
+        _                      => string.Empty
+    };
+}

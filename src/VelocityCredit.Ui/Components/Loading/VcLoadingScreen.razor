@@ -1,0 +1,68 @@
+@*
+    VcLoadingScreen — full-page branded loading screen.
+
+    The Razor counterpart of the boot-time loader that ships in
+    `index.html`. Use this when you need a full splash-screen experience
+    inside the app (for example while a long route transition is hydrating
+    data or while the user is being redirected after sign-in).
+
+    Visual language matches the boot loader so the transition between the
+    two feels seamless.
+*@
+<div class="vc-boot-loader @(IsHidden ? "is-hidden" : null) @Class"
+     role="status"
+     aria-live="polite"
+     aria-label="@AriaLabel">
+    <div class="vc-boot-loader-content">
+        <div class="vc-boot-loader-mark" aria-hidden="true">
+            <span>@BrandInitial</span>
+            <div class="vc-boot-loader-mark-orbit">
+                <span></span><span></span><span></span>
+            </div>
+        </div>
+
+        <h1 class="vc-boot-loader-title">@Title</h1>
+
+        @if (!string.IsNullOrWhiteSpace(Subtitle))
+        {
+            <p class="vc-boot-loader-subtitle">@Subtitle</p>
+        }
+
+        <div class="vc-boot-loader-bar" aria-hidden="true"></div>
+
+        @if (ShowDots)
+        {
+            <div class="vc-boot-loader-dots" aria-hidden="true">
+                <span></span><span></span><span></span>
+            </div>
+        }
+
+        @ChildContent
+    </div>
+</div>
+
+@code {
+    /// <summary>Headline text shown under the brand mark.</summary>
+    [Parameter] public string Title { get; set; } = "VelocityCredit";
+
+    /// <summary>Optional subtitle / description.</summary>
+    [Parameter] public string? Subtitle { get; set; } = "Preparing your experience...";
+
+    /// <summary>Single character displayed inside the brand mark.</summary>
+    [Parameter] public string BrandInitial { get; set; } = "V";
+
+    /// <summary>Render the small uppercase status dots under the progress bar.</summary>
+    [Parameter] public bool ShowDots { get; set; } = true;
+
+    /// <summary>Toggle to fade the screen out (matches the boot loader transition).</summary>
+    [Parameter] public bool IsHidden { get; set; }
+
+    /// <summary>Accessible label for the loading region.</summary>
+    [Parameter] public string AriaLabel { get; set; } = "Loading application";
+
+    /// <summary>Optional extra content rendered below the progress bar.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Optional additional CSS classes.</summary>
+    [Parameter] public string? Class { get; set; }
+}

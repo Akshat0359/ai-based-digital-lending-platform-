@@ -8,11 +8,37 @@
     <base href="/" />
     <link href="https://fonts.googleapis.com/css?family=Roboto:300,400,500,700&display=swap" rel="stylesheet" />
     <link href="_content/MudBlazor/MudBlazor.min.css" rel="stylesheet" />
+    <link href="_content/VelocityCredit.Ui/css/loading.css" rel="stylesheet" />
     <link href="_content/VelocityCredit.Ui/css/landing.css" rel="stylesheet" />
 </head>
 
 <body>
-    <div id="app">Loading...</div>
+    <div id="app">
+        <!--
+            Initial boot loader. See VelocityCredit.Web/wwwroot/index.html
+            for a fuller explanation; the markup is duplicated so each
+            Blazor host can render the splash screen before any .NET code
+            is loaded.
+        -->
+        <div class="vc-boot-loader" role="status" aria-live="polite" aria-label="Loading VelocityCredit Admin">
+            <div class="vc-boot-loader-content">
+                <div class="vc-boot-loader-mark" aria-hidden="true">
+                    <span>V</span>
+                    <div class="vc-boot-loader-mark-orbit">
+                        <span></span><span></span><span></span>
+                    </div>
+                </div>
+                <h1 class="vc-boot-loader-title">VelocityCredit Admin</h1>
+                <p class="vc-boot-loader-subtitle">
+                    Loading the admin control center...
+                </p>
+                <div class="vc-boot-loader-bar" aria-hidden="true"></div>
+                <div class="vc-boot-loader-dots" aria-hidden="true">
+                    <span></span><span></span><span></span>
+                </div>
+            </div>
+        </div>
+    </div>
 
     <div id="blazor-error-ui">
         An unhandled error has occurred.

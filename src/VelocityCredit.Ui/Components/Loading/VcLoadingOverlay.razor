@@ -1,0 +1,93 @@
+@*
+    VcLoadingOverlay — reusable busy overlay.
+
+    Two layout modes:
+      * <c>IsFullScreen=true</c>  — covers the entire viewport.
+      * <c>IsFullScreen=false</c> (default) — fills the nearest positioned
+        ancestor. Wrap the content you want to cover in
+        <c>position: relative</c> when using this mode.
+
+    Three opacity flavours:
+      * <see cref="OverlayVariant.Translucent"/> — soft glassy backdrop (default).
+      * <see cref="OverlayVariant.Solid"/>       — fully opaque dark backdrop.
+      * <see cref="OverlayVariant.Light"/>       — opaque light backdrop for
+        light themes.
+
+    When <c>IsVisible</c> is false, nothing is rendered, so the overlay is
+    safe to leave permanently in markup driven by component state.
+*@
+@if (IsVisible)
+{
+    <div class="@RootClass"
+         role="status"
+         aria-live="polite"
+         aria-label="@AriaLabel">
+        <VcSpinner Size="SpinnerSize" Color="SpinnerColorOrInherit" />
+
+        @if (!string.IsNullOrWhiteSpace(Message))
+        {
+            <p class="vc-loading-overlay-message">@Message</p>
+        }
+
+        @if (!string.IsNullOrWhiteSpace(SubMessage))
+        {
+            <p class="vc-loading-overlay-submessage">@SubMessage</p>
+        }
+
+        @ChildContent
+    </div>
+}
+
+@code {
+    /// <summary>Overlay opacity / theme variant.</summary>
+    public enum OverlayVariant { Translucent, Solid, Light }
+
+    /// <summary>When false the overlay is not rendered at all.</summary>
+    [Parameter] public bool IsVisible { get; set; } = true;
+
+    /// <summary>Render the overlay over the entire viewport instead of the parent container.</summary>
+    [Parameter] public bool IsFullScreen { get; set; }
+
+    /// <summary>Visual variant. Defaults to <see cref="OverlayVariant.Translucent"/>.</summary>
+    [Parameter] public OverlayVariant Variant { get; set; } = OverlayVariant.Translucent;
+
+    /// <summary>Optional primary message displayed under the spinner.</summary>
+    [Parameter] public string? Message { get; set; }
+
+    /// <summary>Optional secondary message rendered below <see cref="Message"/>.</summary>
+    [Parameter] public string? SubMessage { get; set; }
+
+    /// <summary>Spinner size; defaults to <see cref="VcSpinner.SpinnerSize.Large"/>.</summary>
+    [Parameter] public VcSpinner.SpinnerSize SpinnerSize { get; set; } = VcSpinner.SpinnerSize.Large;
+
+    /// <summary>Optional spinner colour. When <c>null</c> the spinner inherits the overlay text colour.</summary>
+    [Parameter] public VcSpinner.SpinnerColor? SpinnerColor { get; set; }
+
+    /// <summary>Accessible label for the overlay region.</summary>
+    [Parameter] public string AriaLabel { get; set; } = "Loading";
+
+    /// <summary>Optional extra content rendered below the message (e.g., a Cancel button).</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Optional additional CSS classes for the overlay root.</summary>
+    [Parameter] public string? Class { get; set; }
+
+    private string RootClass
+    {
+        get
+        {
+            var variantClass = Variant switch
+            {
+                OverlayVariant.Solid => "vc-loading-overlay-solid",
+                OverlayVariant.Light => "vc-loading-overlay-light",
+                _                    => string.Empty
+            };
+
+            var fixedClass = IsFullScreen ? "vc-loading-overlay-fixed" : string.Empty;
+            return string.Join(' ', new[] { "vc-loading-overlay", variantClass, fixedClass, Class }
+                .Where(c => !string.IsNullOrWhiteSpace(c)));
+        }
+    }
+
+    private VcSpinner.SpinnerColor SpinnerColorOrInherit => SpinnerColor ?? VcSpinner.SpinnerColor.Inherit;
+}

@@ -1,0 +1,513 @@
+/*
+ * VelocityCredit.Ui - Loading & busy-state styles
+ *
+ * Three concerns are covered by this stylesheet:
+ *
+ *   1. The initial app boot loader (`.vc-boot-loader`) that ships in each
+ *      Blazor host's `index.html`. It must work *before* any Blazor or
+ *      MudBlazor CSS/JS has downloaded, so it relies only on inlined HTML
+ *      and the styles in this file.
+ *   2. Reusable Razor loading components: `VcSpinner`, `VcLoadingScreen`,
+ *      `VcLoadingOverlay`, `VcButtonSpinner`, `VcSkeleton`. All class names
+ *      are prefixed with `vc-` to avoid colliding with MudBlazor.
+ *   3. Reduced-motion fallbacks so animations never become an accessibility
+ *      hazard.
+ *
+ * The visual language matches the landing page: deep navy background,
+ * violet -> cyan -> magenta gradient accents, soft glow.
+ */
+
+:root {
+    --vc-loader-bg: #0b0b1a;
+    --vc-loader-bg-2: #121228;
+    --vc-loader-text: #f4f4f8;
+    --vc-loader-text-muted: #a8a8bf;
+    --vc-loader-accent: #7c5cff;
+    --vc-loader-accent-2: #00d4ff;
+    --vc-loader-accent-3: #ff4ecd;
+    --vc-loader-ring-track: rgba(255, 255, 255, 0.08);
+    --vc-loader-overlay-bg: rgba(11, 11, 26, 0.72);
+    --vc-loader-overlay-bg-solid: rgba(11, 11, 26, 0.94);
+}
+
+/* ============================================================
+   1. Initial boot loading screen (vc-boot-loader)
+   Ships inside <div id="app"> in every Blazor index.html so it
+   renders the moment the document is parsed, well before the
+   .NET runtime, MudBlazor or our component DLLs arrive.
+   ============================================================ */
+.vc-boot-loader {
+    position: fixed;
+    inset: 0;
+    /* Sit above regular app chrome (including MudBlazor dialogs/snackbars,
+       which top out around z-index 1400) but stay below #blazor-error-ui
+       so a failed boot never traps the user behind an endless splash.
+       See the explicit `#blazor-error-ui` rule at the bottom of this file
+       and the `:has()` rule that hides the loader when the error UI is
+       visible. */
+    z-index: 9000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 1.75rem;
+    background:
+        radial-gradient(60% 60% at 20% 20%, rgba(124, 92, 255, 0.30), transparent 60%),
+        radial-gradient(45% 45% at 80% 15%, rgba(0, 212, 255, 0.22), transparent 60%),
+        radial-gradient(55% 55% at 70% 85%, rgba(255, 78, 205, 0.20), transparent 60%),
+        var(--vc-loader-bg);
+    color: var(--vc-loader-text);
+    font-family: 'Roboto', 'Helvetica', 'Arial', sans-serif;
+    text-align: center;
+    padding: 2rem;
+    /* Smooth fade out once the Blazor app removes the placeholder content. */
+    transition: opacity 0.5s ease, visibility 0s linear 0.5s;
+}
+
+.vc-boot-loader.is-hidden {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+}
+
+/* Subtle animated grid for depth — purely decorative, GPU-friendly. */
+.vc-boot-loader::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image:
+        linear-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+    background-size: 48px 48px;
+    mask-image: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.7), transparent 70%);
+    -webkit-mask-image: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.7), transparent 70%);
+    pointer-events: none;
+    opacity: 0.5;
+}
+
+.vc-boot-loader-content {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1.5rem;
+    max-width: 420px;
+}
+
+/* Animated brand mark: an orbiting trio of dots around a glowing core. */
+.vc-boot-loader-mark {
+    position: relative;
+    width: 96px;
+    height: 96px;
+    border-radius: 24px;
+    background: linear-gradient(135deg, var(--vc-loader-accent), var(--vc-loader-accent-2));
+    box-shadow:
+        0 0 0 1px rgba(255, 255, 255, 0.08),
+        0 18px 50px rgba(124, 92, 255, 0.45),
+        0 6px 18px rgba(0, 212, 255, 0.25);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #0b0b1a;
+    font-weight: 800;
+    font-size: 2rem;
+    letter-spacing: -0.02em;
+    animation: vc-loader-pulse 2.4s ease-in-out infinite;
+    /* GPU compositing keeps the pulse buttery-smooth. */
+    transform: translateZ(0);
+    will-change: transform, box-shadow;
+}
+
+.vc-boot-loader-mark::after {
+    content: "";
+    position: absolute;
+    inset: -14px;
+    border-radius: 32px;
+    border: 1px dashed rgba(255, 255, 255, 0.18);
+    animation: vc-loader-spin 8s linear infinite;
+}
+
+.vc-boot-loader-mark-orbit {
+    position: absolute;
+    inset: -28px;
+    pointer-events: none;
+    animation: vc-loader-spin 4s linear infinite;
+    transform: translateZ(0);
+    will-change: transform;
+}
+
+.vc-boot-loader-mark-orbit span {
+    position: absolute;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--vc-loader-accent-2);
+    box-shadow: 0 0 12px rgba(0, 212, 255, 0.7);
+}
+
+.vc-boot-loader-mark-orbit span:nth-child(1) { top: 0;  left: 50%; transform: translateX(-50%); }
+.vc-boot-loader-mark-orbit span:nth-child(2) {
+    bottom: 8%; right: 6%;
+    background: var(--vc-loader-accent);
+    box-shadow: 0 0 12px rgba(124, 92, 255, 0.7);
+}
+.vc-boot-loader-mark-orbit span:nth-child(3) {
+    bottom: 8%; left: 6%;
+    background: var(--vc-loader-accent-3);
+    box-shadow: 0 0 12px rgba(255, 78, 205, 0.7);
+}
+
+.vc-boot-loader-title {
+    margin: 0;
+    font-size: 1.6rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    background: linear-gradient(135deg, var(--vc-loader-accent-2), var(--vc-loader-accent), var(--vc-loader-accent-3));
+    background-size: 200% 200%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: vc-loader-gradient 6s ease-in-out infinite;
+}
+
+.vc-boot-loader-subtitle {
+    margin: 0;
+    color: var(--vc-loader-text-muted);
+    font-size: 0.95rem;
+    line-height: 1.55;
+}
+
+/* Indeterminate progress bar: a sleek shimmer at the bottom of the screen. */
+.vc-boot-loader-bar {
+    position: relative;
+    width: min(280px, 70vw);
+    height: 4px;
+    border-radius: 999px;
+    background: var(--vc-loader-ring-track);
+    overflow: hidden;
+}
+
+.vc-boot-loader-bar::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    height: 100%;
+    width: 40%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--vc-loader-accent-2), var(--vc-loader-accent), var(--vc-loader-accent-3));
+    box-shadow: 0 0 18px rgba(124, 92, 255, 0.5);
+    animation: vc-loader-bar 1.6s cubic-bezier(0.65, 0.05, 0.36, 1) infinite;
+    transform: translateZ(0);
+    will-change: transform;
+}
+
+.vc-boot-loader-dots {
+    display: inline-flex;
+    gap: 0.45rem;
+    align-items: center;
+    color: var(--vc-loader-text-muted);
+    font-size: 0.85rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+}
+
+.vc-boot-loader-dots span {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--vc-loader-accent-2);
+    animation: vc-loader-dot 1.4s ease-in-out infinite;
+}
+
+.vc-boot-loader-dots span:nth-child(1) { animation-delay: 0s; }
+.vc-boot-loader-dots span:nth-child(2) { animation-delay: 0.18s; background: var(--vc-loader-accent); }
+.vc-boot-loader-dots span:nth-child(3) { animation-delay: 0.36s; background: var(--vc-loader-accent-3); }
+
+/* ============================================================
+   2. Reusable spinner (VcSpinner)
+   ============================================================ */
+.vc-spinner {
+    display: inline-block;
+    position: relative;
+    /* Inherit from the surrounding text colour by default. Callers that
+       want a specific brand colour should opt in via a modifier class
+       (e.g. `vc-spinner-secondary`) or the `Color` parameter on
+       <VcSpinner />. Hard-coding a colour here would silently defeat
+       SpinnerColor.Inherit and break <VcLoadingOverlay>'s ability to
+       keep the spinner in sync with its text. */
+    color: currentColor;
+    /* default size matches `medium` */
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+    line-height: 0;
+}
+
+.vc-spinner-xs { width: 16px; height: 16px; }
+.vc-spinner-sm { width: 24px; height: 24px; }
+.vc-spinner-md { width: 36px; height: 36px; }
+.vc-spinner-lg { width: 56px; height: 56px; }
+.vc-spinner-xl { width: 84px; height: 84px; }
+
+.vc-spinner-ring {
+    box-sizing: border-box;
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    border: 2px solid var(--vc-loader-ring-track);
+    border-top-color: currentColor;
+    border-right-color: currentColor;
+    animation: vc-loader-spin 0.85s linear infinite;
+    transform: translateZ(0);
+    will-change: transform;
+}
+
+.vc-spinner-lg .vc-spinner-ring,
+.vc-spinner-xl .vc-spinner-ring {
+    border-width: 3px;
+}
+
+/* Color modifiers: callers can use `vc-spinner-on-dark` over light bgs etc. */
+.vc-spinner-primary    { color: var(--vc-loader-accent); }
+.vc-spinner-secondary  { color: var(--vc-loader-accent-2); }
+.vc-spinner-accent     { color: var(--vc-loader-accent-3); }
+.vc-spinner-on-dark    { color: var(--vc-loader-text); }
+.vc-spinner-on-light   { color: #4a4a6a; }
+
+/* ============================================================
+   3. Loading overlay (VcLoadingOverlay)
+   Full-screen or absolutely-positioned (when wrapped in a
+   `position: relative` parent) overlay with a centered spinner
+   and optional message. Two opacity flavours.
+   ============================================================ */
+.vc-loading-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 1rem;
+    color: var(--vc-loader-text);
+    z-index: 50;
+    background: var(--vc-loader-overlay-bg);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    /* Containment keeps overlay paints isolated from the rest of the page. */
+    contain: layout paint style;
+    animation: vc-loader-fade-in 0.25s ease-out both;
+}
+
+.vc-loading-overlay-fixed {
+    position: fixed;
+    z-index: 2000;
+}
+
+.vc-loading-overlay-solid {
+    background: var(--vc-loader-overlay-bg-solid);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+}
+
+.vc-loading-overlay-light {
+    background: rgba(255, 255, 255, 0.78);
+    color: #1a1a2e;
+}
+
+.vc-loading-overlay-message {
+    margin: 0;
+    font-size: 0.95rem;
+    color: inherit;
+    max-width: 420px;
+    text-align: center;
+    line-height: 1.5;
+}
+
+.vc-loading-overlay-submessage {
+    margin: 0;
+    font-size: 0.82rem;
+    color: var(--vc-loader-text-muted);
+    text-align: center;
+}
+
+.vc-loading-overlay-light .vc-loading-overlay-submessage {
+    color: #5a5a78;
+}
+
+/* ============================================================
+   4. Button spinner (VcButtonSpinner)
+   Tiny inline spinner intended to be rendered inside a button
+   while a request is in flight. Picks up `currentColor`.
+   ============================================================ */
+.vc-btn-spinner {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    line-height: 1;
+}
+
+.vc-btn-spinner-ring {
+    width: 1em;
+    height: 1em;
+    border-radius: 50%;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-top-color: transparent;
+    opacity: 0.85;
+    animation: vc-loader-spin 0.7s linear infinite;
+    display: inline-block;
+    flex-shrink: 0;
+    transform: translateZ(0);
+    will-change: transform;
+}
+
+/* ============================================================
+   5. Skeleton placeholder (VcSkeleton)
+   Animated shimmer block for content-loading placeholders.
+   ============================================================ */
+.vc-skeleton {
+    display: block;
+    width: 100%;
+    height: 1em;
+    border-radius: 6px;
+    background: linear-gradient(
+        90deg,
+        rgba(255, 255, 255, 0.04) 0%,
+        rgba(255, 255, 255, 0.10) 50%,
+        rgba(255, 255, 255, 0.04) 100%
+    );
+    background-size: 200% 100%;
+    animation: vc-loader-shimmer 1.4s linear infinite;
+    transform: translateZ(0);
+    will-change: background-position;
+}
+
+.vc-skeleton-light {
+    background: linear-gradient(
+        90deg,
+        rgba(0, 0, 0, 0.06) 0%,
+        rgba(0, 0, 0, 0.12) 50%,
+        rgba(0, 0, 0, 0.06) 100%
+    );
+    background-size: 200% 100%;
+}
+
+.vc-skeleton-text { height: 0.9em; margin-bottom: 0.5em; }
+.vc-skeleton-title { height: 1.4em; width: 60%; margin-bottom: 0.75em; }
+.vc-skeleton-circle { border-radius: 50%; width: 40px; height: 40px; }
+.vc-skeleton-block { height: 120px; border-radius: 12px; }
+
+/* ============================================================
+   Keyframes (shared)
+   ============================================================ */
+@keyframes vc-loader-spin {
+    to { transform: rotate(360deg); }
+}
+
+@keyframes vc-loader-pulse {
+    0%, 100% {
+        transform: translateZ(0) scale(1);
+        box-shadow:
+            0 0 0 1px rgba(255, 255, 255, 0.08),
+            0 18px 50px rgba(124, 92, 255, 0.45),
+            0 6px 18px rgba(0, 212, 255, 0.25);
+    }
+    50% {
+        transform: translateZ(0) scale(1.06);
+        box-shadow:
+            0 0 0 1px rgba(255, 255, 255, 0.16),
+            0 24px 60px rgba(124, 92, 255, 0.6),
+            0 8px 24px rgba(0, 212, 255, 0.4);
+    }
+}
+
+@keyframes vc-loader-bar {
+    0%   { transform: translateX(-110%); }
+    50%  { transform: translateX(40%); }
+    100% { transform: translateX(260%); }
+}
+
+@keyframes vc-loader-dot {
+    0%, 80%, 100% { transform: scale(0.6); opacity: 0.5; }
+    40%           { transform: scale(1);   opacity: 1; }
+}
+
+@keyframes vc-loader-gradient {
+    0%, 100% { background-position: 0% 50%; }
+    50%      { background-position: 100% 50%; }
+}
+
+@keyframes vc-loader-fade-in {
+    from { opacity: 0; }
+    to   { opacity: 1; }
+}
+
+@keyframes vc-loader-shimmer {
+    0%   { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+}
+
+/* ============================================================
+   Reduced motion: keep meaning, drop the motion.
+   We still show the loader; we just freeze the keyframe-driven
+   parts and let the indeterminate bar fade in/out softly.
+   ============================================================ */
+@media (prefers-reduced-motion: reduce) {
+    .vc-boot-loader-mark,
+    .vc-boot-loader-mark::after,
+    .vc-boot-loader-mark-orbit,
+    .vc-boot-loader-bar::after,
+    .vc-boot-loader-dots span,
+    .vc-boot-loader-title,
+    .vc-spinner-ring,
+    .vc-btn-spinner-ring,
+    .vc-skeleton {
+        animation: none !important;
+    }
+
+    .vc-boot-loader-bar::after {
+        width: 100%;
+        transform: none;
+        opacity: 0.7;
+    }
+
+    .vc-loading-overlay {
+        animation: none;
+    }
+}
+
+/* ============================================================
+   Boot failure safety net
+
+   Blazor's default #blazor-error-ui is a bottom-pinned strip that
+   Blazor toggles to `display: block` (via inline style) when the WASM
+   runtime fails to start or a circuit is lost. Since our boot loader
+   sits on top of #app, we must guarantee that the error strip stays
+   visible and reachable so users retain their reload/dismiss path.
+
+   Two defences:
+     1. Explicitly raise #blazor-error-ui above the boot loader so the
+        strip is always on top even on older browsers.
+     2. When `:has()` is supported, hide the boot loader entirely once
+        the error UI becomes visible so the user sees the normal
+        failure UX instead of an endless splash.
+   ============================================================ */
+#blazor-error-ui {
+    position: fixed;
+    z-index: 10000;
+}
+
+/* Modern browsers: collapse the splash as soon as the error strip is
+   rendered. `display: block` is what the Blazor framework injects via
+   inline style; unknown browsers simply fall through to defence (1).
+
+   Both spaced and unspaced variants are intentional: CSS `[attr*="..."]`
+   is a literal substring match, and different browser/Blazor versions
+   serialize the inline style as either `display: block` or
+   `display:block`. Matching both guarantees the rule fires regardless
+   of which form the runtime produces. */
+body:has(#blazor-error-ui[style*="display: block"]) .vc-boot-loader,
+body:has(#blazor-error-ui[style*="display:block"]) .vc-boot-loader {
+    display: none !important;
+}

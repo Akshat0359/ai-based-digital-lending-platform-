@@ -21,6 +21,8 @@
         observer: null,
         navEl: null,
         onScroll: null,
+        scrollTicking: false,
+        navIsScrolled: false,
         prefersReducedMotion: false
     };
 
@@ -89,20 +91,46 @@
         }
         state.navEl = nav;
 
-        var update = function () {
-            if (window.scrollY > 16) {
+        // Compute the desired scrolled state cheaply, then only touch the DOM
+        // (className) when it actually transitions. The raw `scroll` event can
+        // fire dozens of times per frame on a fast trackpad and toggling a
+        // class that drives `backdrop-filter` on every event was a major
+        // source of scroll jank near the top of the page.
+        var applyScrolled = function () {
+            state.scrollTicking = false;
+            var shouldBeScrolled = window.scrollY > 16;
+            if (shouldBeScrolled === state.navIsScrolled) {
+                return;
+            }
+            state.navIsScrolled = shouldBeScrolled;
+            if (shouldBeScrolled) {
                 nav.classList.add('is-scrolled');
             } else {
                 nav.classList.remove('is-scrolled');
             }
         };
 
+        var onScroll = function () {
+            if (state.scrollTicking) {
+                return;
+            }
+            state.scrollTicking = true;
+            requestAnimationFrame(applyScrolled);
+        };
+
         if (state.onScroll) {
             window.removeEventListener('scroll', state.onScroll);
         }
-        state.onScroll = update;
-        window.addEventListener('scroll', update, { passive: true });
-        update();
+        state.onScroll = onScroll;
+        window.addEventListener('scroll', onScroll, { passive: true });
+
+        // Sync the cached state with the DOM and apply the correct class on
+        // first render. We seed `navIsScrolled` from the current class list
+        // (rather than from window.scrollY) so re-running init() after a
+        // dispose+re-render doesn't see a stale value, and applyScrolled
+        // will only touch the DOM if the actual scroll position disagrees.
+        state.navIsScrolled = nav.classList.contains('is-scrolled');
+        applyScrolled();
     }
 
     function runCountUp(el) {
@@ -195,6 +223,8 @@
             window.removeEventListener('scroll', state.onScroll);
             state.onScroll = null;
         }
+        state.scrollTicking = false;
+        state.navIsScrolled = false;
         state.navEl = null;
     }
 

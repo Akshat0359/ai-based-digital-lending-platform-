@@ -72,6 +72,11 @@
 .vc-landing-section {
     position: relative;
     padding: 6rem 0;
+    /* Limit style/paint/layout invalidation to the section while scrolling so
+       a hover or class toggle in one section can't trigger a full-page
+       recalc. This dramatically reduces scroll jank on long landing pages
+       with many cards and heavy gradient backgrounds. */
+    contain: layout paint style;
 }
 
 .vc-landing-section + .vc-landing-section {
@@ -120,12 +125,21 @@
     background: transparent;
     transition: background-color 0.3s ease, backdrop-filter 0.3s ease, border-color 0.3s ease, padding 0.3s ease;
     border-bottom: 1px solid transparent;
+    /* Promote the nav to its own compositor layer. Without this, toggling the
+       `is-scrolled` class (which adds `backdrop-filter`) forces the browser
+       to re-rasterize the layer beneath the nav on every relevant scroll
+       frame, which was the dominant source of jank near the top of the page.
+       With an isolated layer the blurred backdrop is rasterized once and the
+       compositor just slides it down the screen. */
+    transform: translateZ(0);
+    will-change: background-color, backdrop-filter;
+    contain: layout paint style;
 }
 
 .vc-landing-nav.is-scrolled {
     background: rgba(11, 11, 26, 0.85);
-    backdrop-filter: saturate(180%) blur(12px);
-    -webkit-backdrop-filter: saturate(180%) blur(12px);
+    backdrop-filter: saturate(180%) blur(10px);
+    -webkit-backdrop-filter: saturate(180%) blur(10px);
     border-bottom-color: var(--vc-landing-border);
     padding: 0.5rem 0;
 }
@@ -254,13 +268,17 @@
         radial-gradient(45% 45% at 80% 10%, rgba(0, 212, 255, 0.25), transparent 60%),
         radial-gradient(50% 50% at 70% 80%, rgba(255, 78, 205, 0.22), transparent 60%);
     animation: vc-landing-gradient-shift 18s ease-in-out infinite alternate;
-    filter: blur(20px);
-    /* Promote the blurred hero background to its own GPU layer so the 20px
-       blur is rasterized once and the gradient-shift keyframes only re-
-       composite a pre-blurred bitmap. Without this, browsers re-blur every
-       animation frame while the hero is on-screen, which caused noticeable
-       scroll jank near the top of the page that disappeared after scrolling
-       past the hero. */
+    /* A 20px blur on a viewport-sized element is extremely expensive. The
+       gradient is already very soft, so we can drop the blur to 14px without
+       any visible change while saving a substantial amount of paint time on
+       every animation frame. */
+    filter: blur(14px);
+    /* Promote the blurred hero background to its own GPU layer so the blur is
+       rasterized once and the gradient-shift keyframes only re-composite a
+       pre-blurred bitmap. Without this, browsers re-blur every animation
+       frame while the hero is on-screen, which caused noticeable scroll jank
+       near the top of the page that disappeared after scrolling past the
+       hero. */
     will-change: transform;
     transform: translate3d(0, 0, 0);
     backface-visibility: hidden;
@@ -309,8 +327,9 @@
     border: 1px solid var(--vc-landing-border);
     background: var(--vc-landing-card);
     border-radius: 999px;
-    backdrop-filter: blur(6px);
-    -webkit-backdrop-filter: blur(6px);
+    /* Intentionally no backdrop-filter here: the card sits over the static
+       hero background and a translucent solid bg is indistinguishable from
+       a blurred backdrop while being far cheaper to paint on scroll. */
 }
 
 .vc-landing-hero-title {
@@ -394,14 +413,23 @@
 
 .vc-landing-float-card {
     position: absolute;
-    background: var(--vc-landing-card);
+    /* Use a fully-opaque (compositable) translucent background instead of a
+       backdrop-filter blur. backdrop-filter on three perpetually-animating
+       cards forces the browser to re-sample and re-blur the layers below
+       them on every animation frame; that cost is paid even when the user
+       is just scrolling, and was a major contributor to scroll jank in the
+       hero region. */
+    background: rgba(18, 18, 40, 0.72);
     border: 1px solid var(--vc-landing-border);
     border-radius: 18px;
     padding: 1.25rem 1.35rem;
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
     box-shadow: 0 24px 40px rgba(0, 0, 0, 0.35);
     animation: vc-landing-float 6s ease-in-out infinite;
+    /* Promote each card to its own compositor layer so the float animation
+       only triggers a compositor commit, never a paint. */
+    will-change: transform;
+    transform: translate3d(0, 0, 0);
+    backface-visibility: hidden;
 }
 
 .vc-landing-float-card-primary {

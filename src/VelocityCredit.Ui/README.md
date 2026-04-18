@@ -35,6 +35,46 @@ VelocityCredit.Ui is a Razor Class Library that provides reusable Blazor compone
 |-----------|-------------|
 | **BusyBoundary** | Displays loading indicators, error alerts, and retry affordances |
 
+### Loading & Busy-State Components (`Components/Loading/`)
+
+Reusable loading primitives used throughout the app (page loaders, partial overlays, button busy states, skeleton placeholders). Styles live in `wwwroot/css/loading.css`; reference it from your host `index.html` **before** the landing stylesheet.
+
+| Component | Description |
+|-----------|-------------|
+| **VcSpinner** | Ring spinner with 5 sizes (`ExtraSmall`→`ExtraLarge`) and 6 colour modes. Defaults to `SpinnerColor.Inherit` (picks up `currentColor`). |
+| **VcLoadingOverlay** | Full-screen or container-bound overlay. Variants: `Translucent` (glassy), `Solid` (opaque dark), `Light` (opaque light). Optional `Message`, `SubMessage`, and child slot. Renders nothing when `IsVisible=false`. |
+| **VcButtonSpinner** | Inline busy indicator for buttons. Scales with surrounding font-size, swaps `Label` ⇄ `BusyLabel` automatically. |
+| **VcLoadingScreen** | Full-page branded Razor splash matching the boot loader. Supports `IsHidden` for fade-out transitions. |
+| **VcSkeleton** | Text / title / circle / block / custom shimmer placeholders. `Light=true` for light backgrounds. |
+
+**Usage examples:**
+
+```razor
+@* Full-screen spinner *@
+<VcLoadingOverlay IsFullScreen="true" IsVisible="@_loading" Message="Submitting..." />
+
+@* Section overlay — parent must be position: relative *@
+<div style="position: relative;">
+    <VcLoadingOverlay IsVisible="@_fetching" Message="Fetching loans..." />
+    @* ...content... *@
+</div>
+
+@* Button busy state *@
+<MudButton Disabled="@_saving" OnClick="SaveAsync">
+    <VcButtonSpinner IsBusy="@_saving" Label="Save" BusyLabel="Saving..." />
+</MudButton>
+
+@* Skeleton placeholders while data loads *@
+<VcSkeleton Variant="VcSkeleton.SkeletonVariant.Title" />
+<VcSkeleton />
+<VcSkeleton Width="70%" />
+```
+
+**Design notes (do not regress):**
+- `.vc-spinner` intentionally does **not** hard-code a colour so `SpinnerColor.Inherit` actually inherits. Opt into a brand colour via a modifier class (e.g. `Color="SpinnerColor.Secondary"`).
+- The boot loader in each host `index.html` sits at `z-index: 9000`. A safety rule in `loading.css` raises `#blazor-error-ui` to `z-index: 10000` and (in browsers with `:has()`) hides the loader entirely when the Blazor error strip becomes visible, so a failed WASM boot never traps the user behind the splash. When editing either the host `index.html` or the boot-loader CSS, keep these invariants — tests in `tests/VelocityCredit.Ui.Tests/Components/Loading/` pin the component-side contracts.
+- All animations respect `prefers-reduced-motion`.
+
 ### Application Pages
 
 | Page | Route | Purpose |
