@@ -97,7 +97,12 @@ public class SendChatMessageQueryHandler
         await _unitOfWork.ChatConversations.AddMessageAsync(assistantMessage, cancellationToken);
         conversation.RecordMessage();
 
-        await _unitOfWork.ChatConversations.UpdateAsync(conversation, cancellationToken);
+        // Note: do NOT call ChatConversations.UpdateAsync here. The conversation is already
+        // tracked by EF — either as Added (new conversation) or Unchanged→Modified (existing,
+        // loaded via GetByIdAsync). Calling DbSet.Update on a freshly-Added entity whose Id
+        // is generated client-side (Guid.NewGuid) flips its state to Modified, causing EF to
+        // emit an UPDATE for a non-existent row → DbUpdateConcurrencyException on the first
+        // message. The change tracker picks up RecordMessage() mutations automatically.
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
         return Result<ChatResponseDto>.Success(new ChatResponseDto
