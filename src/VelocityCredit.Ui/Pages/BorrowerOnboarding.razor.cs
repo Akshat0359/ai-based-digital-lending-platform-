@@ -36,8 +36,12 @@ public partial class BorrowerOnboarding : ComponentBase
 
     private IBrowserFile? panCardFile;
     private IBrowserFile? aadhaarFile;
+    private byte[]? panCardBytes;
+    private byte[]? aadhaarBytes;
     private string? panFileError;
     private string? aadhaarFileError;
+    private bool isReadingPanFile;
+    private bool isReadingAadhaarFile;
 
     // Cached after a successful CreateProfileAsync so a retry (e.g. after a
     // document upload failure) does not re-create the profile and hit a 409.
@@ -112,8 +116,12 @@ public partial class BorrowerOnboarding : ComponentBase
     private bool IsStep4Valid =>
         panCardFile is not null &&
         aadhaarFile is not null &&
+        panCardBytes is not null &&
+        aadhaarBytes is not null &&
         panFileError is null &&
-        aadhaarFileError is null;
+        aadhaarFileError is null &&
+        !isReadingPanFile &&
+        !isReadingAadhaarFile;
 
     private void GoToStep1()
     {
@@ -142,18 +150,77 @@ public partial class BorrowerOnboarding : ComponentBase
         if (IsStep4Valid) currentStep = 5;
     }
 
-    private void OnPanFileSelected(IBrowserFile? file)
+    private async Task OnPanFileSelected(IBrowserFile? file)
     {
         panFileError = ValidateFile(file);
-        panCardFile = panFileError is null ? file : null;
-        panUploaded = false;
+        if (panFileError is not null || file is null)
+        {
+            panCardFile = null;
+            panCardBytes = null;
+            panUploaded = false;
+            return;
+        }
+
+        // Buffer the file bytes immediately. Blazor WebAssembly only holds the
+        // JS-side file reference while the originating <InputFile> is mounted;
+        // once the user moves past the Documents step the MudFileUpload
+        // re-renders and file.OpenReadStream() throws
+        // "Cannot read properties of null (reading '_blazorFilesById')".
+        isReadingPanFile = true;
+        try
+        {
+            panCardBytes = await ReadBrowserFileAsync(file);
+            panCardFile = file;
+            panUploaded = false;
+        }
+        catch (Exception ex)
+        {
+            panFileError = $"Could not read the selected file: {ex.Message}";
+            panCardFile = null;
+            panCardBytes = null;
+        }
+        finally
+        {
+            isReadingPanFile = false;
+        }
     }
 
-    private void OnAadhaarFileSelected(IBrowserFile? file)
+    private async Task OnAadhaarFileSelected(IBrowserFile? file)
     {
         aadhaarFileError = ValidateFile(file);
-        aadhaarFile = aadhaarFileError is null ? file : null;
-        aadhaarUploaded = false;
+        if (aadhaarFileError is not null || file is null)
+        {
+            aadhaarFile = null;
+            aadhaarBytes = null;
+            aadhaarUploaded = false;
+            return;
+        }
+
+        isReadingAadhaarFile = true;
+        try
+        {
+            aadhaarBytes = await ReadBrowserFileAsync(file);
+            aadhaarFile = file;
+            aadhaarUploaded = false;
+        }
+        catch (Exception ex)
+        {
+            aadhaarFileError = $"Could not read the selected file: {ex.Message}";
+            aadhaarFile = null;
+            aadhaarBytes = null;
+        }
+        finally
+        {
+            isReadingAadhaarFile = false;
+        }
+    }
+
+    private static async Task<byte[]> ReadBrowserFileAsync(IBrowserFile file)
+    {
+        await using var source = file.OpenReadStream(MaxFileSizeBytes);
+        using var buffer = new MemoryStream();
+        await source.CopyToAsync(buffer);
+        return buffer.ToArray();
     }
 
     private static string? ValidateFile(IBrowserFile? file)
@@ -333,7 +400,8 @@ public partial class BorrowerOnboarding : ComponentBase
     {
         if (!panUploaded)
         {
-            var panResult = await UploadSingleDocumentAsync(borrowerId, DocumentType.PanCard, panCardFile!);
+            var panResult = await UploadSingleDocumentAsync(
+                borrowerId, DocumentType.PanCard, panCardFile!, panCardBytes!);
             if (panResult is not null)
             {
                 return $"Profile was created, but uploading the PAN card failed: {panResult}";
@@ -343,7 +411,8 @@ public partial class BorrowerOnboarding : ComponentBase
 
         if (!aadhaarUploaded)
         {
-            var aadhaarResult = await UploadSingleDocumentAsync(borrowerId, DocumentType.Aadhaar, aadhaarFile!);
+            var aadhaarResult = await UploadSingleDocumentAsync(
+                borrowerId, DocumentType.Aadhaar, aadhaarFile!, aadhaarBytes!);
             if (aadhaarResult is not null)
             {
                 return $"Profile was created, but uploading the Aadhaar card failed: {aadhaarResult}";
@@ -355,11 +424,13 @@ public partial class BorrowerOnboarding : ComponentBase
     }
 
     private async Task<string?> UploadSingleDocumentAsync(
-        Guid borrowerId, DocumentType documentType, IBrowserFile file)
+        Guid borrowerId, DocumentType documentType, IBrowserFile file, byte[] fileBytes)
     {
         try
         {
-            await using var stream = file.OpenReadStream(MaxFileSizeBytes);
+            // Upload from the pre-buffered bytes so we don't depend on the
+            // original <InputFile>/MudFileUpload component still being mounted.
+            using var stream = new MemoryStream(fileBytes, writable: false);
             var contentType = ResolveUploadContentType(file);
 
             var response = await DocumentsApiClient.UploadDocumentAsync(
