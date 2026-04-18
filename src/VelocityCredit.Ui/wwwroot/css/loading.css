@@ -39,10 +39,13 @@
 .vc-boot-loader {
     position: fixed;
     inset: 0;
-    /* High enough to cover MudBlazor dialogs/snackbars (~1300) and any
-       app-level overlays, while staying within a comfortable range that
-       doesn't break stacking-context reasoning. */
-    z-index: 9999;
+    /* Sit above regular app chrome (including MudBlazor dialogs/snackbars,
+       which top out around z-index 1400) but stay below #blazor-error-ui
+       so a failed boot never traps the user behind an endless splash.
+       See the explicit `#blazor-error-ui` rule at the bottom of this file
+       and the `:has()` rule that hides the loader when the error UI is
+       visible. */
+    z-index: 9000;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -227,7 +230,13 @@
 .vc-spinner {
     display: inline-block;
     position: relative;
-    color: var(--vc-loader-accent-2);
+    /* Inherit from the surrounding text colour by default. Callers that
+       want a specific brand colour should opt in via a modifier class
+       (e.g. `vc-spinner-secondary`) or the `Color` parameter on
+       <VcSpinner />. Hard-coding a colour here would silently defeat
+       SpinnerColor.Inherit and break <VcLoadingOverlay>'s ability to
+       keep the spinner in sync with its text. */
+    color: currentColor;
     /* default size matches `medium` */
     width: 36px;
     height: 36px;
@@ -466,4 +475,33 @@
     .vc-loading-overlay {
         animation: none;
     }
+}
+
+/* ============================================================
+   Boot failure safety net
+
+   Blazor's default #blazor-error-ui is a bottom-pinned strip that
+   Blazor toggles to `display: block` (via inline style) when the WASM
+   runtime fails to start or a circuit is lost. Since our boot loader
+   sits on top of #app, we must guarantee that the error strip stays
+   visible and reachable so users retain their reload/dismiss path.
+
+   Two defences:
+     1. Explicitly raise #blazor-error-ui above the boot loader so the
+        strip is always on top even on older browsers.
+     2. When `:has()` is supported, hide the boot loader entirely once
+        the error UI becomes visible so the user sees the normal
+        failure UX instead of an endless splash.
+   ============================================================ */
+#blazor-error-ui {
+    position: fixed;
+    z-index: 10000;
+}
+
+/* Modern browsers: collapse the splash as soon as the error strip is
+   rendered. `display: block` is what the Blazor framework injects via
+   inline style; unknown browsers simply fall through to defence (1). */
+body:has(#blazor-error-ui[style*="display: block"]) .vc-boot-loader,
+body:has(#blazor-error-ui[style*="display:block"]) .vc-boot-loader {
+    display: none !important;
 }
