@@ -1,47 +1,132 @@
-# Quick Start Guide — Velocity Credit
+<div align="center">
 
+# ⚡ Velocity Credit — Quick Start
 
-## Prerequisites
+### From `git clone` to a running AI‑driven lending stack in **under 10 minutes**
 
-- .NET 10 SDK
-- Docker Desktop (for SQL Server container)
-- Visual Studio 2022 / JetBrains Rider / VS Code
+[![.NET 10](https://img.shields.io/badge/.NET-10.0-512BD4?style=flat-square&logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/download/dotnet/10.0)
+[![Aspire](https://img.shields.io/badge/Aspire-One_Command-7B2FBE?style=flat-square&logo=microsoft&logoColor=white)](src/VelocityCredit.AppHost)
+[![OpenAI](https://img.shields.io/badge/OpenAI-GPT--5.4_Nano-412991?style=flat-square&logo=openai&logoColor=white)](#-3-configure-the-openai-api-key-chatbot--categorization)
+[![ONNX](https://img.shields.io/badge/ONNX-4_models-005CED?style=flat-square&logo=onnx&logoColor=white)](#-6-run-the-four-ai-models)
 
-## Running the Application
+**[🛠 Prerequisites](#-1-prerequisites)** · **[🚀 Run](#-4-run-the-whole-stack)** · **[📥 Log Analyzer](#-5-upload--analyze-a-bank-statement)** · **[🧠 Models](#-6-run-the-four-ai-models)** · **[💬 Chatbot](#-7-talk-to-the-chatbot)** · **[🔗 Orchestration](#-8-trigger-the-full-orchestration)** · **[🩺 Troubleshoot](#-troubleshooting)**
 
-### Option 1: Using Aspire (Recommended)
+</div>
 
-**Start the entire application stack with one command:**
+---
 
-```sh
-dotnet run --project src\VelocityCredit.AppHost
+## 🗺️ What You'll Achieve
+
+<table>
+<tr>
+<td width="25%" align="center" valign="top">
+
+### 📥
+**Upload a statement**
+
+CSV · XLS · PDF → auto‑categorized
+
+</td>
+<td width="25%" align="center" valign="top">
+
+### 📊
+**See a smart statement**
+
+Income · Expenses · Savings
+
+</td>
+<td width="25%" align="center" valign="top">
+
+### 🧠
+**Get AI decisions**
+
+Score · Recommendation · Anomalies · Health
+
+</td>
+<td width="25%" align="center" valign="top">
+
+### 💬
+**Chat with the bot**
+
+*"What's my score and why?"*
+
+</td>
+</tr>
+</table>
+
+---
+
+## 🛠️ 1. Prerequisites
+
+| Tool | Why |
+|---|---|
+| [**.NET 10 SDK**](https://dotnet.microsoft.com/download/dotnet/10.0) | Builds and runs every project |
+| **Docker Desktop** *(recommended)* | Aspire spins up a SQL Server container automatically |
+| **OpenAI API key** *(for chatbot + GPT categorization)* | `sk-…` key from [platform.openai.com](https://platform.openai.com/api-keys) |
+| Visual Studio 2022 / Rider / VS Code | Your editor of choice |
+
+> 💡 **No Docker? No problem.** Use a local SQL Server — see [Option B](#-option-b--use-a-local-sql-server).
+
+---
+
+## 📦 2. Clone the Repo
+
+```bash
+git clone https://github.com/chethandvg/velocity_credit.git
+cd velocity_credit
 ```
 
-**What happens:**
-1. 🐳 SQL Server container starts with persistent storage
-2. 🔧 Main API (`VelocityCredit.Api`) starts on a dynamic port
-3. 👨‍💼 Admin API (`VelocityCredit.AdminApi`) starts on a dynamic port
-4. 🌐 Blazor frontend (`VelocityCredit.Web`) starts on a dynamic port
-5. 📊 Aspire Dashboard opens in browser
+---
 
-**Access:**
-- **Aspire Dashboard**: http://localhost:15001
-  - View all service statuses
-  - Monitor logs in real-time
-  - Inspect request traces
-  - Check resource usage
-- **Web Application**: Click the "web" endpoint in the Aspire Dashboard
-- **API Documentation (Scalar)**: Click the "api" endpoint, then navigate to `/scalar/v1`
+## 🔑 3. Configure the OpenAI API Key (Chatbot + Categorization)
 
-### Option 2: Using a Local SQL Server
+Both the **chatbot** and the **GPT‑powered transaction categorizer** share one key under `AI:OpenAI:ApiKey`.
 
-If you prefer your own SQL Server instance:
+### 🧪 Development — .NET User Secrets
 
-```powershell
-# PowerShell
-$env:VELOCITYCREDIT_USE_LOCAL_DB="true"
-dotnet run --project src\VelocityCredit.AppHost
+```bash
+cd src/VelocityCredit.Api
+dotnet user-secrets set "AI:OpenAI:ApiKey" "sk-your-openai-key-here"
+cd ../..
 ```
+
+### 🚀 Production / CI — Environment Variable
+
+```bash
+# Linux / macOS
+export AI__OpenAI__ApiKey="sk-your-openai-key-here"
+
+# Windows PowerShell
+$env:AI__OpenAI__ApiKey="sk-your-openai-key-here"
+```
+
+> ⚠️ **Never commit a real key.** Placeholders in `appsettings.json` stay empty strings.
+
+**Without a key?** The app still runs — the chatbot switches to FAQ‑only mode and categorization falls back to the keyword engine. `/health/ai` will report **Degraded**.
+
+---
+
+## 🚀 4. Run the Whole Stack
+
+### ▶️ Option A — Aspire (Recommended)
+
+```bash
+dotnet run --project src/VelocityCredit.AppHost
+```
+
+**What Aspire starts for you:**
+
+| # | Service | Purpose |
+|---|---|---|
+| 1 | 🐳 SQL Server container | Persistent DB with volume mount |
+| 2 | 🔧 `VelocityCredit.Api` | Main borrower REST API |
+| 3 | 👨‍💼 `VelocityCredit.AdminApi` | Loan officer / admin API |
+| 4 | 🌐 `VelocityCredit.Web` | Blazor WebAssembly UI |
+| 5 | 📊 **Aspire Dashboard** | Logs · Traces · Metrics · Health |
+
+**Open** → [http://localhost:15001](http://localhost:15001) and click each endpoint (ports are dynamic).
+
+### ▶️ Option B — Use a Local SQL Server
 
 ```bash
 # Linux / macOS
@@ -49,293 +134,402 @@ export VELOCITYCREDIT_USE_LOCAL_DB=true
 dotnet run --project src/VelocityCredit.AppHost
 ```
 
-**Requirements:**
-- SQL Server running locally
-- Update connection string in `src\VelocityCredit.Api\appsettings.Development.json`
-- Run migrations: `dotnet ef database update --project src\VelocityCredit.Infrastructure`
+```powershell
+# Windows PowerShell
+$env:VELOCITYCREDIT_USE_LOCAL_DB="true"
+dotnet run --project src\VelocityCredit.AppHost
+```
 
----
+Then:
 
-## First-Time Setup
-
-### 1. Run Database Migrations
-
-```sh
-cd src\VelocityCredit.Infrastructure
+```bash
+cd src/VelocityCredit.Infrastructure
 dotnet ef database update
 ```
 
-### 2. Start the Application
+---
 
-```sh
-# From repository root
-dotnet run --project src\VelocityCredit.AppHost
+## 📥 5. Upload & Analyze a Bank Statement
+
+This is the **Log Analyzer → Smart Statement** flow — steps 1–3 of the orchestration pipeline.
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+### 🖱️ From the UI
+1. Register / log in at the Web endpoint
+2. Go to **Analytics → Upload Statement**
+3. Drop a `.csv`, `.xls(x)`, or `.pdf` bank statement
+4. Watch the pipeline:
+   - ✅ Parsed *(N rows)*
+   - ✅ Categorized *(30 categories · GPT‑5.4 Nano or rule fallback)*
+   - ✅ Smart Statement ready
+5. See **Income · Expenses · Savings** with top merchants & trends
+
+</td>
+<td width="50%" valign="top">
+
+### 🛠️ From the API
+
+```http
+POST /api/v1/analytics/statements
+Content-Type: multipart/form-data
+
+file=@statement.csv
+
+202 Accepted
+{ "statementId": "…", "status": "Processing" }
 ```
 
-### 3. Register a User
+```http
+GET /api/v1/analytics/statements/{id}
 
-1. Open the web app from the Aspire Dashboard
-2. Click **Sign Up** or navigate to `/register`
-3. Fill in:
-   - **Username**: yourname (3–50 characters)
-   - **Email**: your@email.com
-   - **Password**: YourPassword123! (min 8 characters)
-4. Click **Create Account** — you'll be automatically logged in
+200 OK
+{ "income": 82500, "expenses": 64320, "savings": 18180,
+  "topCategories": [
+    {"category":"Groceries","amount":12400},
+    {"category":"Rent","amount":22000}],
+  "recurringPayments": [ … ] }
+```
 
-### 4. Explore the Application
-
-**Available now:**
-
-1. **Home Page** (`/`)
-   - Landing page for the application
-
-2. **Authentication** (`/login`, `/register`)
-   - Register a new account
-   - Log in with email/password
-   - JWT-secured sessions
-
-3. **Products** (`/products`) — *requires login*
-   - Browse product catalogue (foundation CRUD — will evolve into Loan Products)
-   - Create new products
-
-4. **Sample Pages** (`/counter`, `/fetchdata`)
-   - Blazor demonstration pages from the foundation scaffold
-
-**Planned features (not yet implemented):**
-
-- 📋 **Dashboard** (`/dashboard`) — Credit Score, Active Loans, EMI Due cards
-- 📋 **Loan Application** (`/loans`) — Multi-step wizard for loan applications
-- 📋 **My Loans** (`/my-loans`) — Loan tracking and repayment schedule
-- 📋 **Payments** (`/payments`) — Pay EMIs via Razorpay Checkout
-- 📋 **Log Analyzer** (`/analytics`) — Upload bank statements, view smart financial statements
-- 🔮 **AI Features** (`/ai`) — Credit assessment, chatbot, financial insights
+</td>
+</tr>
+</table>
 
 ---
 
-## Application URLs
+## 🧠 6. Run the Four AI Models
 
-When running with Aspire, all service ports are dynamic. Find them in the **Aspire Dashboard** (http://localhost:15001):
+All four models ship as **ONNX** files under
+[`docs/PhasePlans/Phase4PartialPlan/notebooks/`](docs/PhasePlans/Phase4PartialPlan/notebooks/) and load on startup.
 
-| Service | Typical URL |
-|---------|-------------|
-| Aspire Dashboard | http://localhost:15001 |
-| Web App | https://localhost:50xx |
-| API | https://localhost:51xx |
-| Admin API | https://localhost:52xx |
+<table>
+<tr>
+<th>#</th><th>Model</th><th>Call it via</th><th>Typical use</th>
+</tr>
+<tr>
+<td>1</td>
+<td>🎯 <b>Credit Scoring</b><br/><code>credit_scoring_v1.onnx</code></td>
+<td><code>POST /api/v1/ai/credit-score</code></td>
+<td>Decision matrix input — approve / review / reject</td>
+</tr>
+<tr>
+<td>2</td>
+<td>🛍️ <b>Loan Recommendation</b><br/><code>loan_recommendation_v1.onnx</code></td>
+<td><code>POST /api/v1/ai/loan-recommendation</code></td>
+<td>Pre‑fill the loan application wizard</td>
+</tr>
+<tr>
+<td>3</td>
+<td>🚨 <b>Anomaly Detection</b><br/><code>anomaly_detection_v1.onnx</code></td>
+<td><code>POST /api/v1/ai/anomaly-scan</code></td>
+<td>Flag suspicious transactions for the underwriter</td>
+</tr>
+<tr>
+<td>4</td>
+<td>❤️ <b>Financial Health</b><br/><code>financial_health_v3_rf_processed_input.onnx</code></td>
+<td><code>POST /api/v1/ai/financial-health</code></td>
+<td>Borrower dashboard widget + chatbot answers</td>
+</tr>
+</table>
+
+### 🩺 AI Readiness Probe
+
+```bash
+curl https://localhost:<api>/health/ai
+```
+```json
+{
+  "openAi": "Healthy",
+  "onnxModels": {
+    "creditScoring": "Healthy",
+    "loanRecommendation": "Healthy",
+    "anomalyDetection": "Healthy",
+    "financialHealth": "Healthy"
+  },
+  "chatbot": "Healthy"
+}
+```
+
+> If any model is missing or tampered with (SHA‑256 mismatch), the probe reports **Degraded** — non‑AI endpoints stay up.
 
 ---
 
-## Development Workflow
+## 💬 7. Talk to the Chatbot
 
-### Make Changes to Code
+<table>
+<tr>
+<td width="50%" valign="top">
 
-1. Stop the application (`Ctrl+C`)
-2. Make your changes
-3. Restart: `dotnet run --project src\VelocityCredit.AppHost`
-4. Aspire hot-reloads most changes automatically
+### 🖱️ From the UI
+1. Open the Web endpoint → **`/ai/chat`**
+2. Try:
+   - *"What's my latest credit score?"*
+   - *"Show my active loans"*
+   - *"EMI for ₹5 L at 14% over 36 months?"*
+   - *"Anything unusual in my last statement?"*
+3. The chatbot resolves **your** borrower profile from the JWT — it never trusts LLM‑supplied IDs.
 
-### View Logs
+</td>
+<td width="50%" valign="top">
 
-**In Aspire Dashboard:**
-1. Click on a service (api, web, admin-api)
-2. Click the **Logs** tab
-3. See real-time logs with filtering
+### 🛠️ From the API
 
-### Debug in Visual Studio
+```http
+POST /api/v1/chatbot/message
+{
+  "conversationId": null,
+  "message": "What's my EMI for 500000 over 36 months at 14%?"
+}
 
+200 OK
+{
+  "conversationId": "…",
+  "reply": "Your EMI would be ₹17,088…",
+  "toolsUsed": ["calculate_emi"],
+  "tokensUsed": 142
+}
+```
+
+</td>
+</tr>
+</table>
+
+**Plugins available to the LLM:**
+
+| Plugin | Example trigger |
+|---|---|
+| 🧮 `EmiCalculatorPlugin` | *"Calculate EMI for ₹3 L / 24 mo / 13%"* |
+| 📚 `FaqPlugin` | *"What documents do I need?"* |
+| 👤 `BorrowerProfilePlugin` | *"Show my profile summary"* |
+
+📖 Full plugin reference: [`docs/gap-analysis/GAP_04_AI_CHATBOT_OPENAI.md`](docs/gap-analysis/GAP_04_AI_CHATBOT_OPENAI.md)
+
+---
+
+## 🔗 8. Trigger the Full Orchestration
+
+The end‑to‑end pipeline runs automatically when a borrower submits a **loan application backed by an uploaded statement**:
+
+```
+Upload → Parse → Categorize → SmartStatement → CreditScore
+   → Anomaly → FinancialHealth → Recommend → Underwrite → Notify
+```
+
+```http
+POST /api/v1/loans/apply
+{
+  "statementId": "…",
+  "requestedAmount": 500000,
+  "tenureMonths": 36,
+  "purpose": "Business"
+}
+
+202 Accepted
+{ "applicationId": "…", "status": "Processing",
+  "pipelineTraceId": "…" }   ← follow this in the Aspire Dashboard
+```
+
+Every step emits an **OpenTelemetry span**. Open the Aspire Dashboard → **Traces** → filter by `pipelineTraceId` to see the full timeline.
+
+📖 Design: [`docs/gap-analysis/GAP_05_ORCHESTRATION_DESIGN.md`](docs/gap-analysis/GAP_05_ORCHESTRATION_DESIGN.md)
+
+---
+
+## 🧪 9. Run the Tests
+
+```bash
+dotnet test                                         # everything
+dotnet test tests/VelocityCredit.UnitTests          # domain + handlers
+dotnet test tests/VelocityCredit.IntegrationTests   # full HTTP → DB (needs Docker)
+dotnet test tests/VelocityCredit.ApiClient.Tests    # typed HTTP client
+dotnet test tests/VelocityCredit.Ui.Tests           # Blazor WCAG 2.1
+```
+
+---
+
+## 🧭 Development Workflow
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+### 🔁 Typical loop
+1. `Ctrl+C` to stop the Aspire run
+2. Edit code
+3. `dotnet run --project src/VelocityCredit.AppHost`
+4. Aspire hot‑reloads most changes
+
+</td>
+<td width="50%" valign="top">
+
+### 🔍 Observability
+- **Logs** — per‑service in the Aspire Dashboard
+- **Traces** — end‑to‑end OpenTelemetry spans
+- **Metrics** — request rate, latency, error rate
+- **Health** — `/health` and `/health/ai`
+
+</td>
+</tr>
+</table>
+
+### 🐞 Debug in VS / VS Code / Rider
 1. Open `VelocityCredit.sln`
-2. Set `VelocityCredit.AppHost` as the startup project
-3. Press **F5** to start debugging
-4. Set breakpoints in any project — Aspire supports multi-project debugging
-
-### Debug in VS Code
-
-1. Open the workspace folder
-2. Install the **C# Dev Kit** extension
-3. Open `src\VelocityCredit.AppHost\Program.cs`
-4. Press **F5** and select ".NET Core Launch"
+2. Set **`VelocityCredit.AppHost`** as the startup project
+3. **F5** — multi‑project debugging works across Api, AdminApi, Web
 
 ---
 
-## Testing Authentication
+## 🌐 Service URLs
 
-### Login Flow
+With Aspire, every port is dynamic — always check the **Aspire Dashboard** (http://localhost:15001).
 
-1. Navigate to `/login`
-2. Enter credentials and click **Sign In**
-3. Redirected to home — user menu appears in top-right
-
-### Protected Routes
-
-Try accessing a protected route (e.g., `/products`) without logging in:
-1. You'll be redirected to `/login?returnUrl=/products`
-2. After login, you'll be redirected back
-
-### Logout
-
-1. Click the user icon (top-right)
-2. Click **Logout**
-3. Token cleared, redirected to home
+| Service | Where |
+|---|---|
+| Aspire Dashboard | `http://localhost:15001` |
+| Web App | Click **web** in dashboard |
+| Borrower API (Scalar docs) | Click **api** → append `/scalar/v1` |
+| Admin API | Click **admin-api** |
+| AI Chatbot | `/ai/chat` on the Web endpoint |
+| Log Analyzer | `/analytics/upload` on the Web endpoint |
 
 ---
 
-## API Testing (Scalar)
+## 🩺 Troubleshooting
 
-1. Open the Aspire Dashboard
-2. Click the "api" endpoint
-3. Navigate to `/scalar/v1`
-4. Use interactive docs with authentication support
+<details>
+<summary><b>❌ "Docker Desktop is not running"</b></summary>
 
-### Sample Requests
-
-**Register:**
-```http
-POST https://localhost:51xx/api/v1/authentication/register
-Content-Type: application/json
-
-{
-  "email": "test@example.com",
-  "password": "TestPassword123!",
-  "userName": "testuser"
-}
-```
-
-**Login:**
-```http
-POST https://localhost:51xx/api/v1/authentication/login
-Content-Type: application/json
-
-{
-  "email": "test@example.com",
-  "password": "TestPassword123!"
-}
-```
-
----
-
-## Troubleshooting
-
-### "Docker Desktop is not running"
-```sh
+```bash
 # Start Docker Desktop, then:
-dotnet run --project src\VelocityCredit.AppHost
+dotnet run --project src/VelocityCredit.AppHost
+# Or use local SQL Server:
+export VELOCITYCREDIT_USE_LOCAL_DB=true
 ```
-Or use local SQL Server with `VELOCITYCREDIT_USE_LOCAL_DB=true`.
+</details>
 
-### "Port already in use"
-```sh
+<details>
+<summary><b>❌ "Port already in use"</b></summary>
+
+```bash
 Ctrl+C
-taskkill /F /IM dotnet.exe  # Windows
-dotnet run --project src\VelocityCredit.AppHost
+# Windows
+taskkill /F /IM dotnet.exe
+# macOS / Linux — find the PID and kill it explicitly
+dotnet run --project src/VelocityCredit.AppHost
 ```
+</details>
 
-### "Database connection failed"
-```sh
-# Check Docker container
+<details>
+<summary><b>❌ "Database connection failed"</b></summary>
+
+```bash
 docker ps --filter "name=sql"
-
-# Restart Aspire (recreates container)
-dotnet run --project src\VelocityCredit.AppHost
+# If the container is missing, restart Aspire — it'll recreate it
+dotnet run --project src/VelocityCredit.AppHost
 ```
+</details>
 
-### "Login not working"
-1. Check API is running in Aspire Dashboard
-2. Open browser console (F12) for errors
-3. Clear browser storage: F12 → Application → Local Storage → Delete all → Refresh
+<details>
+<summary><b>⚠️ "/health/ai returns Degraded"</b></summary>
+
+Check each sub‑status:
+
+- `openAi: Degraded` → no API key set or the key is invalid. Re‑run `dotnet user-secrets set "AI:OpenAI:ApiKey" …`
+- `onnxModels.<name>: Degraded` → a model file is missing, moved, or its SHA‑256 no longer matches the manifest. Restore it from `docs/PhasePlans/Phase4PartialPlan/notebooks/`.
+- `chatbot: Degraded` → Semantic Kernel could not build the chat client; usually downstream of `openAi: Degraded`.
+
+**The app keeps serving non‑AI endpoints when the probe is Degraded** — this is by design for graceful degradation.
+</details>
+
+<details>
+<summary><b>⚠️ "Chatbot keeps replying only from the FAQ"</b></summary>
+
+This is the **graceful‑fallback mode** — it means no OpenAI key was detected. Set one with User Secrets (dev) or the `AI__OpenAI__ApiKey` env var (prod) and restart.
+</details>
+
+<details>
+<summary><b>⚠️ "Login not working"</b></summary>
+
+1. Check the API is green in the Aspire Dashboard.
+2. Open browser DevTools (F12) → Console for fetch errors.
+3. Clear browser storage: **Application → Local Storage → Clear** → refresh.
+</details>
 
 ---
 
-## Project Structure
+## 🗂️ Project Structure
 
 ```
 velocity_credit/
 ├── src/
-│   ├── VelocityCredit.AppHost/          # .NET Aspire orchestration & hosting
-│   ├── VelocityCredit.Api/              # Main REST API (loan, auth, analytics)
-│   ├── VelocityCredit.AdminApi/         # Administrative REST API
-│   ├── VelocityCredit.Web/              # Blazor WebAssembly frontend
-│   ├── VelocityCredit.ApiClient/        # Typed HTTP client library
-│   ├── VelocityCredit.Application/      # CQRS handlers & business logic (MediatR)
-│   ├── VelocityCredit.Contracts/        # Shared request/response DTOs
-│   ├── VelocityCredit.Domain/           # Domain entities & value objects
-│   ├── VelocityCredit.Infrastructure/   # Persistence, EF Core, Razorpay (Planned)
-│   ├── VelocityCredit.ServiceDefaults/  # Shared Aspire configuration
-│   └── VelocityCredit.Ui/               # Shared MudBlazor UI components
+│   ├── VelocityCredit.AppHost/          # .NET Aspire entry — run this!
+│   ├── VelocityCredit.Api/              # Borrower REST API
+│   ├── VelocityCredit.AdminApi/         # Admin/officer REST API
+│   ├── VelocityCredit.Web/              # Blazor WebAssembly UI
+│   ├── VelocityCredit.ApiClient/        # Typed HTTP client
+│   ├── VelocityCredit.Application/      # CQRS handlers, orchestrator, behaviors
+│   ├── VelocityCredit.Contracts/        # DTOs shared across the wire
+│   ├── VelocityCredit.Domain/           # Entities · Value Objects · Result<T>
+│   ├── VelocityCredit.Infrastructure/   # EF Core · Razorpay · ONNX · SK · OpenAI
+│   ├── VelocityCredit.ServiceDefaults/  # Shared Aspire config
+│   └── VelocityCredit.Ui/               # Shared MudBlazor components
 ├── tests/
-│   ├── VelocityCredit.IntegrationTests/ # API integration test suite
-│   ├── VelocityCredit.ApiClient.Tests/  # API client unit tests
-│   ├── VelocityCredit.Ui.Tests/         # UI accessibility tests
-│   └── VelocityCredit.UnitTests/        # Domain & application unit tests
-├── docs/                       # Comprehensive documentation hub
-├── README.md                   # Project overview
-└── QUICKSTART.md               # This file
+│   ├── VelocityCredit.UnitTests/
+│   ├── VelocityCredit.IntegrationTests/
+│   ├── VelocityCredit.ApiClient.Tests/
+│   └── VelocityCredit.Ui.Tests/
+├── docs/
+│   ├── PRESENTATION_OUTLINE.md          # 🎤 Slide-by-slide PPT outline
+│   ├── PROJECT_ROADMAP.md               # 6-phase plan
+│   ├── SYSTEM_ARCHITECTURE_OVERVIEW.md
+│   ├── gap-analysis/                    # Requirement-vs-build analyses
+│   └── PhasePlans/Phase4PartialPlan/
+│       └── notebooks/                   # 4 Colab notebooks + ONNX models
+├── README.md
+└── QUICKSTART.md                        # ← you are here
 ```
 
 ---
 
-## Next Steps
+## 🧰 Useful Commands
 
-1. **Explore the Codebase**
-   - Review Clean Architecture layers in `src/`
-   - Study authentication implementation in `VelocityCredit.Api` and `VelocityCredit.Application`
-   - Check API client patterns in `VelocityCredit.ApiClient`
-
-2. **Plan Lending Features** (see [docs/PROJECT_ROADMAP.md](docs/PROJECT_ROADMAP.md))
-   - Add `Loan`, `LoanApplication`, `Borrower`, `EMI`, `Payment` domain entities
-   - Implement CQRS handlers for the loan lifecycle
-   - Build multi-step Loan Application wizard in Blazor
-
-3. **Integrate Razorpay** (see [docs/SYSTEM_ARCHITECTURE_OVERVIEW.md](docs/SYSTEM_ARCHITECTURE_OVERVIEW.md))
-   - Add Razorpay SDK to `VelocityCredit.Infrastructure`
-   - Implement webhook handler for payment verification
-
-4. **Add Log Analyzer**
-   - Upload endpoint for CSV/XLS/PDF files
-   - Transaction categorisation (rule-based initially, AI-enhanced later)
-
-5. **Deploy**
-   - See [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md) for full deployment options
-   - Azure Container Apps ready via Aspire
-
----
-
-## Documentation
-
-| Document | Purpose |
-|----------|---------|
-| [docs/SYSTEM_ARCHITECTURE_OVERVIEW.md](docs/SYSTEM_ARCHITECTURE_OVERVIEW.md) | High-level architecture for Velocity Credit |
-| [docs/PROJECT_ROADMAP.md](docs/PROJECT_ROADMAP.md) | 6-phase delivery roadmap |
-| [docs/FRONTEND_SCREENS_MAP.md](docs/FRONTEND_SCREENS_MAP.md) | All 48 planned UI screens |
-| [docs/AUTHENTICATION_GUIDE.md](docs/AUTHENTICATION_GUIDE.md) | JWT setup and security |
-| [docs/API_GUIDE.md](docs/API_GUIDE.md) | API endpoints reference |
-| [tests/TESTING_GUIDE.md](tests/TESTING_GUIDE.md) | Testing strategy |
-
----
-
-**Quick Commands:**
-
-```sh
+```bash
 # Start everything
-dotnet run --project src\VelocityCredit.AppHost
+dotnet run --project src/VelocityCredit.AppHost
 
-# Use local database
-$env:VELOCITYCREDIT_USE_LOCAL_DB="true"
-dotnet run --project src\VelocityCredit.AppHost
-
-# Run migrations
-cd src\VelocityCredit.Infrastructure
+# Add / apply a DB migration
+cd src/VelocityCredit.Infrastructure
+dotnet ef migrations add YourMigrationName
 dotnet ef database update
 
-# Build solution
+# Build & test
 dotnet build
-
-# Run all tests
 dotnet test
-```
 
-**Happy Coding! 🚀**
+# Deploy to Azure via Aspire
+azd init && azd up
+```
 
 ---
 
-**Last Updated**: 2026-04-12  
-**Maintained by**: Velocity Credit Development Team
+## 🧭 Next Steps
+
+1. **Explore the four AI notebooks** →
+   [`docs/PhasePlans/Phase4PartialPlan/notebooks/`](docs/PhasePlans/Phase4PartialPlan/notebooks/)
+2. **Read the orchestration design** →
+   [`docs/gap-analysis/GAP_05_ORCHESTRATION_DESIGN.md`](docs/gap-analysis/GAP_05_ORCHESTRATION_DESIGN.md)
+3. **Prepare the stakeholder deck** →
+   [`docs/PRESENTATION_OUTLINE.md`](docs/PRESENTATION_OUTLINE.md) *(slide outline + future roadmap)*
+4. **Plan the next model** → check the "Futuristic Roadmap" in the presentation outline.
+
+---
+
+<div align="center">
+
+**Happy Coding!** 🚀
+
+**Maintained by** · Velocity Credit Development Team &nbsp;·&nbsp; **Last Updated** · 2026‑04‑18
+
+</div>
