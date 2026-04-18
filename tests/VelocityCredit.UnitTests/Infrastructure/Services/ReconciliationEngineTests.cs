@@ -4,7 +4,9 @@ using Microsoft.Extensions.Options;
 using Moq;
 using VelocityCredit.Application.Abstractions;
 using VelocityCredit.Application.Abstractions.Repositories.Admin;
+using VelocityCredit.Application.Abstractions.Repositories.Payments;
 using VelocityCredit.Domain.Entities.Admin;
+using VelocityCredit.Domain.Entities.Payments;
 using VelocityCredit.Infrastructure.Options;
 using VelocityCredit.Infrastructure.Services;
 using Xunit;
@@ -19,6 +21,7 @@ public class ReconciliationEngineTests
     private readonly Mock<IRazorpaySettlementService> _settlementService = new();
     private readonly Mock<IReconciliationReportRepository> _reportRepo = new();
     private readonly Mock<IReconciliationItemRepository> _itemRepo = new();
+    private readonly Mock<IPaymentRepository> _paymentRepo = new();
 
     private readonly ReconciliationEngine _sut;
 
@@ -26,7 +29,14 @@ public class ReconciliationEngineTests
     {
         _unitOfWork.Setup(x => x.ReconciliationReports).Returns(_reportRepo.Object);
         _unitOfWork.Setup(x => x.ReconciliationItems).Returns(_itemRepo.Object);
+        _unitOfWork.Setup(x => x.Payments).Returns(_paymentRepo.Object);
         _unitOfWork.Setup(x => x.SaveChangesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(1);
+
+        // Default: no captured payments in the DB (tests override as needed).
+        _paymentRepo
+            .Setup(x => x.GetCapturedInRangeAsync(
+                It.IsAny<DateTime>(), It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Array.Empty<Payment>());
 
         var options = Options.Create(new ReconciliationOptions());
 
