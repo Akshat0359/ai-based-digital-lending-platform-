@@ -39,7 +39,10 @@
 .vc-boot-loader {
     position: fixed;
     inset: 0;
-    z-index: 2147483000;
+    /* High enough to cover MudBlazor dialogs/snackbars (~1300) and any
+       app-level overlays, while staying within a comfortable range that
+       doesn't break stacking-context reasoning. */
+    z-index: 9999;
     display: flex;
     align-items: center;
     justify-content: center;

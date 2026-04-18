@@ -124,9 +124,12 @@
         state.onScroll = onScroll;
         window.addEventListener('scroll', onScroll, { passive: true });
 
-        // Set the initial state synchronously so the nav reflects the current
-        // scroll position on first paint without waiting for a scroll event.
-        state.navIsScrolled = !(window.scrollY > 16); // force a transition in applyScrolled
+        // Sync the cached state with the DOM and apply the correct class on
+        // first render. We seed `navIsScrolled` from the current class list
+        // (rather than from window.scrollY) so re-running init() after a
+        // dispose+re-render doesn't see a stale value, and applyScrolled
+        // will only touch the DOM if the actual scroll position disagrees.
+        state.navIsScrolled = nav.classList.contains('is-scrolled');
         applyScrolled();
     }
 
