@@ -18,9 +18,16 @@ namespace VelocityCredit.Application.Analytics.Handlers;
 /// Orchestrates the end-to-end transaction log processing workflow.
 /// The handler performs file persistence metadata creation, CSV parsing,
 /// GPT-first categorization with keyword fallback, recurrence detection,
-/// financial statement generation, and final persistence in a single
-/// transactional command flow.
+/// financial statement generation, and final persistence.
 /// </summary>
+/// <remarks>
+/// This handler is intentionally NOT wrapped by <c>TransactionBehavior</c>:
+/// it stages two <c>SaveChangesAsync</c> calls so the audit row remains
+/// durable even when parsing fails, and it publishes
+/// <c>TransactionLogParsedEvent</c> as a non-idempotent side effect that
+/// must not be re-executed by an EF Core retrying execution strategy.
+/// See <c>UploadTransactionLogCommand</c> for the full rationale.
+/// </remarks>
 public class UploadTransactionLogCommandHandler
     : BaseCommandHandler, IRequestHandler<UploadTransactionLogCommand, Result<TransactionLogSummaryDto>>
 {
