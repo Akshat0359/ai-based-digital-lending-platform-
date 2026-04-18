@@ -1,0 +1,73 @@
+@using MudBlazor
+
+<MudDialog Style="max-height: 90vh;">
+    <TitleContent>
+        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+            <MudIcon Icon="@Icons.Material.Filled.Visibility" />
+            <MudText Typo="Typo.h6">@FileName</MudText>
+        </MudStack>
+    </TitleContent>
+    <DialogContent>
+        <div style="min-width: min(80vw, 800px); max-height: 70vh; overflow: auto; text-align: center;">
+            @if (IsImage)
+            {
+                <img src="@DataUrl"
+                     alt="@FileName"
+                     style="max-width: 100%; max-height: 68vh; height: auto; display: block; margin: 0 auto;" />
+            }
+            else if (IsPdf)
+            {
+                <iframe src="@DataUrl"
+                        title="@FileName"
+                        style="width: 100%; height: 68vh; border: 1px solid var(--mud-palette-divider);">
+                </iframe>
+            }
+            else
+            {
+                <MudAlert Severity="Severity.Info" Class="ma-2">
+                    Inline preview is not available for <strong>@ContentType</strong> files.
+                    Please use the <strong>Download</strong> action to open the file locally.
+                </MudAlert>
+            }
+
+            <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-3 d-block">
+                @ContentType · @FormatFileSize(Content?.LongLength ?? 0)
+            </MudText>
+        </div>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Close" Variant="Variant.Text">Close</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    /// <summary>Original file name (e.g. "pan-card.jpg").</summary>
+    [Parameter] public string FileName { get; set; } = string.Empty;
+
+    /// <summary>MIME content type (e.g. "image/jpeg", "application/pdf").</summary>
+    [Parameter] public string ContentType { get; set; } = "application/octet-stream";
+
+    /// <summary>Raw file bytes used to build a <c>data:</c> URL for inline preview.</summary>
+    [Parameter] public byte[]? Content { get; set; }
+
+    private bool IsImage => !string.IsNullOrEmpty(ContentType)
+        && ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase);
+
+    private bool IsPdf => string.Equals(ContentType, "application/pdf", StringComparison.OrdinalIgnoreCase);
+
+    private string DataUrl => Content is null || Content.Length == 0
+        ? string.Empty
+        : $"data:{ContentType};base64,{Convert.ToBase64String(Content)}";
+
+    private void Close() => MudDialog.Close(DialogResult.Ok(true));
+
+    private static string FormatFileSize(long bytes)
+    {
+        if (bytes < 1024) return $"{bytes} B";
+        if (bytes < 1024 * 1024) return $"{bytes / 1024.0:N1} KB";
+        return $"{bytes / (1024.0 * 1024.0):N2} MB";
+    }
+}

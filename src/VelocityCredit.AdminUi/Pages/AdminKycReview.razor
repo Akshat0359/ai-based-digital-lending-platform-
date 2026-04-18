@@ -178,7 +178,7 @@
                                             <th>Size</th>
                                             <th>Status</th>
                                             <th>Uploaded</th>
-                                            <th style="width: 140px;">Action</th>
+                                            <th style="width: 240px;">Actions</th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -199,14 +199,24 @@
                                                 </td>
                                                 <td>@doc.CreatedAtUtc.ToLocalTime().ToString("dd MMM yyyy HH:mm")</td>
                                                 <td>
-                                                    <MudButton Size="Size.Small"
-                                                               Variant="Variant.Outlined"
-                                                               Color="Color.Primary"
-                                                               StartIcon="@Icons.Material.Filled.Download"
-                                                               OnClick="@(() => HandleDownloadDocument(doc))"
-                                                               Disabled="@IsDownloading(doc.Id)">
-                                                        @(IsDownloading(doc.Id) ? "..." : "Download")
-                                                    </MudButton>
+                                                    <MudStack Row="true" Spacing="1">
+                                                        <MudButton Size="Size.Small"
+                                                                   Variant="Variant.Filled"
+                                                                   Color="Color.Primary"
+                                                                   StartIcon="@Icons.Material.Filled.Visibility"
+                                                                   OnClick="@(() => HandleViewDocument(doc))"
+                                                                   Disabled="@IsDownloading(doc.Id)">
+                                                            View
+                                                        </MudButton>
+                                                        <MudButton Size="Size.Small"
+                                                                   Variant="Variant.Outlined"
+                                                                   Color="Color.Primary"
+                                                                   StartIcon="@Icons.Material.Filled.Download"
+                                                                   OnClick="@(() => HandleDownloadDocument(doc))"
+                                                                   Disabled="@IsDownloading(doc.Id)">
+                                                            @(IsDownloading(doc.Id) ? "..." : "Download")
+                                                        </MudButton>
+                                                    </MudStack>
                                                 </td>
                                             </tr>
                                         }

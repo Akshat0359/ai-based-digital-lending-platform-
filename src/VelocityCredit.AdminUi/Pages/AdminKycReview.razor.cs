@@ -113,6 +113,52 @@ public partial class AdminKycReview : ComponentBase
         }
     }
 
+    private async Task HandleViewDocument(DocumentDto document)
+    {
+        if (downloadingDocumentIds.Contains(document.Id))
+            return;
+
+        downloadingDocumentIds.Add(document.Id);
+        StateHasChanged();
+
+        try
+        {
+            var file = await AdminBorrowersApiClient.DownloadBorrowerDocumentAsync(
+                BorrowerId, document.Id);
+
+            var displayName = !string.IsNullOrWhiteSpace(file.FileName)
+                ? file.FileName
+                : document.FileName;
+
+            var parameters = new DialogParameters<DocumentViewerDialog>
+            {
+                { x => x.FileName, displayName },
+                { x => x.ContentType, file.ContentType },
+                { x => x.Content, file.Content },
+            };
+
+            await DialogService.ShowAsync<DocumentViewerDialog>(
+                displayName,
+                parameters,
+                new DialogOptions
+                {
+                    MaxWidth = MaxWidth.Large,
+                    FullWidth = true,
+                    CloseButton = true,
+                    CloseOnEscapeKey = true,
+                });
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Failed to open document: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            downloadingDocumentIds.Remove(document.Id);
+            StateHasChanged();
+        }
+    }
+
     private async Task HandleDownloadDocument(DocumentDto document)
     {
         if (downloadingDocumentIds.Contains(document.Id))

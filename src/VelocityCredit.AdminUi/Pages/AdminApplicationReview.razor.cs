@@ -221,6 +221,52 @@ public partial class AdminApplicationReview : ComponentBase
 
     private void NavigateBack() => NavigationManager.NavigateTo("/admin/applications");
 
+    private async Task HandleViewDocument(ApplicationDocumentDto document)
+    {
+        if (downloadingDocumentIds.Contains(document.Id))
+            return;
+
+        downloadingDocumentIds.Add(document.Id);
+        StateHasChanged();
+
+        try
+        {
+            var file = await AdminApplicationsApiClient.DownloadDocumentAsync(
+                ApplicationId, document.Id);
+
+            var displayName = !string.IsNullOrWhiteSpace(file.FileName)
+                ? file.FileName
+                : $"{document.DocumentType}-{document.Id}";
+
+            var parameters = new DialogParameters<DocumentViewerDialog>
+            {
+                { x => x.FileName, displayName },
+                { x => x.ContentType, file.ContentType },
+                { x => x.Content, file.Content },
+            };
+
+            await DialogService.ShowAsync<DocumentViewerDialog>(
+                displayName,
+                parameters,
+                new DialogOptions
+                {
+                    MaxWidth = MaxWidth.Large,
+                    FullWidth = true,
+                    CloseButton = true,
+                    CloseOnEscapeKey = true,
+                });
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Failed to open document: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            downloadingDocumentIds.Remove(document.Id);
+            StateHasChanged();
+        }
+    }
+
     private async Task HandleDownloadDocument(ApplicationDocumentDto document)
     {
         if (downloadingDocumentIds.Contains(document.Id))

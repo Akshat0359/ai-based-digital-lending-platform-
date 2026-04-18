@@ -185,6 +185,14 @@
                                                     @doc.Status
                                                 </MudChip>
                                                 <MudButton Size="Size.Small"
+                                                           Variant="Variant.Filled"
+                                                           Color="Color.Primary"
+                                                           StartIcon="@Icons.Material.Filled.Visibility"
+                                                           OnClick="@(() => HandleViewDocument(doc))"
+                                                           Disabled="@IsDownloadingDocument(doc.Id)">
+                                                    View
+                                                </MudButton>
+                                                <MudButton Size="Size.Small"
                                                            Variant="Variant.Outlined"
                                                            Color="Color.Primary"
                                                            StartIcon="@Icons.Material.Filled.Download"
