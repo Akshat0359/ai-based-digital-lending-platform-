@@ -1,0 +1,6 @@
+SerialNo,Reference,Notes,Channel
+1,TXN001,Opening balance brought forward,Branch
+2,TXN002,Some miscellaneous entry,Online
+3,TXN003,Another meaningless row,Branch
+4,TXN004,No parseable columns here,Online
+5,TXN005,This file has neither date nor amount columns,Branch
