@@ -339,7 +339,10 @@ public static partial class DependencyInjection
     private static IServiceCollection AddPhase4HealthChecks(this IServiceCollection services)
     {
         services.AddHealthChecks()
-            .AddCheck<AiModelHealthCheck>("ai-models", tags: ["internal", "ai"]);
+            .AddCheck<AiModelHealthCheck>("ai-models", tags: ["internal", "ai"])
+            // End-to-end AI readiness — ONNX integrity + OpenAI key + Semantic Kernel build.
+            // Surfaced under /health/ai in API hosts (see Api/Program.cs + AdminApi/Program.cs).
+            .AddCheck<AiReadinessHealthCheck>("ai-readiness", tags: ["ai", "ai-readiness"]);
 
         return services;
     }

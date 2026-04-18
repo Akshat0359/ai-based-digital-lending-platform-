@@ -301,6 +301,33 @@ app.MapHealthChecks("/health/live", new HealthCheckOptions
     Predicate = _ => false // Only checks that the app is running
 }).WithTags("Health");
 
+// AI readiness — ONNX integrity, OpenAI key, Semantic Kernel build.
+// Same shape as /health so testers/Aspire can tell at a glance whether AI
+// endpoints will succeed from the Admin surface too.
+app.MapHealthChecks("/health/ai", new HealthCheckOptions
+{
+    Predicate = check => check.Tags.Contains("ai-readiness"),
+    ResponseWriter = async (context, report) =>
+    {
+        context.Response.ContentType = "application/json";
+        var response = new
+        {
+            status = report.Status.ToString(),
+            checks = report.Entries.Select(e => new
+            {
+                name = e.Key,
+                status = e.Value.Status.ToString(),
+                description = e.Value.Description,
+                duration = e.Value.Duration.ToString(),
+                exception = e.Value.Exception?.Message,
+                data = e.Value.Data
+            }),
+            totalDuration = report.TotalDuration.ToString()
+        };
+        await context.Response.WriteAsJsonAsync(response);
+    }
+}).WithTags("Health");
+
 app.MapDefaultEndpoints();
 
 app.Run();
