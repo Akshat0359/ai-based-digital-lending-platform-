@@ -1,6 +1,7 @@
 using VelocityCredit.AdminApi.Authorization;
 using VelocityCredit.Application.Lending.Commands.Borrower;
 using VelocityCredit.Application.Lending.Queries.Borrower;
+using VelocityCredit.Application.Lending.Queries.Document;
 using VelocityCredit.Contracts.Common;
 using VelocityCredit.Contracts.Lending;
 using VelocityCredit.Domain.Enums;
@@ -8,6 +9,7 @@ using Asp.Versioning;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Net.Http.Headers;
 
 namespace VelocityCredit.AdminApi.Controllers;
 
@@ -149,6 +151,80 @@ public partial class AdminBorrowersController : ControllerBase
         return Ok(ApiResponse<BorrowerProfileDto>.Ok(result.Value!, "KYC rejected"));
     }
 
+    // ── KYC / Borrower documents ─────────────────────────────────────────────
+
+    /// <summary>
+    /// Lists every document uploaded by a borrower (typically PAN / Aadhaar KYC
+    /// documents) so an admin can review them alongside the borrower profile.
+    /// Requires: <see cref="AdminPolicyNames.Lending.ViewBorrowers"/>.
+    /// </summary>
+    /// <param name="borrowerId">Borrower ID.</param>
+    /// <response code="200">List of document metadata (newest first).</response>
+    [HttpGet("{borrowerId:guid}/documents")]
+    [Authorize(Policy = AdminPolicyNames.Lending.ViewBorrowers)]
+    [ProducesResponseType(typeof(ApiResponse<IReadOnlyList<DocumentDto>>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetBorrowerDocuments(
+        Guid borrowerId, CancellationToken cancellationToken)
+    {
+        LogGettingBorrowerDocuments(borrowerId);
+        var result = await _mediator.Send(
+            new GetBorrowerDocumentsQuery(borrowerId), cancellationToken);
+
+        if (!result.IsSuccess)
+            return BadRequest(ApiResponse<object>.Fail(result.Error!));
+
+        return Ok(ApiResponse<IReadOnlyList<DocumentDto>>.Ok(
+            result.Value!, "Documents retrieved successfully"));
+    }
+
+    /// <summary>
+    /// Streams the content of a KYC / borrower-owned document so the admin
+    /// reviewer can inspect the uploaded file (e.g. PAN card, Aadhaar).
+    /// Requires: <see cref="AdminPolicyNames.Lending.ViewBorrowers"/>.
+    /// </summary>
+    /// <param name="borrowerId">Borrower ID (route context).</param>
+    /// <param name="documentId">Document ID to download.</param>
+    /// <response code="200">File stream with the stored Content-Type.</response>
+    /// <response code="404">Document not found or file missing from storage.</response>
+    [HttpGet("{borrowerId:guid}/documents/{documentId:guid}/download")]
+    [Authorize(Policy = AdminPolicyNames.Lending.ViewBorrowers)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> DownloadBorrowerDocument(
+        Guid borrowerId,
+        Guid documentId,
+        CancellationToken cancellationToken)
+    {
+        LogDownloadingBorrowerDocument(documentId, borrowerId);
+        var result = await _mediator.Send(
+            new GetAdminDocumentContentQuery(
+                documentId,
+                ExpectedOwnerType: DocumentOwnerType.Borrower,
+                ExpectedOwnerId: borrowerId),
+            cancellationToken);
+
+        if (!result.IsSuccess)
+            return NotFound(ApiResponse<object>.Fail(result.Error!));
+
+        var content = result.Value!;
+        var disposition = new ContentDispositionHeaderValue(
+            IsInlineContentType(content.ContentType) ? "inline" : "attachment");
+        disposition.SetHttpFileName(content.FileName);
+        Response.Headers.ContentDisposition = disposition.ToString();
+
+        // NOTE: do NOT set FileDownloadName here — MVC's file-result executor
+        // uses it to emit its own Content-Disposition: attachment header,
+        // which would override the inline disposition set above for images/PDFs.
+        return new FileStreamResult(content.Content, content.ContentType)
+        {
+            EnableRangeProcessing = true,
+        };
+    }
+
+    private static bool IsInlineContentType(string contentType) =>
+        contentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(contentType, "application/pdf", StringComparison.OrdinalIgnoreCase);
+
     #region Logging
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Admin verifying KYC for borrower {BorrowerId}")]
@@ -169,6 +245,13 @@ public partial class AdminBorrowersController : ControllerBase
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Admin getting borrower {BorrowerId}")]
     private partial void LogGettingBorrower(Guid borrowerId);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Admin listing documents for borrower {BorrowerId}")]
+    private partial void LogGettingBorrowerDocuments(Guid borrowerId);
+
+    [LoggerMessage(Level = LogLevel.Information,
+        Message = "Admin downloading document {DocumentId} for borrower {BorrowerId}")]
+    private partial void LogDownloadingBorrowerDocument(Guid documentId, Guid borrowerId);
 
     #endregion
 }

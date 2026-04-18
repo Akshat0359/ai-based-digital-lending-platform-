@@ -576,7 +576,7 @@ VelocityCredit.Api/
     ├── LoanProductsController.cs       ← NEW: Catalogue + EMI calculator + eligibility
     ├── LoanApplicationsController.cs   ← NEW: Application lifecycle + guarantors
     ├── LoansController.cs              ← NEW: Loan detail + schedule + dashboard
-    └── DocumentsController.cs          ← NEW: Multipart upload
+    └── DocumentsController.cs          ← NEW: Multipart upload + metadata/download (inline preview for images/PDF)
 ```
 
 ### Known Gotchas
@@ -587,6 +587,8 @@ VelocityCredit.Api/
 | 2 | Document upload streams `IFormFile.OpenReadStream()` directly to the command | Stream is disposed after the request; handler must read before returning |
 | 3 | `413 PayloadTooLarge` is checked **before** the command — avoids wasted allocations | Handler also validates size as a defence-in-depth measure |
 | 4 | `SubmitLoanApplicationCommand(Guid ApplicationId)` — note param name is `ApplicationId`, not `Id` | Matches command record definition |
+| 5 | Document download endpoints do **not** set `FileDownloadName` | MVC's file-result executor uses it to emit `Content-Disposition: attachment`, which would override the manually set `inline` disposition used for previewable types (images/PDF) |
+| 6 | `DocumentStorage:BasePath` **must** be an absolute path shared by the public API and the Admin API | A relative path won't resolve to the same directory once the two processes run on separate hosts — uploads from the public API would be unreadable to the admin API |
 
 ## 🤖 AI & Chatbot API (Phase 4)
 

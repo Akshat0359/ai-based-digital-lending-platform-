@@ -249,6 +249,47 @@ public abstract class ApiClientServiceBase
     }
 
     /// <summary>
+    /// Sends a GET request and returns the raw response content (bytes +
+    /// Content-Type). Used for file download endpoints whose response body is
+    /// not a JSON <see cref="ApiResponse{T}"/> wrapper.
+    /// </summary>
+    protected async Task<(byte[] Content, string ContentType, string? FileName)> GetRawAsync(
+        string endpoint,
+        CancellationToken cancellationToken = default)
+    {
+        var uri = BuildUri(endpoint);
+        _logger.LogDebug("Sending GET (raw) request to {Uri}", uri);
+
+        try
+        {
+            using var response = await _httpClient.GetAsync(uri, cancellationToken);
+
+            _logger.LogDebug(
+                "GET (raw) request to {Uri} completed with status {StatusCode}",
+                uri,
+                (int)response.StatusCode);
+
+            if (response.IsSuccessStatusCode)
+            {
+                var bytes = await response.Content.ReadAsByteArrayAsync(cancellationToken);
+                var contentType = response.Content.Headers.ContentType?.MediaType
+                    ?? "application/octet-stream";
+                var fileName = response.Content.Headers.ContentDisposition?.FileNameStar
+                    ?? response.Content.Headers.ContentDisposition?.FileName?.Trim('"');
+                return (bytes, contentType, fileName);
+            }
+
+            await ThrowForStatusCodeAsync(response, cancellationToken);
+            return ([], "application/octet-stream", null); // unreachable
+        }
+        catch (Exception ex) when (ex is not ApiClientException)
+        {
+            _logger.LogError(ex, "Error during GET (raw) request to {Uri}", uri);
+            throw new NetworkException($"Network error during download from {uri}", ex);
+        }
+    }
+
+    /// <summary>
     /// Builds a complete URI from the base path and endpoint.
     /// </summary>
     private string BuildUri(string endpoint)

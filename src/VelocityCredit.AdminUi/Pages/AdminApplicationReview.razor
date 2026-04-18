@@ -180,9 +180,27 @@
                                                     </MudText>
                                                 </MudStack>
                                             </MudStack>
-                                            <MudChip T="string" Size="Size.Small" Color="@GetDocStatusColor(doc.Status)">
-                                                @doc.Status
-                                            </MudChip>
+                                            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                                                <MudChip T="string" Size="Size.Small" Color="@GetDocStatusColor(doc.Status)">
+                                                    @doc.Status
+                                                </MudChip>
+                                                <MudButton Size="Size.Small"
+                                                           Variant="Variant.Filled"
+                                                           Color="Color.Primary"
+                                                           StartIcon="@Icons.Material.Filled.Visibility"
+                                                           OnClick="@(() => HandleViewDocument(doc))"
+                                                           Disabled="@IsDownloadingDocument(doc.Id)">
+                                                    View
+                                                </MudButton>
+                                                <MudButton Size="Size.Small"
+                                                           Variant="Variant.Outlined"
+                                                           Color="Color.Primary"
+                                                           StartIcon="@Icons.Material.Filled.Download"
+                                                           OnClick="@(() => HandleDownloadDocument(doc))"
+                                                           Disabled="@IsDownloadingDocument(doc.Id)">
+                                                    @(IsDownloadingDocument(doc.Id) ? "..." : "Download")
+                                                </MudButton>
+                                            </MudStack>
                                         </MudStack>
                                         @if (doc.Status == DocumentVerificationStatus.Rejected && !string.IsNullOrEmpty(doc.RejectionReason))
                                         {

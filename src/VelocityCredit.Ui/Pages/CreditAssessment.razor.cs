@@ -82,19 +82,42 @@ public partial class CreditAssessment : ComponentBase
         isLoadingAssessment = true;
         try
         {
-            var profileResponse = await BorrowerApiClient.GetProfileAsync();
-
-            borrowerId = profileResponse.Data!.Id;
-
-            var response = await AiApiClient.GetCreditAssessmentByBorrowerAsync(borrowerId);
-            if (response.Success && response.Data is not null)
+            // Step 1: fetch the borrower profile. A 404 (or a failed response)
+            // here means the user has not completed onboarding yet.
+            BorrowerProfileDto? profile;
+            try
             {
-                existingAssessment = response.Data;
+                var profileResponse = await BorrowerApiClient.GetProfileAsync();
+                if (!profileResponse.Success || profileResponse.Data is null)
+                {
+                    errorMessage = "Please complete your borrower profile first.";
+                    return;
+                }
+                profile = profileResponse.Data;
             }
-        }
-        catch (ResourceNotFoundException)
-        {
-            errorMessage = "Please complete your borrower profile first.";
+            catch (ResourceNotFoundException)
+            {
+                errorMessage = "Please complete your borrower profile first.";
+                return;
+            }
+
+            borrowerId = profile.Id;
+
+            // Step 2: fetch the existing credit assessment, if any. A 404 here
+            // is a normal state — the borrower simply hasn't run an assessment
+            // yet — and MUST NOT be reported as "complete your profile first".
+            try
+            {
+                var response = await AiApiClient.GetCreditAssessmentByBorrowerAsync(borrowerId);
+                if (response.Success && response.Data is not null)
+                {
+                    existingAssessment = response.Data;
+                }
+            }
+            catch (ResourceNotFoundException)
+            {
+                existingAssessment = null; // no assessment yet — not an error
+            }
         }
         catch (Exception ex)
         {

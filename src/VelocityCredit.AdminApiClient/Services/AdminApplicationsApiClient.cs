@@ -122,4 +122,15 @@ public sealed class AdminApplicationsApiClient : AdminApiClientServiceBase, IAdm
             $"{applicationId}/request-info",
             request,
             cancellationToken);
+
+    /// <inheritdoc />
+    public async Task<DocumentDownload> DownloadDocumentAsync(
+        Guid applicationId,
+        Guid documentId,
+        CancellationToken cancellationToken = default)
+    {
+        var (bytes, contentType, fileName) = await GetRawAsync(
+            $"{applicationId}/documents/{documentId}/download", cancellationToken);
+        return new DocumentDownload(bytes, contentType, fileName);
+    }
 }

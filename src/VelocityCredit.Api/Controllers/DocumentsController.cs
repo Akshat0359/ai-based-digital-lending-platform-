@@ -1,5 +1,6 @@
 using VelocityCredit.Api.Authorization;
 using VelocityCredit.Application.Lending.Commands.Document;
+using VelocityCredit.Application.Lending.Queries.Document;
 using VelocityCredit.Contracts.Common;
 using VelocityCredit.Contracts.Lending;
 using VelocityCredit.Domain.Enums;
@@ -7,6 +8,7 @@ using Asp.Versioning;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Net.Http.Headers;
 
 namespace VelocityCredit.Api.Controllers;
 
@@ -92,6 +94,76 @@ public partial class DocumentsController : ControllerBase
             ApiResponse<DocumentDto>.Ok(result.Value!, "Document uploaded successfully"));
     }
 
+    /// <summary>
+    /// Streams a document that belongs to the currently authenticated user.
+    /// Ownership is enforced in the handler — borrowers can only download their
+    /// own documents (either directly owned by their Borrower profile or attached
+    /// to one of their loan applications). Admin reviewers must use the
+    /// <c>/api/v1/admin</c> download endpoints instead.
+    /// </summary>
+    /// <param name="id">Document ID.</param>
+    /// <response code="200">File stream with the stored Content-Type.</response>
+    /// <response code="404">Document not found or not owned by the caller.</response>
+    [HttpGet("{id:guid}/download")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Download(Guid id, CancellationToken cancellationToken)
+    {
+        LogDownloadingDocument(id);
+
+        var result = await _mediator.Send(new GetMyDocumentContentQuery(id), cancellationToken);
+        if (!result.IsSuccess)
+            return NotFound(ApiResponse<object>.Fail(result.Error!));
+
+        return FileStreamResult(result.Value!);
+    }
+
+    /// <summary>
+    /// Returns metadata (not file content) for a document owned by the current user.
+    /// Useful for building previews / breadcrumbs without re-downloading the file.
+    /// </summary>
+    /// <param name="id">Document ID.</param>
+    /// <response code="200">Document metadata.</response>
+    /// <response code="404">Document not found or not owned by the caller.</response>
+    [HttpGet("{id:guid}")]
+    [ProducesResponseType(typeof(ApiResponse<DocumentDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetMetadata(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await _mediator.Send(new GetMyDocumentMetadataQuery(id), cancellationToken);
+        if (!result.IsSuccess)
+            return NotFound(ApiResponse<object>.Fail(result.Error!));
+
+        return Ok(ApiResponse<DocumentDto>.Ok(result.Value!, "Document metadata retrieved successfully"));
+    }
+
+    /// <summary>
+    /// Builds a <see cref="FileStreamResult"/> that previews inline for images/PDFs
+    /// and downloads as an attachment otherwise.
+    /// </summary>
+    /// <remarks>
+    /// We set <c>Content-Disposition</c> manually and deliberately leave
+    /// <c>FileDownloadName</c> unset: MVC's file-result executor uses
+    /// <c>FileDownloadName</c> to emit its own <c>Content-Disposition: attachment</c>
+    /// header, which would override the inline disposition for images/PDFs.
+    /// </remarks>
+    private FileStreamResult FileStreamResult(DocumentContentResult content)
+    {
+        var disposition = new ContentDispositionHeaderValue(
+                IsInlineContentType(content.ContentType) ? "inline" : "attachment");
+        disposition.SetHttpFileName(content.FileName);
+        Response.Headers.ContentDisposition = disposition.ToString();
+
+        return new FileStreamResult(content.Content, content.ContentType)
+        {
+            EnableRangeProcessing = true,
+        };
+    }
+
+    private static bool IsInlineContentType(string contentType) =>
+        contentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(contentType, "application/pdf", StringComparison.OrdinalIgnoreCase);
+
     #region Logging
 
     [LoggerMessage(Level = LogLevel.Information,
@@ -101,6 +173,9 @@ public partial class DocumentsController : ControllerBase
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Document uploaded with ID {DocumentId}")]
     private partial void LogDocumentUploaded(Guid documentId);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Downloading document {DocumentId}")]
+    private partial void LogDownloadingDocument(Guid documentId);
 
     #endregion
 }

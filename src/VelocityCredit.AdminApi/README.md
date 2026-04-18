@@ -539,7 +539,9 @@ VelocityCredit.AdminApi/
 | 1 | `AdminPolicyNames` already had a `Permissions` class — do not add another | Adding a second `Permissions` class causes CS0102 duplicate member error |
 | 2 | `AdminAuthorizationPolicyExtensions.cs` closing braces are fragile | Always read the full file before editing; `edit_file` on CRLF files eats braces |
 | 3 | `DisburseLoan` policy excludes `Manager` role | Intentional — disbursing funds is Administrator-only |
-| 4 | `loanId` route param on document endpoints is for route clarity only | Ownership is validated in the handler via `DocumentId`, not `loanId` |
+| 4 | Admin document-download endpoints scope documents to their route context | `/admin/borrowers/{id}/...` enforces `OwnerType=Borrower ∧ OwnerId=id`; `/admin/applications/{id}/...` and `/admin/loans/{id}/...` enforce the application-id match. Mismatches return 404 (not 403) to avoid leaking document IDs across review contexts. |
+| 5 | Admin document-download endpoints do **not** set `FileDownloadName` | MVC's file-result executor uses it to emit `Content-Disposition: attachment`, which would override the manually set `inline` disposition used for previewable types (images/PDF). |
+| 6 | `DocumentStorage:BasePath` **must** match the public API's value and be absolute | Both APIs read from the same folder; a relative path would resolve differently per process once they run on separate hosts. |
 
 ## 🤖 AI Administration (Phase 4)
 

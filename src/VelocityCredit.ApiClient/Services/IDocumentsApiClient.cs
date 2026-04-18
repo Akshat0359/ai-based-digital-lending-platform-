@@ -27,4 +27,19 @@ public interface IDocumentsApiClient
         string fileName,
         string contentType,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Downloads the binary content of a document owned by the authenticated user.
+    /// Returns the raw file bytes together with the content type returned by the server.
+    /// </summary>
+    Task<DocumentDownloadResult> DownloadDocumentAsync(
+        Guid documentId,
+        CancellationToken cancellationToken = default);
 }
+
+/// <summary>
+/// Byte-level document download result including the HTTP <c>Content-Type</c>
+/// returned by the server. Content-type is preserved verbatim so UIs can build
+/// <c>data:</c> URLs or preview controls without re-fetching metadata.
+/// </summary>
+public sealed record DocumentDownloadResult(byte[] Content, string ContentType, string? FileName);

@@ -69,6 +69,19 @@ public partial class BorrowerOnboarding : ComponentBase
             {
                 existingProfile = response.Data;
                 hasExistingProfile = true;
+
+                // If the user already created a profile but their KYC is still
+                // Pending or was Rejected, jump them directly to the Documents
+                // step so they can finish uploading and submit for review. Without
+                // this branch these users get stuck on an "already complete"
+                // summary with no way to trigger SubmitKyc — which keeps the
+                // admin KYC queue empty even though onboarding "looks" done.
+                if (existingProfile.KycStatus is KycStatus.Pending or KycStatus.Rejected)
+                {
+                    createdBorrowerId = existingProfile.Id;
+                    HydrateModelFromProfile(existingProfile);
+                    currentStep = 4; // Documents
+                }
             }
         }
         catch (ResourceNotFoundException)
@@ -83,6 +96,43 @@ public partial class BorrowerOnboarding : ComponentBase
         {
             isLoading = false;
         }
+    }
+
+    /// <summary>
+    /// True when the user already has a borrower profile and their KYC has been
+    /// submitted or verified — i.e. there is nothing left for them to do in the
+    /// wizard. Users whose KYC is still <see cref="KycStatus.Pending"/> or was
+    /// <see cref="KycStatus.Rejected"/> are routed into the wizard instead.
+    /// </summary>
+    private bool ShowExistingProfileSummary =>
+        hasExistingProfile
+        && existingProfile is not null
+        && existingProfile.KycStatus is KycStatus.Submitted or KycStatus.Verified;
+
+    /// <summary>
+    /// Copies the saved profile values onto the form model so that the Review
+    /// step can render sensible values when a user resumes onboarding mid-way
+    /// (profile already exists but KYC is still Pending / was Rejected).
+    /// </summary>
+    private void HydrateModelFromProfile(BorrowerProfileDto profile)
+    {
+        model.FirstName         = profile.FirstName;
+        model.LastName          = profile.LastName;
+        model.DateOfBirth       = profile.DateOfBirth;
+        model.Gender            = profile.Gender;
+        model.PanNumber         = profile.PanNumber;
+        model.PhoneNumber       = profile.PhoneNumber;
+        model.Email             = profile.Email;
+        model.AddressLine1      = profile.AddressLine1;
+        model.AddressLine2      = profile.AddressLine2;
+        model.City              = profile.City;
+        model.State             = profile.State;
+        model.PinCode           = profile.PinCode;
+        model.EmploymentType    = profile.EmploymentType;
+        model.EmployerName      = profile.EmployerName;
+        model.MonthlyIncome     = profile.MonthlyIncome;
+        model.ExistingEmiAmount = profile.ExistingEmiAmount;
+        dateOfBirthNullable     = profile.DateOfBirth.ToDateTime(TimeOnly.MinValue);
     }
 
     private bool IsPanValid => PanRegex.IsMatch(model.PanNumber);
@@ -122,6 +172,25 @@ public partial class BorrowerOnboarding : ComponentBase
         aadhaarFileError is null &&
         !isReadingPanFile &&
         !isReadingAadhaarFile;
+
+    /// <summary>
+    /// Last four digits of the borrower's Aadhaar number to display on the
+    /// Review step. Falls back to the saved profile's
+    /// <c>AadhaarLastFourDigits</c> when the form model wasn't populated with a
+    /// full Aadhaar — e.g. on the resume-onboarding flow, where we only have
+    /// the masked value back from the API. Always returns a string of length
+    /// &lt;= 4 so the caller can render it directly without a substring.
+    /// </summary>
+    private string AadhaarLastFourForReview
+    {
+        get
+        {
+            var aadhaar = model.AadhaarNumber;
+            if (!string.IsNullOrEmpty(aadhaar) && aadhaar.Length >= 4)
+                return aadhaar[^4..];
+            return existingProfile?.AadhaarLastFourDigits ?? string.Empty;
+        }
+    }
 
     private void GoToStep1()
     {
@@ -363,6 +432,17 @@ public partial class BorrowerOnboarding : ComponentBase
                 return;
             }
 
+            // Transition KYC status from Pending → Submitted so the admin queue
+            // can pick this borrower up. Without this call the admin KYC review
+            // page keeps showing "Borrower has not yet submitted their KYC
+            // documents", even though the files have been uploaded.
+            var submitError = await SubmitKycForReviewAsync();
+            if (submitError is not null)
+            {
+                errorMessage = submitError;
+                return;
+            }
+
             currentStep = 6;
         }
         catch (ApiClient.Exceptions.ValidationException ex)
@@ -389,6 +469,64 @@ public partial class BorrowerOnboarding : ComponentBase
         catch (ResourceNotFoundException)
         {
             return null;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Transitions the borrower's KYC from Pending (or Rejected, on resubmission)
+    /// to Submitted so the admin KYC queue can pick this borrower up for review.
+    /// Idempotent: if KYC is already Submitted or Verified, no error is raised.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="IBorrowerApiClient.SubmitKycAsync"/> throws
+    /// <see cref="ApiClient.Exceptions.ValidationException"/> on HTTP 400 — so
+    /// we only need a success / exception path here, not a
+    /// <c>response.Success == false</c> branch.
+    /// </remarks>
+    private async Task<string?> SubmitKycForReviewAsync()
+    {
+        // If the freshest profile we have shows KYC is past Pending/Rejected,
+        // skip the call so idempotent retries (e.g. after a transient upload
+        // failure) don't hit a 400 for a legitimate already-submitted state.
+        var profile = existingProfile ?? await TryGetLatestProfileAsync();
+        if (profile is not null &&
+            profile.KycStatus is KycStatus.Submitted or KycStatus.Verified)
+        {
+            return null;
+        }
+
+        try
+        {
+            var response = await BorrowerApiClient.SubmitKycAsync();
+            existingProfile = response.Data ?? existingProfile;
+            return null;
+        }
+        catch (ApiClient.Exceptions.ValidationException ex)
+        {
+            // The only validation error we treat as idempotent is the domain's
+            // "cannot submit KYC from status X" — i.e. another tab / retry
+            // already moved the borrower past Pending.
+            if (ex.Message.Contains("Cannot submit KYC", StringComparison.OrdinalIgnoreCase))
+                return null;
+
+            return $"Documents were uploaded, but submitting KYC for review failed: {ex.Message}";
+        }
+        catch (Exception ex)
+        {
+            return $"Documents were uploaded, but submitting KYC for review failed: {ex.Message}";
+        }
+    }
+
+    private async Task<BorrowerProfileDto?> TryGetLatestProfileAsync()
+    {
+        try
+        {
+            var response = await BorrowerApiClient.GetProfileAsync();
+            return response.Success ? response.Data : null;
         }
         catch
         {

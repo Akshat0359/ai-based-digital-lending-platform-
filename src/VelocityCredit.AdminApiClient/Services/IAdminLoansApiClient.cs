@@ -45,4 +45,16 @@ public interface IAdminLoansApiClient
         Guid documentId,
         RejectDocumentRequest request,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Downloads the binary content of a document attached to a loan.
+    /// </summary>
+    /// <param name="loanId">The loan identifier.</param>
+    /// <param name="documentId">The document identifier.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Raw bytes of the file and the server-reported Content-Type.</returns>
+    Task<DocumentDownload> DownloadDocumentAsync(
+        Guid loanId,
+        Guid documentId,
+        CancellationToken cancellationToken = default);
 }

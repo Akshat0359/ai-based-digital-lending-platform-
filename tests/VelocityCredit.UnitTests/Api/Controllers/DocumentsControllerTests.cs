@@ -8,6 +8,7 @@ using VelocityCredit.Api.Controllers;
 using Xunit;
 using VelocityCredit.Application.Common;
 using VelocityCredit.Application.Lending.Commands.Document;
+using VelocityCredit.Application.Lending.Queries.Document;
 using VelocityCredit.Contracts.Common;
 using VelocityCredit.Contracts.Lending;
 using VelocityCredit.Domain.Enums;
@@ -176,6 +177,110 @@ public sealed class DocumentsControllerTests
         captured.DocumentType.Should().Be(docType);
         captured.FileName.Should().Be("pan.jpg");
         captured.ContentType.Should().Be("image/jpeg");
+    }
+
+    // ── Download ──────────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task Download_WhenHandlerFails_Returns404()
+    {
+        _mediator.Setup(m => m.Send(It.IsAny<GetMyDocumentContentQuery>(), It.IsAny<CancellationToken>()))
+                 .ReturnsAsync(Result<DocumentContentResult>.Failure("Document not found."));
+
+        var result = await _sut.Download(Guid.NewGuid(), CancellationToken.None);
+
+        var notFound = result.Should().BeOfType<NotFoundObjectResult>().Subject;
+        notFound.StatusCode.Should().Be(404);
+        notFound.Value.Should().BeOfType<ApiResponse<object>>()
+            .Which.Message.Should().Contain("not found", Exactly.Once());
+    }
+
+    [Fact]
+    public async Task Download_WhenHandlerSucceeds_ReturnsFileStreamWithContentType()
+    {
+        var payload = new byte[] { 1, 2, 3, 4 };
+        _mediator.Setup(m => m.Send(It.IsAny<GetMyDocumentContentQuery>(), It.IsAny<CancellationToken>()))
+                 .ReturnsAsync(Result<DocumentContentResult>.Success(new DocumentContentResult
+                 {
+                     Content = new MemoryStream(payload),
+                     FileName = "pan.jpg",
+                     ContentType = "image/jpeg",
+                     FileSizeBytes = payload.Length,
+                 }));
+
+        // Controller writes to Response.Headers — we need a live HttpContext.
+        _sut.ControllerContext = new ControllerContext
+        {
+            HttpContext = new DefaultHttpContext(),
+        };
+
+        var result = await _sut.Download(Guid.NewGuid(), CancellationToken.None);
+
+        var file = result.Should().BeOfType<FileStreamResult>().Subject;
+        file.ContentType.Should().Be("image/jpeg");
+        file.EnableRangeProcessing.Should().BeTrue();
+        // FileDownloadName is deliberately NOT set — otherwise MVC's
+        // file-result executor would emit Content-Disposition: attachment and
+        // override the inline header we set explicitly below.
+        file.FileDownloadName.Should().BeEmpty();
+
+        // Images preview inline — not as an attachment.
+        var cd = _sut.ControllerContext.HttpContext.Response.Headers.ContentDisposition.ToString();
+        cd.Should().StartWith("inline");
+        cd.Should().Contain("pan.jpg");
+    }
+
+    [Fact]
+    public async Task Download_WhenContentIsNonPreviewable_SetsAttachmentDisposition()
+    {
+        var payload = new byte[] { 9, 9, 9 };
+        _mediator.Setup(m => m.Send(It.IsAny<GetMyDocumentContentQuery>(), It.IsAny<CancellationToken>()))
+                 .ReturnsAsync(Result<DocumentContentResult>.Success(new DocumentContentResult
+                 {
+                     Content = new MemoryStream(payload),
+                     FileName = "bank-statement.xlsx",
+                     ContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                     FileSizeBytes = payload.Length,
+                 }));
+
+        _sut.ControllerContext = new ControllerContext
+        {
+            HttpContext = new DefaultHttpContext(),
+        };
+
+        var result = await _sut.Download(Guid.NewGuid(), CancellationToken.None);
+
+        result.Should().BeOfType<FileStreamResult>();
+        var cd = _sut.ControllerContext.HttpContext.Response.Headers.ContentDisposition.ToString();
+        cd.Should().StartWith("attachment");
+    }
+
+    // ── Metadata ──────────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task GetMetadata_WhenHandlerSucceeds_Returns200WithDto()
+    {
+        var doc = new DocumentDto { Id = Guid.NewGuid(), FileName = "pan.jpg" };
+        _mediator.Setup(m => m.Send(It.IsAny<GetMyDocumentMetadataQuery>(), It.IsAny<CancellationToken>()))
+                 .ReturnsAsync(Result<DocumentDto>.Success(doc));
+
+        var result = await _sut.GetMetadata(doc.Id, CancellationToken.None);
+
+        var ok = result.Should().BeOfType<OkObjectResult>().Subject;
+        ok.Value.Should().BeOfType<ApiResponse<DocumentDto>>()
+            .Which.Data.Should().Be(doc);
+    }
+
+    [Fact]
+    public async Task GetMetadata_WhenHandlerFails_Returns404()
+    {
+        _mediator.Setup(m => m.Send(It.IsAny<GetMyDocumentMetadataQuery>(), It.IsAny<CancellationToken>()))
+                 .ReturnsAsync(Result<DocumentDto>.Failure("Document not found."));
+
+        var result = await _sut.GetMetadata(Guid.NewGuid(), CancellationToken.None);
+
+        result.Should().BeOfType<NotFoundObjectResult>()
+            .Which.StatusCode.Should().Be(404);
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────

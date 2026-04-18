@@ -333,6 +333,48 @@ public abstract class AdminApiClientServiceBase
     }
 
     /// <summary>
+    /// Sends a GET request and returns the raw response bytes together with
+    /// the HTTP <c>Content-Type</c> and <c>Content-Disposition</c> filename.
+    /// Used for file download endpoints where the caller needs to preserve
+    /// the server-reported MIME type (e.g. for building <c>data:</c> URLs).
+    /// </summary>
+    protected async Task<(byte[] Content, string ContentType, string? FileName)> GetRawAsync(
+        string endpoint,
+        CancellationToken cancellationToken = default)
+    {
+        var uri = BuildUri(endpoint);
+        _logger.LogDebug("Sending GET (raw) request to {Uri}", uri);
+
+        try
+        {
+            using var response = await _httpClient.GetAsync(uri, cancellationToken);
+
+            _logger.LogDebug(
+                "GET (raw) request to {Uri} completed with status {StatusCode}",
+                uri,
+                (int)response.StatusCode);
+
+            if (response.IsSuccessStatusCode)
+            {
+                var bytes = await response.Content.ReadAsByteArrayAsync(cancellationToken);
+                var contentType = response.Content.Headers.ContentType?.MediaType
+                    ?? "application/octet-stream";
+                var fileName = response.Content.Headers.ContentDisposition?.FileNameStar
+                    ?? response.Content.Headers.ContentDisposition?.FileName?.Trim('"');
+                return (bytes, contentType, fileName);
+            }
+
+            await ThrowForStatusCodeAsync(response, cancellationToken);
+            return ([], "application/octet-stream", null); // unreachable
+        }
+        catch (Exception ex) when (ex is not ApiClientException)
+        {
+            _logger.LogError(ex, "Error during GET (raw) request to {Uri}", uri);
+            throw new NetworkException($"Network error during download from {uri}", ex);
+        }
+    }
+
+    /// <summary>
     /// Builds a complete URI from the base path and endpoint.
     /// </summary>
     private string BuildUri(string endpoint)

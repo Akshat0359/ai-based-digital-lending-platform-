@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Components;
+using Microsoft.JSInterop;
 using MudBlazor;
 using VelocityCredit.AdminApiClient.Services;
 using VelocityCredit.Contracts.Lending;
@@ -17,6 +18,9 @@ public partial class AdminKycReview : ComponentBase
     private bool isLoading = true;
     private bool isSubmitting;
     private string? errorMessage;
+    private IReadOnlyList<DocumentDto> documents = [];
+    private bool areDocumentsLoading;
+    private readonly HashSet<Guid> downloadingDocumentIds = [];
 
     /// <summary>The borrower ID from the route.</summary>
     [Parameter]
@@ -37,6 +41,10 @@ public partial class AdminKycReview : ComponentBase
     /// <summary>Gets or sets the snackbar service.</summary>
     [Inject]
     public ISnackbar Snackbar { get; set; } = default!;
+
+    /// <summary>Gets or sets the JavaScript runtime (used to stream downloaded bytes to the browser).</summary>
+    [Inject]
+    public IJSRuntime JS { get; set; } = default!;
 
     private bool IsTerminalState =>
         borrower?.KycStatus == KycStatus.Verified
@@ -79,7 +87,113 @@ public partial class AdminKycReview : ComponentBase
         {
             isLoading = false;
         }
+
+        await LoadDocumentsAsync();
     }
+
+    private async Task LoadDocumentsAsync()
+    {
+        areDocumentsLoading = true;
+        try
+        {
+            var response = await AdminBorrowersApiClient.GetBorrowerDocumentsAsync(BorrowerId);
+            documents = response is { Success: true, Data: not null }
+                ? response.Data
+                : [];
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Failed to load KYC documents: {ex.Message}", Severity.Warning);
+            documents = [];
+        }
+        finally
+        {
+            areDocumentsLoading = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task HandleViewDocument(DocumentDto document)
+    {
+        if (downloadingDocumentIds.Contains(document.Id))
+            return;
+
+        downloadingDocumentIds.Add(document.Id);
+        StateHasChanged();
+
+        try
+        {
+            var file = await AdminBorrowersApiClient.DownloadBorrowerDocumentAsync(
+                BorrowerId, document.Id);
+
+            var displayName = !string.IsNullOrWhiteSpace(file.FileName)
+                ? file.FileName
+                : document.FileName;
+
+            var parameters = new DialogParameters<DocumentViewerDialog>
+            {
+                { x => x.FileName, displayName },
+                { x => x.ContentType, file.ContentType },
+                { x => x.Content, file.Content },
+            };
+
+            await DialogService.ShowAsync<DocumentViewerDialog>(
+                displayName,
+                parameters,
+                new DialogOptions
+                {
+                    MaxWidth = MaxWidth.Large,
+                    FullWidth = true,
+                    CloseButton = true,
+                    CloseOnEscapeKey = true,
+                });
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Failed to open document: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            downloadingDocumentIds.Remove(document.Id);
+            StateHasChanged();
+        }
+    }
+
+    private async Task HandleDownloadDocument(DocumentDto document)
+    {
+        if (downloadingDocumentIds.Contains(document.Id))
+            return;
+
+        downloadingDocumentIds.Add(document.Id);
+        StateHasChanged();
+
+        try
+        {
+            var file = await AdminBorrowersApiClient.DownloadBorrowerDocumentAsync(
+                BorrowerId, document.Id);
+
+            var downloadName = !string.IsNullOrWhiteSpace(file.FileName)
+                ? file.FileName
+                : document.FileName;
+
+            await JS.InvokeVoidAsync(
+                "velocityCreditDownloads.saveAs",
+                downloadName,
+                file.ContentType,
+                Convert.ToBase64String(file.Content));
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Failed to download document: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            downloadingDocumentIds.Remove(document.Id);
+            StateHasChanged();
+        }
+    }
+
+    private bool IsDownloading(Guid documentId) => downloadingDocumentIds.Contains(documentId);
 
     private void NavigateBack() => NavigationManager.NavigateTo("/admin/kyc");
 
@@ -180,4 +294,18 @@ public partial class AdminKycReview : ComponentBase
     }
 
     internal static string FormatCurrency(decimal amount) => $"₹{amount:N2}";
+
+    internal static string FormatFileSize(long bytes)
+    {
+        if (bytes < 1024) return $"{bytes} B";
+        if (bytes < 1024 * 1024) return $"{bytes / 1024.0:N1} KB";
+        return $"{bytes / (1024.0 * 1024.0):N2} MB";
+    }
+
+    internal static Color DocumentStatusColor(DocumentVerificationStatus status) => status switch
+    {
+        DocumentVerificationStatus.Verified => Color.Success,
+        DocumentVerificationStatus.Rejected => Color.Error,
+        _ => Color.Warning,
+    };
 }

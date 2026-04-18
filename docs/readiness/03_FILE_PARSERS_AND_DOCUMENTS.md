@@ -14,9 +14,8 @@
 
 ### Document upload / download
 
-- `DocumentsController` exposes only `POST /documents/upload` (multipart, 5 MB limit, allowed MIME types).
-- **There is no `GET /documents/{id}` or `GET /documents/{id}/download`** — testers can upload PAN/Aadhaar/salary slip files but cannot see what was actually stored against their application.
-- Admin-review flows (`AdminApplicationReview.razor`) show document metadata but cannot render the file.
+- `DocumentsController` exposes `POST /documents/upload` (multipart, 5 MB limit, allowed MIME types) **and** `GET /documents/{id}` + `GET /documents/{id}/download` (ownership-enforced).
+- Admin-review flows (`AdminApplicationReview.razor`, `AdminKycReview.razor`) can now preview images/PDFs inline and download the raw file via shared admin download endpoints.
 
 ---
 
@@ -40,24 +39,35 @@
 - Strategy: extract text by page → detect transaction-row regex patterns per-bank → normalise into `RawTransactionRow`.
 - **Explicitly out of scope for the prototype** unless a real PDF sample is required for a manual-test run. Document this in the testing doc.
 
-### 2.3 Document download endpoint — P1
+### 2.3 Document download endpoint — ✅ Shipped (2026-04)
 
-- Add `GET /documents/{id}/download` to `DocumentsController`:
-  - Enforce ownership (borrower can only read own documents) or admin role.
-  - Stream the underlying blob (current `IDocumentStorage` already supports retrieval — verify method name in `src/VelocityCredit.Infrastructure/Storage/`).
-  - Content-Type comes from the stored `Document.ContentType`.
-  - Content-Disposition: `inline; filename="<original>"` for previewable types, `attachment` otherwise.
-- Add `GET /documents/{id}` returning metadata-only DTO (for breadcrumbs and thumbnails).
+Implemented in this iteration:
 
-### 2.4 Document viewer UI — P2
+- `GET /api/v1/documents/{id}/download` on `DocumentsController` — borrower-self download with ownership enforcement (direct `Borrower` ownership or via `LoanApplication.BorrowerId`).
+- `GET /api/v1/documents/{id}` on `DocumentsController` — metadata-only DTO.
+- `GET /api/v1/admin/loans/{loanId}/documents/{documentId}/download` on `AdminLoansController`, gated by `AdminPolicyNames.Lending.ReviewDocuments`.
+- `GET /api/v1/admin/applications/{applicationId}/documents/{documentId}/download` on `AdminApplicationsController`, gated by `AdminPolicyNames.Lending.ReviewDocuments`.
+- `GET /api/v1/admin/borrowers/{borrowerId}/documents` and `.../documents/{id}/download` on `AdminBorrowersController` — KYC document list + stream for the Admin KYC Review page.
+- All endpoints set `Content-Disposition: inline` for `image/*` and `application/pdf`, `attachment` otherwise, and enable HTTP range requests.
 
-- New shared component `DocumentPreview.razor` in `VelocityCredit.Ui/Components/`:
-  - For `image/*` → `<img src="...">`.
-  - For `application/pdf` → `<iframe src="...">`.
-  - Otherwise → "Download" button only.
-- Reuse it from:
-  - `AdminApplicationReview.razor` — document verification step.
-  - `LoanApply.razor` — step 3 review of uploaded docs.
+### 2.4 Document viewer UI — ✅ Shipped (2026-04)
+
+- `DocumentViewerDialog.razor` in `VelocityCredit.AdminUi/Pages/` renders images inline, PDFs in an `<iframe>`, and falls back to a download-only message for other types.
+- Wired into `AdminKycReview.razor` (KYC documents tab) and `AdminApplicationReview.razor` (Documents tab) — each row has both **View** and **Download** actions.
+- Shared `velocityCreditDownloads.saveAs` JS helper drives the download button and is loaded from both `Web/wwwroot/index.html` and `AdminWeb/wwwroot/index.html`.
+
+### 2.5 Configuration note — `DocumentStorage:BasePath`
+
+Both `src/VelocityCredit.Api/appsettings.Development.json` and `src/VelocityCredit.AdminApi/appsettings.Development.json` now define:
+
+```json
+"DocumentStorage": {
+  "BasePath": "/tmp/velocity_credit_uploads",
+  "MaxFileSizeBytes": 5242880
+}
+```
+
+Both APIs **must** point at the same absolute path (use e.g. `C:/velocity_credit_uploads` on Windows dev boxes); a relative path won't work once the two processes run on separate machines.
   - `BorrowerOnboarding.razor` — KYC review page.
 
 ---
@@ -78,7 +88,7 @@
 ## 4. Exit criteria (sign-off for this document)
 
 - [ ] `ExcelTransactionParser` shipped and unit-tested **or** testing docs explicitly state "XLSX/XLS not supported in this prototype; use CSV".
-- [ ] `GET /documents/{id}/download` endpoint shipped and exercised from at least one page (admin or borrower).
+- [x] `GET /documents/{id}/download` endpoint shipped and exercised from at least one page (admin or borrower).
 - [ ] PDF parser status (shipped or explicitly deferred) recorded in testing doc 2.
 - [ ] `docs/testing/02_LOG_ANALYZER_AND_FINANCIAL_STATEMENTS_TESTING.md` updated to reflect the final supported upload formats.
 

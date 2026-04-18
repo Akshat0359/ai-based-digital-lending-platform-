@@ -16,7 +16,7 @@
         <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="mb-4" />
         <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="300px" Class="rounded-lg" />
     }
-    else if (hasExistingProfile && existingProfile is not null)
+    else if (ShowExistingProfileSummary)
     {
         <MudAlert Severity="Severity.Success" Class="mb-4">
             Your borrower profile is already complete. KYC status: <strong>@existingProfile.KycStatus</strong>
@@ -416,7 +416,7 @@
                     <MudSimpleTable Dense="true" Class="mb-3">
                         <tbody>
                             <tr><td>PAN</td><td><strong>@model.PanNumber</strong></td></tr>
-                            <tr><td>Aadhaar</td><td><strong>**** **** @model.AadhaarNumber[^4..]</strong></td></tr>
+                            <tr><td>Aadhaar</td><td><strong>**** **** @AadhaarLastFourForReview</strong></td></tr>
                         </tbody>
                     </MudSimpleTable>
                     <MudText Typo="Typo.overline" Color="Color.Secondary">Address</MudText>

@@ -46,4 +46,14 @@ public sealed class DocumentsApiClient : ApiClientServiceBase, IDocumentsApiClie
 
         return await PostMultipartAsync<DocumentDto>("upload", content, cancellationToken);
     }
+
+    /// <inheritdoc/>
+    public async Task<DocumentDownloadResult> DownloadDocumentAsync(
+        Guid documentId,
+        CancellationToken cancellationToken = default)
+    {
+        var (bytes, contentType, fileName) = await GetRawAsync(
+            $"{documentId}/download", cancellationToken);
+        return new DocumentDownloadResult(bytes, contentType, fileName);
+    }
 }

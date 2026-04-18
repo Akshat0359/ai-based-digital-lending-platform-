@@ -1,12 +1,14 @@
 using VelocityCredit.AdminApi.Authorization;
 using VelocityCredit.Application.Lending.Commands.Document;
 using VelocityCredit.Application.Lending.Commands.Loan;
+using VelocityCredit.Application.Lending.Queries.Document;
 using VelocityCredit.Contracts.Common;
 using VelocityCredit.Contracts.Lending;
 using Asp.Versioning;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Net.Http.Headers;
 
 namespace VelocityCredit.AdminApi.Controllers;
 
@@ -141,6 +143,50 @@ public partial class AdminLoansController : ControllerBase
         return Ok(ApiResponse<DocumentDto>.Ok(result.Value!, "Document rejected"));
     }
 
+    /// <summary>
+    /// Streams the content of a document attached to a loan application so
+    /// that the reviewing admin can inspect the uploaded file.
+    /// Requires: <see cref="AdminPolicyNames.Lending.ReviewDocuments"/>.
+    /// </summary>
+    /// <param name="loanId">Loan ID (route context — ownership validated in handler).</param>
+    /// <param name="documentId">Document ID to download.</param>
+    /// <response code="200">File stream with the stored Content-Type.</response>
+    /// <response code="404">Document not found or file missing from storage.</response>
+    [HttpGet("{loanId:guid}/documents/{documentId:guid}/download")]
+    [Authorize(Policy = AdminPolicyNames.Lending.ReviewDocuments)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> DownloadDocument(
+        Guid loanId,
+        Guid documentId,
+        CancellationToken cancellationToken)
+    {
+        LogDownloadingDocument(documentId, loanId);
+        var result = await _mediator.Send(
+            new GetAdminLoanDocumentContentQuery(loanId, documentId), cancellationToken);
+
+        if (!result.IsSuccess)
+            return NotFound(ApiResponse<object>.Fail(result.Error!));
+
+        var content = result.Value!;
+        var disposition = new ContentDispositionHeaderValue(
+            IsInlineContentType(content.ContentType) ? "inline" : "attachment");
+        disposition.SetHttpFileName(content.FileName);
+        Response.Headers.ContentDisposition = disposition.ToString();
+
+        // NOTE: do NOT set FileDownloadName — MVC's file-result executor would
+        // emit its own Content-Disposition: attachment header and override the
+        // inline disposition set above for images/PDFs.
+        return new FileStreamResult(content.Content, content.ContentType)
+        {
+            EnableRangeProcessing = true,
+        };
+    }
+
+    private static bool IsInlineContentType(string contentType) =>
+        contentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(contentType, "application/pdf", StringComparison.OrdinalIgnoreCase);
+
     #region Logging
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Admin disbursing loan {LoanId}")]
@@ -154,6 +200,9 @@ public partial class AdminLoansController : ControllerBase
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Admin rejecting document {DocumentId} for loan {LoanId}")]
     private partial void LogRejectingDocument(Guid documentId, Guid loanId);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Admin downloading document {DocumentId} for loan {LoanId}")]
+    private partial void LogDownloadingDocument(Guid documentId, Guid loanId);
 
     #endregion
 }

@@ -52,4 +52,15 @@ public sealed class AdminLoansApiClient : AdminApiClientServiceBase, IAdminLoans
             $"{loanId}/documents/{documentId}/reject",
             request,
             cancellationToken);
+
+    /// <inheritdoc />
+    public async Task<DocumentDownload> DownloadDocumentAsync(
+        Guid loanId,
+        Guid documentId,
+        CancellationToken cancellationToken = default)
+    {
+        var (bytes, contentType, fileName) = await GetRawAsync(
+            $"{loanId}/documents/{documentId}/download", cancellationToken);
+        return new DocumentDownload(bytes, contentType, fileName);
+    }
 }
