@@ -19,7 +19,7 @@ public sealed class LoanApplicationsApiClient : ApiClientServiceBase, ILoanAppli
     }
 
     /// <inheritdoc/>
-    protected override string BasePath => "api/v1/loan-applications";
+    protected override string BasePath => "api/v1/applications";
 
     /// <inheritdoc/>
     public Task<ApiResponse<PagedResult<LoanApplicationSummaryDto>>> GetApplicationsAsync(
