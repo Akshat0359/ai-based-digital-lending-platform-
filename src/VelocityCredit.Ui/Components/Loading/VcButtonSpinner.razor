@@ -1,0 +1,48 @@
+@*
+    VcButtonSpinner — inline busy indicator for buttons.
+
+    Designed to sit *inside* a button (MudButton, plain &lt;button&gt;, or any
+    other clickable). Picks up `currentColor` so it always matches the
+    button text, and sizes itself relative to the surrounding font-size so
+    it looks correct in dense, normal and large buttons alike.
+
+    Usage:
+        <button disabled="@_isBusy">
+            <VcButtonSpinner IsBusy="@_isBusy" Label="Save" BusyLabel="Saving..." />
+        </button>
+*@
+<span class="vc-btn-spinner @Class">
+    @if (IsBusy)
+    {
+        <span class="vc-btn-spinner-ring" aria-hidden="true"></span>
+        <span>@(BusyLabel ?? Label)</span>
+    }
+    else
+    {
+        @if (ChildContent is not null)
+        {
+            @ChildContent
+        }
+        else
+        {
+            <span>@Label</span>
+        }
+    }
+</span>
+
+@code {
+    /// <summary>When true, swaps the inner content for a spinner + busy label.</summary>
+    [Parameter] public bool IsBusy { get; set; }
+
+    /// <summary>Idle button label. Ignored when <see cref="ChildContent"/> is supplied.</summary>
+    [Parameter] public string? Label { get; set; }
+
+    /// <summary>Busy-state button label. Defaults to <see cref="Label"/> when not supplied.</summary>
+    [Parameter] public string? BusyLabel { get; set; }
+
+    /// <summary>Optional idle-state content. Use this when the button shows an icon + text.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Optional additional CSS classes.</summary>
+    [Parameter] public string? Class { get; set; }
+}

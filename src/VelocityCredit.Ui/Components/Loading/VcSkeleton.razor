@@ -1,0 +1,67 @@
+@*
+    VcSkeleton — content placeholder with a shimmer animation.
+
+    Render one or more &lt;VcSkeleton /&gt; elements while data is loading
+    to preserve layout and give the user a sense of progress. Variants
+    cover the most common shapes; for anything custom pass a <c>Style</c>
+    to override width / height.
+*@
+<span class="@RootClass @Class"
+      style="@Style"
+      role="presentation"
+      aria-hidden="true"></span>
+
+@code {
+    /// <summary>Skeleton shape.</summary>
+    public enum SkeletonVariant { Text, Title, Circle, Block, Custom }
+
+    /// <summary>Skeleton variant; defaults to <see cref="SkeletonVariant.Text"/>.</summary>
+    [Parameter] public SkeletonVariant Variant { get; set; } = SkeletonVariant.Text;
+
+    /// <summary>When true, renders a darker shimmer suited to light backgrounds.</summary>
+    [Parameter] public bool Light { get; set; }
+
+    /// <summary>Optional inline width (e.g. "60%", "120px"). Translates to <c>style="width:..."</c>.</summary>
+    [Parameter] public string? Width { get; set; }
+
+    /// <summary>Optional inline height. Translates to <c>style="height:..."</c>.</summary>
+    [Parameter] public string? Height { get; set; }
+
+    /// <summary>Optional additional CSS classes.</summary>
+    [Parameter] public string? Class { get; set; }
+
+    private string RootClass
+    {
+        get
+        {
+            var variantClass = Variant switch
+            {
+                SkeletonVariant.Title  => "vc-skeleton-title",
+                SkeletonVariant.Circle => "vc-skeleton-circle",
+                SkeletonVariant.Block  => "vc-skeleton-block",
+                SkeletonVariant.Custom => string.Empty,
+                _                      => "vc-skeleton-text"
+            };
+
+            var theme = Light ? "vc-skeleton-light" : string.Empty;
+            return string.Join(' ', new[] { "vc-skeleton", variantClass, theme }
+                .Where(c => !string.IsNullOrWhiteSpace(c)));
+        }
+    }
+
+    private string? Style
+    {
+        get
+        {
+            if (string.IsNullOrWhiteSpace(Width) && string.IsNullOrWhiteSpace(Height))
+            {
+                return null;
+            }
+
+            var parts = new System.Collections.Generic.List<string>(2);
+            if (!string.IsNullOrWhiteSpace(Width))  parts.Add($"width:{Width}");
+            if (!string.IsNullOrWhiteSpace(Height)) parts.Add($"height:{Height}");
+            return string.Join(';', parts);
+        }
+    }
+}
