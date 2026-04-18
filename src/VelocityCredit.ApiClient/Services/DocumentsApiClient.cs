@@ -23,7 +23,8 @@ public sealed class DocumentsApiClient : ApiClientServiceBase, IDocumentsApiClie
 
     /// <inheritdoc/>
     public async Task<ApiResponse<DocumentDto>> UploadDocumentAsync(
-        Guid applicationId,
+        Guid ownerId,
+        DocumentOwnerType ownerType,
         DocumentType documentType,
         Stream fileStream,
         string fileName,
@@ -39,9 +40,10 @@ public sealed class DocumentsApiClient : ApiClientServiceBase, IDocumentsApiClie
         var streamContent = new StreamContent(fileStream);
         streamContent.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(contentType);
         content.Add(streamContent, "file", fileName);
-        content.Add(new StringContent(applicationId.ToString()), "applicationId");
+        content.Add(new StringContent(ownerId.ToString()), "ownerId");
+        content.Add(new StringContent(ownerType.ToString()), "ownerType");
         content.Add(new StringContent(documentType.ToString()), "documentType");
 
-        return await PostMultipartAsync<DocumentDto>(string.Empty, content, cancellationToken);
+        return await PostMultipartAsync<DocumentDto>("upload", content, cancellationToken);
     }
 }

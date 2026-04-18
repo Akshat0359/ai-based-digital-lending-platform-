@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Forms;
 using VelocityCredit.ApiClient.Exceptions;
 using VelocityCredit.ApiClient.Services;
 using VelocityCredit.Contracts.Lending;
@@ -9,14 +10,21 @@ namespace VelocityCredit.Ui.Pages;
 
 /// <summary>
 /// KYC Onboarding wizard (Screen 6).
-/// Step 0: Personal Info → Step 1: Identity → Step 2: Address → Step 3: Employment → Step 4: Review → Step 5: Done
+/// Step 0: Personal Info → Step 1: Identity → Step 2: Address → Step 3: Employment →
+/// Step 4: Documents → Step 5: Review → Step 6: Done
 /// </summary>
 public partial class BorrowerOnboarding : ComponentBase
 {
     internal static readonly string[] StepLabels =
-        ["Personal", "Identity", "Address", "Employment", "Review", "Done"];
+        ["Personal", "Identity", "Address", "Employment", "Documents", "Review", "Done"];
 
     private static readonly Regex PanRegex = new(@"^[A-Z]{5}[0-9]{4}[A-Z]$", RegexOptions.Compiled);
+
+    private const long MaxFileSizeBytes = 5 * 1024 * 1024; // 5 MB — matches backend limit
+    private const string AcceptedFileTypes = ".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png";
+
+    private static readonly string[] AllowedContentTypes =
+        ["application/pdf", "image/jpeg", "image/png"];
 
     private int currentStep;
     private bool isLoading = true;
@@ -26,10 +34,18 @@ public partial class BorrowerOnboarding : ComponentBase
     private string? errorMessage;
     private DateTime? dateOfBirthNullable;
 
+    private IBrowserFile? panCardFile;
+    private IBrowserFile? aadhaarFile;
+    private string? panFileError;
+    private string? aadhaarFileError;
+
     private readonly OnboardingModel model = new();
 
     [Inject]
     public IBorrowerApiClient BorrowerApiClient { get; set; } = default!;
+
+    [Inject]
+    public IDocumentsApiClient DocumentsApiClient { get; set; } = default!;
 
     [Inject]
     public NavigationManager NavigationManager { get; set; } = default!;
@@ -87,6 +103,12 @@ public partial class BorrowerOnboarding : ComponentBase
 
     private bool IsStep3Valid => model.MonthlyIncome > 0;
 
+    private bool IsStep4Valid =>
+        panCardFile is not null &&
+        aadhaarFile is not null &&
+        panFileError is null &&
+        aadhaarFileError is null;
+
     private void GoToStep1()
     {
         if (!IsStep0Valid) return;
@@ -104,9 +126,53 @@ public partial class BorrowerOnboarding : ComponentBase
         if (IsStep2Valid) currentStep = 3;
     }
 
-    private void GoToReview()
+    private void GoToStep4()
     {
         if (IsStep3Valid) currentStep = 4;
+    }
+
+    private void GoToReview()
+    {
+        if (IsStep4Valid) currentStep = 5;
+    }
+
+    private void OnPanFileSelected(IBrowserFile? file)
+    {
+        panFileError = ValidateFile(file);
+        panCardFile = panFileError is null ? file : null;
+    }
+
+    private void OnAadhaarFileSelected(IBrowserFile? file)
+    {
+        aadhaarFileError = ValidateFile(file);
+        aadhaarFile = aadhaarFileError is null ? file : null;
+    }
+
+    private static string? ValidateFile(IBrowserFile? file)
+    {
+        if (file is null)
+        {
+            return null;
+        }
+
+        if (file.Size > MaxFileSizeBytes)
+        {
+            return $"File \"{file.Name}\" exceeds the 5 MB limit ({FormatFileSize(file.Size)}).";
+        }
+
+        if (!AllowedContentTypes.Contains(file.ContentType, StringComparer.OrdinalIgnoreCase))
+        {
+            return $"File type \"{file.ContentType}\" is not allowed. Use PDF, JPEG, or PNG.";
+        }
+
+        return null;
+    }
+
+    private static string FormatFileSize(long bytes)
+    {
+        if (bytes < 1024) return $"{bytes} B";
+        if (bytes < 1024 * 1024) return $"{bytes / 1024.0:N1} KB";
+        return $"{bytes / (1024.0 * 1024.0):N2} MB";
     }
 
     private async Task SubmitAsync()
@@ -139,14 +205,22 @@ public partial class BorrowerOnboarding : ComponentBase
 
             var response = await BorrowerApiClient.CreateProfileAsync(request);
 
-            if (response.Success)
-            {
-                currentStep = 5;
-            }
-            else
+            if (!response.Success || response.Data is null)
             {
                 errorMessage = response.Message ?? "Profile creation failed. Please try again.";
+                return;
             }
+
+            var borrowerId = response.Data.Id;
+
+            var uploadError = await UploadKycDocumentsAsync(borrowerId);
+            if (uploadError is not null)
+            {
+                errorMessage = uploadError;
+                return;
+            }
+
+            currentStep = 6;
         }
         catch (ApiClient.Exceptions.ValidationException ex)
         {
@@ -154,7 +228,7 @@ public partial class BorrowerOnboarding : ComponentBase
         }
         catch (ConflictException)
         {
-            currentStep = 5;
+            currentStep = 6;
         }
         catch (Exception ex)
         {
@@ -163,6 +237,45 @@ public partial class BorrowerOnboarding : ComponentBase
         finally
         {
             isSubmitting = false;
+        }
+    }
+
+    private async Task<string?> UploadKycDocumentsAsync(Guid borrowerId)
+    {
+        var panResult = await UploadSingleDocumentAsync(borrowerId, DocumentType.PanCard, panCardFile!);
+        if (panResult is not null)
+        {
+            return $"Profile was created, but uploading the PAN card failed: {panResult}";
+        }
+
+        var aadhaarResult = await UploadSingleDocumentAsync(borrowerId, DocumentType.Aadhaar, aadhaarFile!);
+        if (aadhaarResult is not null)
+        {
+            return $"Profile was created, but uploading the Aadhaar document failed: {aadhaarResult}";
+        }
+
+        return null;
+    }
+
+    private async Task<string?> UploadSingleDocumentAsync(
+        Guid borrowerId, DocumentType documentType, IBrowserFile file)
+    {
+        try
+        {
+            await using var stream = file.OpenReadStream(MaxFileSizeBytes);
+            var response = await DocumentsApiClient.UploadDocumentAsync(
+                borrowerId,
+                DocumentOwnerType.Borrower,
+                documentType,
+                stream,
+                file.Name,
+                string.IsNullOrWhiteSpace(file.ContentType) ? "application/octet-stream" : file.ContentType);
+
+            return response.Success ? null : (response.Message ?? "Upload failed.");
+        }
+        catch (Exception ex)
+        {
+            return ex.Message;
         }
     }
 
