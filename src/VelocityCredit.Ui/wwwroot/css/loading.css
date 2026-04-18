@@ -500,7 +500,13 @@
 
 /* Modern browsers: collapse the splash as soon as the error strip is
    rendered. `display: block` is what the Blazor framework injects via
-   inline style; unknown browsers simply fall through to defence (1). */
+   inline style; unknown browsers simply fall through to defence (1).
+
+   Both spaced and unspaced variants are intentional: CSS `[attr*="..."]`
+   is a literal substring match, and different browser/Blazor versions
+   serialize the inline style as either `display: block` or
+   `display:block`. Matching both guarantees the rule fires regardless
+   of which form the runtime produces. */
 body:has(#blazor-error-ui[style*="display: block"]) .vc-boot-loader,
 body:has(#blazor-error-ui[style*="display:block"]) .vc-boot-loader {
     display: none !important;
