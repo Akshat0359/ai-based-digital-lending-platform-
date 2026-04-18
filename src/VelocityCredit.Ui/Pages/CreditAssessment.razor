@@ -33,6 +33,17 @@
     }
     else
     {
+        @* Friendly degradation banner — see docs/readiness/06_AI_AND_CONFIGURATION.md §2.2 *@
+        @if (IsCreditScoringOffline)
+        {
+            <MudAlert Severity="Severity.Warning" Class="mb-4" Icon="@Icons.Material.Filled.Info"
+                      aria-label="Credit scoring offline">
+                <strong>AI credit scoring is temporarily offline.</strong>
+                The scoring model is unavailable in this environment, so you can't generate
+                a new score right now. Please contact support if you need an updated assessment.
+            </MudAlert>
+        }
+
         @* ── Score Display Section ── *@
         @if (HasScoreData)
         {
@@ -186,11 +197,15 @@
                 <MudButton Variant="Variant.Filled" Color="Color.Primary"
                            StartIcon="@Icons.Material.Filled.Psychology"
                            OnClick="RequestCreditScoreAsync"
-                           Disabled="@(isScoring || borrowerId == Guid.Empty || selectedProductId == Guid.Empty)">
+                           Disabled="@(isScoring || borrowerId == Guid.Empty || selectedProductId == Guid.Empty || IsCreditScoringOffline)">
                     @if (isScoring)
                     {
                         <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
                         <span>Analyzing...</span>
+                    }
+                    else if (IsCreditScoringOffline)
+                    {
+                        <span>Scoring Offline</span>
                     }
                     else
                     {

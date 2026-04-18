@@ -286,8 +286,10 @@ public static partial class DependencyInjection
         // Configuration
         services.Configure<AiOptions>(configuration.GetSection(AiOptions.SectionName));
 
-        // Security — Model integrity verification
+        // Security — Model integrity verification + debounced cache in front
+        // of it (shared between /health/ai, /api/v1/ai/status, and warmup).
         services.AddSingleton<ModelIntegrityVerifier>();
+        services.AddSingleton<ModelIntegrityCache>();
 
         // Feature Vector Sanitizer — Singleton (stateless)
         services.AddSingleton<FeatureVectorSanitizer>();
@@ -339,7 +341,10 @@ public static partial class DependencyInjection
     private static IServiceCollection AddPhase4HealthChecks(this IServiceCollection services)
     {
         services.AddHealthChecks()
-            .AddCheck<AiModelHealthCheck>("ai-models", tags: ["internal", "ai"]);
+            .AddCheck<AiModelHealthCheck>("ai-models", tags: ["internal", "ai"])
+            // End-to-end AI readiness — ONNX integrity + OpenAI key + Semantic Kernel build.
+            // Surfaced under /health/ai in API hosts (see Api/Program.cs + AdminApi/Program.cs).
+            .AddCheck<AiReadinessHealthCheck>("ai-readiness", tags: ["ai", "ai-readiness"]);
 
         return services;
     }

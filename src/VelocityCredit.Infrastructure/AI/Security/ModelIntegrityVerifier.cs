@@ -14,7 +14,7 @@ namespace VelocityCredit.Infrastructure.AI.Security;
 /// has a corresponding registry entry, so config overrides cannot bypass verification.
 /// Fails fast on mismatch to prevent tampered or corrupted models from loading.
 /// </summary>
-public sealed class ModelIntegrityVerifier
+public class ModelIntegrityVerifier
 {
     private const string RegistryFileName = "model_registry.json";
 
@@ -43,7 +43,7 @@ public sealed class ModelIntegrityVerifier
     /// <exception cref="JsonException">
     /// Thrown when the model registry file contains malformed JSON.
     /// </exception>
-    public void VerifyAllModels()
+    public virtual void VerifyAllModels()
     {
         _logger.LogInformation("Starting model integrity verification");
 

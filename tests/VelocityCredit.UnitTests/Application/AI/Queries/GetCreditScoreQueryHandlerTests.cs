@@ -9,6 +9,7 @@ using VelocityCredit.Application.Abstractions.Repositories.AI;
 using VelocityCredit.Application.Abstractions.Repositories.Lending;
 using VelocityCredit.Domain.Entities.AI;
 using VelocityCredit.Domain.Entities.Lending;
+using VelocityCredit.Domain.Enums;
 using VelocityCredit.Domain.ValueObjects;
 using Xunit;
 
@@ -74,6 +75,14 @@ public class GetCreditScoreQueryHandlerTests
             .ReturnsAsync(application);
         applicationRepo.Setup(x => x.UpdateAsync(application, It.IsAny<byte[]>(), It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask);
+        applicationRepo.Setup(x => x.GetByBorrowerIdAsync(
+                borrowerId, It.IsAny<ApplicationStatus?>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Array.Empty<LoanApplication>(), 0));
+
+        var loanRepo = new Mock<ILoanRepository>();
+        loanRepo.Setup(x => x.GetByBorrowerIdAsync(
+                borrowerId, It.IsAny<LoanStatus?>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Array.Empty<Loan>(), 0));
 
         var assessmentRepo = new Mock<ICreditAssessmentRepository>();
         assessmentRepo.Setup(x => x.AddAsync(It.IsAny<CreditAssessment>(), It.IsAny<CancellationToken>()))
@@ -83,6 +92,7 @@ public class GetCreditScoreQueryHandlerTests
         unitOfWork.SetupGet(x => x.Borrowers).Returns(borrowerRepo.Object);
         unitOfWork.SetupGet(x => x.LoanProducts).Returns(productRepo.Object);
         unitOfWork.SetupGet(x => x.LoanApplications).Returns(applicationRepo.Object);
+        unitOfWork.SetupGet(x => x.Loans).Returns(loanRepo.Object);
         unitOfWork.SetupGet(x => x.CreditAssessments).Returns(assessmentRepo.Object);
         unitOfWork.Setup(x => x.SaveChangesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(1);
 
@@ -213,5 +223,102 @@ public class GetCreditScoreQueryHandlerTests
         result.Error.Should().Be("The provided loan application does not match the selected loan product.");
         assessmentRepo.Verify(x => x.AddAsync(It.IsAny<CreditAssessment>(), It.IsAny<CancellationToken>()), Times.Never);
         applicationRepo.Verify(x => x.UpdateAsync(It.IsAny<LoanApplication>(), It.IsAny<byte[]>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Theory]
+    [InlineData(Gender.Male, 0)]
+    [InlineData(Gender.Female, 1)]
+    // Gender.Other is out-of-domain for the binary-trained credit-scoring model —
+    // the handler must clamp it to a trained category before scoring.
+    [InlineData(Gender.Other, 0)]
+    public async Task Handle_ClampsGenderToModelsTrainedDomain(Gender gender, int expectedGenderFeature)
+    {
+        // Arrange
+        var userId = Guid.NewGuid();
+        var borrowerId = Guid.NewGuid();
+        var productId = Guid.NewGuid();
+
+        var borrowerRepo = new Mock<IBorrowerRepository>();
+        borrowerRepo.Setup(x => x.GetByUserIdAsync(userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Borrower
+            {
+                Id = borrowerId,
+                UserId = userId,
+                Gender = gender,
+                MonthlyIncome = 100_000m,
+                ExistingEmiAmount = 10_000m,
+                CibilScore = 760,
+                DateOfBirth = new DateOnly(1990, 1, 1),
+            });
+
+        var productRepo = new Mock<ILoanProductRepository>();
+        productRepo.Setup(x => x.GetByIdAsync(productId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new LoanProduct
+            {
+                Id = productId,
+                Name = "Personal Loan",
+                Code = "PL",
+                MinAmount = 50_000m,
+                MaxAmount = 500_000m,
+                MinTenureMonths = 6,
+                MaxTenureMonths = 60,
+                InterestRatePerAnnum = 12m,
+                ProcessingFeePercent = 1m,
+                MinAgeYears = 21,
+                MaxAgeYears = 65,
+                MinCibilScore = 650,
+                MinMonthlyIncome = 25_000m,
+            });
+
+        var applicationRepo = new Mock<ILoanApplicationRepository>();
+        applicationRepo.Setup(x => x.GetByBorrowerIdAsync(
+                borrowerId, It.IsAny<ApplicationStatus?>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Array.Empty<LoanApplication>(), 0));
+
+        var loanRepo = new Mock<ILoanRepository>();
+        loanRepo.Setup(x => x.GetByBorrowerIdAsync(
+                borrowerId, It.IsAny<LoanStatus?>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Array.Empty<Loan>(), 0));
+
+        var assessmentRepo = new Mock<ICreditAssessmentRepository>();
+        assessmentRepo.Setup(x => x.AddAsync(It.IsAny<CreditAssessment>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((CreditAssessment a, CancellationToken _) => a);
+
+        var unitOfWork = new Mock<IUnitOfWork>();
+        unitOfWork.SetupGet(x => x.Borrowers).Returns(borrowerRepo.Object);
+        unitOfWork.SetupGet(x => x.LoanProducts).Returns(productRepo.Object);
+        unitOfWork.SetupGet(x => x.LoanApplications).Returns(applicationRepo.Object);
+        unitOfWork.SetupGet(x => x.Loans).Returns(loanRepo.Object);
+        unitOfWork.SetupGet(x => x.CreditAssessments).Returns(assessmentRepo.Object);
+        unitOfWork.Setup(x => x.SaveChangesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(1);
+
+        var currentUser = new Mock<ICurrentUser>();
+        currentUser.SetupGet(x => x.UserId).Returns(userId.ToString());
+
+        CreditScoringFeatures? capturedFeatures = null;
+        var scoringService = new Mock<ICreditScoringService>();
+        scoringService.Setup(x => x.PredictDefaultProbabilityAsync(It.IsAny<CreditScoringFeatures>(), It.IsAny<CancellationToken>()))
+            .Callback<CreditScoringFeatures, CancellationToken>((f, _) => capturedFeatures = f)
+            .ReturnsAsync(new CreditScoreResult(0.22m, new Dictionary<string, float>()));
+
+        var sut = new GetCreditScoreQueryHandler(
+            unitOfWork.Object,
+            scoringService.Object,
+            new RiskFactorDeriver(),
+            currentUser.Object,
+            Mock.Of<ILogger<GetCreditScoreQueryHandler>>());
+
+        var query = new GetCreditScoreQuery(borrowerId, productId, null, 200_000m, 24, 10_000m);
+
+        // Act
+        var result = await sut.Handle(query, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        capturedFeatures.Should().NotBeNull();
+        capturedFeatures!.Gender.Should().Be(expectedGenderFeature,
+            because: "the credit-scoring model's gender_encoded feature is binary (0/1); Other must clamp to a trained class");
+        capturedFeatures.Gender.Should().BeInRange(0, 1,
+            because: "out-of-domain gender values would destabilise model output");
     }
 }

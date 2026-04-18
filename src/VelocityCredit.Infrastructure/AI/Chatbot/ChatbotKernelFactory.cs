@@ -75,6 +75,15 @@ public sealed class ChatbotKernelFactory
                 _currentUser,
                 _loggerFactory.CreateLogger<EligibilityPlugin>()),
             "Eligibility");
+        // Personalised plugin — §2.4 of docs/readiness/06_AI_AND_CONFIGURATION.md.
+        // Every function resolves the borrower from ICurrentUser; we never
+        // trust a user id coming from LLM tool arguments.
+        kernel.Plugins.AddFromObject(
+            new BorrowerProfilePlugin(
+                _unitOfWork,
+                _currentUser,
+                _loggerFactory.CreateLogger<BorrowerProfilePlugin>()),
+            "BorrowerProfile");
 
         _logger.LogDebug("Semantic Kernel created with provider {Provider}", _options.Provider);
         return kernel;

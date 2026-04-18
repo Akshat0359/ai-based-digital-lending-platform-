@@ -96,6 +96,10 @@ export AI__OpenAI__ApiKey="sk-your-openai-key-here"
 
 The default model for both the chatbot and the transaction categorization service is **`gpt-5.4-nano`**. Override via `AI:Chatbot:ModelId` or `AI:TransactionCategorization:ModelId`. See [docs/gap-analysis/GAP_04_AI_CHATBOT_OPENAI.md](docs/gap-analysis/GAP_04_AI_CHATBOT_OPENAI.md) and [docs/gap-analysis/GAP_01_TRANSACTION_LOG_ANALYZER.md](docs/gap-analysis/GAP_01_TRANSACTION_LOG_ANALYZER.md) for the full specification.
 
+**AI readiness probe.** Hit `GET /health/ai` on either API host to verify ONNX SHA-256 integrity, OpenAI-key presence, and Semantic Kernel build in one call. Results from the SHA-256 check are memoised (invalidated on file change) so routine probes don't re-hash every model on every request. Missing keys report **Degraded** (chatbot falls back to FAQ-only mode); missing / tampered ONNX files also report **Degraded** so non-AI endpoints stay ready to serve. The Blazor UI (`/ai/chat` and Credit Assessment) reads `GET /api/v1/ai/status` to render friendly degradation banners. See [docs/readiness/06_AI_AND_CONFIGURATION.md](docs/readiness/06_AI_AND_CONFIGURATION.md) for the full shape.
+
+**Personalised chatbot.** In addition to loan-product / EMI / eligibility FAQs, the chatbot can answer "What's my profile summary?", "Show my active loans?", "What's my latest AI credit score?" — backed by `BorrowerProfilePlugin`, which resolves the borrower from `ICurrentUser` server-side and never trusts LLM-supplied user ids.
+
 > ⚠️ **Never commit a real API key.** Placeholders in `appsettings.json` are always empty strings.
 
 See **[docs/PROJECT_ROADMAP.md](docs/PROJECT_ROADMAP.md)** for the full 6-phase delivery plan.

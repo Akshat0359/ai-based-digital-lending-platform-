@@ -45,6 +45,14 @@
 #*.gif   binary
 
 ###############################################################################
+# ONNX machine-learning models — treat as binary so Git does not attempt
+# LF/CRLF normalisation (which would silently corrupt the SHA-256 hashes
+# verified by ModelIntegrityVerifier at startup). See
+# docs/readiness/06_AI_AND_CONFIGURATION.md §2.5.
+###############################################################################
+*.onnx   binary
+
+###############################################################################
 # diff behavior for common document formats
 # 
 # Convert binary document formats to text before diffing them. This feature
