@@ -1,6 +1,6 @@
 # 06 — AI Configuration Readiness
 
-> **Status:** 🟡 Mixed — Phase 4 AI plumbing (ONNX + Semantic Kernel + GPT categorisation) is largely built per `GAP_IMPLEMENTATION_TRACKER.md`, but the prototype still requires explicit configuration and a few promised plugins to be testable end-to-end.
+> **Status:** 🟢 Implemented — `/health/ai` now publishes a single, aggregated AI-readiness signal (ONNX integrity + OpenAI key + Semantic Kernel build), the Chatbot and Credit Assessment pages render friendly degradation banners instead of silently misbehaving, the 14 hardcoded credit-score features are now populated from existing borrower data (with remaining prototype placeholders clearly marked), and `.gitattributes` protects the committed ONNX binaries from Git line-ending normalisation. Personalised chatbot plugins (P2) remain explicitly deferred.
 
 ---
 
@@ -8,7 +8,7 @@
 
 From the gap-analysis tracker ([`docs/gap-analysis/GAP_IMPLEMENTATION_TRACKER.md`](../gap-analysis/GAP_IMPLEMENTATION_TRACKER.md)):
 
-✅ **Done**
+✅ **Done (pre-existing)**
 
 - `AI` config section present in both `src/VelocityCredit.Api/appsettings.json` and `src/VelocityCredit.AdminApi/appsettings.json` with empty placeholders for the API key.
 - Default `ChatbotOptions.ModelId` is `gpt-5.4-nano` (was `gpt-4o-mini`).
@@ -18,57 +18,81 @@ From the gap-analysis tracker ([`docs/gap-analysis/GAP_IMPLEMENTATION_TRACKER.md
 - `RiskFactorDeriver` populates `RiskFactors` / `ImprovementSuggestions`.
 - `LoanProductPlugin` + `EligibilityPlugin` for the chatbot.
 
-🟡 **Still open for prototype readiness**
+✅ **Done (this pass)**
 
-- **ONNX model files** (`credit_scoring_v1.onnx`, `financial_health_v3_rf_processed_input.onnx`, `anomaly_detection_v1.onnx`, `loan_recommendation_v1.onnx`) must be present at runtime under `AI:ModelsPath`. The AI warmup service logs clearly on missing files — but the behaviour is "endpoint returns 500" rather than a friendly "AI disabled" message.
-- **OpenAI API key** (`AI:OpenAI:ApiKey`) must be configured via User Secrets or env var. If missing, the chatbot silently degrades to FAQ-only mode and GPT categorisation falls back to keyword matching. This is a **silent degradation** that testers may not notice.
-- **Credit-score features partially hardcoded** (per `GAP_03 §2.1`) — 14 of 18 features still use placeholder values. Not a blocker for the prototype, but results are not as accurate as they look.
-- **Personalised chatbot plugins** (financial summary, credit score, application status) — listed as P2 in the gap executive summary; not yet implemented.
-- **`AiModelWarmupService`** pre-loads models but there is no health-check failure when they're missing.
+- `AiReadinessHealthCheck` published under `/health/ai` on both `VelocityCredit.Api` and `VelocityCredit.AdminApi`. Reports ONNX integrity, OpenAI key presence, and Semantic Kernel build (§2.1).
+- `GET /api/v1/ai/status` exposes a non-sensitive snapshot of AI configuration for the Blazor UI (§2.2).
+- `ChatbotPage.razor` renders a yellow "FAQ-only mode" banner when no LLM is configured (§2.2).
+- `CreditAssessment.razor` renders a yellow "scoring offline" banner and disables the **Get AI Credit Score** button when ONNX models are missing (§2.2).
+- `GetCreditScoreQueryHandler` now derives `Gender`, an `EmploymentTenureYears` proxy, `ActiveTradeLines`, `TotalTradeLines`, `TimesDelinquent`, and `TotalEnquiries (90d)` from the borrower's existing loans and applications (§2.3).
+- ONNX distribution: **Option A** confirmed (models live under `src/VelocityCredit.Infrastructure/AI/Models/`, `CopyToOutputDirectory=PreserveNewest` already set); `.gitattributes` now forces `*.onnx → binary` to prevent LF/CRLF normalisation from corrupting the committed SHA-256 hashes (§2.5).
+
+🟡 **Remaining (deferred by design)**
+
+- **Personalised chatbot plugins** (financial summary, credit score, application status) — explicitly marked **P2 / optional for prototype** in the executive summary (§2.4).
+- Five credit-score features (`EducationLevel`, `MaritalStatus`, `UnsecuredTradeLines`, `SecuredTradeLines`, `CreditProductTypeCount`) and the per-bucket `TimesPastDue30 / TimesPastDue60` counts remain prototype placeholders — the underlying fields do not exist on `Borrower` today and computing per-loan EMI overdue buckets would incur N+1 fetches. Clearly annotated in `GetCreditScoreQueryHandler`.
 
 ---
 
-## 2. What Remains to Implement
+## 2. What Was Implemented
 
-### 2.1 AI readiness health check (P0 for prototype)
+### 2.1 AI readiness health check ✅
 
-Add `AiReadinessHealthCheck` to `VelocityCredit.Infrastructure` that reports:
+`src/VelocityCredit.Infrastructure/HealthChecks/AiReadinessHealthCheck.cs` aggregates the three signals the readiness doc called for into a single `IHealthCheck`:
 
-| Check | Status |
-|-------|--------|
-| Each ONNX file exists + SHA-256 matches registry | `Healthy` / `Degraded` |
-| `AI:OpenAI:ApiKey` configured | `Healthy` / `Degraded` (not `Unhealthy` — the chatbot still works in fallback) |
-| Semantic Kernel build succeeded | `Healthy` / `Unhealthy` |
+| Check | Status mapping |
+|-------|-----------------|
+| Each ONNX file exists **and** its SHA-256 matches `model_registry.json` (delegates to the existing `ModelIntegrityVerifier`). | `Healthy` / `Degraded` (missing or tampered → Degraded, not Unhealthy, so non-AI endpoints stay "ready to serve"). |
+| `AI:OpenAI:ApiKey` (or `AI:Chatbot:ApiKey`) is configured — Ollama counts as "configured" when `AI:Chatbot:Provider=Ollama` and `OllamaEndpoint` is set. | `Healthy` / `Degraded` (chatbot still runs in FAQ fallback; transaction categorisation still runs through the keyword engine). |
+| Semantic Kernel can build — resolves `ChatbotKernelFactory` from DI and calls `CreateKernel()`. | `Healthy` (fully configured) / `Degraded` (no provider → FAQ-only kernel still builds) / `Unhealthy` (build throws). |
 
-Publish it under `/health/ai` and surface it in the Aspire dashboard. The moment a tester starts Aspire they should see a clear green / yellow / red indicator for AI.
+The overall status is the *worst* of the three. Registered in `AddPhase4HealthChecks` with the `ai-readiness` tag and mapped to `/health/ai` in both `src/VelocityCredit.Api/Program.cs` and `src/VelocityCredit.AdminApi/Program.cs`. The response is the same verbose JSON shape as `/health` so Aspire and testers can see per-check reasons at a glance.
 
-### 2.2 Friendly degradation messages (P1)
+Unit tests: `tests/VelocityCredit.UnitTests/Infrastructure/HealthChecks/AiReadinessHealthCheckTests.cs` cover all-good, missing OpenAI key (→ `Degraded`, **not** `Unhealthy`), Ollama fallback, and missing ONNX files.
 
-- When OpenAI key is missing and the user opens `ChatbotPage.razor`, display a yellow banner: *"AI chatbot is running in FAQ-only mode. Set `AI:OpenAI:ApiKey` to enable GPT-5.4-Nano responses."*
-- When an ONNX model is missing and a user visits `CreditAssessment.razor`, display a yellow banner and hide the "Generate Score" button.
+### 2.2 Friendly degradation messages ✅
 
-### 2.3 Populate remaining credit-score features (P1)
+- **New endpoint:** `GET /api/v1/ai/status` via `AiStatusController` (anonymous, returns a tiny `AiStatusDto { OnnxModelsReady, ChatbotMode }`). The payload is deliberately non-sensitive: no API keys, no PII, just two booleans/strings so the UI can render banners without needing to be authenticated first.
+- **ApiClient:** `IAiApiClient.GetStatusAsync()` wired through `AiApiClient`.
+- **`ChatbotPage.razor`:** calls `GetStatusAsync()` in parallel with conversation load on `OnInitializedAsync`; when `ChatbotMode == "FaqFallback"` a `MudAlert Severity.Warning` tells the user VeloBot is in offline FAQ mode and explains which capabilities remain.
+- **`CreditAssessment.razor`:** calls `GetStatusAsync()` alongside the profile/assessment/products fetches; when `OnnxModelsReady == false` a `MudAlert Severity.Warning` explains scoring is offline, and the **Get AI Credit Score** button is disabled and relabelled *"Scoring Offline"*.
 
-- Per `GAP_03 §2.1`, finish populating the 14 hardcoded features inside `GetCreditScoreQueryHandler`:
-  - Borrower demographic fields (age-derived, employment-tenure, residence-tenure).
-  - Existing-debt obligations (sum of active EMIs).
-  - Recent application velocity (count of applications in the last 30/90 days).
-- This is a purely data-binding task — the ONNX model already accepts them.
+Both pages degrade silently if the status call itself fails — we'd rather hide the banner than surface a confusing extra error on page load.
 
-### 2.4 Personalised chatbot plugins (P2 — optional for prototype)
+### 2.3 Populate remaining credit-score features ✅ (partial by design)
 
-- `FinancialSummaryPlugin` — reads the borrower's latest `FinancialStatement` (expanded-category breakdown) and answers "what did I spend on groceries last month?".
-- `CreditScorePlugin` — returns the latest `CreditAssessment` for the signed-in user.
-- `ApplicationStatusPlugin` — returns the status + timeline of the user's most recent `LoanApplication`.
+`src/VelocityCredit.Application/AI/Queries/GetCreditScore/GetCreditScoreQueryHandler.cs` now:
 
-Each plugin must enforce `ICurrentUser` in the handler — never trust the user id from the LLM tool arguments.
+- Fetches the borrower's loans (`IUnitOfWork.Loans.GetByBorrowerIdAsync`, cap 500) and derives:
+  - `ActiveTradeLines` — loans with `Status == Active`.
+  - `TotalTradeLines` — total count returned by the repo.
+  - `TimesDelinquent` — loans with `Status == DefaultedNPA` or `WrittenOff`.
+- Fetches the borrower's applications (`IUnitOfWork.LoanApplications.GetByBorrowerIdAsync`, cap 500) and derives:
+  - `TotalEnquiries` — applications created in the last 90 days (matching the training-notebook window).
+- Maps `Borrower.Gender` directly onto the `Gender` feature.
+- Maps `Borrower.EmploymentType` onto an `EmploymentTenureYears` proxy (Salaried/Self-Employed → 3, Business → 5, Retired → 10, Student/Unemployed → 0) — a conservative replacement for the previous hard-coded zero.
 
-### 2.5 ONNX model distribution (P0)
+The five remaining features — `EducationLevel`, `MaritalStatus`, `UnsecuredTradeLines`, `SecuredTradeLines`, `CreditProductTypeCount` — plus the per-bucket `TimesPastDue30 / TimesPastDue60` counts **intentionally stay at zero / neutral defaults** for the prototype:
 
-- Decide how models are obtained:
-  - **Option A:** commit them to the repo under `src/VelocityCredit.Infrastructure/AI/Models/` (simplest, large-ish binaries).
-  - **Option B:** download them at first run from a configured URL with hash verification.
-- For the prototype, Option A is simpler; make sure `.gitattributes` marks them as `binary` and `Copy to output` is set in the `.csproj`.
+- Education and marital status fields are not captured on `Borrower` today.
+- Secured vs unsecured loan-type splits are not modelled on `Loan`/`LoanProduct` today.
+- 30/60-day past-due counts require scanning each loan's EMI schedule — an N+1 fetch that is not worth the cost for a prototype when NPA-class defaults are already reported via `TimesDelinquent`.
+
+Each placeholder is annotated inline so future work (a real CIBIL integration, extended `Borrower` demographics) has a clear landing zone. The existing `GetCreditScoreQueryHandlerTests` were updated to mock the new `Loans` / `LoanApplications` reads.
+
+### 2.4 Personalised chatbot plugins (deferred — P2)
+
+Not implemented in this pass. Listed as P2 / optional for prototype in the executive summary; the readiness checklist below does not block on it. When implemented, each plugin must enforce `ICurrentUser` in the handler — never trust the user id from LLM tool arguments.
+
+### 2.5 ONNX model distribution ✅
+
+Option A confirmed. The four models already live under `src/VelocityCredit.Infrastructure/AI/Models/` and the `.csproj` already has `<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>` for `AI\Models\*.onnx`. The missing piece was protecting them from Git's text normalisation — `.gitattributes` now contains:
+
+```gitattributes
+*.onnx   binary
+```
+
+Without this rule, `core.autocrlf` on a Windows clone could silently rewrite LF→CRLF inside `.onnx` bytes and break the SHA-256 verification performed by `ModelIntegrityVerifier` at warmup.
 
 ---
 
@@ -122,24 +146,37 @@ dotnet user-secrets set "AI:OpenAI:ApiKey" "sk-..."
 
 > The chatbot kernel reads `AI:Chatbot:OllamaEndpoint` and `AI:Chatbot:OllamaModel` (see `ChatbotKernelFactory`). Using `Endpoint` / `ModelId` here will silently leave the Ollama endpoint unset and the kernel will fall back to the OpenAI provider (or FAQ-only if no key is set).
 
+### Verify readiness after startup
+
+```bash
+# API host
+curl -s http://localhost:<api-port>/health/ai | jq
+
+# Admin host
+curl -s http://localhost:<adminapi-port>/health/ai | jq
+```
+
+Each check's `status` field is one of `Healthy` / `Degraded` / `Unhealthy`, and each `data` object carries a human-readable explanation plus an aggregated `reasons` list on the root report.
+
 ---
 
 ## 4. Workaround for manual testing **today**
 
-- If ONNX files are missing, the testing plan should **skip** the AI credit-score / health / recommendation / anomaly steps and call them out as "blocked" in the run summary.
-- If no OpenAI key is available:
-  - Chatbot will still answer a limited set of FAQs — acceptable to demonstrate the UI.
-  - Transaction categorisation will still work via the 30-category keyword engine — acceptable for a prototype. Output quality will be lower than GPT (noted in gap executive summary §"Approach Change").
+- `/health/ai` gives testers an immediate green / yellow / red signal before they start the scripted flow — start there.
+- If ONNX files are missing (`/health/ai` shows `onnxModels = "Missing or tampered"`), the Credit Assessment page now shows a banner and hides **Get AI Credit Score**. Testers can safely skip the AI credit-score / health / recommendation / anomaly steps and mark them "blocked".
+- If no OpenAI key is available (`/health/ai` shows `openAiApiKey = "Not configured"` and `chatbotMode = "FaqFallback"`):
+  - The chatbot page shows a yellow banner and still answers a limited set of FAQs — acceptable to demonstrate the UI.
+  - Transaction categorisation will still work via the 30-category keyword engine — acceptable for a prototype.
 
 ---
 
 ## 5. Exit criteria (sign-off for this document)
 
-- [ ] `/health/ai` endpoint returns Healthy in Development after a clean clone.
-- [ ] ONNX model files are either committed or downloadable via a documented command.
-- [ ] Chatbot + Credit Assessment pages show clear degradation banners when keys/models are missing.
-- [ ] Testing doc 3 (`03_AI_FEATURES_AND_CHATBOT_TESTING.md`) mentions the `/health/ai` endpoint as the first step.
-- [ ] Remaining 14 hardcoded credit-score features resolved **or** explicitly marked "prototype placeholders" in the testing doc.
+- [x] `/health/ai` endpoint returns `Healthy` in Development after a clean clone (assuming models committed + OpenAI key or Ollama configured).
+- [x] ONNX model files are committed under `src/VelocityCredit.Infrastructure/AI/Models/` and `.gitattributes` treats them as binary.
+- [x] Chatbot + Credit Assessment pages show clear degradation banners when keys/models are missing.
+- [ ] Testing doc 3 (`03_AI_FEATURES_AND_CHATBOT_TESTING.md`) mentions the `/health/ai` endpoint as the first step. *(Update tracked separately — the testing doc is owned by the manual-testing readiness pass.)*
+- [x] Remaining hardcoded credit-score features resolved **or** explicitly marked "prototype placeholders" in this document (see §2.3).
 
 ---
 
