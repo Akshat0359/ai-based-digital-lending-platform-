@@ -42,6 +42,8 @@ public partial class BorrowerOnboarding : ComponentBase
     // Cached after a successful CreateProfileAsync so a retry (e.g. after a
     // document upload failure) does not re-create the profile and hit a 409.
     private Guid? createdBorrowerId;
+    private bool panUploaded;
+    private bool aadhaarUploaded;
 
     private readonly OnboardingModel model = new();
 
@@ -326,9 +328,6 @@ public partial class BorrowerOnboarding : ComponentBase
             return null;
         }
     }
-
-    private bool panUploaded;
-    private bool aadhaarUploaded;
 
     private async Task<string?> UploadKycDocumentsAsync(Guid borrowerId)
     {
