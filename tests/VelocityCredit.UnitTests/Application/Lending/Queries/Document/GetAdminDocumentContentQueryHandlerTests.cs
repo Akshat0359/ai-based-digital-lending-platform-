@@ -111,6 +111,90 @@ public class GetAdminDocumentContentQueryHandlerTests
         result.Value!.ContentType.Should().Be("application/octet-stream");
     }
 
+    // ── Scoping via ExpectedOwner{Type,Id} ────────────────────────────────────
+
+    [Fact]
+    public async Task Handle_WhenExpectedOwnerMatches_Succeeds()
+    {
+        var borrowerId = Guid.NewGuid();
+        var doc = BuildDocument();
+        doc.OwnerType = DocumentOwnerType.Borrower;
+        doc.OwnerId = borrowerId;
+
+        var uow = BuildUnitOfWorkReturning(doc);
+        var storage = new Mock<IDocumentStorageService>();
+        storage.Setup(s => s.ExistsAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+               .ReturnsAsync(true);
+        storage.Setup(s => s.DownloadAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+               .ReturnsAsync(new MemoryStream([1]));
+
+        var handler = new GetAdminDocumentContentQueryHandler(
+            uow.Object, storage.Object,
+            new Mock<ILogger<GetAdminDocumentContentQueryHandler>>().Object);
+
+        var result = await handler.Handle(
+            new GetAdminDocumentContentQuery(
+                doc.Id,
+                ExpectedOwnerType: DocumentOwnerType.Borrower,
+                ExpectedOwnerId: borrowerId),
+            CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Handle_WhenExpectedOwnerIdMismatches_ReturnsNotFoundWithoutStreaming()
+    {
+        var doc = BuildDocument();
+        doc.OwnerType = DocumentOwnerType.Borrower;
+        doc.OwnerId = Guid.NewGuid();
+
+        var uow = BuildUnitOfWorkReturning(doc);
+        var storage = new Mock<IDocumentStorageService>();
+
+        var handler = new GetAdminDocumentContentQueryHandler(
+            uow.Object, storage.Object,
+            new Mock<ILogger<GetAdminDocumentContentQueryHandler>>().Object);
+
+        var result = await handler.Handle(
+            new GetAdminDocumentContentQuery(
+                doc.Id,
+                ExpectedOwnerType: DocumentOwnerType.Borrower,
+                ExpectedOwnerId: Guid.NewGuid()), // different borrower
+            CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Should().Contain("not found");
+        storage.Verify(s => s.DownloadAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_WhenExpectedOwnerTypeMismatches_ReturnsNotFoundWithoutStreaming()
+    {
+        var ownerId = Guid.NewGuid();
+        var doc = BuildDocument();
+        doc.OwnerType = DocumentOwnerType.LoanApplication;
+        doc.OwnerId = ownerId;
+
+        var uow = BuildUnitOfWorkReturning(doc);
+        var storage = new Mock<IDocumentStorageService>();
+
+        var handler = new GetAdminDocumentContentQueryHandler(
+            uow.Object, storage.Object,
+            new Mock<ILogger<GetAdminDocumentContentQueryHandler>>().Object);
+
+        var result = await handler.Handle(
+            new GetAdminDocumentContentQuery(
+                doc.Id,
+                ExpectedOwnerType: DocumentOwnerType.Borrower, // wrong type
+                ExpectedOwnerId: ownerId),
+            CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Should().Contain("not found");
+        storage.Verify(s => s.DownloadAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
     private static VelocityCredit.Domain.Entities.Lending.Document BuildDocument(
         string contentType = "image/jpeg") => new()
     {

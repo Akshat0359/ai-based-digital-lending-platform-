@@ -197,7 +197,11 @@ public partial class AdminBorrowersController : ControllerBase
     {
         LogDownloadingBorrowerDocument(documentId, borrowerId);
         var result = await _mediator.Send(
-            new GetAdminDocumentContentQuery(documentId), cancellationToken);
+            new GetAdminDocumentContentQuery(
+                documentId,
+                ExpectedOwnerType: DocumentOwnerType.Borrower,
+                ExpectedOwnerId: borrowerId),
+            cancellationToken);
 
         if (!result.IsSuccess)
             return NotFound(ApiResponse<object>.Fail(result.Error!));
@@ -208,9 +212,11 @@ public partial class AdminBorrowersController : ControllerBase
         disposition.SetHttpFileName(content.FileName);
         Response.Headers.ContentDisposition = disposition.ToString();
 
+        // NOTE: do NOT set FileDownloadName here — MVC's file-result executor
+        // uses it to emit its own Content-Disposition: attachment header,
+        // which would override the inline disposition set above for images/PDFs.
         return new FileStreamResult(content.Content, content.ContentType)
         {
-            FileDownloadName = content.FileName,
             EnableRangeProcessing = true,
         };
     }

@@ -169,7 +169,11 @@ public partial class AdminApplicationsController : ControllerBase
     {
         LogDownloadingApplicationDocument(documentId, applicationId);
         var result = await _mediator.Send(
-            new GetAdminDocumentContentQuery(documentId), cancellationToken);
+            new GetAdminDocumentContentQuery(
+                documentId,
+                ExpectedOwnerType: DocumentOwnerType.LoanApplication,
+                ExpectedOwnerId: applicationId),
+            cancellationToken);
 
         if (!result.IsSuccess)
             return NotFound(ApiResponse<object>.Fail(result.Error!));
@@ -180,9 +184,11 @@ public partial class AdminApplicationsController : ControllerBase
         disposition.SetHttpFileName(content.FileName);
         Response.Headers.ContentDisposition = disposition.ToString();
 
+        // NOTE: do NOT set FileDownloadName — it would force an attachment
+        // Content-Disposition via the MVC file-result executor, overriding the
+        // inline header set above for images/PDFs.
         return new FileStreamResult(content.Content, content.ContentType)
         {
-            FileDownloadName = content.FileName,
             EnableRangeProcessing = true,
         };
     }

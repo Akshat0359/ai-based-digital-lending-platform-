@@ -16,7 +16,7 @@
         <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="mb-4" />
         <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="300px" Class="rounded-lg" />
     }
-    else if (hasExistingProfile && existingProfile is not null)
+    else if (ShowExistingProfileSummary)
     {
         <MudAlert Severity="Severity.Success" Class="mb-4">
             Your borrower profile is already complete. KYC status: <strong>@existingProfile.KycStatus</strong>

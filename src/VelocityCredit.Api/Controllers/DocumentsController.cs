@@ -141,6 +141,12 @@ public partial class DocumentsController : ControllerBase
     /// Builds a <see cref="FileStreamResult"/> that previews inline for images/PDFs
     /// and downloads as an attachment otherwise.
     /// </summary>
+    /// <remarks>
+    /// We set <c>Content-Disposition</c> manually and deliberately leave
+    /// <c>FileDownloadName</c> unset: MVC's file-result executor uses
+    /// <c>FileDownloadName</c> to emit its own <c>Content-Disposition: attachment</c>
+    /// header, which would override the inline disposition for images/PDFs.
+    /// </remarks>
     private FileStreamResult FileStreamResult(DocumentContentResult content)
     {
         var disposition = new ContentDispositionHeaderValue(
@@ -150,7 +156,6 @@ public partial class DocumentsController : ControllerBase
 
         return new FileStreamResult(content.Content, content.ContentType)
         {
-            FileDownloadName = content.FileName,
             EnableRangeProcessing = true,
         };
     }

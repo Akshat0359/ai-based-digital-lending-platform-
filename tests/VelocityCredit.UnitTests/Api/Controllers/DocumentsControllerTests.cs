@@ -218,8 +218,11 @@ public sealed class DocumentsControllerTests
 
         var file = result.Should().BeOfType<FileStreamResult>().Subject;
         file.ContentType.Should().Be("image/jpeg");
-        file.FileDownloadName.Should().Be("pan.jpg");
         file.EnableRangeProcessing.Should().BeTrue();
+        // FileDownloadName is deliberately NOT set — otherwise MVC's
+        // file-result executor would emit Content-Disposition: attachment and
+        // override the inline header we set explicitly below.
+        file.FileDownloadName.Should().BeEmpty();
 
         // Images preview inline — not as an attachment.
         var cd = _sut.ControllerContext.HttpContext.Response.Headers.ContentDisposition.ToString();

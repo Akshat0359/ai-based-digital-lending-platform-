@@ -35,6 +35,23 @@ public sealed class GetAdminDocumentContentQueryHandler
         if (document is null)
             return Result<DocumentContentResult>.Failure("Document not found.");
 
+        // When the caller supplies an expected owner (from a route such as
+        // /admin/borrowers/{id}/documents/{docId}/download), enforce that the
+        // document actually belongs under that route. Cross-scope attempts are
+        // reported as not-found to avoid leaking document IDs across admins'
+        // review contexts.
+        if (request.ExpectedOwnerType is { } expectedType &&
+            request.ExpectedOwnerId is { } expectedOwnerId &&
+            (document.OwnerType != expectedType || document.OwnerId != expectedOwnerId))
+        {
+            _logger.LogWarning(
+                "Admin requested document {DocumentId} under {ExpectedOwnerType}/{ExpectedOwnerId}, "
+                + "but document belongs to {ActualOwnerType}/{ActualOwnerId}. Treating as not-found.",
+                document.Id, expectedType, expectedOwnerId,
+                document.OwnerType, document.OwnerId);
+            return Result<DocumentContentResult>.Failure("Document not found.");
+        }
+
         if (!await _storage.ExistsAsync(document.StoragePath, cancellationToken))
         {
             _logger.LogWarning(

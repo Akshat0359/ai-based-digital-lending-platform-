@@ -289,7 +289,13 @@
                         }
                         else if (borrower.KycStatus == KycStatus.Pending)
                         {
-                            @if (documents.Count == 0)
+                            @if (areDocumentsLoading)
+                            {
+                                <MudAlert Severity="Severity.Info" Dense="true">
+                                    Checking uploaded documents…
+                                </MudAlert>
+                            }
+                            else if (documents.Count == 0)
                             {
                                 <MudAlert Severity="Severity.Info" Dense="true">
                                     The borrower has not yet uploaded any KYC documents.
