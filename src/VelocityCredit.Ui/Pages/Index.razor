@@ -18,16 +18,28 @@
 </div>
 
 @code {
+    private bool _jsInitialized;
+
     /// <summary>
-    /// Initializes the landing JavaScript helpers (scroll reveal, nav scroll, count-up)
-    /// after each render so DOM nodes added by Blazor are observed.
-    /// <c>window.vcLanding.init()</c> is idempotent and safe to re-run.
+    /// Initializes the landing JavaScript helpers (scroll reveal, nav scroll,
+    /// count-up) on the first render and then no more. <c>vcLanding.init</c> is
+    /// itself idempotent, but re-running it on every render would also re-run
+    /// the nav-scroll listener attach and pointlessly re-query the DOM when
+    /// nothing has changed (for example after an auth state change). If the
+    /// first attempt fails because the script hasn't finished downloading yet
+    /// we leave <c>_jsInitialized</c> false so the next render retries.
     /// </summary>
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (_jsInitialized)
+        {
+            return;
+        }
+
         try
         {
             await JS.InvokeVoidAsync("vcLanding.init");
+            _jsInitialized = true;
         }
         catch (JSDisconnectedException)
         {

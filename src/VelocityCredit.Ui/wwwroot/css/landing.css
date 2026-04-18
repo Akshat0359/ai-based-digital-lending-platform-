@@ -255,6 +255,15 @@
         radial-gradient(50% 50% at 70% 80%, rgba(255, 78, 205, 0.22), transparent 60%);
     animation: vc-landing-gradient-shift 18s ease-in-out infinite alternate;
     filter: blur(20px);
+    /* Promote the blurred hero background to its own GPU layer so the 20px
+       blur is rasterized once and the gradient-shift keyframes only re-
+       composite a pre-blurred bitmap. Without this, browsers re-blur every
+       animation frame while the hero is on-screen, which caused noticeable
+       scroll jank near the top of the page that disappeared after scrolling
+       past the hero. */
+    will-change: transform;
+    transform: translate3d(0, 0, 0);
+    backface-visibility: hidden;
 }
 
 .vc-landing-hero-grid {
@@ -797,7 +806,8 @@
     margin: 0 0 0.9rem 0;
 }
 
-.vc-landing-footer-col a {
+.vc-landing-footer-col a,
+.vc-landing-footer-col > span {
     display: block;
     color: var(--vc-landing-text-muted);
     text-decoration: none;
@@ -822,28 +832,32 @@
 }
 
 /* ---------- Scroll reveal ---------- */
-.vc-reveal {
+.vc-landing-reveal {
     opacity: 0;
     transform: translateY(24px);
     transition: opacity 0.7s cubic-bezier(0.22, 0.61, 0.36, 1), transform 0.7s cubic-bezier(0.22, 0.61, 0.36, 1);
     will-change: opacity, transform;
 }
 
-.vc-reveal[data-reveal-direction="left"] {
+.vc-landing-reveal[data-reveal-direction="left"] {
     transform: translateX(-28px);
 }
 
-.vc-reveal[data-reveal-direction="right"] {
+.vc-landing-reveal[data-reveal-direction="right"] {
     transform: translateX(28px);
 }
 
-.vc-reveal[data-reveal-direction="scale"] {
+.vc-landing-reveal[data-reveal-direction="scale"] {
     transform: scale(0.95);
 }
 
-.vc-reveal.is-visible {
+.vc-landing-reveal.is-visible {
     opacity: 1;
     transform: none;
+    /* Drop the compositor layer hint once the element has settled — leaving
+       `will-change` on every revealed card indefinitely bloats the compositor
+       and can contribute to scroll jank near the top of the page. */
+    will-change: auto;
 }
 
 /* ---------- Keyframes ---------- */
@@ -878,6 +892,12 @@
 .vc-landing-animate-delay-4 { animation-delay: 0.55s; }
 
 @media (prefers-reduced-motion: reduce) {
+    .vc-landing {
+        /* Users who request reduced motion generally don't want the
+           programmatic smooth-scroll that anchor links would trigger. */
+        scroll-behavior: auto;
+    }
+
     .vc-landing-hero-bg,
     .vc-landing-float-card,
     .vc-landing-hero-title-accent,
@@ -885,7 +905,7 @@
         animation: none !important;
     }
 
-    .vc-reveal {
+    .vc-landing-reveal {
         opacity: 1;
         transform: none;
         transition: none;

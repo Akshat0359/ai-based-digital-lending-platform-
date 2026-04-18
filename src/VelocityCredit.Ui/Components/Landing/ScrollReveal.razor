@@ -1,11 +1,11 @@
 @*
     Reusable scroll-reveal wrapper.
-    Renders a <div> with the `vc-reveal` class and optional direction/delay data
-    attributes. The JS helper (landing.js) observes these elements with
+    Renders a <div> with the `vc-landing-reveal` class and optional direction/delay
+    data attributes. The JS helper (landing.js) observes these elements with
     IntersectionObserver and toggles the `is-visible` class to trigger the
     fade/slide animation defined in landing.css.
 *@
-<div class="vc-reveal @CssClass"
+<div class="vc-landing-reveal @CssClass"
      data-reveal-direction="@Direction"
      data-reveal-delay="@Delay">
     @ChildContent

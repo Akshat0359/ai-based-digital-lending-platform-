@@ -2,7 +2,7 @@
  * VelocityCredit.Ui landing page animations.
  *
  * Exposes a `window.vcLanding` object with an `init()` method that sets up:
- *   - IntersectionObserver-based scroll reveal for elements with the `.vc-reveal` class.
+ *   - IntersectionObserver-based scroll reveal for elements with the `.vc-landing-reveal` class.
  *   - Sticky nav background toggle once the user scrolls past a threshold.
  *   - Count-up animation for numeric stats tagged with `[data-vc-count]`.
  *
@@ -25,39 +25,59 @@
     };
 
     function setupReveal() {
-        if (state.observer) {
-            state.observer.disconnect();
+        var all = document.querySelectorAll('.vc-landing-reveal');
+        if (!all.length) {
+            return;
         }
 
-        var targets = document.querySelectorAll('.vc-reveal');
+        // If the user prefers reduced motion, or the browser has no
+        // IntersectionObserver, make every reveal visible immediately and
+        // jump each count-up target straight to its final value. We never
+        // want a stats grid stuck on placeholder zeros for these users.
+        if (state.prefersReducedMotion || typeof IntersectionObserver === 'undefined') {
+            all.forEach(function (el) {
+                el.classList.add('is-visible');
+                if (el.hasAttribute('data-vc-count')) {
+                    finalizeCount(el);
+                }
+            });
+            return;
+        }
+
+        // Only observe reveal targets that haven't already been revealed.
+        // This keeps re-running init() idempotent without restarting
+        // animations or count-ups that have already played.
+        var targets = [];
+        all.forEach(function (el) {
+            if (!el.classList.contains('is-visible')) {
+                targets.push(el);
+            }
+        });
         if (!targets.length) {
             return;
         }
 
-        if (state.prefersReducedMotion || typeof IntersectionObserver === 'undefined') {
-            targets.forEach(function (el) { el.classList.add('is-visible'); });
-            return;
+        if (!state.observer) {
+            state.observer = new IntersectionObserver(function (entries) {
+                entries.forEach(function (entry) {
+                    if (!entry.isIntersecting) {
+                        return;
+                    }
+                    var el = entry.target;
+                    var delay = parseInt(el.getAttribute('data-reveal-delay') || '0', 10);
+                    if (delay > 0) {
+                        setTimeout(function () { el.classList.add('is-visible'); }, delay);
+                    } else {
+                        el.classList.add('is-visible');
+                    }
+                    state.observer.unobserve(el);
+
+                    if (el.hasAttribute('data-vc-count') && !el.hasAttribute('data-vc-count-done')) {
+                        runCountUp(el);
+                    }
+                });
+            }, { threshold: 0.15, rootMargin: '0px 0px -40px 0px' });
         }
-
-        state.observer = new IntersectionObserver(function (entries) {
-            entries.forEach(function (entry) {
-                if (!entry.isIntersecting) {
-                    return;
-                }
-                var el = entry.target;
-                var delay = parseInt(el.getAttribute('data-reveal-delay') || '0', 10);
-                if (delay > 0) {
-                    setTimeout(function () { el.classList.add('is-visible'); }, delay);
-                } else {
-                    el.classList.add('is-visible');
-                }
-                state.observer.unobserve(el);
-
-                if (el.hasAttribute('data-vc-count')) {
-                    runCountUp(el);
-                }
-            });
-        }, { threshold: 0.15, rootMargin: '0px 0px -40px 0px' });
 
         targets.forEach(function (el) { state.observer.observe(el); });
     }
@@ -90,6 +110,9 @@
         if (isNaN(target)) {
             return;
         }
+        // Guard against double-runs when init() is called repeatedly.
+        el.setAttribute('data-vc-count-done', '1');
+
         var duration = parseInt(el.getAttribute('data-vc-count-duration') || '1600', 10);
         var decimals = parseInt(el.getAttribute('data-vc-count-decimals') || '0', 10);
         var prefix = el.getAttribute('data-vc-count-prefix') || '';
@@ -116,6 +139,25 @@
         requestAnimationFrame(step);
     }
 
+    // Jump a count-up element straight to its final formatted value without
+    // animation. Used by the reduced-motion / no-IntersectionObserver path
+    // and by the init() error handler so stats never stay at their
+    // placeholder zeros.
+    function finalizeCount(el) {
+        if (el.hasAttribute('data-vc-count-done')) {
+            return;
+        }
+        var target = parseFloat(el.getAttribute('data-vc-count'));
+        if (isNaN(target)) {
+            return;
+        }
+        var decimals = parseInt(el.getAttribute('data-vc-count-decimals') || '0', 10);
+        var prefix = el.getAttribute('data-vc-count-prefix') || '';
+        var suffix = el.getAttribute('data-vc-count-suffix') || '';
+        el.textContent = prefix + formatNumber(target, decimals) + suffix;
+        el.setAttribute('data-vc-count-done', '1');
+    }
+
     function formatNumber(value, decimals) {
         if (decimals > 0) {
             return value.toFixed(decimals);
@@ -129,9 +171,15 @@
             setupReveal();
             setupNavScroll();
         } catch (err) {
-            // Fail open: make all content visible instead of trapping it behind animations.
-            var targets = document.querySelectorAll('.vc-reveal');
-            targets.forEach(function (el) { el.classList.add('is-visible'); });
+            // Fail open: make all content visible and finalize any count-up
+            // stats so nothing is trapped behind a broken animation path.
+            var targets = document.querySelectorAll('.vc-landing-reveal');
+            targets.forEach(function (el) {
+                el.classList.add('is-visible');
+                if (el.hasAttribute('data-vc-count')) {
+                    finalizeCount(el);
+                }
+            });
             if (window.console && console.warn) {
                 console.warn('vcLanding.init failed:', err);
             }
