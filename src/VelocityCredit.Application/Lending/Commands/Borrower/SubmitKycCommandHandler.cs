@@ -50,6 +50,12 @@ public class SubmitKycCommandHandler
             return Result<BorrowerProfileDto>.Failure(ex.Message);
         }
 
+        // GetByUserIdAsync returns the borrower with AsNoTracking(), so the
+        // mutations from SubmitKyc() above are NOT being tracked by EF and
+        // would silently be lost on SaveChanges. Re-attach via UpdateAsync
+        // (using the loaded RowVersion for optimistic concurrency) so the
+        // KycStatus / KycSubmittedAt transitions are actually persisted.
+        await _unitOfWork.Borrowers.UpdateAsync(borrower, borrower.RowVersion, cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
         Logger.LogInformation("KYC submitted for Borrower {BorrowerId}", borrower.Id);
