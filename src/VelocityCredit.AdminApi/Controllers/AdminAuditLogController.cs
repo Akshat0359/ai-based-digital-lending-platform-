@@ -1,6 +1,9 @@
 using VelocityCredit.AdminApi.Authorization;
+using VelocityCredit.Application.Admin.Commands.Export;
+using VelocityCredit.Application.Admin.Queries.AuditLog;
 using VelocityCredit.Contracts.Admin;
 using VelocityCredit.Contracts.Common;
+using VelocityCredit.Domain.Enums;
 using Asp.Versioning;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -47,7 +50,7 @@ public partial class AdminAuditLogController : ControllerBase
     [HttpGet]
     [Authorize(Policy = AdminPolicyNames.AuditLog.View)]
     [ProducesResponseType(typeof(ApiResponse<PagedResult<AdminAuditLogDto>>), StatusCodes.Status200OK)]
-    public Task<IActionResult> GetAuditLogs(
+    public async Task<IActionResult> GetAuditLogs(
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
         [FromQuery] Guid? adminUserId = null,
@@ -64,17 +67,13 @@ public partial class AdminAuditLogController : ControllerBase
 
         LogGettingAuditLogs(page, pageSize, action, severity);
 
-        // TODO: dispatch GetAdminAuditLogsQuery via MediatR when handler is implemented
-        // var result = await _mediator.Send(
-        //     new GetAdminAuditLogsQuery(page, pageSize, adminUserId, action,
-        //         entityType, entityId, from, to, severity), cancellationToken);
+        var result = await _mediator.Send(
+            new GetAdminAuditLogsQuery(page, pageSize, adminUserId, action,
+                entityType, entityId, from, to, severity),
+            cancellationToken);
 
-        var stub = PagedResult<AdminAuditLogDto>.Create(
-            [], page, pageSize, totalCount: 0);
-
-        IActionResult ok = Ok(ApiResponse<PagedResult<AdminAuditLogDto>>.Ok(
-            stub, "Audit log entries retrieved successfully"));
-        return Task.FromResult(ok);
+        return Ok(ApiResponse<PagedResult<AdminAuditLogDto>>.Ok(
+            result, "Audit log entries retrieved successfully"));
     }
 
     /// <summary>
@@ -98,7 +97,7 @@ public partial class AdminAuditLogController : ControllerBase
     [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status501NotImplemented)]
-    public Task<IActionResult> ExportAuditLogs(
+    public async Task<IActionResult> ExportAuditLogs(
         [FromQuery] Guid? adminUserId = null,
         [FromQuery] string? action = null,
         [FromQuery] string? entityType = null,
@@ -111,29 +110,47 @@ public partial class AdminAuditLogController : ControllerBase
     {
         if (!from.HasValue || !to.HasValue)
         {
-            IActionResult bad = UnprocessableEntity(
+            return UnprocessableEntity(
                 ApiResponse<object>.Fail("Both 'from' and 'to' dates are required for export."));
-            return Task.FromResult(bad);
         }
 
         if (from.Value > to.Value)
         {
-            IActionResult bad = UnprocessableEntity(
+            return UnprocessableEntity(
                 ApiResponse<object>.Fail("'from' date must be on or before 'to' date."));
-            return Task.FromResult(bad);
+        }
+
+        if (!string.Equals(format, "csv", StringComparison.OrdinalIgnoreCase))
+        {
+            return UnprocessableEntity(
+                ApiResponse<object>.Fail($"Export format '{format}' is not supported. Only 'csv' is supported."));
         }
 
         LogExportingAuditLogs(from.Value, to.Value, severity);
 
-        // TODO: dispatch ExportAdminAuditLogsQuery via MediatR when handler is implemented
-        // var csv = await _mediator.Send(
-        //     new ExportAdminAuditLogsQuery(adminUserId, action, entityType,
-        //         entityId, from.Value, to.Value, severity, maxRows: 100_000), cancellationToken);
-        // return File(csv, "text/csv", $"audit-log-{from.Value:yyyy-MM-dd}_{to.Value:yyyy-MM-dd}.csv");
+        AdminAction? actionFilter = null;
+        if (!string.IsNullOrWhiteSpace(action)
+            && Enum.TryParse<AdminAction>(action, ignoreCase: true, out var parsedAction))
+        {
+            actionFilter = parsedAction;
+        }
 
-        IActionResult notImpl = StatusCode(StatusCodes.Status501NotImplemented,
-            ApiResponse<object>.Fail("Audit log export handler not yet implemented."));
-        return Task.FromResult(notImpl);
+        var command = new ExportAdminAuditLogCommand(
+            StartDate: DateOnly.FromDateTime(from.Value),
+            EndDate: DateOnly.FromDateTime(to.Value),
+            AdminUserId: adminUserId,
+            Action: actionFilter,
+            TargetEntityType: entityType,
+            Format: ExportFormat.CSV);
+
+        var result = await _mediator.Send(command, cancellationToken);
+        if (result.IsFailure)
+        {
+            return UnprocessableEntity(ApiResponse<object>.Fail(result.Error ?? "Export failed."));
+        }
+
+        var fileName = $"audit-log-{from.Value:yyyy-MM-dd}_{to.Value:yyyy-MM-dd}.csv";
+        return File(result.Value!, "text/csv", fileName);
     }
 
     #region Logging

@@ -1,6 +1,9 @@
 using VelocityCredit.AdminApi.Authorization;
+using VelocityCredit.Application.Admin.Commands.Application;
+using VelocityCredit.Application.Admin.Queries.Applications;
 using VelocityCredit.Contracts.Admin;
 using VelocityCredit.Contracts.Common;
+using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -31,15 +34,14 @@ public partial class AdminApplicationsController
     {
         LogGettingFullReview(id);
 
-        // TODO: Wire to GetApplicationFullReviewQuery via MediatR
-        // var result = await _mediator.Send(new GetApplicationFullReviewQuery(id), cancellationToken);
-        // if (result is null)
-        //     return NotFound(ApiResponse<object>.Fail($"Application {id} not found"));
-        // return Ok(ApiResponse<ApplicationReviewDto>.Ok(result, "Full review data retrieved successfully"));
+        var result = await _mediator.Send(new GetApplicationFullReviewQuery(id), cancellationToken);
+        if (!result.IsSuccess)
+        {
+            return NotFound(ApiResponse<object>.Fail(result.Error!));
+        }
 
-        await Task.CompletedTask;
-        return StatusCode(StatusCodes.Status501NotImplemented,
-            ApiResponse<object>.Fail("GetApplicationFullReviewQuery not yet implemented"));
+        return Ok(ApiResponse<ApplicationReviewDto>.Ok(
+            result.Value!, "Full review data retrieved successfully"));
     }
 
     // ── Phase 5 Commands ──────────────────────────────────────────────────────
@@ -68,15 +70,51 @@ public partial class AdminApplicationsController
         if (request.ApplicationIds.Count > 50)
             return BadRequest(ApiResponse<object>.Fail("Batch review supports a maximum of 50 applications"));
 
+        // ApproveWithConditions requires a non-empty conditions list — otherwise
+        // we would silently downgrade a conditional approval to an unconditional
+        // one (and ignore the payload contract). Fail loudly instead.
+        if (request.Decision == ApplicationReviewDecision.ApproveWithConditions
+            && (request.Conditions is null || request.Conditions.Count == 0
+                || request.Conditions.All(string.IsNullOrWhiteSpace)))
+        {
+            return UnprocessableEntity(ApiResponse<object>.Fail(
+                "Conditions are required when Decision is ApproveWithConditions."));
+        }
+
         LogBatchReview(request.ApplicationIds.Count, request.Decision.ToString());
 
-        // TODO: Wire to BatchReviewApplicationsCommand via MediatR
-        // var result = await _mediator.Send(new BatchReviewApplicationsCommand(request), cancellationToken);
-        // return Ok(ApiResponse<BatchReviewResultDto>.Ok(result, "Batch review completed"));
+        var decision = request.Decision switch
+        {
+            ApplicationReviewDecision.Reject => ApplicationDecision.Reject,
+            ApplicationReviewDecision.ApproveWithConditions => ApplicationDecision.ApproveWithConditions,
+            ApplicationReviewDecision.Approve => ApplicationDecision.Approve,
+            _ => ApplicationDecision.Approve,
+        };
 
-        await Task.CompletedTask;
-        return StatusCode(StatusCodes.Status501NotImplemented,
-            ApiResponse<object>.Fail("BatchReviewApplicationsCommand not yet implemented"));
+        // Join the conditions into a single string so the domain method can
+        // store them as part of the application record. Empty / whitespace
+        // entries are discarded to keep the persisted text clean.
+        string? conditions = null;
+        if (decision == ApplicationDecision.ApproveWithConditions && request.Conditions is not null)
+        {
+            conditions = string.Join(
+                "; ",
+                request.Conditions.Where(c => !string.IsNullOrWhiteSpace(c)));
+        }
+
+        var items = request.ApplicationIds
+            .Select(appId => new BatchReviewItem(appId, decision, request.Notes, request.Notes, conditions))
+            .ToList();
+
+        var result = await _mediator.Send(
+            new BatchReviewApplicationsCommand(items), cancellationToken);
+
+        if (!result.IsSuccess)
+        {
+            return BadRequest(ApiResponse<object>.Fail(result.Error!));
+        }
+
+        return Ok(ApiResponse<BatchReviewResultDto>.Ok(result.Value!, "Batch review completed"));
     }
 
     /// <summary>
@@ -100,15 +138,24 @@ public partial class AdminApplicationsController
     {
         LogAssigningApplication(id, request.AdminUserId);
 
-        // TODO: Wire to AssignApplicationCommand via MediatR
-        // var result = await _mediator.Send(new AssignApplicationCommand(id, request), cancellationToken);
-        // if (!result.IsSuccess)
-        //     return BadRequest(ApiResponse<object>.Fail(result.Error!));
-        // return Ok(ApiResponse<ApplicationAssignmentDto>.Ok(result.Value!, "Application assigned successfully"));
+        var result = await _mediator.Send(
+            new AssignApplicationToReviewerCommand(id, request.AdminUserId), cancellationToken);
 
-        await Task.CompletedTask;
-        return StatusCode(StatusCodes.Status501NotImplemented,
-            ApiResponse<object>.Fail("AssignApplicationCommand not yet implemented"));
+        if (!result.IsSuccess)
+        {
+            if (result.Error!.Contains("not found", StringComparison.OrdinalIgnoreCase))
+                return NotFound(ApiResponse<object>.Fail(result.Error!));
+            return BadRequest(ApiResponse<object>.Fail(result.Error!));
+        }
+
+        var dto = new ApplicationAssignmentDto
+        {
+            ApplicationId = result.Value,
+            AssignedToAdminId = request.AdminUserId,
+            AssignedToAdminName = request.AdminUserId.ToString(),
+            AssignedAt = DateTime.UtcNow,
+        };
+        return Ok(ApiResponse<ApplicationAssignmentDto>.Ok(dto, "Application assigned successfully"));
     }
 
     /// <summary>
@@ -135,15 +182,23 @@ public partial class AdminApplicationsController
 
         LogRequestingInfo(id, request.RequestedDocumentTypes.Count);
 
-        // TODO: Wire to RequestInfoCommand via MediatR
-        // var result = await _mediator.Send(new RequestInfoCommand(id, request), cancellationToken);
-        // if (!result.IsSuccess)
-        //     return BadRequest(ApiResponse<object>.Fail(result.Error!));
-        // return Ok(ApiResponse<RequestInfoResultDto>.Ok(result.Value!, "Information requested from applicant"));
+        var result = await _mediator.Send(
+            new RequestInfoCommand(
+                id,
+                request.RequestedDocumentTypes,
+                request.Message,
+                request.ResponseDeadlineDays),
+            cancellationToken);
 
-        await Task.CompletedTask;
-        return StatusCode(StatusCodes.Status501NotImplemented,
-            ApiResponse<object>.Fail("RequestInfoCommand not yet implemented"));
+        if (!result.IsSuccess)
+        {
+            if (result.Error!.Contains("not found", StringComparison.OrdinalIgnoreCase))
+                return NotFound(ApiResponse<object>.Fail(result.Error!));
+            return BadRequest(ApiResponse<object>.Fail(result.Error!));
+        }
+
+        return Ok(ApiResponse<RequestInfoResultDto>.Ok(
+            result.Value!, "Information requested from applicant"));
     }
 
     #region Phase 5 Logging

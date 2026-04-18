@@ -53,6 +53,20 @@ public sealed class AdminDisbursementRequest
     public string BeneficiaryIfsc { get; init; } = string.Empty;
 }
 
+/// <summary>Request body for retrying a failed disbursement.</summary>
+public sealed class AdminRetryDisbursementRequest
+{
+    /// <summary>Admin-provided reason for the retry (required for audit trail).</summary>
+    public string Reason { get; init; } = string.Empty;
+}
+
+/// <summary>Request body for retrying a failed notification.</summary>
+public sealed class AdminRetryNotificationRequest
+{
+    /// <summary>Admin-provided reason for the retry (required for audit trail).</summary>
+    public string Reason { get; init; } = string.Empty;
+}
+
 // ── Initialization Result ────────────────────────────────────────────────────
 
 /// <summary>Result of system initialization.</summary>

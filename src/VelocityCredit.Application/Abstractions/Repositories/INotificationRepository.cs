@@ -8,6 +8,9 @@ public interface INotificationRepository
     /// <summary>Returns queued notifications scheduled before the given cutoff, up to the batch size.</summary>
     Task<IEnumerable<Notification>> GetQueuedAsync(int batchSize, DateTime scheduledBefore, CancellationToken cancellationToken = default);
 
+    /// <summary>Loads a single notification by its identifier.</summary>
+    Task<Notification?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
+
     Task<(IEnumerable<Notification> Items, int TotalCount)> GetByUserIdAsync(
         Guid userId, int pageNumber, int pageSize,
         CancellationToken cancellationToken = default);

@@ -1,6 +1,9 @@
 using VelocityCredit.AdminApi.Authorization;
+using VelocityCredit.Application.Admin.Commands.Retry;
+using VelocityCredit.Application.Admin.Queries.Disbursements;
 using VelocityCredit.Application.Payments.Commands;
 using VelocityCredit.Application.Payments.Queries;
+using VelocityCredit.Contracts.Admin;
 using VelocityCredit.Contracts.Common;
 using VelocityCredit.Contracts.Payments;
 using Asp.Versioning;
@@ -114,10 +117,6 @@ public partial class AdminDisbursementsController : ControllerBase
     /// <param name="id">Disbursement ID.</param>
     /// <response code="200">Disbursement detail.</response>
     /// <response code="404">Disbursement not found.</response>
-    /// <remarks>
-    /// TODO: Implement GetDisbursementByIdQuery in the Application layer.
-    /// Currently uses loan-based lookup via GetDisbursementStatusQuery.
-    /// </remarks>
     [HttpGet("disbursements/{id:guid}")]
     [Authorize(Policy = AdminPolicyNames.Disbursements.View)]
     [ProducesResponseType(typeof(ApiResponse<DisbursementTransferDto>), StatusCodes.Status200OK)]
@@ -128,14 +127,14 @@ public partial class AdminDisbursementsController : ControllerBase
     {
         LogGettingDisbursementById(id);
 
-        // TODO: Replace with GetDisbursementByIdQuery when implemented.
-        // Currently the Application layer only supports lookup by loan ID.
-        // var result = await _mediator.Send(new GetDisbursementByIdQuery(id), cancellationToken);
+        var result = await _mediator.Send(new GetDisbursementByIdQuery(id), cancellationToken);
+        if (!result.IsSuccess)
+        {
+            return NotFound(ApiResponse<object>.Fail(result.Error!));
+        }
 
-        _ = cancellationToken;
-        return NotFound(ApiResponse<object>.Fail(
-            $"Disbursement {id} lookup by ID is not yet implemented. " +
-            "Use GET /disbursements/by-loan/{{loanId}} instead."));
+        return Ok(ApiResponse<DisbursementTransferDto>.Ok(
+            result.Value!, "Disbursement retrieved successfully"));
     }
 
     /// <summary>
@@ -143,13 +142,10 @@ public partial class AdminDisbursementsController : ControllerBase
     /// Requires: Administrator role.
     /// </summary>
     /// <param name="id">Disbursement ID to retry.</param>
-    /// <response code="200">Disbursement retry initiated.</response>
-    /// <response code="400">Disbursement not in Failed status.</response>
+    /// <param name="request">Retry reason (required for audit trail).</param>
+    /// <response code="200">Disbursement retry accepted.</response>
+    /// <response code="400">Disbursement not in Failed status or retry limit exceeded.</response>
     /// <response code="404">Disbursement not found.</response>
-    /// <remarks>
-    /// TODO: Implement RetryDisbursementCommand in the Application layer.
-    /// This endpoint is stubbed pending the retry command handler.
-    /// </remarks>
     [HttpPost("disbursements/{id:guid}/retry")]
     [Authorize(Policy = AdminPolicyNames.Disbursements.Retry)]
     [ProducesResponseType(typeof(ApiResponse<DisbursementTransferDto>), StatusCodes.Status200OK)]
@@ -157,16 +153,37 @@ public partial class AdminDisbursementsController : ControllerBase
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> RetryDisbursement(
         Guid id,
+        [FromBody] AdminRetryDisbursementRequest request,
         CancellationToken cancellationToken)
     {
         LogRetryingDisbursement(id);
 
-        // TODO: Replace with RetryDisbursementCommand when implemented.
-        // var result = await _mediator.Send(new RetryDisbursementCommand(id), cancellationToken);
+        if (string.IsNullOrWhiteSpace(request?.Reason))
+        {
+            return BadRequest(ApiResponse<object>.Fail("A retry reason is required."));
+        }
 
-        _ = cancellationToken;
-        return BadRequest(ApiResponse<object>.Fail(
-            "Disbursement retry is not yet implemented. A RetryDisbursementCommand handler is required."));
+        var result = await _mediator.Send(
+            new RetryDisbursementCommand(id, request.Reason), cancellationToken);
+
+        if (!result.IsSuccess)
+        {
+            if (result.Error!.Contains("not found", StringComparison.OrdinalIgnoreCase))
+                return NotFound(ApiResponse<object>.Fail(result.Error!));
+
+            return BadRequest(ApiResponse<object>.Fail(result.Error!));
+        }
+
+        // Load the (now-reset) transfer so the client gets fresh state.
+        var detail = await _mediator.Send(new GetDisbursementByIdQuery(id), cancellationToken);
+        if (!detail.IsSuccess)
+        {
+            return Ok(ApiResponse<object>.Ok(
+                new { id = result.Value }, "Disbursement retry accepted"));
+        }
+
+        return Ok(ApiResponse<DisbursementTransferDto>.Ok(
+            detail.Value!, "Disbursement retry accepted"));
     }
 
     #region Logging

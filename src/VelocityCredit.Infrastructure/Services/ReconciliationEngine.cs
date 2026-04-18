@@ -109,24 +109,23 @@ public class ReconciliationEngine : IReconciliationEngine
     }
 
     /// <summary>
-    /// Fetches captured payments in the given date range.
-    /// <para>
-    /// <b>TODO:</b> IPaymentRepository does not yet have a <c>GetCapturedInRangeAsync</c> method.
-    /// Add this method and replace the empty-list return below before enabling
-    /// scheduled reconciliation in production. Without real payment data, every settlement
-    /// is treated as "UnmatchedInRazorpay" and reports are misleading.
-    /// </para>
+    /// Fetches captured/refunded payments in the given date range via
+    /// <see cref="IPaymentRepository.GetCapturedInRangeAsync"/>. The query uses
+    /// an inclusive UTC range covering the entire <paramref name="periodEnd"/> day.
     /// </summary>
     private async Task<IReadOnlyList<Payment>> FetchCapturedPaymentsAsync(
         DateOnly periodStart, DateOnly periodEnd, CancellationToken ct)
     {
-        _logger.LogWarning(
-            "FetchCapturedPaymentsAsync: IPaymentRepository lacks a date-range query " +
-            "for captured payments. Returning empty list for period {Start} to {End}. " +
-            "Add GetCapturedInRangeAsync to IPaymentRepository for full reconciliation.",
-            periodStart, periodEnd);
+        var fromUtc = periodStart.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+        var toUtc = periodEnd.ToDateTime(TimeOnly.MaxValue, DateTimeKind.Utc);
 
-        return Array.Empty<Payment>();
+        var payments = await _unitOfWork.Payments.GetCapturedInRangeAsync(fromUtc, toUtc, ct);
+
+        _logger.LogInformation(
+            "Fetched {Count} captured payments for reconciliation period {Start}–{End}",
+            payments.Count, periodStart, periodEnd);
+
+        return payments;
     }
 
     /// <summary>

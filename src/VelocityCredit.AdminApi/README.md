@@ -661,3 +661,11 @@ The following background jobs are registered via `AddPhase5AdminServices()` when
 | `DATE_RANGE_REQUIRED` | 422 | Date range required for export |
 | `REFRESH_THROTTLED` | 429 | Dashboard refreshed recently |
 | `ALREADY_ASSIGNED` | 409 | Application already assigned |
+
+### Behaviour Notes (review-feedback hardening)
+
+- `POST /batch-review` reports real per-item outcomes: `Succeeded`/`Failed`/`Results[].Success` reflect what the command actually applied. Use the `ErrorMessage` on each item to show the caller why a specific application was skipped (not found, wrong status, missing rejection reason, etc.).
+- `POST /batch-review` with `Decision = ApproveWithConditions` requires a non-empty `Conditions` list — otherwise returns **422 Unprocessable Entity**. Conditions are joined with `"; "` and stored on the domain entity.
+- `POST /reports/run` returns **200 OK** with `Status = Completed` because the reconciliation command is executed synchronously (no 202 Accepted polling needed).
+- `PUT /items/{id}/resolve` returns the authoritative persisted `MatchStatus` / `Resolution` / `ResolvedBy` / `ResolvedAt` / `Notes` from the handler — never values recomputed from the request.
+- `POST /{id}/request-info` sets `NotificationSent = false` when no `ApplicationUser` id can be resolved for the borrower (previously it silently targeted the borrower entity id, which is not a user id).

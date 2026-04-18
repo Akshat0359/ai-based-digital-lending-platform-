@@ -1,5 +1,7 @@
 using VelocityCredit.AdminApi.Authorization;
+using VelocityCredit.Application.Admin.Commands.Retry;
 using VelocityCredit.Application.Notifications.Queries;
+using VelocityCredit.Contracts.Admin;
 using VelocityCredit.Contracts.Common;
 using VelocityCredit.Contracts.Notifications;
 using Asp.Versioning;
@@ -104,30 +106,40 @@ public partial class AdminNotificationsController : ControllerBase
     /// Requires: Administrator role.
     /// </summary>
     /// <param name="id">Notification ID to retry.</param>
+    /// <param name="request">Retry reason (required for audit).</param>
     /// <response code="200">Notification retry queued.</response>
-    /// <response code="400">Notification not in Failed status.</response>
+    /// <response code="400">Notification not in Failed status or validation error.</response>
     /// <response code="404">Notification not found.</response>
-    /// <remarks>
-    /// TODO: Implement RetryNotificationCommand in the Application layer.
-    /// This endpoint is stubbed pending the retry command handler.
-    /// </remarks>
     [HttpPost("{id:guid}/retry")]
     [Authorize(Policy = AdminPolicyNames.Notifications.Retry)]
-    [ProducesResponseType(typeof(ApiResponse<NotificationDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> RetryNotification(
         Guid id,
+        [FromBody] AdminRetryNotificationRequest request,
         CancellationToken cancellationToken)
     {
         LogRetryingNotification(id);
 
-        // TODO: Replace with RetryNotificationCommand when implemented.
-        // var result = await _mediator.Send(new RetryNotificationCommand(id), cancellationToken);
+        if (string.IsNullOrWhiteSpace(request?.Reason))
+        {
+            return BadRequest(ApiResponse<object>.Fail("A retry reason is required."));
+        }
 
-        _ = cancellationToken;
-        return BadRequest(ApiResponse<object>.Fail(
-            "Notification retry is not yet implemented. A RetryNotificationCommand handler is required."));
+        var result = await _mediator.Send(
+            new RetryNotificationCommand(id, request.Reason), cancellationToken);
+
+        if (!result.IsSuccess)
+        {
+            if (result.Error!.Contains("not found", StringComparison.OrdinalIgnoreCase))
+                return NotFound(ApiResponse<object>.Fail(result.Error!));
+
+            return BadRequest(ApiResponse<object>.Fail(result.Error!));
+        }
+
+        return Ok(ApiResponse<object>.Ok(
+            new { id = result.Value }, "Notification retry queued"));
     }
 
     #region Logging

@@ -96,4 +96,16 @@ public class PaymentRepository : BaseRepository<Payment>, IPaymentRepository
 
     public async Task<int> CountByStatusBeforeAsync(PaymentStatus status, DateTime initiatedBefore, CancellationToken cancellationToken = default) =>
         await DbSet.CountAsync(p => p.Status == status && p.InitiatedAt < initiatedBefore, cancellationToken);
+
+    public async Task<IReadOnlyList<Payment>> GetCapturedInRangeAsync(
+        DateTime from, DateTime to, CancellationToken cancellationToken = default) =>
+        await DbSet
+            .AsNoTracking()
+            .Where(p =>
+                (p.Status == PaymentStatus.Captured || p.Status == PaymentStatus.Refunded)
+                && p.CapturedAt != null
+                && p.CapturedAt >= from
+                && p.CapturedAt <= to)
+            .OrderBy(p => p.CapturedAt)
+            .ToListAsync(cancellationToken);
 }

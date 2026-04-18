@@ -31,6 +31,7 @@ public enum AdminAction
     PaymentReconciled = 41,
     ReconciliationReportGenerated = 42,
     ReconciliationItemResolved = 43,
+    SettlementUploaded = 44,
 
     // ── Credit Assessment ─────────────────────────────────────────────────────
     CreditScoreOverridden = 50,

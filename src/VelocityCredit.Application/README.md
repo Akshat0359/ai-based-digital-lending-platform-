@@ -1074,3 +1074,11 @@ Validation → Idempotency → Transaction → AdminAudit → Performance → Ha
 - For **create operations** where `TargetEntityId == Guid.Empty`, extracts the entity ID from `Result<Guid>` responses
 - Creates `AdminAuditLog` entries on success
 - On failure, uses `IServiceScopeFactory` to persist failure logs in a separate DI scope with `CancellationToken.None` (survives both transaction rollback and request cancellation)
+
+### Admin Handlers — recent hardening
+
+- `BatchReviewApplicationsCommand` returns `Result<BatchReviewResultDto>` with real per-item outcomes (`Results[].Success` + `ErrorMessage`). The `ApplicationDecision` enum includes `ApproveWithConditions`; `BatchReviewItem.Conditions` (string) is forwarded to `LoanApplication.Approve(..., conditions: ...)` when that decision is used and is required to be non-empty.
+- `GetAdminAuditLogsQueryHandler` pushes `EntityId` and `Severity` filters into the repository. `Severity` is expanded to a matching `AdminAction` set via `AdminActionCatalogue` so SQL paging + total counts stay consistent with the applied filters. Admin display fields are batch-loaded through `IUserRepository.GetByIdsAsync` (no more per-row N+1).
+- `ResolveReconciliationItemCommand` returns `Result<ResolveReconciliationItemResultDto>` populated from the persisted entity state so API responses always reflect saved values.
+- `RequestInfoCommandHandler` only sends a notification when a real `ApplicationUser` id can be resolved for the borrower; otherwise `NotificationSent=false` and a warning is logged.
+- `UploadSettlementCommand` uses a dedicated `AdminAction.SettlementUploaded` audit action (separate from `ReconciliationReportGenerated`).

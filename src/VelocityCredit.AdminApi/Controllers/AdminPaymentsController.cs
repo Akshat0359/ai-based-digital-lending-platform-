@@ -1,4 +1,5 @@
 using VelocityCredit.AdminApi.Authorization;
+using VelocityCredit.Application.Admin.Commands.Reconciliation;
 using VelocityCredit.Application.Payments.Commands;
 using VelocityCredit.Application.Payments.Queries;
 using VelocityCredit.Contracts.Common;
@@ -144,10 +145,6 @@ public partial class AdminPaymentsController : ControllerBase
     /// <response code="200">Payment reconciled.</response>
     /// <response code="400">Validation error.</response>
     /// <response code="404">Payment not found.</response>
-    /// <remarks>
-    /// TODO: Implement ReconcilePaymentCommand in the Application layer.
-    /// This endpoint is stubbed pending the reconciliation command handler.
-    /// </remarks>
     [HttpPost("{id:guid}/reconcile")]
     [Authorize(Policy = AdminPolicyNames.Payments.Reconcile)]
     [ProducesResponseType(typeof(ApiResponse<PaymentDetailDto>), StatusCodes.Status200OK)]
@@ -160,13 +157,26 @@ public partial class AdminPaymentsController : ControllerBase
     {
         LogReconcilingPayment(id, request.Status);
 
-        // TODO: Replace with ReconcilePaymentCommand when implemented.
-        // var command = new ReconcilePaymentCommand(id, request.Status, request.Notes);
-        // var result = await _mediator.Send(command, cancellationToken);
+        var command = new ReconcilePaymentCommand(id, request.Status, request.Notes);
+        var result = await _mediator.Send(command, cancellationToken);
 
-        _ = cancellationToken; // Suppress unused parameter warning until command is implemented
-        return BadRequest(ApiResponse<object>.Fail(
-            "Manual reconciliation is not yet implemented. A ReconcilePaymentCommand handler is required."));
+        if (!result.IsSuccess)
+        {
+            if (result.Error!.Contains("not found", StringComparison.OrdinalIgnoreCase))
+                return NotFound(ApiResponse<object>.Fail(result.Error!));
+
+            return BadRequest(ApiResponse<object>.Fail(result.Error!));
+        }
+
+        var detail = await _mediator.Send(new GetPaymentByIdQuery(id), cancellationToken);
+        if (!detail.IsSuccess)
+        {
+            return Ok(ApiResponse<object>.Ok(
+                new { id = result.Value }, "Payment reconciled successfully"));
+        }
+
+        return Ok(ApiResponse<PaymentDetailDto>.Ok(
+            detail.Value!, "Payment reconciled successfully"));
     }
 
     #region Logging

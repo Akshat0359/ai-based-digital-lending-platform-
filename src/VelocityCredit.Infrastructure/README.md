@@ -926,3 +926,12 @@ Registered via `AddPhase5HealthChecks()` and exposed at `/health` alongside Phas
 | `velocity.admin.user.status_toggle` | Counter | User enable/disable actions |
 | `velocity.admin.export.generated` | Counter | Export files generated (tagged: type) |
 
+
+### AuditLogArchiveJob — durability notes
+
+- Each batch is flushed through `StreamWriter → GZipStream → FileStream` and then `FileStream.Flush(flushToDisk: true)` is called **before** the batch's rows are deleted from `AdminAuditLogs`. This guarantees deleted audit rows are always durably persisted in the gzip archive, even if the process is interrupted between writing and deleting.
+- Archive filenames include ticks and a short GUID suffix (`admin-audit-{yyyyMMddHHmmss}-{ticks}-{8-hex}.csv.gz`) so concurrent or same-second invocations cannot collide with `FileMode.CreateNew`.
+
+### IUserRepository.GetByIdsAsync
+
+- Added to support batch user lookups (e.g., from the admin audit-log query handler) and avoid N+1 patterns. Only returns users that exist; missing ids are silently skipped.
