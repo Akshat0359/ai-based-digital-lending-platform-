@@ -64,14 +64,14 @@
 </td>
 <td>
 
-Ingests **CSV / XLS / PDF** bank statements, parses rows with `CsvHelper` / `EPPlus` / `PdfPig`, normalizes dates, merchants and amounts, deduplicates, and categorizes each row into one of **30 categories** using OpenAI GPT‑5.4 Nano (with a keyword‑rule fallback when the API key is absent).
+Ingests **CSV** bank statements, parses rows with `CsvHelper`, normalizes dates, merchants and amounts, deduplicates, and categorizes each row into one of **30 categories** using OpenAI GPT‑5.4 Nano (with a keyword‑rule fallback when the API key is absent). XLS/PDF ingestion is tracked as a future enhancement.
 
 </td>
 <td>
 
-`VelocityCredit.Infrastructure/Analytics/*`<br/>
-`OpenAiTransactionCategorizationService`<br/>
-`TransactionCategorizationEngine`
+`src/VelocityCredit.Infrastructure/Parsers/CsvTransactionParser.cs`<br/>
+`src/VelocityCredit.Infrastructure/AI/Services/OpenAiTransactionCategorizationService.cs`<br/>
+`src/VelocityCredit.Application/Analytics/TransactionCategorizationEngine.cs`
 
 </td>
 </tr>
@@ -88,8 +88,8 @@ Aggregates categorized transactions into a **monthly Income / Expense / Savings*
 </td>
 <td>
 
-`Application/Analytics/*`<br/>
-`Domain/Entities/Analytics/SmartStatement.cs`
+`src/VelocityCredit.Application/Analytics/*`<br/>
+`src/VelocityCredit.Domain/Entities/Analytics/FinancialStatement.cs`
 
 </td>
 </tr>
@@ -106,8 +106,8 @@ Aggregates categorized transactions into a **monthly Income / Expense / Savings*
 </td>
 <td>
 
-`Infrastructure/AI/Onnx/*`<br/>
-`Application/AI/Features/*`<br/>
+`src/VelocityCredit.Infrastructure/AI/Services/Onnx*.cs`<br/>
+`src/VelocityCredit.Application/AI/*`<br/>
 `src/VelocityCredit.Api/Controllers/Ai*.cs`
 
 </td>
@@ -120,13 +120,13 @@ Aggregates categorized transactions into a **monthly Income / Expense / Savings*
 </td>
 <td>
 
-A **Semantic Kernel** chatbot powered by **OpenAI GPT‑5.4 Nano** (API key required). Plugins call real MediatR handlers — EMI Calculator, FAQ, and **Borrower Profile** (their active loans, latest AI score, documents).
+A **Semantic Kernel** chatbot powered by **OpenAI GPT‑5.4 Nano** (API key required). Plugins call real MediatR handlers — **EMI Calculator**, **FAQ**, **Loan Product**, **Eligibility**, and **Borrower Profile** (their active loans, latest AI score, documents).
 
 </td>
 <td>
 
-`Infrastructure/AI/Chatbot/*`<br/>
-`Api/Controllers/ChatbotController.cs`
+`src/VelocityCredit.Infrastructure/AI/Chatbot/**`<br/>
+`src/VelocityCredit.Api/Controllers/ChatbotController.cs`
 
 </td>
 </tr>
@@ -143,9 +143,9 @@ A **Semantic Kernel** chatbot powered by **OpenAI GPT‑5.4 Nano** (API key requ
 </td>
 <td>
 
-`Application/Analytics/Events/TransactionLogParsedEvent.cs`<br/>
-`Application/Analytics/Events/RunAiAssessmentsOnParsedLogHandler.cs`<br/>
-`Application/Common/Behaviors/*`
+`src/VelocityCredit.Application/Analytics/Events/TransactionLogParsedEvent.cs`<br/>
+`src/VelocityCredit.Application/Analytics/Events/RunAiAssessmentsOnParsedLogHandler.cs`<br/>
+`src/VelocityCredit.Application/Common/Behaviors/*`
 
 </td>
 </tr>
@@ -179,9 +179,9 @@ The app is wired together with **event‑driven MediatR orchestration** rather t
   │ Application) │   │              │   │              │   │              │
   └──────────────┘   └──────────────┘   └──────────────┘   └──────────────┘
 
-  Cross-cutting MediatR behaviors (Api + AdminApi):
-    ValidationBehavior · TransactionBehavior · IdempotencyBehavior
-    PerformanceBehavior · AdminAuditBehaviour
+  Cross-cutting MediatR behaviors:
+    Shared (Api + AdminApi): Validation · Transaction · Idempotency · Performance
+    AdminApi only:           AdminAudit (audit trail for admin commands)
   Observability:
     OpenTelemetry spans · Aspire Dashboard · /health/ai · Polly retries
 ```
@@ -253,15 +253,15 @@ Random Forest · Pipeline‑calibrated
 | **Dataset** | CreditRiskModelling CIBIL — ~50K Indian records (Kaggle) |
 | **Target** | `Approved_Flag ∈ {P1,P2,P3,P4}` → default (P3/P4) vs non‑default (P1/P2) |
 | **Why no CIBIL as input?** | Avoids data leakage — CIBIL itself encodes repayment history, which **is** the target. VelocityCredit *computes* the score rather than consuming it. |
-| **Output** | Probability of default (PD) → mapped to a 300–900 Velocity Credit score |
+| **Output** | Probability of default (PD) → mapped to a **0–1000** VelocityScore (`(1 − PD) × 1000`, see `CreditAssessment.SetScoringResult`) |
 
 **How it is used in the project:** when a borrower submits a loan application, the orchestrator extracts **9 features** (age, employment, income, existing EMIs, delinquencies, …) from the borrower profile + smart statement, invokes the ONNX session via `OnnxCreditScoringService`, persists a `CreditAssessment` **linked to the `LoanApplicationId`**, and the `RiskFactorDeriver` populates human‑readable risk factors + improvement suggestions.
 
 ```csharp
 // Orchestrated through GetCreditScoreQuery → GetCreditScoreQueryHandler
-var features = _featureMapper.MapToCreditScoring(borrower, smartStatement);
+var features  = _featureMapper.MapToCreditScoring(borrower, smartStatement);
 var pd        = await _creditScoring.PredictAsync(features);   // ONNX call
-var cibilLike = _scoreMapper.ToCibilScale(pd);                  // 300–900
+var velocity  = _scoreMapper.ToVelocityScale(pd);               // 0–1000 scale
 assessment.LinkToApplication(request.LoanApplicationId);
 assessment.SetRiskFactors(_riskFactorDeriver.Derive(features, pd));
 ```
@@ -269,12 +269,31 @@ assessment.SetRiskFactors(_riskFactorDeriver.Derive(features, pd));
 **Example request → response:**
 ```http
 POST /api/v1/ai/credit-score
-{ "borrowerId": "…", "loanApplicationId": "…", "loanAmount": 500000, "tenureMonths": 36 }
+{
+  "borrowerId":        "…",
+  "loanProductId":     "…",
+  "loanApplicationId": "…",
+  "loanAmount":        500000,
+  "tenureMonths":      36,
+  "proposedEmi":       17088
+}
 
 200 OK
-{ "score": 742, "band": "Good", "probabilityOfDefault": 0.081,
-  "riskFactors": ["high_existing_emi_ratio"],
-  "improvementSuggestions": ["Close dormant credit cards to lower utilization"] }
+{
+  "success": true,
+  "message": "Credit score assessed successfully",
+  "data": {
+    "assessmentId":         "…",
+    "velocityScore":        742,                   // 0–1000
+    "riskLevel":            "Low",
+    "defaultProbability":   0.081,                 // admin-only field
+    "approvalProbability":  0.78,
+    "riskFactors":          ["high_existing_emi_ratio"],
+    "improvementSuggestions":["Close dormant credit cards to lower utilization"],
+    "modelVersion":         "v1.0",
+    "assessedAt":           "2026-04-18T19:46:47Z"
+  }
+}
 ```
 
 Retrieve the latest assessment:
@@ -303,9 +322,38 @@ GET  /api/v1/ai/credit-score/application/{applicationId}
 GET /api/v1/ai/recommendations/{borrowerId}
 
 200 OK
-{ "recommendedProduct": "Business", "confidence": 0.71,
-  "alternatives": [ {"product":"Personal","confidence":0.22} ],
-  "suggestedTenureMonths": 36, "suggestedRate": 14.5 }
+{
+  "success": true,
+  "message": "Recommendations retrieved successfully",
+  "data": {
+    "borrowerId": "…",
+    "recommendations": [
+      {
+        "loanProductId":      "…",
+        "productCode":        "BUSINESS",
+        "productName":        "Business Growth Loan",
+        "probability":        0.71,
+        "isEligible":         true,
+        "reasoning":          "Strong savings rate and business income signals",
+        "minAmount":          100000,
+        "maxAmount":          2000000,
+        "interestRateRange":  "13.5%–16.0%"
+      },
+      {
+        "loanProductId":      "…",
+        "productCode":        "PERSONAL",
+        "productName":        "Personal Loan",
+        "probability":        0.22,
+        "isEligible":         true,
+        "minAmount":          50000,
+        "maxAmount":          1000000,
+        "interestRateRange":  "14.0%–18.0%"
+      }
+    ],
+    "generatedAt": "2026-04-18T19:46:47Z",
+    "expiresAt":   "2026-04-25T19:46:47Z"
+  }
+}
 ```
 
 ---
@@ -329,11 +377,25 @@ GET  /api/v1/ai/anomalies/{borrowerId}?status=open
 POST /api/v1/ai/anomalies/{alertId}/dismiss
 
 200 OK
-{ "flaggedCount": 3,
-  "alerts": [
-    { "txnId": "…", "score": 0.94, "reason": "Amount 18× monthly avg, new merchant",
-      "category": "Entertainment", "shapTopFeatures": ["amt_zscore","merchant_novelty"] }
-  ]}
+{
+  "success": true,
+  "message": "Anomaly alerts retrieved successfully",
+  "data": [
+    {
+      "id":                "6f5b7c2e-8c44-4f4d-9c4f-1d2e3a4b5c6d",
+      "alertType":         "SpendingSpike",
+      "severity":          "High",
+      "title":             "Unusual spending spike detected",
+      "description":       "Transaction is 18× the borrower's monthly average.",
+      "anomalyScore":      0.94,
+      "transactionRecordId":"…",
+      "transactionDate":   "2026-04-12T11:02:00Z",
+      "transactionAmount": 124500,
+      "status":            "Open",
+      "detectedAt":        "2026-04-12T11:02:04Z"
+    }
+  ]
+}
 ```
 
 ---
@@ -355,9 +417,26 @@ POST /api/v1/ai/anomalies/{alertId}/dismiss
 GET /api/v1/ai/financial-health/{borrowerId}
 
 200 OK
-{ "band": "Good", "score": 0.78,
-  "signals": { "savingsRate": 0.22, "debtToIncome": 0.31, "expenseVolatility": 0.11 },
-  "advice": ["Increase emergency fund to 6× monthly expense"] }
+{
+  "success": true,
+  "message": "Financial health assessment retrieved successfully",
+  "data": {
+    "borrowerId":              "…",
+    "healthCategory":          "Good",
+    "healthScore":             78,                 // 0–100
+    "delinquencyProbability":  0.12,               // 0.0–1.0
+    "savingsRate":             0.22,
+    "dtiRatio":                0.31,
+    "recommendations":         ["Increase emergency fund to 6× monthly expense"],
+    "topRiskFactors": [
+      { "feature": "debt_to_income", "contribution": 0.18, "description": "High debt-to-income ratio" },
+      { "feature": "emergency_fund", "contribution": 0.09, "description": "Low emergency savings"     }
+    ],
+    "modelVersion": "v3.0",
+    "thresholdsUsed": { "healthyMax": 0.10, "atRiskMax": 0.50 },
+    "assessedAt":    "2026-04-18T19:46:47Z"
+  }
+}
 ```
 
 ---
@@ -433,10 +512,19 @@ export AI__OpenAI__ApiKey="sk-your-openai-key-here"
 
 ```http
 GET /health/ai
-{ "openAi": "Healthy",
-  "onnxModels": { "creditScoring":"Healthy", "loanRecommendation":"Healthy",
-                  "anomalyDetection":"Healthy", "financialHealth":"Healthy" },
-  "chatbot": "Healthy" }
+
+{
+  "status": "Healthy",
+  "checks": [
+    { "name": "openai",                   "status": "Healthy" },
+    { "name": "onnx.creditScoring",       "status": "Healthy" },
+    { "name": "onnx.loanRecommendation",  "status": "Healthy" },
+    { "name": "onnx.anomalyDetection",    "status": "Healthy" },
+    { "name": "onnx.financialHealth",     "status": "Healthy" },
+    { "name": "chatbot",                  "status": "Healthy" }
+  ],
+  "totalDuration": "00:00:00.0123456"
+}
 ```
 
 📖 Full spec: **[`docs/gap-analysis/GAP_04_AI_CHATBOT_OPENAI.md`](docs/gap-analysis/GAP_04_AI_CHATBOT_OPENAI.md)**

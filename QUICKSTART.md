@@ -9,7 +9,7 @@
 [![OpenAI](https://img.shields.io/badge/OpenAI-GPT--5.4_Nano-412991?style=flat-square&logo=openai&logoColor=white)](#-3-configure-the-openai-api-key-chatbot--categorization)
 [![ONNX](https://img.shields.io/badge/ONNX-4_models-005CED?style=flat-square&logo=onnx&logoColor=white)](#-6-run-the-four-ai-models)
 
-**[🛠 Prerequisites](#-1-prerequisites)** · **[🚀 Run](#-4-run-the-whole-stack)** · **[📥 Log Analyzer](#-5-upload--analyze-a-bank-statement)** · **[🧠 Models](#-6-run-the-four-ai-models)** · **[💬 Chatbot](#-7-talk-to-the-chatbot)** · **[🔗 Orchestration](#-8-trigger-the-full-orchestration)** · **[🩺 Troubleshoot](#-troubleshooting)**
+**[🛠 Prerequisites](#-1-prerequisites)** · **[🚀 Run](#-4-run-the-whole-stack)** · **[📥 Log Analyzer](#-5-upload--analyze-a-bank-statement)** · **[🧠 Models](#-6-run-the-four-ai-models)** · **[💬 Chatbot](#-7-talk-to-the-chatbot)** · **[🔗 Orchestration](#-8-how-the-orchestration-is-triggered)** · **[🩺 Troubleshoot](#-troubleshooting)**
 
 </div>
 
@@ -161,7 +161,7 @@ This is the **Log Analyzer → Smart Statement** flow — steps 1–3 of the orc
 ### 🖱️ From the UI
 1. Register / log in at the Web endpoint
 2. Go to **Analytics → Upload Statement**
-3. Drop a `.csv`, `.xls(x)`, or `.pdf` bank statement
+3. Drop a `.csv` bank statement (**CSV is the only supported format today** — see _Future Models_ in `docs/PRESENTATION_OUTLINE.md` for XLS/PDF on the roadmap)
 4. Watch the pipeline:
    - ✅ Parsed *(N rows)*
    - ✅ Categorized *(30 categories · GPT‑5.4 Nano or rule fallback)*
@@ -179,9 +179,18 @@ Content-Type: multipart/form-data
 
 file=@statement.csv
 
-200 OK
-{ "transactionLogId": "…", "status": "Parsed",
-  "recordCount": 142 }
+201 Created
+{
+  "success": true,
+  "message": "Statement uploaded and parsed",
+  "data": {
+    "id": "…",
+    "fileName": "statement.csv",
+    "recordCount": 142,
+    "parseStatus": "Parsed",
+    "bankName": "HDFC"
+  }
+}
 ```
 
 > 🔔 Under the hood, a successful upload publishes `TransactionLogParsedEvent`, which fans out to **anomaly detection** and **financial health** automatically.
@@ -190,12 +199,29 @@ file=@statement.csv
 GET /api/v1/analytics/logs/{logId}/statement
 
 200 OK
-{ "income": 82500, "expenses": 64320, "savings": 18180,
-  "topCategories": [
-    {"category":"Groceries","amount":12400},
-    {"category":"Rent","amount":22000}],
-  "recurringPayments": [ … ] }
+{
+  "success": true,
+  "data": {
+    "id": "…",
+    "transactionLogId": "…",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-03-31",
+    "totalIncome": 82500,
+    "totalExpenses": 64320,
+    "netSavings": 18180,
+    "savingsRate": 0.22,
+    "averageMonthlyIncome": 27500,
+    "averageMonthlyExpenses": 21440,
+    "incomeBreakdown":   "[{\"category\":\"Salary\",\"amount\":78000}]",
+    "expenseBreakdown":  "[{\"category\":\"Rent\",\"amount\":22000},{\"category\":\"Groceries\",\"amount\":12400}]",
+    "monthlyTrends":     "[{\"month\":\"2026-01\",\"income\":27500,\"expenses\":21440,\"savings\":6060}]",
+    "topExpenseCategories": "[{\"category\":\"Rent\",\"amount\":22000}]",
+    "transactionCount": 142
+  }
+}
 ```
+
+> The JSON-string fields (`incomeBreakdown`, `monthlyTrends`, …) are persisted as serialized JSON strings — deserialize them client-side to render charts.
 
 ```http
 GET /api/v1/analytics/logs/{logId}/income
@@ -251,14 +277,16 @@ curl https://localhost:<api>/health/ai
 ```
 ```json
 {
-  "openAi": "Healthy",
-  "onnxModels": {
-    "creditScoring": "Healthy",
-    "loanRecommendation": "Healthy",
-    "anomalyDetection": "Healthy",
-    "financialHealth": "Healthy"
-  },
-  "chatbot": "Healthy"
+  "status": "Healthy",
+  "checks": [
+    { "name": "openai",             "status": "Healthy" },
+    { "name": "onnx.creditScoring", "status": "Healthy" },
+    { "name": "onnx.loanRecommendation", "status": "Healthy" },
+    { "name": "onnx.anomalyDetection",   "status": "Healthy" },
+    { "name": "onnx.financialHealth",    "status": "Healthy" },
+    { "name": "chatbot",            "status": "Healthy" }
+  ],
+  "totalDuration": "00:00:00.0123456"
 }
 ```
 
@@ -295,10 +323,14 @@ POST /api/v1/chatbot/message
 
 200 OK
 {
-  "conversationId": "…",
-  "reply": "Your EMI would be ₹17,088…",
-  "toolsUsed": ["calculate_emi"],
-  "tokensUsed": 142
+  "success": true,
+  "message": "Chat response generated successfully",
+  "data": {
+    "conversationId": "…",
+    "message": "Your EMI would be ₹17,088…",
+    "toolsUsed": ["calculate_emi"],
+    "timestamp": "2026-04-18T19:46:47Z"
+  }
 }
 ```
 
@@ -407,9 +439,9 @@ With Aspire, every port is dynamic — always check the **Aspire Dashboard** (ht
 |---|---|
 | Aspire Dashboard | `http://localhost:15001` |
 | Web App (borrower) | Click **web** in dashboard |
-| Admin Web | Click **adminweb** in dashboard |
+| Admin Web | Click **admin-web** in dashboard |
 | Borrower API (Scalar docs) | Click **api** → append `/scalar/v1` |
-| Admin API (Scalar docs) | Click **adminapi** → append `/scalar/v1` |
+| Admin API (Scalar docs) | Click **admin-api** → append `/scalar/v1` |
 | AI Chatbot | `/ai/chat` on the Web endpoint |
 | Log Analyzer | `/analytics/upload` on the Web endpoint |
 

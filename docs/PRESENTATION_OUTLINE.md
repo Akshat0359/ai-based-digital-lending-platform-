@@ -63,9 +63,9 @@
 
 ### Slide 6 · The Log Analyzer
 - **Visual:** Screenshot of **Upload Statement** page (UI) + pipeline widget *Parsed → Categorized → Smart Statement*.
-- **Source in repo:** `docs/gap-analysis/GAP_01_TRANSACTION_LOG_ANALYZER.md`, `OpenAiTransactionCategorizationService`.
+- **Source in repo:** `docs/gap-analysis/GAP_01_TRANSACTION_LOG_ANALYZER.md`, `src/VelocityCredit.Infrastructure/Parsers/CsvTransactionParser.cs`, `src/VelocityCredit.Infrastructure/AI/Services/OpenAiTransactionCategorizationService.cs`.
 - **Talking points:**
-  - CSV / XLS / PDF parsers (`CsvHelper`, `EPPlus`, `PdfPig`).
+  - **CSV** parser today (`CsvHelper`); XLS/PDF ingestion is on the roadmap (Slide 18 · *Future Models*).
   - 30‑category GPT‑5.4 Nano classifier with rule‑based fallback.
   - Dedup · merchant normalization · recurring payment detection.
 
@@ -83,7 +83,7 @@
   - `docs/gap-analysis/GAP_05_ORCHESTRATION_DESIGN.md`
 - **Talking points:**
   - We use **event-driven MediatR orchestration**, not a monolithic orchestrator class. The upload handler publishes `TransactionLogParsedEvent`; `RunAiAssessmentsOnParsedLogHandler` fans it out to anomaly + financial health.
-  - Cross-cutting behaviors wrap every command: `Validation`, `Transaction`, `Idempotency`, `Performance`, `AdminAudit`.
+  - Cross-cutting MediatR behaviors are composed **per host**: `Validation`, `Transaction`, `Idempotency`, and `Performance` are registered in both Api and AdminApi; `AdminAudit` is AdminApi-only.
   - Full observability in the Aspire Dashboard (every handler is a span, correlation id from `CorrelationIdProvider`).
   - Graceful degradation: OpenAI down → keyword fallback; ONNX missing → `/health/ai` Degraded; AI fan-out failures are **logged, never propagated**, so uploads never roll back.
 
@@ -98,7 +98,7 @@ Each model gets **one slide** with the same layout:
 ### Slide 9 · Model 1 — Credit Scoring 🎯
 - **Algorithm:** LightGBM binary classifier
 - **Dataset:** CreditRiskModelling CIBIL (~50K Indian records, Kaggle)
-- **Output:** Probability of default → 300–900 Velocity Credit score
+- **Output:** Probability of default → **0–1000 VelocityScore** (`(1 − PD) × 1000`)
 - **Design:** CIBIL excluded as a feature (data‑leakage avoidance) · sentinel `-99999` imputed · 9 features aligned to `CreditScoringFeatures` DTO.
 - **How it helps:** Drives the decision matrix — approve / manual review / reject.
 - **Source in repo:** `Phase_4_1_Credit_Scoring_Model_Training.ipynb`, `credit_scoring_v1.onnx`.
@@ -138,7 +138,7 @@ Each model gets **one slide** with the same layout:
 ## 💬 Act 4 — The Chatbot (Slides 14–15)
 
 ### Slide 14 · The AI Chatbot — GPT‑5.4 Nano + Semantic Kernel
-- **Visual:** Split screen — chat UI on the left with sample conversation; right side shows the three plugins as cards.
+- **Visual:** Split screen — chat UI on the left with sample conversation; right side shows the **five** plugins as cards (EMI Calculator · FAQ · Borrower Profile · Loan Product · Eligibility).
 - **Talking points:**
   - LLM: **OpenAI GPT‑5.4 Nano** (API key required; shared with GPT categorization).
   - Orchestrated with **Microsoft Semantic Kernel**, automatic function calling.
