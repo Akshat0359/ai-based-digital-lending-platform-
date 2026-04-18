@@ -47,4 +47,12 @@ public interface IAiApiClient
     Task<ApiResponse<FinancialHealthResponseDto>> GetFinancialHealthAsync(
         Guid borrowerId,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Gets the non-sensitive AI configuration snapshot used by the Blazor UI
+    /// to render friendly degradation banners when the chatbot is in FAQ
+    /// fallback mode or ONNX models are unavailable.
+    /// </summary>
+    Task<ApiResponse<AiStatusDto>> GetStatusAsync(
+        CancellationToken cancellationToken = default);
 }

@@ -75,4 +75,9 @@ public sealed class AiApiClient : ApiClientServiceBase, IAiApiClient
         CancellationToken cancellationToken = default)
         => GetAsync<FinancialHealthResponseDto>(
             $"financial-health/{borrowerId}", cancellationToken);
+
+    /// <inheritdoc/>
+    public Task<ApiResponse<AiStatusDto>> GetStatusAsync(
+        CancellationToken cancellationToken = default)
+        => GetAsync<AiStatusDto>("status", cancellationToken);
 }

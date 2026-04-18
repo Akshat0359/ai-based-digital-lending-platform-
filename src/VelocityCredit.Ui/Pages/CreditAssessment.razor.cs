@@ -22,6 +22,11 @@ public partial class CreditAssessment : ComponentBase
     private bool isScoring;
     private string? errorMessage;
     private string? scoringError;
+    private AiStatusDto? aiStatus;
+
+    /// <summary>True when ONNX models are missing — we hide "Generate Score" and show a banner.</summary>
+    private bool IsCreditScoringOffline =>
+        aiStatus is not null && !aiStatus.OnnxModelsReady;
 
     private Guid selectedProductId;
     private decimal loanAmount = 500_000;
@@ -48,7 +53,28 @@ public partial class CreditAssessment : ComponentBase
     /// <inheritdoc/>
     protected override async Task OnInitializedAsync()
     {
-        await Task.WhenAll(LoadProfileAndAssessmentAsync(), LoadProductsAsync());
+        await Task.WhenAll(
+            LoadProfileAndAssessmentAsync(),
+            LoadProductsAsync(),
+            LoadAiStatusAsync());
+    }
+
+    private async Task LoadAiStatusAsync()
+    {
+        try
+        {
+            var response = await AiApiClient.GetStatusAsync();
+            if (response.Success && response.Data is not null)
+            {
+                aiStatus = response.Data;
+            }
+        }
+        catch
+        {
+            // Best-effort only — we'd rather render the page without the banner
+            // than block on a transient status-check failure.
+            aiStatus = null;
+        }
     }
 
     private async Task LoadProfileAndAssessmentAsync()

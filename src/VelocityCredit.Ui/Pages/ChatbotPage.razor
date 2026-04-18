@@ -78,6 +78,17 @@
 
                 @* Messages Area *@
                 <div style="flex: 1; overflow-y: auto; padding: 16px;">
+                    @if (IsFaqFallback)
+                    {
+                        @* Friendly degradation banner — see docs/readiness/06_AI_AND_CONFIGURATION.md §2.2 *@
+                        <MudAlert Severity="Severity.Warning" Class="mb-3" Icon="@Icons.Material.Filled.Info"
+                                  aria-label="Chatbot fallback mode">
+                            <strong>VeloBot is running in offline FAQ mode.</strong>
+                            You can still ask about loan products, EMI calculations, and eligibility,
+                            but free-form conversational answers are temporarily unavailable.
+                        </MudAlert>
+                    }
+
                     @if (!string.IsNullOrEmpty(errorMessage))
                     {
                         <MudAlert Severity="Severity.Error" Class="mb-3" ShowCloseIcon="true"

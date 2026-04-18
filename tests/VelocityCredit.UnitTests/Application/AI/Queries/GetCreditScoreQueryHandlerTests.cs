@@ -9,6 +9,7 @@ using VelocityCredit.Application.Abstractions.Repositories.AI;
 using VelocityCredit.Application.Abstractions.Repositories.Lending;
 using VelocityCredit.Domain.Entities.AI;
 using VelocityCredit.Domain.Entities.Lending;
+using VelocityCredit.Domain.Enums;
 using VelocityCredit.Domain.ValueObjects;
 using Xunit;
 
@@ -74,6 +75,14 @@ public class GetCreditScoreQueryHandlerTests
             .ReturnsAsync(application);
         applicationRepo.Setup(x => x.UpdateAsync(application, It.IsAny<byte[]>(), It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask);
+        applicationRepo.Setup(x => x.GetByBorrowerIdAsync(
+                borrowerId, It.IsAny<ApplicationStatus?>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Array.Empty<LoanApplication>(), 0));
+
+        var loanRepo = new Mock<ILoanRepository>();
+        loanRepo.Setup(x => x.GetByBorrowerIdAsync(
+                borrowerId, It.IsAny<LoanStatus?>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Array.Empty<Loan>(), 0));
 
         var assessmentRepo = new Mock<ICreditAssessmentRepository>();
         assessmentRepo.Setup(x => x.AddAsync(It.IsAny<CreditAssessment>(), It.IsAny<CancellationToken>()))
@@ -83,6 +92,7 @@ public class GetCreditScoreQueryHandlerTests
         unitOfWork.SetupGet(x => x.Borrowers).Returns(borrowerRepo.Object);
         unitOfWork.SetupGet(x => x.LoanProducts).Returns(productRepo.Object);
         unitOfWork.SetupGet(x => x.LoanApplications).Returns(applicationRepo.Object);
+        unitOfWork.SetupGet(x => x.Loans).Returns(loanRepo.Object);
         unitOfWork.SetupGet(x => x.CreditAssessments).Returns(assessmentRepo.Object);
         unitOfWork.Setup(x => x.SaveChangesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(1);
 

@@ -20,15 +20,46 @@ public partial class ChatbotPage : ComponentBase
     private bool isSending;
     private string? errorMessage;
     private bool showMobileSidebar;
+    private AiStatusDto? aiStatus;
+
+    /// <summary>True when the chatbot is running from the hard-coded FAQ plugin only.</summary>
+    private bool IsFaqFallback =>
+        string.Equals(aiStatus?.ChatbotMode, "FaqFallback", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Gets or sets the chatbot API client.</summary>
     [Inject]
     public IChatbotApiClient ChatbotApiClient { get; set; } = default!;
 
+    /// <summary>Gets or sets the AI status API client (used for the fallback banner).</summary>
+    [Inject]
+    public IAiApiClient AiApiClient { get; set; } = default!;
+
     /// <inheritdoc/>
     protected override async Task OnInitializedAsync()
     {
-        await LoadConversationsAsync();
+        // Fire both in parallel — neither call blocks the other, and a failure
+        // to fetch the status banner should not prevent the chat from loading.
+        var statusTask = LoadAiStatusAsync();
+        var conversationsTask = LoadConversationsAsync();
+        await Task.WhenAll(statusTask, conversationsTask);
+    }
+
+    private async Task LoadAiStatusAsync()
+    {
+        try
+        {
+            var response = await AiApiClient.GetStatusAsync();
+            if (response.Success && response.Data is not null)
+            {
+                aiStatus = response.Data;
+            }
+        }
+        catch
+        {
+            // Best-effort: if we can't determine status, simply skip the banner
+            // rather than surfacing a confusing error to the user.
+            aiStatus = null;
+        }
     }
 
     private async Task LoadConversationsAsync()
