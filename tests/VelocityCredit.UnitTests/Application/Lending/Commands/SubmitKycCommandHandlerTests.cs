@@ -9,7 +9,7 @@ using VelocityCredit.Domain.Enums;
 using VelocityCredit.UnitTests.TestHelpers.Builders;
 using Xunit;
 
-namespace VelocityCredit.UnitTests.Application.Lending.Commands.BorrowerHandlers;
+namespace VelocityCredit.UnitTests.Application.Lending.Commands;
 
 /// <summary>
 /// Tests for <see cref="SubmitKycCommandHandler"/>. The critical regression
