@@ -1,0 +1,47 @@
+@*
+    "How it works" section: four numbered step cards with scroll reveal.
+*@
+<section id="how-it-works" class="vc-landing-section" aria-labelledby="vc-landing-how-heading">
+    <div class="vc-landing-container">
+        <ScrollReveal>
+            <div class="vc-landing-section-header">
+                <span class="vc-landing-section-eyebrow">How it works</span>
+                <h2 id="vc-landing-how-heading" class="vc-landing-section-title">
+                    From sign-up to disbursement, in four simple steps.
+                </h2>
+                <p class="vc-landing-section-subtitle">
+                    A guided journey designed to remove friction without sacrificing safety or clarity.
+                </p>
+            </div>
+        </ScrollReveal>
+
+        <div class="vc-landing-steps">
+            @foreach (var step in Steps)
+            {
+                <ScrollReveal Delay="step.Delay">
+                    <article class="vc-landing-step">
+                        <div class="vc-landing-step-number" aria-hidden="true">@step.Number</div>
+                        <h3 class="vc-landing-step-title">@step.Title</h3>
+                        <p class="vc-landing-step-desc">@step.Description</p>
+                    </article>
+                </ScrollReveal>
+            }
+        </div>
+    </div>
+</section>
+
+@code {
+    private record StepItem(string Number, string Title, string Description, int Delay);
+
+    private static readonly StepItem[] Steps = new[]
+    {
+        new StepItem("1", "Create your account",
+            "Sign up in under a minute with just your email. No credit card required to explore.", 0),
+        new StepItem("2", "Complete quick KYC",
+            "Verify your identity with our guided paperless flow and unlock your personalized offers.", 100),
+        new StepItem("3", "Pick the right loan",
+            "Compare products, simulate EMIs and choose a plan that fits your goals.", 200),
+        new StepItem("4", "Get funded & track",
+            "Money is disbursed quickly to your account. Manage repayments and insights in one place.", 300)
+    };
+}

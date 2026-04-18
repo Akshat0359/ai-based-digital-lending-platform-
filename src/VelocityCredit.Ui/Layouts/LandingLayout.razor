@@ -1,0 +1,25 @@
+@*
+    Public landing layout.
+    Does NOT render the authenticated MainLayout chrome (drawer, nav menu,
+    account menu). Instead it provides the landing shell: a fixed top nav,
+    the page body and a footer. The landing page opts into this layout via
+    `@layout LandingLayout`.
+*@
+@inherits LayoutComponentBase
+
+<a class="vc-skip-link" href="#main-content">Skip to main content</a>
+
+<MudThemeProvider Theme="@_theme" />
+<MudDialogProvider />
+<MudSnackbarProvider />
+<MudPopoverProvider />
+
+<div class="vc-landing">
+    <LandingNavBar />
+
+    <main id="main-content" role="main" tabindex="-1">
+        @Body
+    </main>
+
+    <LandingFooter />
+</div>

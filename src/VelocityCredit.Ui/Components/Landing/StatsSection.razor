@@ -1,0 +1,46 @@
+@*
+    Animated statistics section. Each stat uses `data-vc-count` so the JS
+    helper (landing.js) animates the number on scroll reveal.
+*@
+<section class="vc-landing-section" aria-labelledby="vc-landing-stats-heading">
+    <div class="vc-landing-container">
+        <ScrollReveal>
+            <div class="vc-landing-section-header">
+                <span class="vc-landing-section-eyebrow">By the numbers</span>
+                <h2 id="vc-landing-stats-heading" class="vc-landing-section-title">
+                    Trusted by borrowers across the country.
+                </h2>
+            </div>
+        </ScrollReveal>
+
+        <div class="vc-landing-stats">
+            @foreach (var stat in Stats)
+            {
+                <ScrollReveal Delay="stat.Delay">
+                    <div class="vc-landing-stat">
+                        <div class="vc-landing-stat-value vc-landing-reveal"
+                             data-vc-count="@stat.Value"
+                             data-vc-count-prefix="@stat.Prefix"
+                             data-vc-count-suffix="@stat.Suffix"
+                             data-vc-count-decimals="@stat.Decimals">
+                            @stat.Prefix@stat.DisplayDefault@stat.Suffix
+                        </div>
+                        <div class="vc-landing-stat-label">@stat.Label</div>
+                    </div>
+                </ScrollReveal>
+            }
+        </div>
+    </div>
+</section>
+
+@code {
+    private record StatItem(string Label, double Value, string Prefix, string Suffix, int Decimals, string DisplayDefault, int Delay);
+
+    private static readonly StatItem[] Stats = new[]
+    {
+        new StatItem("Loans disbursed", 250000, "", "+", 0, "0", 0),
+        new StatItem("Average approval time", 90, "", "s", 0, "0", 80),
+        new StatItem("Customer rating", 4.8, "", "/5", 1, "0", 160),
+        new StatItem("Cities served", 120, "", "+", 0, "0", 240)
+    };
+}

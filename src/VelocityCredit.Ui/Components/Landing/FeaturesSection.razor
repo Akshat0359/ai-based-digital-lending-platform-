@@ -1,0 +1,52 @@
+@*
+    Features section for the landing page. Showcases the main capabilities
+    of VelocityCredit using individually-staggered FeatureCard components.
+*@
+<section id="features" class="vc-landing-section" aria-labelledby="vc-landing-features-heading">
+    <div class="vc-landing-container">
+        <ScrollReveal>
+            <div class="vc-landing-section-header">
+                <span class="vc-landing-section-eyebrow">Why VelocityCredit</span>
+                <h2 id="vc-landing-features-heading" class="vc-landing-section-title">
+                    Everything you need, nothing you don't.
+                </h2>
+                <p class="vc-landing-section-subtitle">
+                    A modern lending experience from application to pay-off, with AI at every step
+                    to help you borrow smarter and repay faster.
+                </p>
+            </div>
+        </ScrollReveal>
+
+        <div class="vc-landing-feature-grid">
+            <FeatureCard Icon="@Icons.Material.Filled.Speed"
+                         Title="Instant credit decisions"
+                         Description="Our AI engine analyses your profile in seconds and returns a real, personalized loan offer &mdash; no lengthy paperwork."
+                         Delay="0" />
+
+            <FeatureCard Icon="@Icons.Material.Filled.Calculate"
+                         Title="Smart EMI calculator"
+                         Description="Plan before you borrow. Model tenure, rates and prepayments with a live, interactive EMI calculator."
+                         Delay="80" />
+
+            <FeatureCard Icon="@Icons.Material.Filled.Insights"
+                         Title="Financial insights"
+                         Description="Upload statements and instantly see spend patterns, savings opportunities and credit-health tips powered by AI."
+                         Delay="160" />
+
+            <FeatureCard Icon="@Icons.Material.Filled.VerifiedUser"
+                         Title="Paperless KYC"
+                         Description="Verify your identity with a guided, secure onboarding flow that takes minutes, not days."
+                         Delay="0" />
+
+            <FeatureCard Icon="@Icons.Material.Filled.AutoMode"
+                         Title="Auto-debit EMIs"
+                         Description="Never miss a payment. Set up recurring auto-debits and get proactive reminders before every cycle."
+                         Delay="80" />
+
+            <FeatureCard Icon="@Icons.Material.Filled.Lock"
+                         Title="Bank-grade security"
+                         Description="Your data is encrypted end-to-end and every transaction is protected with multi-layer authentication."
+                         Delay="160" />
+        </div>
+    </div>
+</section>

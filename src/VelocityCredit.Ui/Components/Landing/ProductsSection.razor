@@ -1,0 +1,54 @@
+@*
+    Showcase of the primary loan products offered by VelocityCredit.
+    Renders informational product cards highlighting key loan details.
+*@
+<section id="products" class="vc-landing-section" aria-labelledby="vc-landing-products-heading">
+    <div class="vc-landing-container">
+        <ScrollReveal>
+            <div class="vc-landing-section-header">
+                <span class="vc-landing-section-eyebrow">Products</span>
+                <h2 id="vc-landing-products-heading" class="vc-landing-section-title">
+                    Loans tailored to every milestone.
+                </h2>
+                <p class="vc-landing-section-subtitle">
+                    Whether it's a big purchase, a dream trip, or a growth push for your business,
+                    we have a product sized just for you.
+                </p>
+            </div>
+        </ScrollReveal>
+
+        <div class="vc-landing-products">
+            @foreach (var p in Products)
+            {
+                <ScrollReveal Delay="p.Delay">
+                    <article class="vc-landing-product">
+                        <span class="vc-landing-product-tag">@p.Tag</span>
+                        <h3 class="vc-landing-product-title">@p.Title</h3>
+                        <p class="vc-landing-product-desc">@p.Description</p>
+                        <div class="vc-landing-product-meta">
+                            <span>@p.Rate</span>
+                            <span>@p.Tenure</span>
+                        </div>
+                    </article>
+                </ScrollReveal>
+            }
+        </div>
+    </div>
+</section>
+
+@code {
+    private record ProductItem(string Tag, string Title, string Description, string Rate, string Tenure, int Delay);
+
+    private static readonly ProductItem[] Products = new[]
+    {
+        new ProductItem("Personal", "Personal Loan",
+            "Flexible, unsecured credit for whatever life throws your way — weddings, travel or urgent bills.",
+            "From 9.9% p.a.", "Up to 60 months", 0),
+        new ProductItem("Business", "Business Loan",
+            "Working capital to help your business grow, with fast disbursal and transparent pricing.",
+            "From 12.5% p.a.", "Up to 48 months", 100),
+        new ProductItem("Education", "Education Loan",
+            "Invest in yourself. Finance tuition, living costs and more, with a flexible repayment grace period.",
+            "From 8.5% p.a.", "Up to 84 months", 200)
+    };
+}

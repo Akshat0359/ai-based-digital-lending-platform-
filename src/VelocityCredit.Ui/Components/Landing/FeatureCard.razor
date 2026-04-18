@@ -1,0 +1,26 @@
+@*
+    Reusable feature card used inside the features grid.
+*@
+<ScrollReveal Delay="Delay">
+    <article class="vc-landing-feature">
+        <div class="vc-landing-feature-icon" aria-hidden="true">
+            <MudIcon Icon="@Icon" Size="Size.Medium" />
+        </div>
+        <h3 class="vc-landing-feature-title">@Title</h3>
+        <p class="vc-landing-feature-desc">@Description</p>
+    </article>
+</ScrollReveal>
+
+@code {
+    /// <summary>MudBlazor icon shown in the feature badge.</summary>
+    [Parameter, EditorRequired] public string Icon { get; set; } = Icons.Material.Filled.Star;
+
+    /// <summary>Feature title displayed as an h3.</summary>
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+
+    /// <summary>Short description rendered under the title.</summary>
+    [Parameter, EditorRequired] public string Description { get; set; } = string.Empty;
+
+    /// <summary>Optional reveal delay in milliseconds, used to stagger cards in a grid.</summary>
+    [Parameter] public int Delay { get; set; }
+}
