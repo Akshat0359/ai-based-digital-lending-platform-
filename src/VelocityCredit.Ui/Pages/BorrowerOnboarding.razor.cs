@@ -251,7 +251,7 @@ public partial class BorrowerOnboarding : ComponentBase
         var aadhaarResult = await UploadSingleDocumentAsync(borrowerId, DocumentType.Aadhaar, aadhaarFile!);
         if (aadhaarResult is not null)
         {
-            return $"Profile was created, but uploading the Aadhaar document failed: {aadhaarResult}";
+            return $"Profile was created, but uploading the Aadhaar card failed: {aadhaarResult}";
         }
 
         return null;
