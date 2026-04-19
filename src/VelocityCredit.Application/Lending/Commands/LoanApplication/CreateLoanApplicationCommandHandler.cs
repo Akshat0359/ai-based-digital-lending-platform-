@@ -67,12 +67,22 @@ public class CreateLoanApplicationCommandHandler
             RequestedTenureMonths = request.RequestedTenureMonths,
             Purpose = request.Purpose,
             Status = ApplicationStatus.Draft,
-            CurrentStep = 1,
-            LoanProduct = product
+            CurrentStep = 1
         };
 
+        // NOTE: do NOT assign `LoanProduct` / `Borrower` navigation properties here.
+        // Both `product` and `borrower` were loaded with AsNoTracking (detached). If we attach
+        // them via navigation properties before SaveChanges, EF's graph walker marks them as
+        // Added and tries to INSERT them — producing a PRIMARY KEY violation on LoanProducts
+        // (and similar on Borrowers). The FK ids above are sufficient for persistence.
         var created = await _unitOfWork.LoanApplications.AddAsync(application, cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        // Populate navigation properties purely for DTO projection (ProductName/Type, BorrowerName).
+        // This runs after SaveChanges, and the handler returns immediately, so no subsequent
+        // SaveChanges observes the in-memory assignments — the detached entities are never inserted.
+        created.LoanProduct = product;
+        created.Borrower = borrower;
 
         Logger.LogInformation(
             "Loan application {AppNumber} created for Borrower {BorrowerId}",
