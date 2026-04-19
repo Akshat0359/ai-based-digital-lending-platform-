@@ -14,4 +14,6 @@ public enum NotificationType
     AutoDebitSetup = 6,
     AutoDebitFailed = 7,
     StatementParsed = 8,
+    /// <summary>Sent when a borrower's bureau score has just been refreshed.</summary>
+    BureauCheckCompleted = 9,
 }

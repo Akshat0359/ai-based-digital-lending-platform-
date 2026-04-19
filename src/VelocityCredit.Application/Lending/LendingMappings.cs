@@ -35,6 +35,10 @@ internal static class LendingMappings
         MonthlyIncome = b.MonthlyIncome,
         ExistingEmiAmount = b.ExistingEmiAmount,
         CibilScore = b.CibilScore,
+        CibilScoreSource = b.CibilScoreSource,
+        CibilScoreCheckedAtUtc = b.CibilScoreCheckedAtUtc,
+        CibilScoreExpiresAtUtc = b.CibilScoreExpiresAtUtc,
+        CibilScoreProviderReference = b.CibilScoreProviderReference,
         KycStatus = b.KycStatus,
         KycSubmittedAt = b.KycSubmittedAt,
         KycVerifiedAt = b.KycVerifiedAt,
@@ -58,6 +62,9 @@ internal static class LendingMappings
         KycRejectionReason = b.KycRejectionReason,
         MonthlyIncome = b.MonthlyIncome,
         CibilScore = b.CibilScore,
+        CibilScoreSource = b.CibilScoreSource,
+        CibilScoreCheckedAtUtc = b.CibilScoreCheckedAtUtc,
+        CibilScoreExpiresAtUtc = b.CibilScoreExpiresAtUtc,
         CreatedAtUtc = b.CreatedAtUtc,
     };
 

@@ -51,10 +51,14 @@ public class GetCreditScoreQueryHandler
         if (borrower is null || borrower.Id != request.BorrowerId)
             return Result<CreditScoreResponseDto>.Failure("Borrower not found.");
 
-        // 2. Validate CIBIL score
+        // 2. Validate CIBIL score (+ staleness — bureau scores expire).
         if (borrower.CibilScore is null)
             return Result<CreditScoreResponseDto>.Failure(
-                "CIBIL score is not available. Please complete bureau check first.");
+                "CIBIL score is not available. Please run a bureau check first.");
+
+        if (borrower.CibilScoreExpiresAtUtc is DateTime expiresAt && expiresAt <= DateTime.UtcNow)
+            return Result<CreditScoreResponseDto>.Failure(
+                "Your CIBIL score has expired. Please re-run a bureau check to refresh it.");
 
         // 3. Load loan product
         var product = await _unitOfWork.LoanProducts.GetByIdAsync(
