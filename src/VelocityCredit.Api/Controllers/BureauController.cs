@@ -9,6 +9,7 @@ using VelocityCredit.Application.Lending.Commands.Borrower;
 using VelocityCredit.Contracts.Common;
 using VelocityCredit.Contracts.Lending;
 using VelocityCredit.Domain.Enums;
+using VelocityCredit.SharedKernel.Constants;
 
 namespace VelocityCredit.Api.Controllers;
 
@@ -63,7 +64,7 @@ public sealed class BureauController : ControllerBase
         [FromQuery] bool force = false,
         CancellationToken cancellationToken = default)
     {
-        if (force && !User.IsInRole("Admin") && !User.IsInRole("SuperAdmin"))
+        if (force && !User.IsInRole(RoleNames.Administrator) && !User.IsInRole(RoleNames.SuperAdmin))
             return Forbid();
 
         // Resolve the caller's borrower id. The handler also enforces
