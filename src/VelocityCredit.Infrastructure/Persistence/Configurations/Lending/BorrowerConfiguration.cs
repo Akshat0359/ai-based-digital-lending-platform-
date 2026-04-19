@@ -38,6 +38,18 @@ public class BorrowerConfiguration : IEntityTypeConfiguration<Borrower>
         b.Property(x => x.KycRejectionReason).HasMaxLength(1000);
         b.Property(x => x.KycVerifiedBy).HasMaxLength(450);
 
+        // Bureau-score provenance — kept as a string enum conversion so
+        // future source values can be added without re-migrating the column.
+        b.Property(x => x.CibilScoreSource)
+            .HasConversion<string>()
+            .HasMaxLength(32);
+        b.Property(x => x.CibilScoreCheckedAtUtc)
+            .HasColumnType("datetime2");
+        b.Property(x => x.CibilScoreExpiresAtUtc)
+            .HasColumnType("datetime2");
+        b.Property(x => x.CibilScoreProviderReference)
+            .HasMaxLength(100);
+
         // Unique constraints
         b.HasIndex(x => x.UserId).IsUnique();
         b.HasIndex(x => x.PanNumber).IsUnique();

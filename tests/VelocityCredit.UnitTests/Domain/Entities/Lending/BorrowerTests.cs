@@ -203,4 +203,116 @@ public class BorrowerTests
         var dti = income == 0 ? 0m : (borrower.ExistingEmiAmount + newEmi) / borrower.MonthlyIncome;
         dti.Should().BeApproximately(expectedDti, 0.001m);
     }
+
+    // ── ApplyBureauScore ──────────────────────────────────────────────────────
+
+    [Fact]
+    public void ApplyBureauScore_WithValidInputs_SetsAllProvenanceFields()
+    {
+        var borrower = new BorrowerBuilder().Build();
+        var checkedAt = new DateTime(2026, 4, 15, 10, 30, 0, DateTimeKind.Utc);
+
+        borrower.ApplyBureauScore(
+            score: 756,
+            source: BureauScoreSource.Mock,
+            checkedAtUtc: checkedAt,
+            validity: TimeSpan.FromDays(90),
+            providerReference: "MOCK-abc123");
+
+        borrower.CibilScore.Should().Be(756);
+        borrower.CibilScoreSource.Should().Be(BureauScoreSource.Mock);
+        borrower.CibilScoreCheckedAtUtc.Should().Be(checkedAt);
+        borrower.CibilScoreExpiresAtUtc.Should().Be(checkedAt.AddDays(90));
+        borrower.CibilScoreProviderReference.Should().Be("MOCK-abc123");
+    }
+
+    [Theory]
+    [InlineData(299)]
+    [InlineData(901)]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void ApplyBureauScore_WithOutOfBandScore_Throws(int score)
+    {
+        var borrower = new BorrowerBuilder().Build();
+
+        var act = () => borrower.ApplyBureauScore(
+            score,
+            BureauScoreSource.Bureau,
+            DateTime.UtcNow,
+            TimeSpan.FromDays(90),
+            providerReference: null);
+
+        act.Should().Throw<ArgumentOutOfRangeException>();
+    }
+
+    [Fact]
+    public void ApplyBureauScore_WithNonPositiveValidity_Throws()
+    {
+        var borrower = new BorrowerBuilder().Build();
+
+        var act = () => borrower.ApplyBureauScore(
+            700, BureauScoreSource.Bureau, DateTime.UtcNow,
+            TimeSpan.Zero, providerReference: null);
+
+        act.Should().Throw<ArgumentException>();
+    }
+
+    [Fact]
+    public void ApplyBureauScore_WithLocalDateTime_NormalisesToUtc()
+    {
+        var borrower = new BorrowerBuilder().Build();
+        var localTime = DateTime.SpecifyKind(
+            new DateTime(2026, 4, 15, 10, 30, 0), DateTimeKind.Local);
+
+        borrower.ApplyBureauScore(
+            700, BureauScoreSource.Bureau, localTime,
+            TimeSpan.FromDays(90), providerReference: null);
+
+        borrower.CibilScoreCheckedAtUtc!.Value.Kind.Should().Be(DateTimeKind.Utc);
+    }
+
+    [Theory]
+    [InlineData(300)]  // lower boundary
+    [InlineData(900)]  // upper boundary
+    public void ApplyBureauScore_AtBoundaries_Succeeds(int score)
+    {
+        var borrower = new BorrowerBuilder().Build();
+
+        borrower.ApplyBureauScore(
+            score, BureauScoreSource.Bureau, DateTime.UtcNow,
+            TimeSpan.FromDays(90), providerReference: null);
+
+        borrower.CibilScore.Should().Be(score);
+    }
+
+    // ── HasValidBureauScore ───────────────────────────────────────────────────
+
+    [Fact]
+    public void HasValidBureauScore_WhenNoScore_ReturnsFalse()
+    {
+        new BorrowerBuilder().Build().HasValidBureauScore().Should().BeFalse();
+    }
+
+    [Fact]
+    public void HasValidBureauScore_WhenExpired_ReturnsFalse()
+    {
+        var borrower = new BorrowerBuilder().Build();
+        var past = DateTime.UtcNow.AddDays(-100);
+        borrower.ApplyBureauScore(
+            700, BureauScoreSource.Bureau, past,
+            TimeSpan.FromDays(90), providerReference: null);
+
+        borrower.HasValidBureauScore().Should().BeFalse();
+    }
+
+    [Fact]
+    public void HasValidBureauScore_WhenWithinWindow_ReturnsTrue()
+    {
+        var borrower = new BorrowerBuilder().Build();
+        borrower.ApplyBureauScore(
+            700, BureauScoreSource.Bureau, DateTime.UtcNow.AddDays(-1),
+            TimeSpan.FromDays(90), providerReference: null);
+
+        borrower.HasValidBureauScore().Should().BeTrue();
+    }
 }

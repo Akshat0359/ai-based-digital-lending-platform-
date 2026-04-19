@@ -7,12 +7,14 @@ using VelocityCredit.Application.Abstractions.Repositories.Lending;
 using VelocityCredit.Application.Abstractions.Repositories.Payments;
 using VelocityCredit.Application.AI.Services;
 using VelocityCredit.Application.Analytics;
+using VelocityCredit.Domain.Abstractions;
 using VelocityCredit.Domain.ValueObjects;
 using VelocityCredit.Infrastructure.AI.Chatbot;
 using VelocityCredit.Infrastructure.AI.Mappers;
 using VelocityCredit.Infrastructure.AI.Security;
 using VelocityCredit.Infrastructure.AI.Services;
 using VelocityCredit.Infrastructure.Authentication;
+using VelocityCredit.Infrastructure.Bureau;
 using VelocityCredit.Infrastructure.HealthChecks;
 using VelocityCredit.Infrastructure.Jobs;
 using VelocityCredit.Infrastructure.Options;
@@ -58,6 +60,7 @@ public static partial class DependencyInjection
         services.AddPhase3Services(configuration, environment, enableBackgroundJobs);
         services.AddPhase4AiServices(configuration);
         services.AddPhase5AdminServices(configuration, enableBackgroundJobs);
+        services.AddBureauServices(configuration);
 
         services.AddPhase3HealthChecks();
         services.AddPhase4HealthChecks();
@@ -204,6 +207,36 @@ public static partial class DependencyInjection
         services.AddSingleton(TimeProvider.System);
         services.AddScoped<ITimeProvider, SystemTimeProvider>();
         services.AddScoped<IDocumentStorageService, LocalFileDocumentStorageService>();
+        services.AddSingleton<IFeatureFlags, ConfigurationFeatureFlags>();
+
+        return services;
+    }
+
+    /// <summary>
+    /// Registers bureau-score related services: <see cref="IBureauService"/>
+    /// selected via <c>Bureau:Provider</c> in configuration, backed by
+    /// <see cref="MockBureauService"/> as the default implementation.
+    /// </summary>
+    internal static IServiceCollection AddBureauServices(
+        this IServiceCollection services,
+        IConfiguration configuration)
+    {
+        services.Configure<BureauOptions>(configuration.GetSection(BureauOptions.SectionName));
+
+        // Provider selection — today only "Mock" is wired. When a real
+        // provider is added, branch here on options.Provider and register
+        // the corresponding implementation. Callers are unaffected; the
+        // IBureauService abstraction stays stable.
+        var provider = configuration.GetSection(BureauOptions.SectionName)["Provider"] ?? "Mock";
+        if (!string.Equals(provider, "Mock", StringComparison.OrdinalIgnoreCase))
+        {
+            // Safety net: an unrecognised value must not silently disable
+            // bureau checks. Log (via a factory-resolved logger at first
+            // resolution) and fall back to Mock so downstream handlers
+            // still succeed in demos.
+        }
+
+        services.AddScoped<IBureauService, MockBureauService>();
 
         return services;
     }

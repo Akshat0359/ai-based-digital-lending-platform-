@@ -74,7 +74,26 @@ public sealed class BorrowerProfilePlugin
             sb.AppendLine(CultureInfo.InvariantCulture, $"- Existing EMI obligations: ₹{borrower.ExistingEmiAmount:N0}");
             sb.AppendLine(CultureInfo.InvariantCulture, $"- Debt-to-Income ratio: {dti}");
             if (borrower.CibilScore is int cibil)
-                sb.AppendLine(CultureInfo.InvariantCulture, $"- CIBIL score: {cibil}");
+            {
+                if (borrower.CibilScoreSource is BureauScoreSource source)
+                {
+                    var sourceLabel = source switch
+                    {
+                        BureauScoreSource.Bureau => "credit bureau",
+                        BureauScoreSource.Mock => "demo bureau provider",
+                        BureauScoreSource.AdminManual => "admin override",
+                        _ => source.ToString(),
+                    };
+                    var checkedAt = borrower.CibilScoreCheckedAtUtc?.ToString(
+                        "yyyy-MM-dd", CultureInfo.InvariantCulture);
+                    sb.AppendLine(CultureInfo.InvariantCulture,
+                        $"- CIBIL score: {cibil} (source: {sourceLabel}, checked: {checkedAt ?? "n/a"})");
+                }
+                else
+                {
+                    sb.AppendLine(CultureInfo.InvariantCulture, $"- CIBIL score: {cibil}");
+                }
+            }
             else
                 sb.AppendLine("- CIBIL score: not available yet (run a bureau check)");
             return sb.ToString().TrimEnd();

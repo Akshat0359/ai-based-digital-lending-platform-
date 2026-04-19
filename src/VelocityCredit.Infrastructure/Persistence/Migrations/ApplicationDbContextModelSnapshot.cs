@@ -1810,6 +1810,20 @@ namespace VelocityCredit.Infrastructure.Persistence.Migrations
                     b.Property<int?>("CibilScore")
                         .HasColumnType("int");
 
+                    b.Property<DateTime?>("CibilScoreCheckedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("CibilScoreExpiresAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CibilScoreProviderReference")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("CibilScoreSource")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
                     b.Property<string>("City")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -1927,6 +1941,83 @@ namespace VelocityCredit.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("Borrowers", (string)null);
+                });
+
+            modelBuilder.Entity("VelocityCredit.Domain.Entities.Lending.BureauCheckHistory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("BorrowerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CheckedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("DeletedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DeletedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("ErrorMessage")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("FailureReason")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsSuccess")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("ModifiedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ModifiedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("ProviderReference")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("RawResponseJson")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<int?>("Score")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<TimeSpan?>("Validity")
+                        .HasColumnType("time");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BorrowerId", "CheckedAtUtc")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("IX_BureauCheckHistory_BorrowerId_CheckedAtUtc");
+
+                    b.ToTable("BureauCheckHistory", (string)null);
                 });
 
             modelBuilder.Entity("VelocityCredit.Domain.Entities.Lending.Document", b =>
@@ -3392,6 +3483,15 @@ namespace VelocityCredit.Infrastructure.Persistence.Migrations
                     b.HasOne("VelocityCredit.Domain.Entities.Identity.ApplicationUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("VelocityCredit.Domain.Entities.Lending.BureauCheckHistory", b =>
+                {
+                    b.HasOne("VelocityCredit.Domain.Entities.Lending.Borrower", null)
+                        .WithMany()
+                        .HasForeignKey("BorrowerId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

@@ -917,6 +917,17 @@ Same as preview but with 5-minute expiry and `Content-Disposition: attachment` (
 │    │ Verified │  │ 742/1000 │  │ 756      │             │
 │    └──────────┘  └──────────┘  └──────────┘             │
 │                                                          │
+│  > ℹ️  **Bureau provenance (post-Phase 6 addendum).**    │
+│  > The CIBIL tile is sourced from `IBureauService` —     │
+│  > triggered automatically at the end of the bank-       │
+│  > statement upload flow (feature flag                   │
+│  > `Features:AutoBureauCheckOnStatement`) and exposed    │
+│  > manually via `POST /api/v1.0/borrower/bureau-check`.  │
+│  > The financial-statement page also renders a bureau    │
+│  > card with the score source (Bureau / Mock /           │
+│  > AdminManual), checked-at, and a "DEMO" badge when     │
+│  > the source is Mock.                                   │
+│                                                          │
 │  ┌──────────────────────────────────────────────────┐    │
 │  │ Personal Information                     [Edit ✏️] │    │
 │  ├──────────────────────────────────────────────────┤    │
