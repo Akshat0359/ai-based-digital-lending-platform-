@@ -12,7 +12,7 @@ using VelocityCredit.Infrastructure.Persistence;
 namespace VelocityCredit.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20260419005907_AddBureauCheckSupport")]
+    [Migration("20260419015831_AddBureauCheckSupport")]
     partial class AddBureauCheckSupport
     {
         /// <inheritdoc />
