@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using VelocityCredit.Application.Abstractions;
 using VelocityCredit.Application.Common;
 using VelocityCredit.Contracts.Lending;
+using VelocityCredit.Domain.Enums;
 
 namespace VelocityCredit.Application.Lending.Commands.LoanApplication;
 
@@ -48,17 +49,31 @@ public class SubmitLoanApplicationCommandHandler
         if (string.IsNullOrWhiteSpace(application.FinancialInfoJson))
             errors.Add("Step 2 (Financial Info) is incomplete.");
 
-        // Document validation — check required doc types are uploaded
+        // Document validation — check required doc types are uploaded.
+        // Documents may be owned by either the LoanApplication (uploaded during the wizard)
+        // or the Borrower (uploaded during KYC). Both satisfy the requirement.
         if (application.LoanProduct is not null)
         {
             var requiredDocs = application.LoanProduct.GetRequiredDocuments();
-            var uploadedTypes = application.Documents
-                .Where(d => !d.IsDeleted)
-                .Select(d => d.DocumentType)
-                .ToHashSet();
-            var missing = requiredDocs.Where(r => !uploadedTypes.Contains(r)).ToList();
-            if (missing.Count > 0)
-                errors.Add($"Missing required documents: {string.Join(", ", missing)}.");
+            if (requiredDocs.Count > 0)
+            {
+                var uploadedTypes = application.Documents
+                    .Where(d => !d.IsDeleted)
+                    .Select(d => d.DocumentType)
+                    .ToHashSet();
+
+                // Merge in the borrower's KYC documents so required types satisfied
+                // by KYC-time uploads (PAN, Aadhaar, AddressProof, BankStatement, etc.)
+                // don't need to be re-uploaded against the application.
+                var borrowerDocs = await _unitOfWork.Documents.GetByOwnerAsync(
+                    borrower.Id, DocumentOwnerType.Borrower, cancellationToken);
+                foreach (var d in borrowerDocs.Where(d => !d.IsDeleted))
+                    uploadedTypes.Add(d.DocumentType);
+
+                var missing = requiredDocs.Where(r => !uploadedTypes.Contains(r)).ToList();
+                if (missing.Count > 0)
+                    errors.Add($"Missing required documents: {string.Join(", ", missing)}.");
+            }
         }
 
         if (errors.Count > 0)

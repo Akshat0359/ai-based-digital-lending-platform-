@@ -159,7 +159,52 @@ public partial class LoanApply : ComponentBase
 
             var applicationId = createResponse.Data.Id;
 
-            // 2. Submit for review
+            // 2. Auto-save wizard step 1 (personal info acknowledgement) and step 2
+            //    (loan details + EMI preview). The backend submit handler requires
+            //    both JSON blobs to be populated. Since the UI wizard doesn't
+            //    collect additional per-step forms (KYC is captured on the Borrower
+            //    profile up-front), we persist a structured acknowledgement of the
+            //    data the user has reviewed.
+            var personalInfoJson = System.Text.Json.JsonSerializer.Serialize(new
+            {
+                acknowledgedKyc = true,
+                acknowledgedAtUtc = DateTime.UtcNow
+            });
+            var step1Response = await LoanApplicationsApiClient.SaveStepAsync(
+                applicationId,
+                new UpdateApplicationStepRequest
+                {
+                    StepNumber = 1,
+                    StepData = personalInfoJson
+                });
+            if (!step1Response.Success)
+            {
+                errorMessage = step1Response.Message ?? "Failed to save personal info step.";
+                return;
+            }
+
+            var financialInfoJson = System.Text.Json.JsonSerializer.Serialize(new
+            {
+                requestedAmount = detailsModel.RequestedAmount,
+                requestedTenureMonths = detailsModel.RequestedTenureMonths,
+                purpose = detailsModel.Purpose,
+                estimatedEmi = emiPreview?.EmiAmount,
+                interestRatePerAnnum = selectedProduct?.InterestRatePerAnnum
+            });
+            var step2Response = await LoanApplicationsApiClient.SaveStepAsync(
+                applicationId,
+                new UpdateApplicationStepRequest
+                {
+                    StepNumber = 2,
+                    StepData = financialInfoJson
+                });
+            if (!step2Response.Success)
+            {
+                errorMessage = step2Response.Message ?? "Failed to save financial info step.";
+                return;
+            }
+
+            // 3. Submit for review
             var submitResponse = await LoanApplicationsApiClient.SubmitApplicationAsync(applicationId);
 
             if (!submitResponse.Success || submitResponse.Data is null)
