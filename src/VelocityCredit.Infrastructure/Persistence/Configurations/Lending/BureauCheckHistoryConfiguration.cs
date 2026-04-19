@@ -28,8 +28,13 @@ public class BureauCheckHistoryConfiguration : IEntityTypeConfiguration<BureauCh
             .HasColumnType("datetime2")
             .IsRequired();
 
-        // TimeSpan -> ticks round-trip. Nullable so failure rows persist as NULL.
-        b.Property(x => x.Validity);
+        // TimeSpan -> ticks (bigint) round-trip. SQL Server's native `time`
+        // type caps at 23:59:59.9999999 and overflows for multi-day validity
+        // windows (CacheValidityDays defaults to 90), so persist as ticks.
+        // Nullable so failure rows persist as NULL.
+        b.Property(x => x.Validity)
+            .HasConversion<long?>()
+            .HasColumnType("bigint");
 
         // Raw payload captured for auditor review — unbounded, stored as nvarchar(max).
         b.Property(x => x.RawResponseJson)

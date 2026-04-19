@@ -48,7 +48,7 @@ namespace VelocityCredit.Infrastructure.Persistence.Migrations
                     Source = table.Column<string>(type: "nvarchar(32)", maxLength: 32, nullable: false),
                     ProviderReference = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: true),
                     CheckedAtUtc = table.Column<DateTime>(type: "datetime2", nullable: false),
-                    Validity = table.Column<TimeSpan>(type: "time", nullable: true),
+                    Validity = table.Column<long>(type: "bigint", nullable: true),
                     RawResponseJson = table.Column<string>(type: "nvarchar(max)", nullable: true),
                     FailureReason = table.Column<string>(type: "nvarchar(64)", maxLength: 64, nullable: true),
                     ErrorMessage = table.Column<string>(type: "nvarchar(2000)", maxLength: 2000, nullable: true),

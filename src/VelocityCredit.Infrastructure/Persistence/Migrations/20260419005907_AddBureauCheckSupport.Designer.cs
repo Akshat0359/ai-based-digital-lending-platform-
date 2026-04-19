@@ -2011,8 +2011,8 @@ namespace VelocityCredit.Infrastructure.Persistence.Migrations
                         .HasMaxLength(32)
                         .HasColumnType("nvarchar(32)");
 
-                    b.Property<TimeSpan?>("Validity")
-                        .HasColumnType("time");
+                    b.Property<long?>("Validity")
+                        .HasColumnType("bigint");
 
                     b.HasKey("Id");
 
