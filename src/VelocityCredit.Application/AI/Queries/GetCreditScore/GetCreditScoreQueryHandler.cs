@@ -52,13 +52,18 @@ public class GetCreditScoreQueryHandler
             return Result<CreditScoreResponseDto>.Failure("Borrower not found.");
 
         // 2. Validate CIBIL score (+ staleness — bureau scores expire).
+        //    We require a fully-populated provenance envelope (score +
+        //    source + checked-at + expires-at). A row with a score but a
+        //    null expiry is treated as stale: pre-bureau-migration
+        //    borrowers carry that shape, and allowing them through would
+        //    let AI assessments run on unboundedly old bureau data.
         if (borrower.CibilScore is null)
             return Result<CreditScoreResponseDto>.Failure(
                 "CIBIL score is not available. Please run a bureau check first.");
 
-        if (borrower.CibilScoreExpiresAtUtc is DateTime expiresAt && expiresAt <= DateTime.UtcNow)
+        if (!borrower.HasValidBureauScore())
             return Result<CreditScoreResponseDto>.Failure(
-                "Your CIBIL score has expired. Please re-run a bureau check to refresh it.");
+                "Your CIBIL score has expired or is missing freshness metadata. Please re-run a bureau check to refresh it.");
 
         // 3. Load loan product
         var product = await _unitOfWork.LoanProducts.GetByIdAsync(

@@ -227,6 +227,24 @@ public static IServiceCollection AddInfrastructure(
 - Password hashing and validation
 - Current user context (`ICurrentUser`)
 - Time provider (`ITimeProvider`)
+- Bureau services (`IBureauService`, `IBureauCheckLock`) — see below
+
+### 7. Bureau Services
+
+`AddBureauServices` wires the credit-bureau integration:
+
+- **`IBureauService`** — selected via `Bureau:Provider` configuration.
+  Today only `"Mock"` (`MockBureauService`) is wired. Any unrecognised
+  value is surfaced once via an `IHostedService` warning so a
+  misconfiguration cannot silently fall back to the mock in production.
+- **`IBureauCheckLock` (singleton)** — per-borrower in-process lock used
+  by `RunBureauCheckCommandHandler` to deduplicate concurrent refreshes.
+  A bureau call is non-idempotent (it burns a paid inquiry and shows up
+  as an enquiry on the consumer's file), so two simultaneous requests
+  for the same borrower must not both hit the provider. The default
+  `InMemoryBureauCheckLock` covers single-instance deployments; swap it
+  for a distributed lock (Redis / SQL advisory lock) when running multiple
+  API instances.
 
 ## 📊 Database Features
 
@@ -256,6 +274,24 @@ Entities implementing `ISoftDeletable` are automatically filtered:
 ```csharp
 modelBuilder.Entity<Product>().HasQueryFilter(p => !p.IsDeleted);
 ```
+
+### Persisting `TimeSpan` values
+
+SQL Server's native `time` column caps at `23:59:59.9999999` and will
+overflow for any multi-day duration. Entities that store validity/TTL
+windows (e.g. `BureauCheckHistory.Validity`, default 90 days) must use a
+ticks round-trip instead:
+
+```csharp
+b.Property(x => x.Validity)
+    .HasConversion<long?>()
+    .HasColumnType("bigint");
+```
+
+Any new `TimeSpan` property that can ever exceed one day must follow the
+same pattern — otherwise inserts fail at runtime with
+`SqlDbType.Time overflow`. The EF-generated migration for such a column
+emits `bigint` rather than `time`.
 
 ### Automatic Auditing
 

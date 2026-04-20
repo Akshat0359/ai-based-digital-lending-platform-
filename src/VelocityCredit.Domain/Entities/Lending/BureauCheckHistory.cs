@@ -14,8 +14,18 @@ namespace VelocityCredit.Domain.Entities.Lending;
 /// Regulators and internal finance auditors require a defensible trail for
 /// every bureau enquiry — including the exact inquiry id returned by the
 /// provider and the raw payload — so disputes can be resolved after the
-/// fact. This entity is never updated or deleted; to "change" a record,
-/// another fetch is performed and a new row is appended.
+/// fact.
+/// </para>
+/// <para>
+/// "Append-only" is a convention enforced by the application layer:
+/// <c>RunBureauCheckCommandHandler</c> only ever calls <c>AddAsync</c> on
+/// <c>IBureauCheckHistoryRepository</c>, never <c>UpdateAsync</c> or any
+/// delete path, so rows are created exclusively. The entity does inherit
+/// from <see cref="BaseEntity"/> (it therefore participates in the soft-delete
+/// and <c>RowVersion</c> infrastructure shared by the rest of the aggregate),
+/// but no handler in this codebase mutates or soft-deletes an audit row.
+/// Operators requiring strict immutability should enforce it at the
+/// database layer with a trigger or deny-list permission.
 /// </para>
 /// <para>
 /// No PII (PAN, Aadhaar, phone) is stored here. Auditors can join to

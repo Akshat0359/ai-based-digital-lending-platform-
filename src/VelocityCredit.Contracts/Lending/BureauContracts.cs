@@ -3,9 +3,9 @@ using VelocityCredit.Domain.Enums;
 namespace VelocityCredit.Contracts.Lending;
 
 /// <summary>
-/// Result returned by <c>POST /api/v1/borrower/bureau-check</c>. Mirrors
-/// the persisted provenance envelope so the caller can render score,
-/// source badge, and staleness without a follow-up profile fetch.
+/// Result returned by <c>POST /api/v{version}/borrower/bureau-check</c>.
+/// Mirrors the persisted provenance envelope so the caller can render
+/// score, source badge, and staleness without a follow-up profile fetch.
 /// </summary>
 public sealed class BureauCheckResultDto
 {

@@ -214,8 +214,10 @@ public static partial class DependencyInjection
 
     /// <summary>
     /// Registers bureau-score related services: <see cref="IBureauService"/>
-    /// selected via <c>Bureau:Provider</c> in configuration, backed by
-    /// <see cref="MockBureauService"/> as the default implementation.
+    /// selected via <c>Bureau:Provider</c> in configuration (today only
+    /// <c>"Mock"</c> is wired) and the per-borrower
+    /// <see cref="IBureauCheckLock"/> that serialises concurrent refreshes
+    /// so a single paid provider call is made per burst of requests.
     /// </summary>
     internal static IServiceCollection AddBureauServices(
         this IServiceCollection services,
@@ -225,20 +227,53 @@ public static partial class DependencyInjection
 
         // Provider selection — today only "Mock" is wired. When a real
         // provider is added, branch here on options.Provider and register
-        // the corresponding implementation. Callers are unaffected; the
-        // IBureauService abstraction stays stable.
+        // the corresponding implementation. An unrecognised value is
+        // surfaced as a startup-time warning via ILogger so misconfiguration
+        // cannot silently fall back to the mock in production.
         var provider = configuration.GetSection(BureauOptions.SectionName)["Provider"] ?? "Mock";
         if (!string.Equals(provider, "Mock", StringComparison.OrdinalIgnoreCase))
         {
-            // Safety net: an unrecognised value must not silently disable
-            // bureau checks. Log (via a factory-resolved logger at first
-            // resolution) and fall back to Mock so downstream handlers
-            // still succeed in demos.
+            services.AddSingleton<IHostedService>(sp =>
+                new UnknownBureauProviderWarning(
+                    sp.GetRequiredService<ILoggerFactory>(),
+                    provider));
         }
 
         services.AddScoped<IBureauService, MockBureauService>();
 
+        // Singleton: the per-borrower semaphores MUST outlive any single
+        // handler scope so two concurrent scoped handlers see the same gate.
+        services.AddSingleton<IBureauCheckLock, InMemoryBureauCheckLock>();
+
         return services;
+    }
+
+    /// <summary>
+    /// Startup-time hosted service that emits a single warning when the
+    /// configured bureau provider is not recognised. Keeps the fallback to
+    /// <see cref="MockBureauService"/> observable rather than silent.
+    /// </summary>
+    private sealed class UnknownBureauProviderWarning : IHostedService
+    {
+        private readonly ILogger _logger;
+        private readonly string _configuredProvider;
+
+        public UnknownBureauProviderWarning(ILoggerFactory loggerFactory, string configuredProvider)
+        {
+            _logger = loggerFactory.CreateLogger("VelocityCredit.Infrastructure.Bureau");
+            _configuredProvider = configuredProvider;
+        }
+
+        public Task StartAsync(CancellationToken cancellationToken)
+        {
+            _logger.LogWarning(
+                "Bureau:Provider is set to '{ConfiguredProvider}', which is not a recognised provider. " +
+                "Falling back to the deterministic mock; configure a supported provider for production use.",
+                _configuredProvider);
+            return Task.CompletedTask;
+        }
+
+        public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
     }
 
     /// <summary>

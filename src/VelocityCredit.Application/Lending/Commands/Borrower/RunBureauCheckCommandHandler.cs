@@ -14,7 +14,10 @@ namespace VelocityCredit.Application.Lending.Commands.Borrower;
 /// Handles <see cref="RunBureauCheckCommand"/>:
 /// <list type="number">
 ///   <item>Ownership + preconditions (PAN populated, KYC at least Submitted)</item>
-///   <item>Cache short-circuit when an unexpired score exists and <c>Force=false</c></item>
+///   <item>Optimistic cache short-circuit when an unexpired score exists and <c>Force=false</c></item>
+///   <item>Per-borrower lock acquired before any provider call; cache re-checked inside the lock so
+///         a second concurrent caller sees the first caller's just-written score and short-circuits
+///         without paying for a duplicate provider hit</item>
 ///   <item>Single call to <see cref="IBureauService"/> (no retry loop — the provider decides retry semantics)</item>
 ///   <item>Success: <c>Borrower.ApplyBureauScore</c> + append success history row + publish <see cref="BureauCheckCompletedEvent"/></item>
 ///   <item>Failure: append failure history row; borrower state unchanged</item>
@@ -36,12 +39,14 @@ public class RunBureauCheckCommandHandler
     private readonly IBureauService _bureauService;
     private readonly IPublisher _publisher;
     private readonly ITimeProvider _timeProvider;
+    private readonly IBureauCheckLock _bureauCheckLock;
 
     public RunBureauCheckCommandHandler(
         IUnitOfWork unitOfWork,
         IBureauService bureauService,
         IPublisher publisher,
         ITimeProvider timeProvider,
+        IBureauCheckLock bureauCheckLock,
         ICurrentUser currentUser,
         ILogger<RunBureauCheckCommandHandler> logger)
         : base(currentUser, logger)
@@ -50,6 +55,7 @@ public class RunBureauCheckCommandHandler
         _bureauService = bureauService;
         _publisher = publisher;
         _timeProvider = timeProvider;
+        _bureauCheckLock = bureauCheckLock;
     }
 
     public async Task<Result<BureauCheckResultDto>> Handle(
@@ -82,9 +88,10 @@ public class RunBureauCheckCommandHandler
 
         var nowUtc = _timeProvider.UtcNow;
 
-        // 3. Cache short-circuit — bureau calls are expensive and metered.
-        //    If the stored score is still within its validity window and the
-        //    caller did not explicitly force a refresh, return it as-is.
+        // 3. Optimistic cache short-circuit — bureau calls are expensive
+        //    and metered. If the stored score is still within its validity
+        //    window and the caller did not explicitly force a refresh,
+        //    return it as-is without acquiring the per-borrower lock.
         if (!request.Force && borrower.HasValidBureauScore(nowUtc))
         {
             Logger.LogInformation(
@@ -94,7 +101,35 @@ public class RunBureauCheckCommandHandler
             return Result<BureauCheckResultDto>.Success(MapCached(borrower));
         }
 
-        // 4. Contact provider.
+        // 4. Serialise per-borrower before touching the provider. Two
+        //    near-simultaneous requests for the same borrower would
+        //    otherwise both pass the cache gate above and both hit the
+        //    provider — exactly the costly, non-idempotent duplicate call
+        //    this feature is meant to avoid.
+        await using var _lease = await _bureauCheckLock
+            .AcquireAsync(borrower.Id, cancellationToken)
+            .ConfigureAwait(false);
+
+        // 4a. Re-load the borrower inside the lock: a concurrent caller
+        //     that won the race may have already written a fresh score.
+        //     We must see that write before deciding to contact the
+        //     provider again.
+        borrower = request.AllowAnyBorrower
+            ? await _unitOfWork.Borrowers.GetByIdAsync(borrower.Id, cancellationToken)
+              ?? borrower
+            : await _unitOfWork.Borrowers.GetByUserIdAsync(borrower.UserId, cancellationToken)
+              ?? borrower;
+
+        if (!request.Force && borrower.HasValidBureauScore(nowUtc))
+        {
+            Logger.LogInformation(
+                "Bureau-check deduplicated for Borrower {BorrowerId}; concurrent request already refreshed the score.",
+                borrower.Id);
+
+            return Result<BureauCheckResultDto>.Success(MapCached(borrower));
+        }
+
+        // 5. Contact provider.
         BureauCheckResult providerResult;
         try
         {

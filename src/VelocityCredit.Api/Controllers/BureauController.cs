@@ -8,7 +8,6 @@ using VelocityCredit.Application.Abstractions;
 using VelocityCredit.Application.Lending.Commands.Borrower;
 using VelocityCredit.Contracts.Common;
 using VelocityCredit.Contracts.Lending;
-using VelocityCredit.Domain.Enums;
 using VelocityCredit.SharedKernel.Constants;
 
 namespace VelocityCredit.Api.Controllers;
@@ -107,6 +106,10 @@ public sealed class BureauController : ControllerBase
         [FromQuery] bool force = true,
         CancellationToken cancellationToken = default)
     {
+        _logger.LogInformation(
+            "Admin bureau-check triggered for Borrower {BorrowerId} (force={Force}).",
+            borrowerId, force);
+
         var result = await _mediator.Send(
             new RunBureauCheckCommand(borrowerId, Force: force, AllowAnyBorrower: true),
             cancellationToken);
@@ -152,23 +155,12 @@ public sealed class BureauController : ControllerBase
             ErrorMessage = r.ErrorMessage,
         }).ToList();
 
+        _logger.LogInformation(
+            "Admin fetched {Count} bureau-check history row(s) for Borrower {BorrowerId} (take={Take}).",
+            dto.Count, borrowerId, take);
+
         return Ok(ApiResponse<IReadOnlyList<BureauCheckHistoryDto>>.Ok(
             dto,
             $"Returned {dto.Count} bureau-check history row(s)."));
     }
-}
-
-/// <summary>DTO for admin bureau-history responses.</summary>
-public sealed class BureauCheckHistoryDto
-{
-    public Guid Id { get; init; }
-    public Guid BorrowerId { get; init; }
-    public bool IsSuccess { get; init; }
-    public int? Score { get; init; }
-    public BureauScoreSource Source { get; init; }
-    public string? ProviderReference { get; init; }
-    public DateTime CheckedAtUtc { get; init; }
-    public double? ValidityDays { get; init; }
-    public string? FailureReason { get; init; }
-    public string? ErrorMessage { get; init; }
 }

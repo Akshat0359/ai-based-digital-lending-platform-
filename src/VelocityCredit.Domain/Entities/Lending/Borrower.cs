@@ -211,14 +211,24 @@ public class Borrower : BaseEntity
     }
 
     /// <summary>
-    /// Returns true if the stored bureau score is populated and not yet past
-    /// its <see cref="CibilScoreExpiresAtUtc"/>.
+    /// Returns true if the stored bureau score has a complete provenance
+    /// envelope (<see cref="CibilScore"/>, <see cref="CibilScoreSource"/>,
+    /// <see cref="CibilScoreCheckedAtUtc"/>, and <see cref="CibilScoreExpiresAtUtc"/>
+    /// all populated) AND has not yet passed its expiry. Missing any
+    /// provenance field is treated as "not valid" so callers never see a
+    /// partially-populated state and legacy rows predating the bureau
+    /// migration are forced through a fresh bureau check.
     /// </summary>
     /// <param name="asOfUtc">Reference timestamp; defaults to <c>DateTime.UtcNow</c>.</param>
     public bool HasValidBureauScore(DateTime? asOfUtc = null)
     {
-        if (CibilScore is null || CibilScoreExpiresAtUtc is null)
+        if (CibilScore is null
+            || CibilScoreSource is null
+            || CibilScoreCheckedAtUtc is null
+            || CibilScoreExpiresAtUtc is null)
+        {
             return false;
+        }
 
         var now = asOfUtc ?? DateTime.UtcNow;
         return CibilScoreExpiresAtUtc.Value > now;

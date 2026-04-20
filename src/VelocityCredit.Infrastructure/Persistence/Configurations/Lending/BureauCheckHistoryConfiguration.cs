@@ -5,9 +5,11 @@ using VelocityCredit.Domain.Entities.Lending;
 namespace VelocityCredit.Infrastructure.Persistence.Configurations.Lending;
 
 /// <summary>
-/// EF Core configuration for <see cref="BureauCheckHistory"/>. Append-only
-/// audit table — no soft-delete, no RowVersion, no update path. One row per
-/// provider call attempt (success or failure).
+/// EF Core configuration for <see cref="BureauCheckHistory"/>. The entity
+/// inherits from <c>BaseEntity</c> (soft-delete + RowVersion + audit
+/// columns), but application handlers treat the table as append-only — only
+/// <c>AddAsync</c> is ever invoked for it. One row is written per provider
+/// call attempt (success or failure).
 /// </summary>
 public class BureauCheckHistoryConfiguration : IEntityTypeConfiguration<BureauCheckHistory>
 {
