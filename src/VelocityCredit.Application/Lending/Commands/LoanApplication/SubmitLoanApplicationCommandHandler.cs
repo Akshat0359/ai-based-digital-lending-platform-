@@ -48,18 +48,12 @@ public class SubmitLoanApplicationCommandHandler
         if (string.IsNullOrWhiteSpace(application.FinancialInfoJson))
             errors.Add("Step 2 (Financial Info) is incomplete.");
 
-        // Document validation — check required doc types are uploaded
-        if (application.LoanProduct is not null)
-        {
-            var requiredDocs = application.LoanProduct.GetRequiredDocuments();
-            var uploadedTypes = application.Documents
-                .Where(d => !d.IsDeleted)
-                .Select(d => d.DocumentType)
-                .ToHashSet();
-            var missing = requiredDocs.Where(r => !uploadedTypes.Contains(r)).ToList();
-            if (missing.Count > 0)
-                errors.Add($"Missing required documents: {string.Join(", ", missing)}.");
-        }
+        // Document validation is intentionally NOT performed at submit time.
+        // The borrower wizard does not collect per-application documents
+        // (those are uploaded during KYC with OwnerType = Borrower, or added
+        // later at admin request). Document completeness and verification
+        // are enforced by the admin review workflow via
+        // Document.VerificationStatus, not by blocking submit here.
 
         if (errors.Count > 0)
             return Result<LoanApplicationDetailDto>.Failure("Application is incomplete.", errors);
