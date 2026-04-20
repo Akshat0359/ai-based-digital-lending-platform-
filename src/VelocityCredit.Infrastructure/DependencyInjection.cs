@@ -7,12 +7,14 @@ using VelocityCredit.Application.Abstractions.Repositories.Lending;
 using VelocityCredit.Application.Abstractions.Repositories.Payments;
 using VelocityCredit.Application.AI.Services;
 using VelocityCredit.Application.Analytics;
+using VelocityCredit.Domain.Abstractions;
 using VelocityCredit.Domain.ValueObjects;
 using VelocityCredit.Infrastructure.AI.Chatbot;
 using VelocityCredit.Infrastructure.AI.Mappers;
 using VelocityCredit.Infrastructure.AI.Security;
 using VelocityCredit.Infrastructure.AI.Services;
 using VelocityCredit.Infrastructure.Authentication;
+using VelocityCredit.Infrastructure.Bureau;
 using VelocityCredit.Infrastructure.HealthChecks;
 using VelocityCredit.Infrastructure.Jobs;
 using VelocityCredit.Infrastructure.Options;
@@ -58,6 +60,7 @@ public static partial class DependencyInjection
         services.AddPhase3Services(configuration, environment, enableBackgroundJobs);
         services.AddPhase4AiServices(configuration);
         services.AddPhase5AdminServices(configuration, enableBackgroundJobs);
+        services.AddBureauServices(configuration);
 
         services.AddPhase3HealthChecks();
         services.AddPhase4HealthChecks();
@@ -204,8 +207,73 @@ public static partial class DependencyInjection
         services.AddSingleton(TimeProvider.System);
         services.AddScoped<ITimeProvider, SystemTimeProvider>();
         services.AddScoped<IDocumentStorageService, LocalFileDocumentStorageService>();
+        services.AddSingleton<IFeatureFlags, ConfigurationFeatureFlags>();
 
         return services;
+    }
+
+    /// <summary>
+    /// Registers bureau-score related services: <see cref="IBureauService"/>
+    /// selected via <c>Bureau:Provider</c> in configuration (today only
+    /// <c>"Mock"</c> is wired) and the per-borrower
+    /// <see cref="IBureauCheckLock"/> that serialises concurrent refreshes
+    /// so a single paid provider call is made per burst of requests.
+    /// </summary>
+    internal static IServiceCollection AddBureauServices(
+        this IServiceCollection services,
+        IConfiguration configuration)
+    {
+        services.Configure<BureauOptions>(configuration.GetSection(BureauOptions.SectionName));
+
+        // Provider selection — today only "Mock" is wired. When a real
+        // provider is added, branch here on options.Provider and register
+        // the corresponding implementation. An unrecognised value is
+        // surfaced as a startup-time warning via ILogger so misconfiguration
+        // cannot silently fall back to the mock in production.
+        var provider = configuration.GetSection(BureauOptions.SectionName)["Provider"] ?? "Mock";
+        if (!string.Equals(provider, "Mock", StringComparison.OrdinalIgnoreCase))
+        {
+            services.AddSingleton<IHostedService>(sp =>
+                new UnknownBureauProviderWarning(
+                    sp.GetRequiredService<ILoggerFactory>(),
+                    provider));
+        }
+
+        services.AddScoped<IBureauService, MockBureauService>();
+
+        // Singleton: the per-borrower semaphores MUST outlive any single
+        // handler scope so two concurrent scoped handlers see the same gate.
+        services.AddSingleton<IBureauCheckLock, InMemoryBureauCheckLock>();
+
+        return services;
+    }
+
+    /// <summary>
+    /// Startup-time hosted service that emits a single warning when the
+    /// configured bureau provider is not recognised. Keeps the fallback to
+    /// <see cref="MockBureauService"/> observable rather than silent.
+    /// </summary>
+    private sealed class UnknownBureauProviderWarning : IHostedService
+    {
+        private readonly ILogger _logger;
+        private readonly string _configuredProvider;
+
+        public UnknownBureauProviderWarning(ILoggerFactory loggerFactory, string configuredProvider)
+        {
+            _logger = loggerFactory.CreateLogger("VelocityCredit.Infrastructure.Bureau");
+            _configuredProvider = configuredProvider;
+        }
+
+        public Task StartAsync(CancellationToken cancellationToken)
+        {
+            _logger.LogWarning(
+                "Bureau:Provider is set to '{ConfiguredProvider}', which is not a recognised provider. " +
+                "Falling back to the deterministic mock; configure a supported provider for production use.",
+                _configuredProvider);
+            return Task.CompletedTask;
+        }
+
+        public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
     }
 
     /// <summary>

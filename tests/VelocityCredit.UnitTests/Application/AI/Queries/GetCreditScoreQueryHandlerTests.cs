@@ -37,6 +37,9 @@ public class GetCreditScoreQueryHandlerTests
                 MonthlyIncome = 100_000m,
                 ExistingEmiAmount = 10_000m,
                 CibilScore = 760,
+                CibilScoreSource = BureauScoreSource.Bureau,
+                CibilScoreCheckedAtUtc = DateTime.UtcNow.AddDays(-1),
+                CibilScoreExpiresAtUtc = DateTime.UtcNow.AddDays(89),
                 DateOfBirth = new DateOnly(1990, 1, 1),
             });
 
@@ -148,6 +151,9 @@ public class GetCreditScoreQueryHandlerTests
                 MonthlyIncome = 100_000m,
                 ExistingEmiAmount = 10_000m,
                 CibilScore = 760,
+                CibilScoreSource = BureauScoreSource.Bureau,
+                CibilScoreCheckedAtUtc = DateTime.UtcNow.AddDays(-1),
+                CibilScoreExpiresAtUtc = DateTime.UtcNow.AddDays(89),
                 DateOfBirth = new DateOnly(1990, 1, 1),
             });
 
@@ -248,6 +254,9 @@ public class GetCreditScoreQueryHandlerTests
                 MonthlyIncome = 100_000m,
                 ExistingEmiAmount = 10_000m,
                 CibilScore = 760,
+                CibilScoreSource = BureauScoreSource.Bureau,
+                CibilScoreCheckedAtUtc = DateTime.UtcNow.AddDays(-1),
+                CibilScoreExpiresAtUtc = DateTime.UtcNow.AddDays(89),
                 DateOfBirth = new DateOnly(1990, 1, 1),
             });
 
@@ -320,5 +329,152 @@ public class GetCreditScoreQueryHandlerTests
             because: "the credit-scoring model's gender_encoded feature is binary (0/1); Other must clamp to a trained class");
         capturedFeatures.Gender.Should().BeInRange(0, 1,
             because: "out-of-domain gender values would destabilise model output");
+    }
+
+    [Fact]
+    public async Task Handle_WhenCibilScoreIsExpired_FailsWithReRunInstruction()
+    {
+        // Arrange — a bureau score was fetched long ago and has now expired.
+        var userId = Guid.NewGuid();
+        var borrowerId = Guid.NewGuid();
+        var productId = Guid.NewGuid();
+
+        var borrower = new Borrower
+        {
+            Id = borrowerId,
+            UserId = userId,
+            MonthlyIncome = 100_000m,
+            ExistingEmiAmount = 10_000m,
+            CibilScore = 760,
+            CibilScoreSource = BureauScoreSource.Bureau,
+            CibilScoreCheckedAtUtc = DateTime.UtcNow.AddDays(-200),
+            CibilScoreExpiresAtUtc = DateTime.UtcNow.AddDays(-110),
+            DateOfBirth = new DateOnly(1990, 1, 1),
+        };
+
+        var borrowerRepo = new Mock<IBorrowerRepository>();
+        borrowerRepo.Setup(x => x.GetByUserIdAsync(userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(borrower);
+
+        var productRepo = new Mock<ILoanProductRepository>();
+        productRepo.Setup(x => x.GetByIdAsync(productId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new LoanProduct
+            {
+                Id = productId,
+                Name = "Personal Loan",
+                Code = "PL",
+                MinAmount = 50_000m,
+                MaxAmount = 500_000m,
+                MinTenureMonths = 6,
+                MaxTenureMonths = 60,
+                InterestRatePerAnnum = 12m,
+                ProcessingFeePercent = 1m,
+                MinAgeYears = 21,
+                MaxAgeYears = 65,
+                MinCibilScore = 650,
+                MinMonthlyIncome = 25_000m,
+            });
+
+        var unitOfWork = new Mock<IUnitOfWork>();
+        unitOfWork.SetupGet(x => x.Borrowers).Returns(borrowerRepo.Object);
+        unitOfWork.SetupGet(x => x.LoanProducts).Returns(productRepo.Object);
+
+        var currentUser = new Mock<ICurrentUser>();
+        currentUser.SetupGet(x => x.UserId).Returns(userId.ToString());
+
+        var sut = new GetCreditScoreQueryHandler(
+            unitOfWork.Object,
+            new Mock<ICreditScoringService>().Object,
+            new RiskFactorDeriver(),
+            currentUser.Object,
+            Mock.Of<ILogger<GetCreditScoreQueryHandler>>());
+
+        // Act
+        var result = await sut.Handle(
+            new GetCreditScoreQuery(borrowerId, productId, null, 200_000m, 24, 10_000m),
+            CancellationToken.None);
+
+        // Assert — expired branch must distinguish itself from "never run".
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Should().Contain("expired");
+    }
+
+    [Fact]
+    public async Task Handle_WhenCibilScoreHasNullExpiry_TreatedAsStaleAndFails()
+    {
+        // Arrange — a legacy borrower has a populated CibilScore but none
+        // of the new provenance fields (source / checked-at / expires-at).
+        // Freshness enforcement MUST NOT be bypassed on a null expiry,
+        // otherwise pre-migration rows would keep producing AI assessments
+        // on unboundedly old bureau data. See review comment on
+        // GetCreditScoreQueryHandler.
+        var userId = Guid.NewGuid();
+        var borrowerId = Guid.NewGuid();
+        var productId = Guid.NewGuid();
+
+        var borrower = new Borrower
+        {
+            Id = borrowerId,
+            UserId = userId,
+            MonthlyIncome = 100_000m,
+            ExistingEmiAmount = 10_000m,
+            CibilScore = 760,
+            CibilScoreSource = null,
+            CibilScoreCheckedAtUtc = null,
+            CibilScoreExpiresAtUtc = null,
+            DateOfBirth = new DateOnly(1990, 1, 1),
+        };
+
+        var borrowerRepo = new Mock<IBorrowerRepository>();
+        borrowerRepo.Setup(x => x.GetByUserIdAsync(userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(borrower);
+
+        var productRepo = new Mock<ILoanProductRepository>();
+        productRepo.Setup(x => x.GetByIdAsync(productId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new LoanProduct
+            {
+                Id = productId,
+                Name = "Personal Loan",
+                Code = "PL",
+                MinAmount = 50_000m,
+                MaxAmount = 500_000m,
+                MinTenureMonths = 6,
+                MaxTenureMonths = 60,
+                InterestRatePerAnnum = 12m,
+                ProcessingFeePercent = 1m,
+                MinAgeYears = 21,
+                MaxAgeYears = 65,
+                MinCibilScore = 650,
+                MinMonthlyIncome = 25_000m,
+            });
+
+        var unitOfWork = new Mock<IUnitOfWork>();
+        unitOfWork.SetupGet(x => x.Borrowers).Returns(borrowerRepo.Object);
+        unitOfWork.SetupGet(x => x.LoanProducts).Returns(productRepo.Object);
+
+        var currentUser = new Mock<ICurrentUser>();
+        currentUser.SetupGet(x => x.UserId).Returns(userId.ToString());
+
+        var scoringService = new Mock<ICreditScoringService>();
+
+        var sut = new GetCreditScoreQueryHandler(
+            unitOfWork.Object,
+            scoringService.Object,
+            new RiskFactorDeriver(),
+            currentUser.Object,
+            Mock.Of<ILogger<GetCreditScoreQueryHandler>>());
+
+        // Act
+        var result = await sut.Handle(
+            new GetCreditScoreQuery(borrowerId, productId, null, 200_000m, 24, 10_000m),
+            CancellationToken.None);
+
+        // Assert — stale branch: must fail and must NOT have invoked the
+        // scoring model (no AI run on stale bureau data).
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Should().Contain("re-run a bureau check");
+        scoringService.Verify(
+            s => s.PredictDefaultProbabilityAsync(It.IsAny<CreditScoringFeatures>(), It.IsAny<CancellationToken>()),
+            Times.Never);
     }
 }

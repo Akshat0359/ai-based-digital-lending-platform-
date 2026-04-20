@@ -53,8 +53,37 @@ public class Borrower : BaseEntity
     public decimal ExistingEmiAmount { get; set; }
 
     // ── Credit ────────────────────────────────────────────────────────────────
-    /// <summary>CIBIL score range: 300–900. Null until fetched from bureau.</summary>
+    /// <summary>
+    /// CIBIL score range: 300–900. Null until fetched from bureau.
+    /// <para>
+    /// Writes SHOULD go through <see cref="ApplyBureauScore"/> so that
+    /// provenance metadata (<see cref="CibilScoreSource"/>,
+    /// <see cref="CibilScoreCheckedAtUtc"/>, <see cref="CibilScoreExpiresAtUtc"/>,
+    /// <see cref="CibilScoreProviderReference"/>) stay consistent with the
+    /// score itself. The setter remains public for EF materialisation only.
+    /// </para>
+    /// </summary>
     public int? CibilScore { get; set; }
+
+    /// <summary>Origin of the currently stored <see cref="CibilScore"/>. Null iff <see cref="CibilScore"/> is null.</summary>
+    public BureauScoreSource? CibilScoreSource { get; set; }
+
+    /// <summary>UTC time the bureau returned the currently stored score. Null iff <see cref="CibilScore"/> is null.</summary>
+    public DateTime? CibilScoreCheckedAtUtc { get; set; }
+
+    /// <summary>
+    /// UTC time at which the stored score is considered stale and should be
+    /// re-fetched. Defaults to <see cref="CibilScoreCheckedAtUtc"/> + 90 days
+    /// but the exact validity is provider-supplied via
+    /// <see cref="BureauCheckResult.Validity"/>.
+    /// </summary>
+    public DateTime? CibilScoreExpiresAtUtc { get; set; }
+
+    /// <summary>
+    /// Provider-assigned inquiry / reference id for the currently stored
+    /// score. Needed for supplier dispute resolution.
+    /// </summary>
+    public string? CibilScoreProviderReference { get; set; }
 
     // ── KYC ───────────────────────────────────────────────────────────────────
     public KycStatus KycStatus { get; set; } = KycStatus.Pending;
@@ -126,5 +155,82 @@ public class Borrower : BaseEntity
             (today.Month == DateOfBirth.Month && today.Day < DateOfBirth.Day))
             age--;
         return age;
+    }
+
+    // ── Bureau score management ───────────────────────────────────────────────
+
+    /// <summary>Lowest valid Indian CIBIL-band score.</summary>
+    public const int MinCibilScore = 300;
+
+    /// <summary>Highest valid Indian CIBIL-band score.</summary>
+    public const int MaxCibilScore = 900;
+
+    /// <summary>
+    /// Atomically persists a bureau-returned score together with its full
+    /// provenance envelope. Handlers MUST use this method rather than
+    /// mutating <see cref="CibilScore"/> directly so the four provenance
+    /// fields can never drift out of sync with the score.
+    /// </summary>
+    /// <param name="score">Score in the [<see cref="MinCibilScore"/>, <see cref="MaxCibilScore"/>] band.</param>
+    /// <param name="source">Provider that produced this score.</param>
+    /// <param name="checkedAtUtc">UTC timestamp of when the provider produced it.</param>
+    /// <param name="validity">How long the score is considered valid.</param>
+    /// <param name="providerReference">Provider-assigned inquiry id (null allowed).</param>
+    /// <exception cref="ArgumentOutOfRangeException">Score outside the CIBIL band.</exception>
+    /// <exception cref="ArgumentException"><paramref name="validity"/> is non-positive.</exception>
+    public void ApplyBureauScore(
+        int score,
+        BureauScoreSource source,
+        DateTime checkedAtUtc,
+        TimeSpan validity,
+        string? providerReference)
+    {
+        if (score < MinCibilScore || score > MaxCibilScore)
+            throw new ArgumentOutOfRangeException(
+                nameof(score),
+                score,
+                $"CIBIL score must be within [{MinCibilScore}, {MaxCibilScore}].");
+
+        if (validity <= TimeSpan.Zero)
+            throw new ArgumentException("Validity must be positive.", nameof(validity));
+
+        // Normalise to UTC so downstream callers can compare without guessing
+        // the source Kind.
+        var checkedAt = checkedAtUtc.Kind switch
+        {
+            DateTimeKind.Utc => checkedAtUtc,
+            DateTimeKind.Local => checkedAtUtc.ToUniversalTime(),
+            _ => DateTime.SpecifyKind(checkedAtUtc, DateTimeKind.Utc),
+        };
+
+        CibilScore = score;
+        CibilScoreSource = source;
+        CibilScoreCheckedAtUtc = checkedAt;
+        CibilScoreExpiresAtUtc = checkedAt.Add(validity);
+        CibilScoreProviderReference = providerReference;
+    }
+
+    /// <summary>
+    /// Returns true if the stored bureau score has a complete provenance
+    /// envelope (<see cref="CibilScore"/>, <see cref="CibilScoreSource"/>,
+    /// <see cref="CibilScoreCheckedAtUtc"/>, and <see cref="CibilScoreExpiresAtUtc"/>
+    /// all populated) AND has not yet passed its expiry. Missing any
+    /// provenance field is treated as "not valid" so callers never see a
+    /// partially-populated state and legacy rows predating the bureau
+    /// migration are forced through a fresh bureau check.
+    /// </summary>
+    /// <param name="asOfUtc">Reference timestamp; defaults to <c>DateTime.UtcNow</c>.</param>
+    public bool HasValidBureauScore(DateTime? asOfUtc = null)
+    {
+        if (CibilScore is null
+            || CibilScoreSource is null
+            || CibilScoreCheckedAtUtc is null
+            || CibilScoreExpiresAtUtc is null)
+        {
+            return false;
+        }
+
+        var now = asOfUtc ?? DateTime.UtcNow;
+        return CibilScoreExpiresAtUtc.Value > now;
     }
 }

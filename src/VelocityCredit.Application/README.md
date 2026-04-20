@@ -21,6 +21,14 @@ The Application layer is responsible for:
 
 ## Recent updates
 
+- `RunBureauCheckCommandHandler` now acquires an `IBureauCheckLock` per
+  borrower before any provider call and re-checks the validity cache
+  inside the lock, so two concurrent refreshes for the same borrower
+  result in at most one (paid, non-idempotent) bureau hit.
+- `GetCreditScoreQueryHandler` now treats a null `CibilScoreExpiresAtUtc`
+  (or any missing bureau-score provenance field) as stale via
+  `Borrower.HasValidBureauScore()`, so legacy rows predating the bureau
+  migration cannot bypass freshness enforcement.
 - `GetCreditScoreQueryHandler` now rejects `LoanApplicationId` links when the application's `LoanProductId` differs from the requested product, preventing inconsistent AI assessment linkage.
 - `UploadTransactionLogCommandHandler` now removes transfer-category rows (`Transfer`, `Transfer (Inter-Account)`) before generating financial statements.
 

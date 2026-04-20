@@ -653,6 +653,32 @@ The **Aspire Dashboard** opens on `http://localhost:15001` with live endpoints, 
 
 > 📖 Step‑by‑step onboarding for every capability (analyzer, statements, AI, chatbot, orchestration): **[QUICKSTART.md](QUICKSTART.md)**
 
+### 🏦 Credit Bureau integration
+
+A borrower's CIBIL score is obtained via a pluggable `IBureauService` abstraction, not from their uploaded bank statements. This keeps the ONNX credit model free of circular features and lets real bureau providers (TransUnion CIBIL / Experian) be wired in later without touching handlers, UI, or contracts.
+
+```jsonc
+// src/VelocityCredit.Api/appsettings.json
+"Bureau": {
+  "Provider": "Mock",          // "Mock" (default) | "Cibil" | "Experian"
+  "CacheValidityDays": 90,     // skip re-pull within this window
+  "SimulatedFailureRate": 0.0, // [0..1] — negative-path testing only
+  "MockMaxLatencyMs": 150
+},
+"Features": {
+  // Auto-run a bureau check at the end of the bank-statement upload
+  // flow so the user sees the score on the same page.
+  "AutoBureauCheckOnStatement": true
+}
+```
+
+Endpoints:
+- `POST /api/v1.0/borrower/bureau-check` — borrower triggers for self (rate-limited 3/min).
+- `POST /api/v1.0/borrower/bureau-check/{borrowerId}?force=true` — admin force-refresh.
+- `GET  /api/v1.0/borrower/bureau-check/{borrowerId}/history` — admin audit trail.
+
+Every call is stored in the append-only `BureauCheckHistory` table with full provenance, and the score on `Borrower.CibilScore` is stamped with `CibilScoreSource`, `CibilScoreCheckedAtUtc`, `CibilScoreExpiresAtUtc`, and `CibilScoreProviderReference`. Swapping the mock for a real provider is a one-implementation-class change in `Infrastructure/Bureau/`.
+
 ---
 
 ## 📚 Documentation Hub

@@ -47,6 +47,7 @@ public class UnitOfWork : IUnitOfWork
     private IGuarantorRepository? _guarantorRepository;
     private IApplicationStatusHistoryRepository? _applicationStatusHistoryRepository;
     private ILoanStatusHistoryRepository? _loanStatusHistoryRepository;
+    private IBureauCheckHistoryRepository? _bureauCheckHistoryRepository;
 
     // Phase 3 repositories (lazy-initialized)
     private IPaymentRepository? _paymentRepository;
@@ -130,6 +131,9 @@ public class UnitOfWork : IUnitOfWork
 
     public ILoanStatusHistoryRepository LoanStatusHistory =>
         _loanStatusHistoryRepository ??= new LoanStatusHistoryRepository(_context);
+
+    public IBureauCheckHistoryRepository BureauCheckHistory =>
+        _bureauCheckHistoryRepository ??= new BureauCheckHistoryRepository(_context);
 
     // ── Phase 3 Properties ────────────────────────────────────────────────────
 

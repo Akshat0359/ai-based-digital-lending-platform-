@@ -70,6 +70,9 @@ public interface IUnitOfWork : IDisposable
     /// <summary>Gets the loan status history (audit log) repository.</summary>
     ILoanStatusHistoryRepository LoanStatusHistory { get; }
 
+    /// <summary>Gets the bureau-check history (append-only audit log) repository.</summary>
+    IBureauCheckHistoryRepository BureauCheckHistory { get; }
+
     // ── Phase 3: Payments ─────────────────────────────────────────────────────
 
     /// <summary>Gets the payment repository.</summary>

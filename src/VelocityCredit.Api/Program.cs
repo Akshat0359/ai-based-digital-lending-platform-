@@ -88,7 +88,33 @@ builder.Services.AddHealthChecks()
 
 builder.Services.AddScoped<DatabaseHealthCheck>();
 
+// Controllers
 builder.Services.AddControllers();
+
+// Rate limiting — bureau-check calls are metered per user (3/min) because
+// real bureau APIs cost money per call and we want the same pattern to
+// apply even when the mock provider is wired in development.
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("bureau-check", httpContext =>
+    {
+        var userKey = httpContext.User?.FindFirst(
+            System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
+            ?? httpContext.Connection.RemoteIpAddress?.ToString()
+            ?? "anon";
+
+        return System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: userKey,
+            factory: _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 3,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+                AutoReplenishment = true,
+            });
+    });
+});
 
 // ✅ Configure OpenAPI with comprehensive documentation
 builder.Services.AddOpenApi(options =>
@@ -349,6 +375,7 @@ app.UseCors("AllowBlazorWasm");
 // Authentication & Authorization Middleware (ORDER MATTERS!)
 app.UseAuthentication(); // First: Identify who you are
 app.UseAuthorization();  // Second: Check what you can do
+app.UseRateLimiter();    // Third: apply policy-based rate limits
 
 app.MapControllers();
 

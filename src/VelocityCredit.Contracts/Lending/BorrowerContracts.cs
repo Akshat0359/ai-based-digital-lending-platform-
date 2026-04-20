@@ -39,6 +39,14 @@ public sealed class BorrowerProfileDto
     public decimal ExistingEmiAmount { get; init; }
     public int? CibilScore { get; init; }
 
+    // Bureau-score provenance — populated alongside CibilScore when the
+    // score was fetched from / supplied by a bureau. All null when
+    // CibilScore is null.
+    public BureauScoreSource? CibilScoreSource { get; init; }
+    public DateTime? CibilScoreCheckedAtUtc { get; init; }
+    public DateTime? CibilScoreExpiresAtUtc { get; init; }
+    public string? CibilScoreProviderReference { get; init; }
+
     // KYC
     public KycStatus KycStatus { get; init; }
     public DateTime? KycSubmittedAt { get; init; }
@@ -131,5 +139,8 @@ public sealed class BorrowerSummaryDto
     public string? KycRejectionReason { get; init; }
     public decimal MonthlyIncome { get; init; }
     public int? CibilScore { get; init; }
+    public BureauScoreSource? CibilScoreSource { get; init; }
+    public DateTime? CibilScoreCheckedAtUtc { get; init; }
+    public DateTime? CibilScoreExpiresAtUtc { get; init; }
     public DateTime CreatedAtUtc { get; init; }
 }

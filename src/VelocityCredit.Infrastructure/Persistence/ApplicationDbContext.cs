@@ -65,6 +65,7 @@ public class ApplicationDbContext : DbContext
     public DbSet<Document> Documents => Set<Document>();
     public DbSet<Guarantor> Guarantors => Set<Guarantor>();
     public DbSet<LoanStatusHistory> LoanStatusHistory => Set<LoanStatusHistory>();
+    public DbSet<BureauCheckHistory> BureauCheckHistory => Set<BureauCheckHistory>();
 
     // Payment DbSets — Phase 3
     public DbSet<Payment> Payments => Set<Payment>();
