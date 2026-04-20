@@ -366,8 +366,8 @@ public class RunBureauCheckCommandHandlerTests
         // Wait until the first handler is actually awaiting the provider
         // before starting the second one. We poll on the observed call
         // count to avoid a timing-only assertion.
-        var spun = 0;
-        while (Volatile.Read(ref bureauCalls) == 0 && spun++ < 200)
+        var spinIterations = 0;
+        while (Volatile.Read(ref bureauCalls) == 0 && spinIterations++ < 200)
             await Task.Delay(10);
         Volatile.Read(ref bureauCalls).Should().Be(1,
             because: "the first handler should have entered the provider call before the second starts");
