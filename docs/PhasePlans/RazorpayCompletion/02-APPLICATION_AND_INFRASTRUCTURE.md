@@ -1,0 +1,450 @@
+# Razorpay Completion — Part 2 — Application & Infrastructure
+
+> **Audience:** Developers implementing the Razorpay completion phase
+> **Prerequisites:** Read [01-OVERVIEW_AND_DOMAIN.md](01-OVERVIEW_AND_DOMAIN.md) first
+> **Companion documents:**
+> [01-OVERVIEW_AND_DOMAIN.md](01-OVERVIEW_AND_DOMAIN.md) · [03-API_AND_FRONTEND.md](03-API_AND_FRONTEND.md) · [04-CROSS_CUTTING_CONCERNS.md](04-CROSS_CUTTING_CONCERNS.md)
+
+This part walks through the **application** (CQRS) and **infrastructure** (services, jobs, EF, migrations) work for each of the eight workstreams (WS-1 … WS-8). Inside each workstream we describe **purpose → action steps → returns → error scenarios** in the same shape the existing Phase 6 docs use.
+
+---
+
+## 9. WS-1 — Razorpay Mode + Configuration Hardening
+
+### 9.1 `IRazorpayService` Surface — No Behavioural Change
+
+Existing methods stay identical. The following two are added:
+
+| Method | Purpose |
+|--------|---------|
+| `Task<RazorpayBalanceSnapshot> GetMerchantBalanceAsync(CancellationToken)` | For WS-8 funding-source pre-check. Live calls `GET /v1/balance`; Mock returns a configurable in-memory amount. |
+| `RazorpayMode Mode { get; }` | So upstream services can shape behaviour without re-injecting `IOptions`. |
+
+### 9.2 `RazorpayService` Implementation
+
+- Constructor reads `RazorpayOptions.Mode`. If `BaseUrl` is empty, derive: both Sandbox and Live use `https://api.razorpay.com/v1/` (Razorpay does not have separate hostnames; mode is a function of the keys).
+- All `PostAsJsonAsync` / `GetAsync` calls already redact `Authorization` from logs via `HttpClient` filter; extend to redact request/response bodies in Live mode (sample only when `LogLevel = Debug`).
+- Add Polly resilience pipeline registered against the named `HttpClient("Razorpay")`:
+  - Sandbox: 3 retries, 200 ms→1 s exponential, no circuit breaker.
+  - Live: 5 retries, 500 ms→8 s exponential, circuit breaker after 10 consecutive 5xx.
+
+### 9.3 `MockRazorpayService`
+
+- Lives in `VelocityCredit.Infrastructure/Services/Razorpay/Mock/MockRazorpayService.cs`.
+- Backed by an in-memory dictionary plus a `Channel<RazorpayEventEnvelope>` that the test infrastructure can drain to simulate webhook delivery.
+- Registered only when `RazorpayMode.Mock`.
+
+### 9.4 `RazorpayOptionsValidator`
+
+> **Purpose:** Fail-fast at startup when configuration is inconsistent with the declared `Mode`.
+>
+> **Action Steps:**
+> 1. If `Mode = Live` and `KeyId` does not start with `rzp_live_` → fail.
+> 2. If `Mode = Sandbox` and `KeyId` starts with `rzp_live_` → fail (operator likely set the wrong env-var bundle).
+> 3. If `Mode = Live` and `WebhookIpAllowList.Length == 0` → fail.
+> 4. If `Mode != Mock` and any of `KeyId`, `KeySecret`, `WebhookSecret` are empty → fail.
+> 5. If `BaseUrl` is non-empty, validate it parses and uses HTTPS.
+> 6. If `Reconciliation.AutoFetchSettlements = true` and `Mode = Mock` → warn (test-only setting).
+>
+> **Returns:** `ValidateOptionsResult.Success` or `Fail(string)`.
+
+### 9.5 DependencyInjection Wiring
+
+A single new method `AddRazorpayPlatform(this IServiceCollection, IConfiguration)` consolidates all Razorpay registrations. It chooses the right `IRazorpayService` based on `Mode` and registers the new `IRazorpaySettlementsApiClient`, `IWebhookDispatcher`, and `IWebhookEventRepository` (defined later in this document).
+
+---
+
+## 10. WS-2 — Webhook Event Log + Dispatcher
+
+### 10.1 New Service: `IWebhookDispatcher`
+
+> **Purpose:** Single entry point for inbound Razorpay webhooks. Verifies signature, persists the raw event, dispatches to the appropriate `IWebhookEventHandler<T>`, records outcome.
+>
+> **Why it exists:** Today `ProcessWebhookCommandHandler` mixes verification, parsing, and business logic. Splitting them isolates concerns and makes per-event-type handlers testable in isolation.
+
+#### Action Steps
+1. Receive `(rawBody, signature, sourceIp)` from the controller.
+2. **IP allow-list check** (Live only): fail with 403 if not in `WebhookIpAllowList` (and the loopback / dev addresses).
+3. **HMAC verify** via existing `IRazorpayService.VerifyWebhookSignature`.
+4. **Idempotency**: parse `event` JSON to extract `id` (Razorpay event UUID). `INSERT INTO WebhookEvents(...) ON CONFLICT (RazorpayEventId) DO NOTHING`.
+   - Conflict ⇒ return 200, status `Skipped (duplicate)`.
+5. Resolve `IWebhookEventHandler<T>` from a keyed registry by `EventType`. Missing ⇒ status `Skipped (no handler)`, return 200.
+6. Open a CQRS-style scope, call the handler. On success, set `Status = Processed`, populate `RelatedEntityType/Id`. On exception, set `Status = Failed`, persist truncated stack into `LastError`, return 200 (so Razorpay does not infinitely redeliver — admin can retry from Webhook Inbox).
+7. Always commit the `WebhookEvent` row (in its own UoW transaction) before returning, so the audit log is always written.
+
+### 10.2 `IWebhookEventHandler<TEnvelope>` Registry
+
+```csharp
+public interface IWebhookEventHandler
+{
+    string EventType { get; }   // e.g. "payment.captured"
+    Task HandleAsync(WebhookEvent record, JsonElement payload, CancellationToken ct);
+}
+```
+
+DI registers all handlers as `IEnumerable<IWebhookEventHandler>`; `WebhookDispatcher` builds an `IReadOnlyDictionary<string, IWebhookEventHandler>` once at startup. New event types only require adding a new handler class.
+
+### 10.3 Webhook Handlers Introduced in this Phase
+
+| EventType | Handler | Workstream |
+|-----------|---------|-----------|
+| `payment.captured` | `PaymentCapturedHandler` (refactor of existing logic) | WS-2 |
+| `payment.authorized` | `PaymentAuthorizedHandler` (no-op + log) | WS-2 |
+| `payment.failed` | `PaymentFailedHandler` (refactor) | WS-2 |
+| `subscription.authenticated` | `SubscriptionAuthenticatedHandler` | WS-3 |
+| `subscription.activated` | `SubscriptionActivatedHandler` | WS-3 |
+| `subscription.charged` | `SubscriptionChargedHandler` | WS-3 |
+| `subscription.halted` | `SubscriptionHaltedHandler` | WS-3 |
+| `subscription.cancelled` | `SubscriptionCancelledHandler` | WS-3 |
+| `subscription.completed` | `SubscriptionCompletedHandler` | WS-3 |
+| `subscription.paused` | `SubscriptionPausedHandler` | WS-3 |
+| `subscription.resumed` | `SubscriptionResumedHandler` | WS-3 |
+| `transfer.processed` | `TransferProcessedHandler` | WS-4 |
+| `transfer.failed` | `TransferFailedHandler` | WS-4 |
+| `transfer.reversed` | `TransferReversedHandler` | WS-4 |
+| `refund.created` | `RefundCreatedHandler` | WS-5 |
+| `refund.processed` | `RefundProcessedHandler` | WS-5 |
+| `refund.failed` | `RefundFailedHandler` | WS-5 |
+| `payment.dispute.created` | `DisputeCreatedHandler` | WS-6 |
+| `payment.dispute.won` | `DisputeWonHandler` | WS-6 |
+| `payment.dispute.lost` | `DisputeLostHandler` | WS-6 |
+| `payment.dispute.closed` | `DisputeClosedHandler` | WS-6 |
+| `settlement.processed` | `SettlementProcessedHandler` | WS-7 |
+
+### 10.4 Existing `ProcessWebhookCommandHandler`
+
+Becomes a thin shim that calls `IWebhookDispatcher.DispatchAsync(...)`. Backwards-compatible; no controller changes.
+
+### 10.5 Admin Commands & Queries
+
+| Name | Type | Purpose |
+|------|------|---------|
+| `RetryWebhookEventCommand(Guid)` | Command | Re-runs the dispatcher for a `Failed` event |
+| `MarkWebhookEventResolvedCommand(Guid, string note)` | Command | Force-skip a `Failed` event with audit note |
+| `ListWebhookEventsQuery(filters, paging)` | Query | Paginated list for the Webhook Inbox screen |
+| `GetWebhookEventDetailQuery(Guid)` | Query | Includes raw body, signature, attempts |
+
+---
+
+## 11. WS-3 — Subscription / Auto-Debit End-to-End
+
+### 11.1 The Recurring-Charge Resolution Problem
+
+Subscription charges arrive without an `order_id`. The existing webhook handler keys off `RazorpayOrderId` to find the `Payment`, so it is structurally unable to handle `subscription.charged`. We introduce a resolver.
+
+### 11.2 New Service: `IRecurringChargePaymentResolver`
+
+> **Purpose:** Given a `subscription.charged` envelope, materialise (or look up) the corresponding `Payment` row and EMI link.
+>
+> **Action Steps:**
+> 1. Extract `subscription_id` and the inner `payment.entity` from the envelope.
+> 2. Lookup `AutoDebitMandate` by `RazorpaySubscriptionId`. If missing or not `Active` → throw `RecurringChargeForUnknownMandateException` (handler will mark webhook `Failed` for admin review).
+> 3. Look up the next due EMI for `mandate.LoanId` (status `Pending` or `Overdue`, smallest `InstallmentNumber`).
+> 4. If a `Payment` already exists with `RazorpayPaymentId == payment.id` → return it (idempotent replay).
+> 5. Otherwise create a new `Payment`:
+>    - `PaymentType = AutoDebit`
+>    - `Status = Captured`
+>    - `Receipt = "AD:{mandateId}:{installmentNumber}"` (namespaced — closes §6.9)
+>    - `RazorpayPaymentId = payment.id`
+>    - `Amount = payment.amount / 100m`
+> 6. Append `PaymentStatusHistory`.
+> 7. Mark the EMI paid via `Emi.RecordPayment(...)`; update `Loan.OutstandingAfterPayment(...)`; close loan if last EMI.
+> 8. Update mandate counters: `LastChargedAt`, `LastChargeAmount`, `++TotalChargedCount`.
+
+### 11.3 `SubscriptionAuthenticatedHandler`
+
+- Lookup mandate by `RazorpaySubscriptionId`.
+- Call `mandate.MarkAuthenticated()`.
+- Persist `ConsentDocumentId` if present in payload.
+- Notify the borrower via `INotificationSender` (template `auto_debit_authenticated`).
+
+### 11.4 `SubscriptionActivatedHandler`
+
+- Lookup mandate; call `mandate.Activate()`.
+- Notify borrower (template `auto_debit_active`).
+
+### 11.5 `SubscriptionChargedHandler`
+
+- Delegate to `IRecurringChargePaymentResolver`.
+- On success, emit OTel counter `mandate.charge.success` and notify the borrower.
+
+### 11.6 `SubscriptionHaltedHandler` / `SubscriptionPausedHandler` / `SubscriptionResumedHandler` / `SubscriptionCancelledHandler` / `SubscriptionCompletedHandler`
+
+Each maps directly to the existing domain method (`Pause`, `Resume`, `Cancel`, `MarkExpired`). All raise an admin alert via the existing `AdminAlertJob` for terminal states (`Halted`, `Cancelled`).
+
+### 11.7 New Background Job: `MandateStuckJob`
+
+> **Purpose:** Detect mandates stuck in `Created` for > 24 h (borrower abandoned the e-mandate page) and notify them with a resume link; if > 7 days, auto-cancel the Razorpay subscription so the borrower can restart cleanly.
+
+### 11.8 New Borrower Commands
+
+| Command | Notes |
+|---------|------|
+| `ResumeAutoDebitSetupCommand(loanId)` | Returns the Razorpay short URL for an unfinished mandate (no new subscription created) |
+| `PauseAutoDebitCommand(mandateId, reason)` | Calls `IRazorpayService.PauseSubscriptionAsync` (new method) |
+| `ResumeAutoDebitCommand(mandateId)` | Calls `IRazorpayService.ResumeSubscriptionAsync` |
+
+### 11.9 New `IRazorpayService` Methods
+
+```csharp
+Task PauseSubscriptionAsync(string subscriptionId, CancellationToken ct);
+Task ResumeSubscriptionAsync(string subscriptionId, CancellationToken ct);
+```
+
+(Pause/Resume are real Razorpay endpoints: `POST /v1/subscriptions/{id}/pause` and `/resume`.)
+
+---
+
+## 12. WS-4 — Transfer Webhooks Replacing Polling
+
+### 12.1 Handlers
+
+| Handler | Action |
+|---------|--------|
+| `TransferProcessedHandler` | Resolve `DisbursementTransfer` by `RazorpayTransferId`. Call `transfer.MarkAsCompleted(utr, completedAt)`. Set `Source = Webhook`. Append `MerchantFundingLedger` row (`Direction = Disbursement`). |
+| `TransferFailedHandler` | Resolve transfer; call `MarkAsFailed(reason)`. Notify admin. |
+| `TransferReversedHandler` | New domain method `MarkReversed(reason, reversedAt)` on `DisbursementTransfer`. Open an admin alert; do **not** auto-restart — operator decides. |
+
+### 12.2 Polling Job Becomes Optional
+
+`DisbursementPollingJob` is preserved but only runs when `RazorpayOptions.EnableDisbursementPollingFallback = true`. Default is `true` in Sandbox / `false` in Live.
+
+When both run, an idempotency check (`if (transfer.Status is Completed or Failed) skip`) keeps them race-safe.
+
+### 12.3 Reference-ID Suffix (closes §6.16)
+
+`InitiateDisbursementCommandHandler` now produces `referenceId = $"VCD-{loanId}-{transfer.RetrySuffix}"`. `RetrySuffix` is bumped inside `IncrementRetry()`.
+
+---
+
+## 13. WS-5 — Refund Eventual Consistency + Partial Refunds
+
+### 13.1 Modified Handler: `InitiateRefundCommandHandler`
+
+> **Purpose:** Admin-driven creation of a `Refund` row + Razorpay refund request.
+>
+> **Action Steps:**
+> 1. Load `Payment` (must be `Captured` or `PartiallyRefunded`).
+> 2. Validate `command.Amount` (positive; `≤ Payment.Amount - Σ(processed + pending refunds)`).
+> 3. Insert `Refund { Status = Initiated, InitiatedBy = adminId }`.
+> 4. Call `IRazorpayService.CreateRefundAsync(payment.RazorpayPaymentId, amount, reason)`.
+> 5. On success → update `Refund.RazorpayRefundId`, `Status = Pending`, persist.
+> 6. On exception → `Status = Failed`, persist, surface error.
+>
+> **Returns:** `Result<RefundDto>`.
+
+### 13.2 New Webhook Handlers
+
+| Handler | Action |
+|---------|--------|
+| `RefundCreatedHandler` | Razorpay echoes the create; mark `Status = Pending` + capture `Razorpay`-side fields if not already set. |
+| `RefundProcessedHandler` | `Refund.MarkProcessed(arn, processedAt)`. Recompute `Payment.Status` (Captured / PartiallyRefunded / Refunded). If fully refunded and EMI was paid → reverse EMI to `Pending`, re-credit `Loan.OutstandingAmount`. Notify borrower. |
+| `RefundFailedHandler` | `Refund.MarkFailed(reason)`. Notify admin. |
+
+### 13.3 New Background Job: `RefundReconcileJob`
+
+For `Pending` refunds older than 24 h, polls `IRazorpayService.GetRefundDetailAsync` (new method) as a defence-in-depth fallback for missed webhooks.
+
+```csharp
+Task<RazorpayRefundDetail> GetRefundDetailAsync(string razorpayRefundId, CancellationToken ct);
+```
+
+---
+
+## 14. WS-6 — Disputes / Chargebacks
+
+### 14.1 New Aggregate: `Dispute`
+
+Already defined in Part 1 §3.3. Domain methods:
+
+```csharp
+public void MarkUnderReview()
+public void RecordEvidence(Guid documentId, DateTime submittedAt)
+public void MarkWon(string resolution, DateTime closedAt)
+public void MarkLost(string resolution, DateTime closedAt)
+public void Close(string resolution, DateTime closedAt)
+```
+
+### 14.2 Webhook Handlers
+
+| Handler | Action |
+|---------|--------|
+| `DisputeCreatedHandler` | Insert `Dispute { Status = Open }`; raise admin alert (`AdminAlertJob` queue item severity `High`); freeze any in-flight refund on the same payment. |
+| `DisputeWonHandler` | `dispute.MarkWon(...)`; if previously debited from settlement, expect compensating settlement entry — leave reconciliation to mark it. |
+| `DisputeLostHandler` | `dispute.MarkLost(...)`; trigger automatic write-off journal entry against the payment via existing accounting hook (Phase 5 audit log). |
+| `DisputeClosedHandler` | `dispute.Close(...)`. |
+
+### 14.3 Admin Commands
+
+| Command | Purpose |
+|---------|---------|
+| `SubmitDisputeEvidenceCommand(disputeId, documentId, note)` | Uploads evidence document + calls `IRazorpayService.SubmitDisputeEvidenceAsync` (new). |
+| `EscalateDisputeCommand(disputeId, note)` | Internal-only audit entry; does not call Razorpay. |
+
+### 14.4 New `IRazorpayService` Method
+
+```csharp
+Task SubmitDisputeEvidenceAsync(string disputeId, DisputeEvidenceRequest req, CancellationToken ct);
+```
+
+Posts to `PUT /v1/disputes/{id}/contest`.
+
+---
+
+## 15. WS-7 — Real Razorpay Settlements + Reconciliation 2.0
+
+### 15.1 Replace Stub `RazorpaySettlementService`
+
+> **Purpose:** Pull settlement records from Razorpay's real API instead of returning empty arrays.
+>
+> **Action Steps for `GetSettlementsAsync(from, to, ct)`:**
+> 1. Loop `GET /v1/settlements?from={fromUnix}&to={toUnix}&count=100&skip={N}` until exhausted.
+> 2. For each, fetch `GET /v1/settlements/{id}/recon?count=100&skip=...` to get the per-payment breakdown.
+> 3. Materialise as `RazorpaySettlementEntry` records and persist to a new `RazorpaySettlementSnapshot` table (so reconciliation does not re-pull on every run).
+>
+> **Action Steps for `ImportFromCsvAsync(stream, ct)`:**
+> 1. Parse Razorpay's CSV schema (column headers documented inline in `RazorpaySettlementCsvImporter`).
+> 2. Validate the file ID via the `settlement_id` column matches the daily report header.
+> 3. Upsert into the snapshot table by `settlement_id` (unique).
+
+### 15.2 New Background Job: `SettlementImportJob`
+
+- Cron from `Razorpay:Reconciliation:SettlementFetchCron`.
+- Skipped entirely when `Razorpay:Mode = Mock` or `Razorpay:Reconciliation:AutoFetchSettlements = false`.
+
+### 15.3 Reconciliation Engine — Lanes
+
+`ReconciliationEngine` is extended to compute **three independent lanes**:
+
+| Lane | DB rows | Razorpay rows |
+|------|---------|---------------|
+| **Payments** | `Payment` rows in `Captured/PartiallyRefunded/Refunded` for the period | Settlement entries with `type = payment` |
+| **Refunds** | `Refund` rows in `Processed` for the period | Settlement entries with `type = refund` |
+| **Subscription invoices** | `Payment` rows where `PaymentType = AutoDebit` | Settlement entries with `type = payment` and `linked_subscription_id ≠ null` |
+
+Each lane produces its own `ReconciliationItem`s with a `Lane` discriminator. The admin Reconciliation screen gains a *lane filter*. (Closes §6.14.)
+
+---
+
+## 16. WS-8 — Funding-Source Ledger + Compliance
+
+### 16.1 `MerchantFundingLedger` Mechanics
+
+- Populated automatically on every successful `transfer.processed` webhook (Direction = `Disbursement`).
+- Manually populated by an admin command when topping up Razorpay from Velocity's bank account.
+- Background job `BalanceSnapshotJob` writes a daily snapshot row using `IRazorpayService.GetMerchantBalanceAsync` (Direction = `Adjustment`, Amount = 0, BalanceAfter = balance) so the chart on the admin Funding Ledger page has a continuous time series.
+
+### 16.2 Pre-Disbursement Balance Check
+
+Modified `InitiateDisbursementCommandHandler` step (inserted between current steps 3 and 4 from Part 1):
+
+> 3a. Call `IRazorpayService.GetMerchantBalanceAsync()`. If `balance < loan.DisbursedAmount + safetyBuffer`, return `Result.Failure("Insufficient Razorpay balance — top-up required.")` and emit a high-severity admin alert.
+
+Configurable `Razorpay:DisbursementSafetyBufferRupees` (default `₹10,000`) avoids touching the very last rupees in the merchant account.
+
+### 16.3 DPDP Consent Capture
+
+`SetupAutoDebitCommand` now requires a `ConsentText` and `ConsentVersion` and the `IDocumentService` produces a generated PDF (existing service from Phase 6) capturing the consent. The PDF ID is stored in `AutoDebitMandate.ConsentDocumentId`.
+
+### 16.4 Per-Product Mandate Cap
+
+`AutoDebitMandate.MaxAmount` is computed as:
+
+```
+MaxAmount = LoanProduct.AutoDebitCapMultiplier ?? 1.5m × Loan.EmiAmount
+```
+
+`LoanProduct` (Phase 2 entity) gains `AutoDebitCapMultiplier` (nullable decimal).
+
+---
+
+## 17. EF Core Configurations & Migrations
+
+### 17.1 New `IEntityTypeConfiguration<>` classes
+
+| File | Highlights |
+|------|-----------|
+| `WebhookEventConfiguration.cs` | Unique index on `RazorpayEventId`; `RawBody` `nvarchar(max)`; soft-delete = **disabled**. |
+| `RefundConfiguration.cs` | FK to `Payment` (Restrict on delete). Index `(PaymentId, Status)`. |
+| `DisputeConfiguration.cs` | FK to `Payment` and `Document`. Unique index on `RazorpayDisputeId`. |
+| `MerchantFundingLedgerConfiguration.cs` | Index `(OccurredAt, Direction)`. |
+| `RazorpaySettlementSnapshotConfiguration.cs` | Unique index on `SettlementId`. |
+
+### 17.2 Modified configurations
+
+| File | Change |
+|------|--------|
+| `PaymentConfiguration.cs` | Add `Refunds` and `Disputes` collections; drop legacy `RefundedAmount` after data migration. |
+| `DisbursementTransferConfiguration.cs` | Add `Source`, `LastWebhookEventId`, `RetrySuffix` columns. |
+| `AutoDebitMandateConfiguration.cs` | Add `LastChargedAt`, `LastChargeAmount`, `TotalChargedCount`, `MaxAmountOverride`, `ConsentDocumentId`. |
+
+### 17.3 Migrations
+
+1. **`AddRazorpayPlatformEntities`** — adds the four new tables and modifies `DisbursementTransfer` and `AutoDebitMandate`.
+2. **`MigrateRefundsAndPaymentStatus`** — adds `Refund` rows from legacy `Payment.RefundedAmount > 0`, then drops the column. Adds `PartiallyRefunded` to the `PaymentStatus` check constraint.
+
+Migrations are written to be **idempotent on Sandbox data** so that wiping and re-running the dev DB is safe.
+
+---
+
+## 18. Cross-Cutting Application Concerns
+
+### 18.1 `BaseCommandHandler` already exists; new handlers inherit it.
+
+### 18.2 Validators (FluentValidation)
+
+Every new command gets a sibling `*CommandValidator` enforcing: positive amounts, reason length ≤ 512, Razorpay ID prefix patterns (`sub_`, `pay_`, `rfnd_`, `dsp_`, `trf_`).
+
+### 18.3 Notifications
+
+| Event | Channel(s) | Recipient | Template |
+|-------|-----------|-----------|----------|
+| Auto-debit authenticated | Email + SMS | Borrower | `auto_debit_authenticated` |
+| Auto-debit activated | Email | Borrower | `auto_debit_active` |
+| Auto-debit charge success | SMS | Borrower | `emi_auto_charged` |
+| Auto-debit halted (3 failures) | Email + SMS + In-app | Borrower | `auto_debit_halted` |
+| Refund processed | Email + SMS | Borrower | `refund_processed` |
+| Dispute opened | In-app | Admin queue | `dispute_alert` |
+| Disbursement complete | Email + SMS | Borrower | `disbursement_complete` |
+| Disbursement failed | Email + In-app | Admin queue | `disbursement_failed` |
+
+### 18.4 OpenTelemetry Metrics (additions to `PaymentMetrics` / new `RazorpayMetrics`)
+
+| Metric | Type | Labels |
+|--------|------|--------|
+| `razorpay.webhook.events_received` | Counter | `event_type`, `mode` |
+| `razorpay.webhook.events_processed` | Counter | `event_type` |
+| `razorpay.webhook.events_failed` | Counter | `event_type`, `error_class` |
+| `razorpay.webhook.dispatch_duration_ms` | Histogram | `event_type` |
+| `razorpay.api.call_duration_ms` | Histogram | `endpoint`, `status_code` |
+| `razorpay.api.errors` | Counter | `endpoint`, `status_code` |
+| `mandate.charge.success` | Counter | `loan_product_id` |
+| `mandate.charge.failure` | Counter | `loan_product_id`, `reason` |
+| `refund.processed` | Counter | `partial:true|false` |
+| `dispute.opened` | Counter | `reason` |
+| `disbursement.completed` | Counter | `source:webhook|polling` |
+| `merchant.balance_rupees` | Gauge | — |
+
+### 18.5 Logging
+
+- Log scopes carry `RazorpayEventId`, `RazorpayPaymentId`, `RazorpayTransferId`, `RazorpaySubscriptionId` whenever applicable.
+- Serilog destructuring policy strips `Authorization` headers and any property whose name starts with `secret`, `token`, `key_secret`.
+
+---
+
+## 19. Background Jobs Summary
+
+| Job | Cadence | Mode behaviour | Workstream |
+|-----|---------|----------------|-----------|
+| `DisbursementPollingJob` | Every 5 min | Sandbox: ON; Live: ON only when fallback flag set | WS-4 |
+| `MandateStuckJob` | Every 1 h | All modes | WS-3 |
+| `RefundReconcileJob` | Every 6 h | All modes | WS-5 |
+| `DisputeFollowUpJob` | Every 24 h | All modes | WS-6 |
+| `SettlementImportJob` | Cron (default 04:00 IST) | Off in Mock; opt-in in Sandbox; on in Live | WS-7 |
+| `BalanceSnapshotJob` | Every 24 h | Off in Mock | WS-8 |
+| Existing `ReconciliationJob` | Existing cron | Becomes useful once settlements are real | WS-7 |
+| Existing `AdminAlertJob` | Existing cron | Reused for new alert types | WS-3/4/6 |
+
+---
+
+> Continue to [03-API_AND_FRONTEND.md](03-API_AND_FRONTEND.md) for the API endpoints, DTO contracts, borrower-app screens, admin-app screens, JS interop, and end-to-end sequence diagrams.
