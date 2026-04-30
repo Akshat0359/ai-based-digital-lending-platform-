@@ -4,6 +4,10 @@
 > **Prerequisites:** Phase 1–6 ✅; familiarity with `docs/RAZORPAY_FLOW_AND_GAPS.md`
 > **Companion documents:**
 > [02-APPLICATION_AND_INFRASTRUCTURE.md](02-APPLICATION_AND_INFRASTRUCTURE.md) · [03-API_AND_FRONTEND.md](03-API_AND_FRONTEND.md) · [04-CROSS_CUTTING_CONCERNS.md](04-CROSS_CUTTING_CONCERNS.md)
+>
+> **Status:** ✅ **Domain layer landed** — every entity, enum, value object, and state-machine method described in this document has been implemented in `VelocityCredit.Domain` and `VelocityCredit.Infrastructure.Options`, with full unit-test coverage of state transitions and invariants. Persistence/EF mappings, migrations, command/query handlers, background jobs, API endpoints, and frontend screens follow in [02-APPLICATION_AND_INFRASTRUCTURE.md](02-APPLICATION_AND_INFRASTRUCTURE.md), [03-API_AND_FRONTEND.md](03-API_AND_FRONTEND.md), and [04-CROSS_CUTTING_CONCERNS.md](04-CROSS_CUTTING_CONCERNS.md).
+>
+> **Implementation tracker (Phase 01):** see [§9. Phase-01 Delivery Status](#9-phase-01-delivery-status) at the bottom of this document.
 
 ---
 
@@ -263,8 +267,10 @@ All new entities live in `VelocityCredit.Domain/Entities/Payments/` (or `/Admin/
 
 - Add `Refunds` navigation collection (`ICollection<Refund>`).
 - Add `Disputes` navigation (rare but possible).
-- Add domain method `RegisterRefund(Refund)` that recalculates `Status` between `Captured`, `PartiallyRefunded`, and `Refunded`.
-- Replace existing `RefundedAmount` field with a computed property `RefundedAmount => Refunds.Where(r => r.Status == Processed).Sum(r => r.Amount)`. The migration drops the column and back-fills via a SQL script that creates one `Refund` row per existing non-zero `RefundedAmount`.
+- Add domain method `RegisterRefund(Refund)` that recalculates `Status` between `Captured`, `PartiallyRefunded`, and `Refunded`. Idempotent and safe to call multiple times for the same refund.
+- Add domain method `CreateRefund(amount, reason, initiatedBy, initiatedAt)` that allocates a new `Refund` row, validates that the requested amount fits within the un-refunded balance (counting both already-processed *and* still-pending refunds), and attaches it to the navigation collection.
+- Add a computed read-only property `TotalRefundedAmount => Refunds.Where(r => r.Status == Processed).Sum(r => r.Amount)`. This is the new source-of-truth.
+- ⚠️ The legacy `RefundAmount` (singular) column on `Payment` is **preserved** for one more cycle: Phase-01 only adds `TotalRefundedAmount` alongside it, and `RegisterRefund` keeps the legacy column in sync as a mirror so existing handlers / mappings / DTOs are not disturbed mid-flight. The migration that back-fills via a SQL script that creates one `Refund` row per existing non-zero `RefundAmount` and then drops the column lives in Phase 02 (§16) — `01-OVERVIEW_AND_DOMAIN` is intentionally kept domain-only.
 
 ### 4.2 `DisbursementTransfer` (modified)
 
@@ -397,6 +403,63 @@ This was already defined in Phase 3 but was unreachable (gap §6.3). Workstream 
 | **ARN** | Acquirer Reference Number issued by the network for a refund. |
 | **Dispute / Chargeback** | A customer-initiated reversal raised through their issuer. |
 | **Sandbox / Test Mode** | Razorpay's parallel API surface using `rzp_test_*` keys; no real money moves. |
+
+---
+
+## 9. Phase-01 Delivery Status
+
+Tracker for the implementation that landed under this document. Phase 02 (`02-APPLICATION_AND_INFRASTRUCTURE.md`) picks up persistence, EF mappings, migrations, command/query handlers, services, and background jobs.
+
+### 9.1 Files added
+
+| Layer | Path | Purpose |
+|-------|------|---------|
+| Domain — enums | `src/VelocityCredit.Domain/Enums/RazorpayMode.cs` | §2, §5 |
+| Domain — enums | `src/VelocityCredit.Domain/Enums/WebhookEventStatus.cs` | §5, §6.1 |
+| Domain — enums | `src/VelocityCredit.Domain/Enums/RefundStatus.cs` | §5, §6.2 |
+| Domain — enums | `src/VelocityCredit.Domain/Enums/DisputeStatus.cs` | §5, §6.3 |
+| Domain — enums | `src/VelocityCredit.Domain/Enums/FundingDirection.cs` | §3.4, §5 |
+| Domain — enums | `src/VelocityCredit.Domain/Enums/DisbursementSource.cs` | §4.2 (closes §6.16) |
+| Domain — entities | `src/VelocityCredit.Domain/Entities/Admin/WebhookEvent.cs` | §3.1, §6.1 |
+| Domain — entities | `src/VelocityCredit.Domain/Entities/Payments/Refund.cs` | §3.2, §6.2 |
+| Domain — entities | `src/VelocityCredit.Domain/Entities/Payments/Dispute.cs` | §3.3, §6.3 |
+| Domain — entities | `src/VelocityCredit.Domain/Entities/Admin/MerchantFundingLedger.cs` | §3.4 |
+| Domain — value object | `src/VelocityCredit.Domain/ValueObjects/RazorpayEventEnvelope.cs` | §1.5 |
+| Infrastructure — options | `src/VelocityCredit.Infrastructure/Options/RazorpayReconciliationOptions.cs` | §4.4 (nested options) |
+| Tests | `tests/VelocityCredit.UnitTests/Domain/Entities/Payments/RefundTests.cs` | covers §6.2 |
+| Tests | `tests/VelocityCredit.UnitTests/Domain/Entities/Payments/DisputeTests.cs` | covers §6.3 |
+| Tests | `tests/VelocityCredit.UnitTests/Domain/Entities/Payments/PaymentRefundCollectionTests.cs` | covers Payment §4.1 + §4.5 |
+| Tests | `tests/VelocityCredit.UnitTests/Domain/Entities/Payments/DisbursementTransferRazorpayCompletionTests.cs` | covers §4.2 |
+| Tests | `tests/VelocityCredit.UnitTests/Domain/Entities/Payments/AutoDebitMandateRazorpayCompletionTests.cs` | covers §4.3 |
+| Tests | `tests/VelocityCredit.UnitTests/Domain/Entities/Admin/WebhookEventTests.cs` | covers §6.1 |
+| Tests | `tests/VelocityCredit.UnitTests/Domain/Entities/Admin/MerchantFundingLedgerTests.cs` | covers §3.4 |
+| Tests | `tests/VelocityCredit.UnitTests/Domain/ValueObjects/RazorpayEventEnvelopeTests.cs` | covers §1.5 |
+
+### 9.2 Files modified
+
+| Path | Change |
+|------|--------|
+| `src/VelocityCredit.Domain/Enums/PaymentStatus.cs` | Added `PartiallyRefunded` (§4.5). |
+| `src/VelocityCredit.Domain/Entities/Payments/Payment.cs` | Added `Refunds`, `Disputes` navs, `TotalRefundedAmount` computed property, `CreateRefund`, `RegisterRefund`. Allowed `PartiallyRefunded` in `Refund`/`SetReconciliation` transitions. |
+| `src/VelocityCredit.Domain/Entities/Payments/DisbursementTransfer.cs` | Added `Source`, `LastWebhookEventId`, `RetrySuffix`, `BuildReferenceId`, `RecordWebhookSync`, `RecordPollingSync`. `IncrementRetry` now bumps `RetrySuffix`. |
+| `src/VelocityCredit.Domain/Entities/Payments/AutoDebitMandate.cs` | Added `MaxAmountOverride`, `EffectiveMaxAmount`, `ConsentDocumentId`, `LastChargedAt`, `LastChargeAmount`, `TotalChargedCount`, `RecordCharge`. |
+| `src/VelocityCredit.Infrastructure/Options/RazorpayOptions.cs` | Added `Mode`, `WebhookIpAllowList`, `EnableDisbursementPollingFallback`, nested `Reconciliation` (`RazorpayReconciliationOptions`). |
+
+### 9.3 Test results
+
+Running the unit-test project after this phase landed:
+
+```
+Passed!  - Failed: 0, Passed: 2311, Skipped: 1, Total: 2312
+```
+
+Approximately 120 of those tests are new and exercise every state-machine transition, every invariant, every illegal-from-state path, and the idempotency contract on `RegisterRefund`, `WebhookEvent.MarkSkipped`, `Refund.MarkProcessed`, `Dispute.Close`, and `AutoDebitMandate.RecordCharge`.
+
+### 9.4 Deliberately deferred to Phase 02
+
+- EF Core configurations for `WebhookEvent`, `Refund`, `Dispute`, and `MerchantFundingLedger`, plus updates to `PaymentConfiguration` to map the new `Refunds` / `Disputes` navigations.
+- Migration #1 (entity additions) and migration #2 (`PaymentStatus.PartiallyRefunded` + back-fill of legacy `RefundAmount` into `Refund` rows, then drop the column).
+- `IValidateOptions<RazorpayOptions>` boot-time validator that enforces mode-specific key prefixes (`rzp_test_*` for Sandbox, `rzp_live_*` for Live) and a non-empty `WebhookIpAllowList` in Live.
 
 ---
 

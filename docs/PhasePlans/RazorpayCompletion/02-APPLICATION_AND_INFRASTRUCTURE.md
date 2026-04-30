@@ -4,6 +4,8 @@
 > **Prerequisites:** Read [01-OVERVIEW_AND_DOMAIN.md](01-OVERVIEW_AND_DOMAIN.md) first
 > **Companion documents:**
 > [01-OVERVIEW_AND_DOMAIN.md](01-OVERVIEW_AND_DOMAIN.md) · [03-API_AND_FRONTEND.md](03-API_AND_FRONTEND.md) · [04-CROSS_CUTTING_CONCERNS.md](04-CROSS_CUTTING_CONCERNS.md)
+>
+> **Upstream status:** Phase 01 is ✅ landed — every domain entity (`WebhookEvent`, `Refund`, `Dispute`, `MerchantFundingLedger`), enum (`RazorpayMode`, `WebhookEventStatus`, `RefundStatus`, `DisputeStatus`, `FundingDirection`, `DisbursementSource`), value object (`RazorpayEventEnvelope`), and modified-entity method described in `01-OVERVIEW_AND_DOMAIN.md` is implemented and unit-tested. Phase 02 below picks up persistence, services, and orchestration.
 
 This part walks through the **application** (CQRS) and **infrastructure** (services, jobs, EF, migrations) work for each of the eight workstreams (WS-1 … WS-8). Inside each workstream we describe **purpose → action steps → returns → error scenarios** in the same shape the existing Phase 6 docs use.
 

@@ -3,6 +3,8 @@
 > **Audience:** Engineering, Product, Operations, and Compliance.
 > **Scope:** Every place where Velocity Credit moves money through Razorpay — from approving a loan to receiving repayments — plus the gaps that still need to be closed before the platform is production-ready on the payments side.
 > **Source-of-truth code paths:** `src/VelocityCredit.Infrastructure/Services/RazorpayService.cs`, `src/VelocityCredit.Application/Payments/**`, `src/VelocityCredit.Api/Controllers/PaymentsController.cs`, `src/VelocityCredit.AdminApi/Controllers/AdminDisbursementsController.cs`, `src/VelocityCredit.AdminApi/Controllers/AdminPaymentsController.cs`, `src/VelocityCredit.AdminApi/Controllers/AdminReconciliationController.cs`, `src/VelocityCredit.Infrastructure/Jobs/DisbursementPollingJob.cs`, `src/VelocityCredit.Ui/Pages/PayEmi.*`, `src/VelocityCredit.Ui/Pages/AutoDebitSetup.*`, `src/VelocityCredit.Ui/Pages/DisbursementStatus.*`.
+>
+> **Closure status:** the remediation plan lives in [`docs/PhasePlans/RazorpayCompletion/`](PhasePlans/RazorpayCompletion/). Phase 01 (domain model — entities, enums, value objects, state machines that close the modelling-side of every gap below) is ✅ landed; Phase 02–04 (persistence, services, jobs, APIs, frontend) are tracked there.
 
 ---
 
