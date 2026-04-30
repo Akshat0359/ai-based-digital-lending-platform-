@@ -44,9 +44,12 @@ public sealed record RazorpayEventEnvelope(
     /// <summary>
     /// Returns <c>payload[<paramref name="entityName"/>].entity</c> if present, otherwise
     /// the empty / null <see cref="JsonElement"/>. Convenience helper for handlers.
+    /// Returns <c>default</c> for null/blank <paramref name="entityName"/>.
     /// </summary>
     public JsonElement TryGetEntity(string entityName)
     {
+        if (string.IsNullOrWhiteSpace(entityName))
+            return default;
         if (Payload.ValueKind != JsonValueKind.Object)
             return default;
         if (!Payload.TryGetProperty(entityName, out var slice))

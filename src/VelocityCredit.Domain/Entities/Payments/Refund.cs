@@ -65,8 +65,11 @@ public class Refund : BaseEntity
 
     /// <summary>
     /// Factory for a brand-new refund row in <see cref="RefundStatus.Initiated"/>.
-    /// Performs basic invariant checks but does <em>not</em> verify the cap against
-    /// other refunds — that responsibility lives on <see cref="Payment.RegisterRefund"/>.
+    /// Performs basic invariant checks (positive amount, non-blank reason and currency,
+    /// non-empty <paramref name="paymentId"/> / <paramref name="initiatedBy"/>) but does
+    /// <em>not</em> verify the cap against other refunds — that responsibility lives on
+    /// <see cref="Payment.CreateRefund"/>, which is the supported entry point for
+    /// admin-initiated refunds and rejects amounts that exceed the un-refunded balance.
     /// </summary>
     public static Refund Initiate(
         Guid paymentId,

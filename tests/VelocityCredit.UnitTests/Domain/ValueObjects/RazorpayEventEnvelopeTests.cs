@@ -61,6 +61,17 @@ public class RazorpayEventEnvelopeTests
         entity.ValueKind.Should().Be(JsonValueKind.Undefined);
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void TryGetEntity_ReturnsDefault_ForNullOrBlankName(string? name)
+    {
+        var env = Build();
+        var entity = env.TryGetEntity(name!);
+        entity.ValueKind.Should().Be(JsonValueKind.Undefined);
+    }
+
     [Fact]
     public void Record_PreservesAllFields()
     {
@@ -78,7 +89,8 @@ public class RazorpayEventEnvelopeTests
         using var doc = JsonDocument.Parse(SamplePayload);
         var root = doc.RootElement;
         // Clone the JsonElement so it survives disposal of the JsonDocument.
-        var payload = JsonDocument.Parse(root.GetProperty("payload").GetRawText()).RootElement.Clone();
+        using var payloadDoc = JsonDocument.Parse(root.GetProperty("payload").GetRawText());
+        var payload = payloadDoc.RootElement.Clone();
         return new RazorpayEventEnvelope(
             Id: root.GetProperty("id").GetString()!,
             Event: root.GetProperty("event").GetString()!,

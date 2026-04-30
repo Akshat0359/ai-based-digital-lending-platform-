@@ -1,5 +1,6 @@
 using VelocityCredit.Domain.Common;
 using VelocityCredit.Domain.Enums;
+using RefundEntity = VelocityCredit.Domain.Entities.Payments.Refund;
 
 namespace VelocityCredit.Domain.Entities.Payments;
 
@@ -264,7 +265,7 @@ public class Payment : BaseEntity
                 nameof(amount),
                 $"Refund amount {amount:0.00} exceeds remaining refundable balance {remaining:0.00} on payment {Id}.");
 
-        var refund = Payments.Refund.Initiate(Id, amount, Currency, reason, initiatedBy, initiatedAt);
+        var refund = RefundEntity.Initiate(Id, amount, Currency, reason, initiatedBy, initiatedAt);
         Refunds ??= new List<Refund>();
         Refunds.Add(refund);
         return refund;

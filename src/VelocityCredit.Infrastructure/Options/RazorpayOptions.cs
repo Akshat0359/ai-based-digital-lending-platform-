@@ -48,9 +48,13 @@ public class RazorpayOptions
     public string[] WebhookIpAllowList { get; set; } = Array.Empty<string>();
 
     /// <summary>
-    /// When true, the <c>DisbursementPollingJob</c> runs as a fallback. Defaults to
-    /// true in Sandbox (helpful in CI without webhook tunnel) and false in Live
-    /// (webhook is the source of truth). Closes gap §6.16.
+    /// When true, the <c>DisbursementPollingJob</c> runs as a fallback polling loop.
+    /// The default is <c>true</c> so that Sandbox / CI environments without a webhook
+    /// tunnel still see disbursement state converge. Live deployments should explicitly
+    /// set this to <c>false</c> in their configuration once webhooks are wired (the
+    /// webhook is the source of truth — see gap §6.16). Phase-02 introduces an
+    /// <c>IPostConfigureOptions&lt;RazorpayOptions&gt;</c> that auto-flips this to
+    /// <c>false</c> when <see cref="Mode"/> is <see cref="RazorpayMode.Live"/>.
     /// </summary>
     public bool EnableDisbursementPollingFallback { get; set; } = true;
 
