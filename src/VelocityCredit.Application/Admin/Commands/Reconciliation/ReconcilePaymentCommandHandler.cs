@@ -49,11 +49,13 @@ public sealed class ReconcilePaymentCommandHandler
             return Result<Guid>.Failure($"Payment {request.PaymentId} not found.");
         }
 
-        if (payment.Status != PaymentStatus.Captured && payment.Status != PaymentStatus.Refunded)
+        if (payment.Status != PaymentStatus.Captured
+            && payment.Status != PaymentStatus.Refunded
+            && payment.Status != PaymentStatus.PartiallyRefunded)
         {
             return Result<Guid>.Failure(
                 $"Cannot reconcile payment in status '{payment.Status}'. " +
-                "Only Captured or Refunded payments may be reconciled.");
+                "Only Captured, PartiallyRefunded, or Refunded payments may be reconciled.");
         }
 
         Guid? adminId = null;

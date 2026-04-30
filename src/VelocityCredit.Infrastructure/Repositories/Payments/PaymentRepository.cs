@@ -102,7 +102,9 @@ public class PaymentRepository : BaseRepository<Payment>, IPaymentRepository
         await DbSet
             .AsNoTracking()
             .Where(p =>
-                (p.Status == PaymentStatus.Captured || p.Status == PaymentStatus.Refunded)
+                (p.Status == PaymentStatus.Captured
+                 || p.Status == PaymentStatus.Refunded
+                 || p.Status == PaymentStatus.PartiallyRefunded)
                 && p.CapturedAt != null
                 && p.CapturedAt >= from
                 && p.CapturedAt <= to)

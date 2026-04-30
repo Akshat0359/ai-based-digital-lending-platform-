@@ -105,11 +105,14 @@ public class ProcessWebhookCommandHandler
         // Dedupe: webhook events are delivered at-least-once.
         var byPaymentId = await _unitOfWork.Payments.GetByRazorpayPaymentIdAsync(
             razorpayPaymentId, ct);
-        if (byPaymentId is not null && byPaymentId.Status == PaymentStatus.Captured)
+        if (byPaymentId is not null
+            && (byPaymentId.Status == PaymentStatus.Captured
+                || byPaymentId.Status == PaymentStatus.PartiallyRefunded
+                || byPaymentId.Status == PaymentStatus.Refunded))
         {
             _logger.LogInformation(
-                "Webhook dedupe — payment {RazorpayPaymentId} already captured",
-                razorpayPaymentId);
+                "Webhook dedupe — payment {RazorpayPaymentId} already in post-capture status {PaymentStatus}",
+                razorpayPaymentId, byPaymentId.Status);
             return;
         }
 
@@ -122,13 +125,15 @@ public class ProcessWebhookCommandHandler
         }
 
         // Guard for out-of-order or terminal states: a payment that has already
-        // been marked Failed or Refunded must not flip back to Captured, and
-        // MarkAsCaptured would throw in those cases. Ack the event quietly.
+        // been marked Failed, PartiallyRefunded or Refunded must not flip back to
+        // Captured, and MarkAsCaptured would throw in those cases. Ack the event
+        // quietly so an at-least-once duplicate does not fail the webhook attempt.
         switch (payment.Status)
         {
             case PaymentStatus.Captured:
                 return;
             case PaymentStatus.Failed:
+            case PaymentStatus.PartiallyRefunded:
             case PaymentStatus.Refunded:
                 _logger.LogInformation(
                     "Ignoring out-of-order {EventType} for payment {PaymentId} in non-capturable status {PaymentStatus}",
