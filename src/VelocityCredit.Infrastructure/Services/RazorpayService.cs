@@ -38,6 +38,8 @@ public class RazorpayService : IRazorpayService
 
     public string DefaultSubscriptionPlanId => _options.DefaultSubscriptionPlanId ?? string.Empty;
 
+    public Domain.Enums.RazorpayMode Mode => _options.Mode;
+
     public async Task<RazorpayOrderResult> CreateOrderAsync(
         decimal amountInRupees, string receipt, string currency = "INR",
         Dictionary<string, string>? notes = null, CancellationToken ct = default)
@@ -226,6 +228,105 @@ public class RazorpayService : IRazorpayService
             RefundId: root.GetProperty("id").GetString()!,
             AmountInPaise: root.GetProperty("amount").GetInt64(),
             Status: root.GetProperty("status").GetString()!);
+    }
+
+    public async Task<RazorpayRefundDetail> GetRefundDetailAsync(
+        string razorpayRefundId, CancellationToken ct = default)
+    {
+        using var client = CreateClient();
+        var response = await client.GetAsync($"refunds/{razorpayRefundId}", ct);
+        await EnsureSuccessAsync(response, ct);
+
+        using var doc = await JsonDocument.ParseAsync(
+            await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
+        var root = doc.RootElement;
+
+        return new RazorpayRefundDetail(
+            RefundId: root.GetProperty("id").GetString()!,
+            PaymentId: root.GetProperty("payment_id").GetString()!,
+            AmountInPaise: root.GetProperty("amount").GetInt64(),
+            Status: root.GetProperty("status").GetString()!,
+            Arn: root.TryGetProperty("acquirer_data", out var ad)
+                && ad.ValueKind == JsonValueKind.Object
+                && ad.TryGetProperty("arn", out var arnEl) ? arnEl.GetString() : null,
+            FailureReason: root.TryGetProperty("notes", out var notes)
+                && notes.ValueKind == JsonValueKind.Object
+                && notes.TryGetProperty("failure_reason", out var fr) ? fr.GetString() : null,
+            ProcessedAt: root.TryGetProperty("processed_at", out var pa)
+                && pa.ValueKind == JsonValueKind.Number
+                && pa.TryGetInt64(out var paUnix)
+                ? DateTimeOffset.FromUnixTimeSeconds(paUnix).UtcDateTime : null);
+    }
+
+    public async Task<RazorpayBalanceSnapshot> GetMerchantBalanceAsync(CancellationToken ct = default)
+    {
+        using var client = CreateClient();
+        var response = await client.GetAsync("balance", ct);
+        await EnsureSuccessAsync(response, ct);
+
+        using var doc = await JsonDocument.ParseAsync(
+            await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
+        var root = doc.RootElement;
+
+        var balancePaise = root.GetProperty("balance").GetInt64();
+        var currency = root.TryGetProperty("currency", out var cur) ? cur.GetString() ?? "INR" : "INR";
+
+        return new RazorpayBalanceSnapshot(
+            BalanceInRupees: balancePaise / 100m,
+            Currency: currency,
+            FetchedAt: DateTime.UtcNow);
+    }
+
+    public async Task PauseSubscriptionAsync(string subscriptionId, CancellationToken ct = default)
+    {
+        using var client = CreateClient();
+        var payload = new { pause_at = "now" };
+        var response = await client.PostAsJsonAsync(
+            $"subscriptions/{subscriptionId}/pause", payload, JsonOptions, ct);
+        await EnsureSuccessAsync(response, ct);
+    }
+
+    public async Task ResumeSubscriptionAsync(string subscriptionId, CancellationToken ct = default)
+    {
+        using var client = CreateClient();
+        var payload = new { resume_at = "now" };
+        var response = await client.PostAsJsonAsync(
+            $"subscriptions/{subscriptionId}/resume", payload, JsonOptions, ct);
+        await EnsureSuccessAsync(response, ct);
+    }
+
+    public async Task SubmitDisputeEvidenceAsync(
+        string razorpayDisputeId,
+        DisputeEvidenceRequest request,
+        CancellationToken ct = default)
+    {
+        // Razorpay's contest API expects a flat document map. Only include
+        // fields the caller populated — null fields are dropped by JsonOptions.
+        var payload = new Dictionary<string, object?>
+        {
+            ["summary"] = request.Summary,
+            ["shipping_proof"] = request.ShippingProofUrl,
+            ["billing_proof"] = request.BillingProofUrl,
+            ["cancellation_proof"] = request.CancellationProofUrl,
+            ["customer_communication"] = request.CustomerCommunication,
+            ["proof_of_service"] = request.ProofOfServiceUrl,
+            ["explanation_letter"] = request.ExplanationLetter,
+            ["refund_confirmation"] = request.RefundConfirmation,
+            ["access_activity_log"] = request.AccessActivityLog,
+            ["other_evidence"] = request.OtherEvidence,
+        };
+        if (request.OtherDocumentIds is { Count: > 0 } docs)
+            payload["other_documents"] = docs;
+
+        using var client = CreateClient();
+        using var content = JsonContent.Create(payload, options: JsonOptions);
+        using var message = new HttpRequestMessage(HttpMethod.Put,
+            $"disputes/{razorpayDisputeId}/contest")
+        {
+            Content = content
+        };
+        var response = await client.SendAsync(message, ct);
+        await EnsureSuccessAsync(response, ct);
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────────

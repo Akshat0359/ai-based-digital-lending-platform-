@@ -286,18 +286,8 @@ public static partial class DependencyInjection
         IHostEnvironment environment,
         bool enableBackgroundJobs = true)
     {
-        // Razorpay
-        services.Configure<RazorpayOptions>(configuration.GetSection(RazorpayOptions.SectionName));
-        services.AddHttpClient("Razorpay", (sp, client) =>
-        {
-            var options = sp.GetRequiredService<IOptions<RazorpayOptions>>().Value;
-            client.BaseAddress = new Uri(options.BaseUrl);
-            var credentials = Convert.ToBase64String(
-                Encoding.UTF8.GetBytes($"{options.KeyId}:{options.KeySecret}"));
-            client.DefaultRequestHeaders.Authorization =
-                new System.Net.Http.Headers.AuthenticationHeaderValue("Basic", credentials);
-        });
-        services.AddScoped<IRazorpayService, RazorpayService>();
+        // Razorpay (delegated to AddRazorpayPlatform — Phase 02 §17.4).
+        services.AddRazorpayPlatform(configuration);
 
         // Notification sender
         if (environment.IsDevelopment())

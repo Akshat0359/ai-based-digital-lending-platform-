@@ -449,4 +449,72 @@ Every new command gets a sibling `*CommandValidator` enforcing: positive amounts
 
 ---
 
+## 18. Delivery Status
+
+> _This section tracks Phase-02 implementation progress against the workstream design above. It is updated incrementally as waves land._
+
+### 18.1 Wave 1 — Webhook Foundation (✅ landed)
+
+The dispatcher-and-handler-registry skeleton called for in §10.1–§10.3 is implemented end-to-end:
+
+| Item | File / Type | Status |
+|---|---|---|
+| `IRazorpayService.Mode` property | `src/VelocityCredit.Application/Abstractions/IRazorpayService.cs` + impl in `RazorpayService` | ✅ |
+| `IRazorpayService.GetMerchantBalanceAsync` | (interface + `RazorpayService` impl using `GET /v1/balance`) | ✅ |
+| `IRazorpayService.PauseSubscriptionAsync` / `ResumeSubscriptionAsync` | (`RazorpayService` impl using `POST /v1/subscriptions/{id}/pause\|resume`) | ✅ |
+| `IRazorpayService.GetRefundDetailAsync` | (`RazorpayService` impl using `GET /v1/refunds/{id}`) | ✅ |
+| `IRazorpayService.SubmitDisputeEvidenceAsync` | (`RazorpayService` impl using `PUT /v1/disputes/{id}/contest`) | ✅ |
+| Models: `RazorpayBalanceSnapshot`, `RazorpayRefundDetail`, `DisputeEvidenceRequest` | `src/VelocityCredit.Application/Abstractions/Models/` | ✅ |
+| `RazorpayOptionsValidator` (boot-time `IValidateOptions`) | `src/VelocityCredit.Infrastructure/Services/Razorpay/RazorpayOptionsValidator.cs` | ✅ |
+| `IWebhookDispatcher` + default impl | `src/VelocityCredit.Application/Abstractions/IWebhookDispatcher.cs`, `…/Services/Razorpay/WebhookDispatcher.cs` | ✅ |
+| `IWebhookEventHandler` registry contract | `…/Application/Abstractions/IWebhookEventHandler.cs` | ✅ |
+| `IWebhookEventRepository` + EF impl | `…/Application/Abstractions/IWebhookEventRepository.cs`, `…/Infrastructure/Repositories/Admin/WebhookEventRepository.cs` | ✅ |
+| `WebhookEventConfiguration` (EF mapping) | `…/Infrastructure/Persistence/Configurations/Admin/WebhookEventConfiguration.cs` | ✅ |
+| `IUnitOfWork.WebhookEvents` property | `…/Application/Abstractions/IUnitOfWork.cs` + `UnitOfWork` impl | ✅ |
+| EF migration `AddRazorpayWebhookEvents` | `…/Infrastructure/Persistence/Migrations/2026…_AddRazorpayWebhookEvents.cs` | ✅ |
+| Initial handlers: `payment.captured`, `payment.authorized`, `payment.failed` | `src/VelocityCredit.Application/Payments/WebhookHandlers/*.cs` | ✅ |
+| `ProcessWebhookCommandHandler` refactored to thin shim over dispatcher | `…/Application/Payments/Handlers/ProcessWebhookCommandHandler.cs` | ✅ |
+| `ProcessWebhookCommand.SourceIp` field + controller wiring | `…/Application/Payments/Commands/PaymentCommands.cs`, `…/Api/Controllers/PaymentsController.cs` | ✅ |
+| `AddRazorpayPlatform` DI extension (auto-discovers handlers) | `…/Infrastructure/DependencyInjection.Razorpay.cs` | ✅ |
+
+#### Delivered behaviours
+
+- **Signature verification** — every inbound body is HMAC-verified against `RazorpayOptions.WebhookSecret` before any persistence side-effect.
+- **IP allow-list (Live only)** — Sandbox/Mock skip the check; Live rejects loopback and any address not present in `WebhookIpAllowList`. CIDR ranges (`52.66.0.0/16`) and IPv6-mapped-IPv4 (`::ffff:52.66.241.18`) are supported.
+- **Idempotency** — duplicate `RazorpayEventId` deliveries are short-circuited (a) by an `AsNoTracking` lookup before INSERT and (b) by a unique index on `WebhookEvents.RazorpayEventId` for the simultaneous-redelivery race.
+- **Audit row durability** — every verified envelope persists a `WebhookEvent` row. On handler exception the change tracker is cleared (so partial domain mutations are not committed alongside the failure marker), the row is marked `Failed` with the truncated stack trace, and the dispatcher returns 200 OK to Razorpay (admin retries via the inbox — Razorpay's own at-least-once redelivery is not used as a backstop because it would amplify cascading failures).
+- **Skip vs Process** — handlers signal `HandlerResult.Skipped("reason")` for legitimate non-actions (unknown order, idempotent replay, post-capture replay) so the inbox shows green/gray/red distinctly.
+- **No-handler events** — events without a registered handler are ack'd as `Skipped` with reason `"No handler registered for '<event>'"` rather than 4xx'ing back to Razorpay.
+
+#### Test coverage
+
+| Test class | Cases |
+|---|---|
+| `RazorpayOptionsValidatorTests` | 11 tests — every mode/key/IP/credential/BaseUrl rule, plus aggregation of multiple failures |
+| `WebhookDispatcherTests` | 17 tests — signature/IP gating, malformed JSON, missing fields, no-handler skip, processed/skipped/failure outcomes, idempotent replay, IPv4/IPv6/CIDR allow-list, duplicate-handler-registration guard, OperationCanceled propagation |
+| `PaymentCapturedHandlerTests` | 7 tests — out-of-order Failed/Refunded/PartiallyRefunded inputs, idempotent replay, unknown order, fee/tax extraction, history row creation |
+| `PaymentFailedHandlerTests` | 5 tests — unknown order, idempotent replay, capture-wins guards, success path with reason propagation |
+| `PaymentAuthorizedHandlerTests` | 1 smoke test — confirms always-`Processed` outcome |
+
+All 41 new unit tests pass alongside the existing 2,327 (total 2,368 passing, 1 skipped).
+
+### 18.2 Waves 2 – 5 (deferred to follow-up PRs)
+
+The remaining workstreams follow the same shape and reuse the foundation laid in Wave 1:
+
+| Wave | Workstream | Notes |
+|---|---|---|
+| 2 | WS-3 Subscription / auto-debit | 8 new `IWebhookEventHandler` classes + `IRecurringChargePaymentResolver` + borrower commands + `MandateStuckJob` |
+| 3 | WS-4 / WS-5 / WS-6 | 3 transfer + 3 refund + 4 dispute handlers, `IRefundRepository`, `IDisputeRepository`, `RefundConfiguration` and `DisputeConfiguration` (replacing the temporary `modelBuilder.Ignore<Refund>()` / `modelBuilder.Ignore<Dispute>()` shims in `ApplicationDbContext`) |
+| 4 | WS-7 / WS-8 | `IRazorpaySettlementsApiClient`, `ReconciliationEngine`, `MerchantFundingLedger`, `BalanceSnapshotJob`, DPDP consent capture |
+| 5 | Cross-cutting | `MockRazorpayService`, `RazorpayMetrics`, FluentValidation validators, notification templates |
+
+#### Temporary shims to revisit
+
+- `ApplicationDbContext.OnModelCreating` calls `modelBuilder.Ignore<Refund>()` / `Ignore<Dispute>()` — these will be removed when WS-5 / WS-6 land their proper EF configurations.
+- `RazorpayService` does not yet have a Polly resilience pipeline (§9.2). Existing behaviour preserved; pipeline added in Wave 5.
+- `EnableDisbursementPollingFallback` is still defaulted to `true`; the `IPostConfigureOptions<RazorpayOptions>` that auto-flips it to `false` in Live arrives with WS-4 in Wave 3.
+
+---
+
 > Continue to [03-API_AND_FRONTEND.md](03-API_AND_FRONTEND.md) for the API endpoints, DTO contracts, borrower-app screens, admin-app screens, JS interop, and end-to-end sequence diagrams.

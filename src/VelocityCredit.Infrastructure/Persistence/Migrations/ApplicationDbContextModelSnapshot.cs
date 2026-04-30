@@ -977,6 +977,102 @@ namespace VelocityCredit.Infrastructure.Persistence.Migrations
                     b.ToTable("ReconciliationReports", (string)null);
                 });
 
+            modelBuilder.Entity("VelocityCredit.Domain.Entities.Admin.WebhookEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("AccountId")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<int>("AttemptCount")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("DeletedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DeletedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("EventType")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<DateTime?>("ModifiedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ModifiedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("ProcessedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("RawBody")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("RazorpayEventId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime>("ReceivedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("RelatedEntityId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("RelatedEntityType")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("Signature")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RazorpayEventId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_WebhookEvents_RazorpayEventId");
+
+                    b.HasIndex("EventType", "ReceivedAt")
+                        .HasDatabaseName("IX_WebhookEvents_EventType_ReceivedAt");
+
+                    b.HasIndex("Status", "ReceivedAt")
+                        .HasDatabaseName("IX_WebhookEvents_Status_ReceivedAt");
+
+                    b.ToTable("WebhookEvents", (string)null);
+                });
+
             modelBuilder.Entity("VelocityCredit.Domain.Entities.Analytics.FinancialStatement", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2842,6 +2938,9 @@ namespace VelocityCredit.Infrastructure.Persistence.Migrations
                     b.Property<DateTime?>("CancelledAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<Guid?>("ConsentDocumentId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("datetime2");
 
@@ -2862,11 +2961,20 @@ namespace VelocityCredit.Infrastructure.Persistence.Migrations
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
 
+                    b.Property<decimal?>("LastChargeAmount")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTime?>("LastChargedAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<Guid>("LoanId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<decimal>("MaxAmount")
                         .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal?>("MaxAmountOverride")
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<DateTime?>("ModifiedAtUtc")
@@ -2893,6 +3001,9 @@ namespace VelocityCredit.Infrastructure.Persistence.Migrations
                         .HasColumnType("rowversion");
 
                     b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TotalChargedCount")
                         .HasColumnType("int");
 
                     b.HasKey("Id");
@@ -2966,6 +3077,9 @@ namespace VelocityCredit.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("LastRetryBy")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid?>("LastWebhookEventId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<Guid>("LoanId")
                         .HasColumnType("uniqueidentifier");
 
@@ -2992,11 +3106,17 @@ namespace VelocityCredit.Infrastructure.Persistence.Migrations
                     b.Property<string>("RetryReason")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<int>("RetrySuffix")
+                        .HasColumnType("int");
+
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion");
+
+                    b.Property<int>("Source")
+                        .HasColumnType("int");
 
                     b.Property<int>("Status")
                         .HasColumnType("int");

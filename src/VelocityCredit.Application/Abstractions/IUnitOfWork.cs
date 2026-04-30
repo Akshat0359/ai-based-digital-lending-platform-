@@ -137,6 +137,9 @@ public interface IUnitOfWork : IDisposable
     /// <summary>Gets the admin notification preference repository.</summary>
     IAdminNotificationPreferenceRepository AdminNotificationPreferences { get; }
 
+    /// <summary>Gets the inbound Razorpay webhook audit-log repository (Phase 02 §10.1).</summary>
+    IWebhookEventRepository WebhookEvents { get; }
+
     // ── Transaction & Persistence ─────────────────────────────────────────────
 
     /// <summary>

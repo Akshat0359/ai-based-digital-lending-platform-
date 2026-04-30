@@ -23,9 +23,17 @@ public record VerifyPaymentCommand(
 ) : IRequest<Result<PaymentVerificationDto>>;
 
 /// <summary>Processes an inbound Razorpay webhook event.</summary>
+/// <param name="RawBody">Verbatim request body — required for HMAC verification.</param>
+/// <param name="SignatureHeader">Value of the <c>X-Razorpay-Signature</c> request header.</param>
+/// <param name="SourceIp">
+/// Optional remote-IP. When <see cref="VelocityCredit.Domain.Enums.RazorpayMode.Live"/>
+/// is in effect the dispatcher checks this against
+/// <c>RazorpayOptions.WebhookIpAllowList</c>. Sandbox/Mock ignore the field.
+/// </param>
 public record ProcessWebhookCommand(
     string RawBody,
-    string SignatureHeader
+    string SignatureHeader,
+    string? SourceIp = null
 ) : IRequest<Result>;
 
 /// <summary>Initiates a disbursement transfer to the borrower's bank account.</summary>

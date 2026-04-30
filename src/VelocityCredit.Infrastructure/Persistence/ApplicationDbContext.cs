@@ -96,12 +96,26 @@ public class ApplicationDbContext : DbContext
     public DbSet<DashboardSnapshot> DashboardSnapshots => Set<DashboardSnapshot>();
     public DbSet<AdminNotificationPreference> AdminNotificationPreferences => Set<AdminNotificationPreference>();
 
+    // Razorpay webhook audit log — Phase 02 (Razorpay Completion)
+    public DbSet<WebhookEvent> WebhookEvents => Set<WebhookEvent>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
 
         // Scan & apply IEntityTypeConfiguration<T> from this assembly
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(ApplicationDbContext).Assembly);
+
+        // Phase 02 Wave 1 — the Refund and Dispute domain entities (introduced
+        // in Phase 01 as navigation collections on Payment) are intentionally
+        // excluded from the relational model until Phase 02 WS-5 / WS-6 land
+        // their dedicated EF configurations. Auto-shadow-mapping them here
+        // would generate the wrong schema (no enum-as-string conversions, no
+        // string lengths, no idempotency indexes). Once WS-5 / WS-6 add
+        // RefundConfiguration and DisputeConfiguration these calls will be
+        // removed and the proper tables created in a follow-up migration.
+        modelBuilder.Ignore<Domain.Entities.Payments.Refund>();
+        modelBuilder.Ignore<Domain.Entities.Payments.Dispute>();
 
         // Global query filter for soft delete on all entities implementing ISoftDeletable
         foreach (var entityType in modelBuilder.Model.GetEntityTypes())

@@ -73,6 +73,9 @@ public class UnitOfWork : IUnitOfWork
     private IDashboardSnapshotRepository? _dashboardSnapshotRepository;
     private IAdminNotificationPreferenceRepository? _adminNotificationPreferenceRepository;
 
+    // Razorpay-completion repositories (lazy-initialized)
+    private IWebhookEventRepository? _webhookEventRepository;
+
     public UnitOfWork(
         ApplicationDbContext context,
         ITimeProvider timeProvider,
@@ -194,6 +197,11 @@ public class UnitOfWork : IUnitOfWork
 
     public IAdminNotificationPreferenceRepository AdminNotificationPreferences =>
         _adminNotificationPreferenceRepository ??= new AdminNotificationPreferenceRepository(_context);
+
+    // ── Razorpay Completion (Phase 02) Properties ─────────────────────────────
+
+    public IWebhookEventRepository WebhookEvents =>
+        _webhookEventRepository ??= new WebhookEventRepository(_context);
 
     // ── Transaction & Persistence ─────────────────────────────────────────────
 
