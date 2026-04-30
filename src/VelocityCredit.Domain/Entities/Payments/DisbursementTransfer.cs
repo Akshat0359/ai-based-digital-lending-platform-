@@ -25,6 +25,20 @@ public class DisbursementTransfer : BaseEntity
     /// <summary>Universal Transaction Reference — bank settlement proof.</summary>
     public string? UtrNumber { get; set; }
 
+    // ── Sync Source ───────────────────────────────────────────────────────────
+    /// <summary>How this transfer's status was last synced (webhook = source-of-truth, polling = fallback).</summary>
+    public DisbursementSource Source { get; set; } = DisbursementSource.Webhook;
+
+    /// <summary>FK to the most recent <c>WebhookEvent</c> that mutated this row (when <see cref="Source"/> is Webhook).</summary>
+    public Guid? LastWebhookEventId { get; set; }
+
+    /// <summary>
+    /// Per-attempt suffix used to build a unique Razorpay <c>referenceId</c> on each retry:
+    /// <c>VCD-{loanId}-{retrySuffix}</c>. Closes gap §6.16 (Razorpay rejects duplicate
+    /// reference IDs across retries).
+    /// </summary>
+    public int RetrySuffix { get; set; }
+
     // ── Beneficiary Details ───────────────────────────────────────────────────
     public string BeneficiaryName { get; set; } = string.Empty;
     /// <summary>Masked in API responses: XXXX1234.</summary>
@@ -117,7 +131,8 @@ public class DisbursementTransfer : BaseEntity
 
     /// <summary>
     /// Increments retry counter and resets status to Initiated for a new attempt.
-    /// Only allowed when CanRetry() is true.
+    /// Bumps <see cref="RetrySuffix"/> so the next Razorpay <c>referenceId</c> is unique
+    /// (closes gap §6.16). Only allowed when CanRetry() is true.
     /// </summary>
     public void IncrementRetry(Guid adminUserId, string reason)
     {
@@ -128,10 +143,43 @@ public class DisbursementTransfer : BaseEntity
         ArgumentException.ThrowIfNullOrWhiteSpace(reason);
 
         RetryCount++;
+        RetrySuffix++;
         LastRetryAt = DateTimeOffset.UtcNow;
         LastRetryBy = adminUserId;
         RetryReason = reason;
         Status = DisbursementStatus.Initiated;
         FailureReason = null;
+    }
+
+    /// <summary>
+    /// Builds the Razorpay <c>referenceId</c> for the current attempt:
+    /// <c>VCD-{loanId-no-dashes}-{retrySuffix}</c>. Closes gap §6.16.
+    /// </summary>
+    public string BuildReferenceId() =>
+        $"VCD-{LoanId:N}-{RetrySuffix}";
+
+    /// <summary>
+    /// Records that this row was just mutated by a webhook event. Sets
+    /// <see cref="Source"/> = <see cref="DisbursementSource.Webhook"/> and stamps
+    /// <see cref="LastWebhookEventId"/>.
+    /// </summary>
+    public void RecordWebhookSync(Guid webhookEventId)
+    {
+        if (webhookEventId == Guid.Empty)
+            throw new ArgumentException("WebhookEventId must be supplied.", nameof(webhookEventId));
+
+        Source = DisbursementSource.Webhook;
+        LastWebhookEventId = webhookEventId;
+    }
+
+    /// <summary>
+    /// Records that this row was just mutated by the polling fallback. Sets
+    /// <see cref="Source"/> = <see cref="DisbursementSource.Polling"/> and clears
+    /// <see cref="LastWebhookEventId"/> so admin tooling can distinguish source.
+    /// </summary>
+    public void RecordPollingSync()
+    {
+        Source = DisbursementSource.Polling;
+        LastWebhookEventId = null;
     }
 }

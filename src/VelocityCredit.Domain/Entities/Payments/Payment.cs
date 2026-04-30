@@ -71,6 +71,28 @@ public class Payment : BaseEntity
     // ── Navigation ────────────────────────────────────────────────────────────
     public ICollection<PaymentStatusHistory> StatusHistory { get; set; } = [];
 
+    /// <summary>
+    /// First-class refunds against this payment. Populated as Phase-02 EF mapping is added;
+    /// <see cref="RegisterRefund"/> recalculates <see cref="Status"/> from this collection.
+    /// </summary>
+    public ICollection<Refund> Refunds { get; set; } = [];
+
+    /// <summary>Disputes raised against this payment (rare).</summary>
+    public ICollection<Dispute> Disputes { get; set; } = [];
+
+    // ── Computed ──────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Sum of <see cref="RefundStatus.Processed"/> refunds, computed from
+    /// <see cref="Refunds"/>. Replaces the legacy <see cref="RefundAmount"/> column
+    /// over the course of Phase 02 (the column is back-filled and dropped by migration).
+    /// </summary>
+    public decimal TotalRefundedAmount =>
+        MoneyConstants.Round(
+            Refunds is null
+                ? 0m
+                : Refunds.Where(r => r.Status == RefundStatus.Processed).Sum(r => r.Amount));
+
     // ── Domain Methods ────────────────────────────────────────────────────────
 
     /// <summary>Transitions Initiated → Processing after Razorpay order is created.</summary>
@@ -169,7 +191,7 @@ public class Payment : BaseEntity
         if (Status == PaymentStatus.Refunded)
             throw new InvalidOperationException("Payment has already been refunded.");
 
-        if (Status != PaymentStatus.Captured)
+        if (Status != PaymentStatus.Captured && Status != PaymentStatus.PartiallyRefunded)
             throw new InvalidOperationException(
                 $"Cannot refund payment from status '{Status}'.");
 
@@ -184,11 +206,13 @@ public class Payment : BaseEntity
         RefundedAt = refundedAt;
     }
 
-    /// <summary>Updates reconciliation status. Only allowed on Captured or Refunded payments.</summary>
+    /// <summary>Updates reconciliation status. Only allowed on Captured, PartiallyRefunded or Refunded payments.</summary>
     public void SetReconciliation(
         ReconciliationStatus status, Guid? reportId, Guid? reconciledBy, string? notes)
     {
-        if (Status != PaymentStatus.Captured && Status != PaymentStatus.Refunded)
+        if (Status != PaymentStatus.Captured
+            && Status != PaymentStatus.Refunded
+            && Status != PaymentStatus.PartiallyRefunded)
             throw new InvalidOperationException(
                 $"Cannot reconcile payment in status '{Status}'.");
 
@@ -203,5 +227,115 @@ public class Payment : BaseEntity
     public void SetOrchestrationAudit(string json)
     {
         OrchestrationAudit = json;
+    }
+
+    /// <summary>
+    /// Creates and attaches a new <see cref="Refund"/> request against this payment, validating
+    /// that the requested amount fits within the un-refunded balance (counting both already-processed
+    /// and still-pending refunds). The returned refund starts in <see cref="RefundStatus.Initiated"/>.
+    /// </summary>
+    /// <remarks>
+    /// This is the entry point for admin-initiated refunds. The companion <see cref="RegisterRefund"/>
+    /// re-evaluates this payment's <see cref="Status"/> when a refund eventually transitions to
+    /// <see cref="RefundStatus.Processed"/>.
+    /// </remarks>
+    public Refund CreateRefund(
+        decimal amount,
+        string reason,
+        Guid initiatedBy,
+        DateTime initiatedAt)
+    {
+        if (Status != PaymentStatus.Captured && Status != PaymentStatus.PartiallyRefunded)
+            throw new InvalidOperationException(
+                $"Cannot refund payment in status '{Status}'.");
+
+        if (amount <= 0)
+            throw new ArgumentOutOfRangeException(nameof(amount), "Refund amount must be greater than 0.");
+
+        var alreadyClaimed = Refunds is null
+            ? 0m
+            : Refunds
+                .Where(r => r.Status is RefundStatus.Initiated or RefundStatus.Pending or RefundStatus.Processed)
+                .Sum(r => r.Amount);
+
+        var remaining = MoneyConstants.Round(Amount - alreadyClaimed);
+        if (amount > remaining)
+            throw new ArgumentOutOfRangeException(
+                nameof(amount),
+                $"Refund amount {amount:0.00} exceeds remaining refundable balance {remaining:0.00} on payment {Id}.");
+
+        var refund = Payments.Refund.Initiate(Id, amount, Currency, reason, initiatedBy, initiatedAt);
+        Refunds ??= new List<Refund>();
+        Refunds.Add(refund);
+        return refund;
+    }
+
+    /// <summary>
+    /// Recalculates this payment's <see cref="Status"/> in response to a refund moving to
+    /// <see cref="RefundStatus.Processed"/>. The state machine is:
+    /// <list type="bullet">
+    ///   <item>sum of processed refunds == 0  → status unchanged</item>
+    ///   <item>0 &lt; sum &lt; <see cref="Amount"/> → <see cref="PaymentStatus.PartiallyRefunded"/></item>
+    ///   <item>sum == <see cref="Amount"/> → <see cref="PaymentStatus.Refunded"/></item>
+    /// </list>
+    /// Idempotent: safe to call multiple times. Refusing to over-refund is enforced by
+    /// <see cref="CreateRefund"/>; if the invariant is violated externally, this method throws.
+    /// </summary>
+    /// <param name="refund">
+    /// The refund whose status just changed. Must already be attached via <see cref="Refunds"/>
+    /// or referenced by <see cref="Refund.PaymentId"/> equal to this payment's <see cref="BaseEntity.Id"/>.
+    /// </param>
+    public void RegisterRefund(Refund refund)
+    {
+        ArgumentNullException.ThrowIfNull(refund);
+        if (refund.PaymentId != Id)
+            throw new ArgumentException(
+                $"Refund {refund.Id} belongs to payment {refund.PaymentId}, not {Id}.",
+                nameof(refund));
+
+        if (Status is not (PaymentStatus.Captured or PaymentStatus.PartiallyRefunded or PaymentStatus.Refunded))
+            throw new InvalidOperationException(
+                $"Cannot register a refund against payment in status '{Status}'.");
+
+        // Ensure the refund is attached to the navigation collection so TotalRefundedAmount is consistent.
+        Refunds ??= new List<Refund>();
+        if (!Refunds.Any(r => r.Id == refund.Id))
+            Refunds.Add(refund);
+
+        var processedTotal = TotalRefundedAmount;
+
+        if (processedTotal < 0m)
+            throw new InvalidOperationException("Refund total cannot be negative.");
+        if (processedTotal > Amount)
+            throw new InvalidOperationException(
+                $"Sum of processed refunds {processedTotal:0.00} exceeds payment amount {Amount:0.00}.");
+
+        if (processedTotal == Amount)
+        {
+            Status = PaymentStatus.Refunded;
+            // Mirror onto the legacy single-refund columns for code paths still reading them.
+            if (refund.Status == RefundStatus.Processed)
+            {
+                RefundId = refund.RazorpayRefundId ?? RefundId;
+                RefundAmount = processedTotal;
+                RefundedAt = refund.ProcessedAt ?? RefundedAt;
+            }
+            return;
+        }
+
+        if (processedTotal > 0m)
+        {
+            Status = PaymentStatus.PartiallyRefunded;
+            if (refund.Status == RefundStatus.Processed)
+            {
+                RefundId = refund.RazorpayRefundId ?? RefundId;
+                RefundAmount = processedTotal;
+                RefundedAt = refund.ProcessedAt ?? RefundedAt;
+            }
+            return;
+        }
+
+        // processedTotal == 0 → no Processed refunds yet (e.g. only Initiated/Pending/Failed).
+        // Leave Status unchanged.
     }
 }

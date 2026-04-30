@@ -24,10 +24,30 @@ public class AutoDebitMandate : BaseEntity
     // ── Mandate Terms ─────────────────────────────────────────────────────────
     /// <summary>Maximum debit amount per cycle (set to EMI + buffer for late fees).</summary>
     public decimal MaxAmount { get; set; }
+
+    /// <summary>
+    /// Per-product override of the default max-amount (default rule: 1.5× EMI). Closes gap §6.17.
+    /// When set, validators must enforce this cap instead of <see cref="MaxAmount"/>.
+    /// </summary>
+    public decimal? MaxAmountOverride { get; set; }
+
     public string Frequency { get; set; } = "monthly";
     /// <summary>"emandate", "nach", or "upi_autopay".</summary>
     public string? AuthType { get; set; }
     public string? BankAccountLast4 { get; set; }
+
+    /// <summary>FK to the borrower's e-mandate consent <c>Document</c> captured at setup time. Closes gap §6.12.</summary>
+    public Guid? ConsentDocumentId { get; set; }
+
+    // ── Charge Telemetry ──────────────────────────────────────────────────────
+    /// <summary>UTC timestamp of the most recently observed <c>subscription.charged</c> event.</summary>
+    public DateTime? LastChargedAt { get; set; }
+
+    /// <summary>Amount of the most recent successful charge (INR).</summary>
+    public decimal? LastChargeAmount { get; set; }
+
+    /// <summary>Total number of successful charges observed against this mandate.</summary>
+    public int TotalChargedCount { get; set; }
 
     // ── Timestamps ────────────────────────────────────────────────────────────
     public DateTime? AuthenticatedAt { get; set; }
@@ -117,5 +137,42 @@ public class AutoDebitMandate : BaseEntity
                 $"Cannot expire mandate from status '{Status}'.");
 
         Status = MandateStatus.Expired;
+    }
+
+    /// <summary>
+    /// The cap actually enforced for the next debit: <see cref="MaxAmountOverride"/> if set,
+    /// otherwise <see cref="MaxAmount"/>. Closes gap §6.17.
+    /// </summary>
+    public decimal EffectiveMaxAmount =>
+        MaxAmountOverride is { } overrideValue && overrideValue > 0
+            ? overrideValue
+            : MaxAmount;
+
+    /// <summary>
+    /// Records a successful charge observed via <c>subscription.charged</c>.
+    /// Updates <see cref="LastChargedAt"/>, <see cref="LastChargeAmount"/>, and
+    /// <see cref="TotalChargedCount"/>. Validates that the mandate is in a state
+    /// that legitimately permits a charge (Active) and that the charge does not
+    /// exceed the effective cap.
+    /// </summary>
+    public void RecordCharge(decimal chargeAmount, DateTime chargedAt)
+    {
+        if (chargeAmount <= 0)
+            throw new ArgumentOutOfRangeException(nameof(chargeAmount), "Charge amount must be greater than 0.");
+
+        // Per the cross-cutting concerns doc (§7), a charge before the mandate is Active is a
+        // state-machine fault. The dispatcher will park the webhook event for manual review.
+        if (Status != MandateStatus.Active)
+            throw new InvalidOperationException(
+                $"Cannot record a charge against mandate in status '{Status}'.");
+
+        var cap = EffectiveMaxAmount;
+        if (cap > 0 && chargeAmount > cap)
+            throw new InvalidOperationException(
+                $"Charge amount {chargeAmount:0.00} exceeds mandate cap {cap:0.00}.");
+
+        LastChargedAt = chargedAt;
+        LastChargeAmount = chargeAmount;
+        TotalChargedCount++;
     }
 }
