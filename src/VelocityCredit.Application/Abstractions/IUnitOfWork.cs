@@ -87,6 +87,12 @@ public interface IUnitOfWork : IDisposable
     /// <summary>Gets the auto-debit mandate repository.</summary>
     IAutoDebitMandateRepository AutoDebitMandates { get; }
 
+    /// <summary>Gets the refund repository (Phase 02 §17.1).</summary>
+    IRefundRepository Refunds { get; }
+
+    /// <summary>Gets the dispute repository (Phase 02 §17.1).</summary>
+    IDisputeRepository Disputes { get; }
+
     // ── Phase 3: Analytics ────────────────────────────────────────────────────
 
     /// <summary>Gets the transaction log repository.</summary>

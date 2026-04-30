@@ -87,8 +87,9 @@ public class Refund : BaseEntity
         ArgumentException.ThrowIfNullOrWhiteSpace(reason);
         if (reason.Length > 512)
             throw new ArgumentException("Refund reason cannot exceed 512 characters.", nameof(reason));
-        if (initiatedBy == Guid.Empty)
-            throw new ArgumentException("InitiatedBy must be supplied.", nameof(initiatedBy));
+        // Note: InitiatedBy may be Guid.Empty for Razorpay-initiated auto-refunds
+        // (e.g. failed-payment automatic refund) where no admin user is available.
+        // Admin-initiated refunds always supply a valid user id.
 
         return new Refund
         {

@@ -119,7 +119,6 @@ public class DisputeTests
     }
 
     [Theory]
-    [InlineData(DisputeStatus.Open)]
     [InlineData(DisputeStatus.Won)]
     [InlineData(DisputeStatus.Lost)]
     [InlineData(DisputeStatus.Closed)]
@@ -133,6 +132,16 @@ public class DisputeTests
 
     [Theory]
     [InlineData(DisputeStatus.Open)]
+    [InlineData(DisputeStatus.UnderReview)]
+    public void MarkWon_FromOpenOrUnderReview_Transitions(DisputeStatus status)
+    {
+        var d = NewDispute();
+        d.Status = status;
+        d.MarkWon("issuer accepted", DateTime.UtcNow);
+        d.Status.Should().Be(DisputeStatus.Won);
+    }
+
+    [Theory]
     [InlineData(DisputeStatus.Won)]
     [InlineData(DisputeStatus.Lost)]
     [InlineData(DisputeStatus.Closed)]
@@ -142,6 +151,17 @@ public class DisputeTests
         d.Status = status;
         var act = () => d.MarkLost("x", DateTime.UtcNow);
         act.Should().Throw<InvalidOperationException>();
+    }
+
+    [Theory]
+    [InlineData(DisputeStatus.Open)]
+    [InlineData(DisputeStatus.UnderReview)]
+    public void MarkLost_FromOpenOrUnderReview_Transitions(DisputeStatus status)
+    {
+        var d = NewDispute();
+        d.Status = status;
+        d.MarkLost("chargeback upheld", DateTime.UtcNow);
+        d.Status.Should().Be(DisputeStatus.Lost);
     }
 
     // ── Close ─────────────────────────────────────────────────────────────────

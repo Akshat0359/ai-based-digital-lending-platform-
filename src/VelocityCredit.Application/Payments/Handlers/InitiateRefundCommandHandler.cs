@@ -7,6 +7,7 @@ using VelocityCredit.Application.Payments.Commands;
 using VelocityCredit.Contracts.Payments;
 using VelocityCredit.Domain.Entities.Payments;
 using VelocityCredit.Domain.Enums;
+using Refund = VelocityCredit.Domain.Entities.Payments.Refund;
 
 namespace VelocityCredit.Application.Payments.Handlers;
 
@@ -56,6 +57,23 @@ public class InitiateRefundCommandHandler
             return Result<PaymentDetailDto>.Failure(
                 $"Refund amount must be between 0 and {payment.Amount:0.00}.");
 
+        // Phase 02 §13 — first-class Refund aggregate. Reserves capacity against
+        // the un-refunded balance (counting Initiated/Pending/Processed siblings)
+        // so two concurrent admin refunds cannot over-refund.
+        var initiatedAt = DateTime.UtcNow;
+        Refund refundEntity;
+        try
+        {
+            refundEntity = payment.CreateRefund(
+                refundAmount, request.Reason,
+                Guid.TryParse(CurrentUser.UserId, out var uid) ? uid : Guid.Empty,
+                initiatedAt);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentOutOfRangeException)
+        {
+            return Result<PaymentDetailDto>.Failure(ex.Message);
+        }
+
         RazorpayRefundResult result;
         try
         {
@@ -72,21 +90,24 @@ public class InitiateRefundCommandHandler
             return Result<PaymentDetailDto>.Failure($"Razorpay refund failed: {ex.Message}");
         }
 
-        var refundedAt = DateTime.UtcNow;
-        payment.Refund(result.RefundId, refundAmount, refundedAt);
+        // Move from Initiated → Pending; refund.processed webhook will finalise
+        // the state machine via RegisterRefund.
+        refundEntity.MarkPending(result.RefundId);
+
+        await _unitOfWork.Refunds.AddAsync(refundEntity, cancellationToken);
 
         await _unitOfWork.PaymentStatusHistory.AddAsync(
             PaymentStatusHistory.Create(
-                payment.Id, PaymentStatus.Captured, PaymentStatus.Refunded,
+                payment.Id, payment.Status, payment.Status,
                 CurrentUser.UserId ?? "System",
-                $"Refund {result.RefundId}: {request.Reason}"),
+                $"Refund {result.RefundId} initiated for {refundAmount:0.00}: {request.Reason}"),
             cancellationToken);
 
         await _unitOfWork.Payments.UpdateAsync(payment, payment.RowVersion, cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
         Logger.LogInformation(
-            "Refunded payment {PaymentId} amount {Amount:0.00} (Razorpay refund {RefundId})",
+            "Initiated refund for payment {PaymentId} amount {Amount:0.00} (Razorpay refund {RefundId})",
             payment.Id, refundAmount, result.RefundId);
 
         var hydrated = await _unitOfWork.Payments.GetByIdWithHistoryAsync(payment.Id, cancellationToken);

@@ -59,11 +59,15 @@ public class RefundTests
     }
 
     [Fact]
-    public void Initiate_WithEmptyInitiatedBy_Throws()
+    public void Initiate_WithEmptyInitiatedBy_AllowsSystemRefund()
     {
-        var act = () => Refund.Initiate(
+        // Phase 02 §13.1 — Razorpay-initiated auto-refunds (e.g. failed-payment
+        // late refund) have no admin initiator. We allow Guid.Empty as a sentinel
+        // for "system" rather than throwing.
+        var refund = Refund.Initiate(
             Guid.NewGuid(), 1m, "INR", "x", Guid.Empty, DateTime.UtcNow);
-        act.Should().Throw<ArgumentException>();
+        refund.Status.Should().Be(RefundStatus.Initiated);
+        refund.InitiatedBy.Should().Be(Guid.Empty);
     }
 
     [Theory]
