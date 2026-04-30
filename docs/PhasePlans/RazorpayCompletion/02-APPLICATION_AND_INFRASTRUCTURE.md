@@ -498,22 +498,79 @@ The dispatcher-and-handler-registry skeleton called for in §10.1–§10.3 is im
 
 All 41 new unit tests pass alongside the existing 2,327 (total 2,368 passing, 1 skipped).
 
-### 18.2 Waves 2 – 5 (deferred to follow-up PRs)
+### 18.2 Wave 2 — WS-3 Subscription / Auto-Debit (✅ landed)
 
-The remaining workstreams follow the same shape and reuse the foundation laid in Wave 1:
+The recurring-charge resolver and the eight subscription handlers from §11 are implemented end-to-end.
 
-| Wave | Workstream | Notes |
+| Item | File / Type | Status |
 |---|---|---|
-| 2 | WS-3 Subscription / auto-debit | 8 new `IWebhookEventHandler` classes + `IRecurringChargePaymentResolver` + borrower commands + `MandateStuckJob` |
-| 3 | WS-4 / WS-5 / WS-6 | 3 transfer + 3 refund + 4 dispute handlers, `IRefundRepository`, `IDisputeRepository`, `RefundConfiguration` and `DisputeConfiguration` (replacing the temporary `modelBuilder.Ignore<Refund>()` / `modelBuilder.Ignore<Dispute>()` shims in `ApplicationDbContext`) |
-| 4 | WS-7 / WS-8 | `IRazorpaySettlementsApiClient`, `ReconciliationEngine`, `MerchantFundingLedger`, `BalanceSnapshotJob`, DPDP consent capture |
-| 5 | Cross-cutting | `MockRazorpayService`, `RazorpayMetrics`, FluentValidation validators, notification templates |
+| `IRecurringChargePaymentResolver` | `src/VelocityCredit.Application/Abstractions/IRecurringChargePaymentResolver.cs` | ✅ |
+| `RecurringChargePaymentResolver` impl | `src/VelocityCredit.Application/Payments/Services/RecurringChargePaymentResolver.cs` | ✅ |
+| `SubscriptionAuthenticatedHandler`, `…ActivatedHandler`, `…ChargedHandler`, `…HaltedHandler`, `…PausedHandler`, `…ResumedHandler`, `…CancelledHandler`, `…CompletedHandler` | `…/Payments/WebhookHandlers/SubscriptionHandlers.cs` | ✅ |
+| `IAutoDebitMandateRepository.GetByRazorpaySubscriptionIdAsync` | `…/Application/Abstractions/Repositories/Payments/IAutoDebitMandateRepository.cs` + EF impl | ✅ |
+| `IDisbursementTransferRepository.GetByRazorpayTransferIdAsync` | `…/Application/Abstractions/Repositories/Payments/IDisbursementTransferRepository.cs` + EF impl | ✅ |
+| `PaymentType.AutoDebit` enum value | `…/Domain/Enums/PaymentType.cs` | ✅ |
+| Resolver + handlers DI-registered (auto-discovered via `RegisterWebhookHandlers`) | `…/Infrastructure/DependencyInjection.Razorpay.cs` | ✅ |
 
-#### Temporary shims to revisit
+**Delivered behaviours.** The resolver chooses the smallest matching unpaid EMI, treats the loan-close-on-final-EMI case correctly, enforces the per-subscription mandate cap via `AutoDebitMandate.RecordCharge`, and is idempotent on replay (`Payment.RazorpayPaymentId` lookup short-circuits). Handlers reject out-of-order events (e.g. `subscription.activated` arriving against an already-Cancelled mandate is `Skipped`, not `Failed`). Halt → mandate `Cancel`; charged-with-unknown-mandate is treated as Skipped at the dispatcher level by the handler. 36 unit tests cover every path.
 
-- `ApplicationDbContext.OnModelCreating` calls `modelBuilder.Ignore<Refund>()` / `Ignore<Dispute>()` — these will be removed when WS-5 / WS-6 land their proper EF configurations.
-- `RazorpayService` does not yet have a Polly resilience pipeline (§9.2). Existing behaviour preserved; pipeline added in Wave 5.
-- `EnableDisbursementPollingFallback` is still defaulted to `true`; the `IPostConfigureOptions<RazorpayOptions>` that auto-flips it to `false` in Live arrives with WS-4 in Wave 3.
+### 18.3 Wave 3 — WS-4 Transfers / WS-5 Refunds / WS-6 Disputes (✅ landed)
+
+| Item | File / Type | Status |
+|---|---|---|
+| `RefundConfiguration` (replaces temporary `Ignore<Refund>()` shim) | `…/Persistence/Configurations/Payments/RefundConfiguration.cs` | ✅ |
+| `DisputeConfiguration` (replaces temporary `Ignore<Dispute>()` shim) | `…/Persistence/Configurations/Payments/DisputeConfiguration.cs` | ✅ |
+| EF migration `AddRazorpayRefundsAndDisputes` | `…/Persistence/Migrations/2026…_AddRazorpayRefundsAndDisputes.cs` | ✅ |
+| `IRefundRepository` + `RefundRepository` | `…/Application/Abstractions/Repositories/Payments/IRefundRepository.cs`, `…/Infrastructure/Repositories/Payments/RefundRepository.cs` | ✅ |
+| `IDisputeRepository` + `DisputeRepository` | `…/Application/Abstractions/Repositories/Payments/IDisputeRepository.cs`, `…/Infrastructure/Repositories/Payments/DisputeRepository.cs` | ✅ |
+| `IUnitOfWork.Refunds` / `Disputes` properties | `…/Application/Abstractions/IUnitOfWork.cs`, `…/Infrastructure/Repositories/UnitOfWork.cs` | ✅ |
+| Transfer handlers: `transfer.processed`, `transfer.failed`, `transfer.reversed` | `…/Payments/WebhookHandlers/TransferHandlers.cs` | ✅ |
+| Refund handlers: `refund.created`, `refund.processed`, `refund.failed` | `…/Payments/WebhookHandlers/RefundHandlers.cs` | ✅ |
+| Dispute handlers: `payment.dispute.created`, `…won`, `…lost`, `…closed` | `…/Payments/WebhookHandlers/DisputeHandlers.cs` | ✅ |
+| `InitiateRefundCommandHandler` migrated to first-class `Refund` aggregate | `…/Payments/Handlers/InitiateRefundCommandHandler.cs` | ✅ |
+| Domain refinements: `Refund.Initiate` allows `Guid.Empty` for system refunds; `Dispute.MarkWon`/`MarkLost` accept `Open` | `…/Domain/Entities/Payments/Refund.cs`, `Dispute.cs` | ✅ |
+
+**Delivered behaviours.** Disbursement transfers are now driven authoritatively by webhooks — `transfer.processed` writes the UTR via `MarkAsCompleted` and stamps `Source=Webhook` + `LastWebhookEventId`. The polling job remains as a safety net (gap §6.16). Refunds run through the proper aggregate state machine: `Initiated → Pending → Processed`; on `refund.processed` the parent payment recalculates to `PartiallyRefunded` or `Refunded` via `Payment.RegisterRefund`, and **on full refund of an EMI / AutoDebit payment** the EMI is reverted to `Due` and `Loan.OutstandingPrincipal` / `OutstandingAmount` / `PaidEmiCount` are credited (closes §13.4). Razorpay-initiated auto-refunds (failed-payment late-refund) are materialised by the `refund.created` handler when no admin row exists. Disputes follow `Open ↔ UnderReview → Won/Lost/Closed`; redeliveries and out-of-order terminal events are `Skipped` rather than rolled back. 32 unit tests cover the matrix.
+
+### 18.4 Wave 4 — WS-8 Pre-Disbursement Balance Check + Reference-ID Suffix (✅ landed)
+
+| Item | File / Type | Status |
+|---|---|---|
+| `IDisbursementBalanceGuard` + `DisbursementBalanceCheckResult` | `…/Application/Abstractions/IDisbursementBalanceGuard.cs` | ✅ |
+| `DisbursementBalanceGuard` impl | `…/Infrastructure/Services/Razorpay/DisbursementBalanceGuard.cs` | ✅ |
+| `RazorpayOptions.DisbursementSafetyBufferRupees` (default ₹10,000) | `…/Infrastructure/Options/RazorpayOptions.cs` | ✅ |
+| `InitiateDisbursementCommandHandler` calls the guard before any DB / Razorpay mutation | `…/Application/Payments/Handlers/InitiateDisbursementCommandHandler.cs` | ✅ |
+| Reference-ID retry suffix wired via `transfer.BuildReferenceId()` (closes §6.16) | `…/Application/Payments/Handlers/InitiateDisbursementCommandHandler.cs` | ✅ |
+
+**Delivered behaviours.** `InitiateDisbursementCommandHandler` now calls `IDisbursementBalanceGuard.CheckAsync(loan.DisbursedAmount)` immediately after loan-status validation and rejects the request with an admin-friendly `Result.Failure` whenever `balance < amount + buffer`. The reference-id used for retried Razorpay transfers is now `VCD-{loanId-no-dashes}-{retrySuffix}`, so a previously-failed transfer cannot collide with a fresh attempt at the gateway. Six unit tests cover the threshold/buffer matrix (`Sufficient`, `Insufficient`, exact threshold, negative-buffer guard, zero/negative amount).
+
+### 18.5 Wave 5 — Cross-cutting (partial)
+
+| Item | File / Type | Status |
+|---|---|---|
+| `RazorpayMetrics` (OpenTelemetry meter) | `…/Infrastructure/Services/Razorpay/RazorpayMetrics.cs` | ✅ |
+| Dispatcher emits `events_received`, `events_processed`, `events_failed`, `dispatch_duration_ms` | `…/Services/Razorpay/WebhookDispatcher.cs` | ✅ |
+| `MockRazorpayService` for `RazorpayMode.Mock` | — | ⏳ deferred |
+| FluentValidation validators for new commands (`Pause/ResumeAutoDebit`, `SubmitDisputeEvidence`) | — | ⏳ deferred |
+
+**Delivered behaviours.** A singleton `RazorpayMetrics` is registered alongside the dispatcher and exposes the eight counter / histogram / observable-gauge instruments listed in §18.4 of the design. The dispatcher records both the success and failure paths (including `error_class` label for failed handlers) and the dispatch latency histogram. Outbound API instrumentation, the merchant-balance gauge updater, and `MockRazorpayService` remain as Wave 5 follow-ups; none of those gate the now-functional webhook + recurring-charge + refund + dispute + balance-check flows.
+
+#### Test coverage roll-up
+
+All 2,444 unit tests pass (1 skipped). New per-wave additions:
+
+| Wave | New test classes | Cases |
+|---|---|---|
+| 2 | `RecurringChargePaymentResolverTests`, `SubscriptionHandlersTests` | 14 + 22 = 36 |
+| 3 | `TransferHandlersTests`, `RefundDisputeHandlersTests` (refund + dispute) | 12 + 20 = 32 |
+| 4 | `DisbursementBalanceGuardTests` | 6 |
+| Updated | `DisputeTests`, `RefundTests` | +5 |
+
+#### Temporary shims that remain
+
+- `RazorpayService` still lacks a Polly resilience pipeline (§9.2). Behaviour preserved; pipeline arrives with the remainder of Wave 5.
+- `MockRazorpayService` (§9.3) is not yet wired — `Razorpay:Mode = Mock` currently still routes to the real `RazorpayService` (which fails fast against the production base URL). Use `Razorpay:Mode = Sandbox` in development until this lands.
+- `BalanceSnapshotJob` (§16.1) and `SettlementImportJob` (§15.2) are deferred. The `RazorpayMetrics.SetMerchantBalance` setter exists so that landing `BalanceSnapshotJob` is a one-line wire-up.
 
 ---
 

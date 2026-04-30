@@ -29,6 +29,7 @@ public sealed class WebhookDispatcher : IWebhookDispatcher
     private readonly IReadOnlyDictionary<string, IWebhookEventHandler> _handlers;
     private readonly RazorpayOptions _options;
     private readonly ITimeProvider _time;
+    private readonly RazorpayMetrics? _metrics;
     private readonly ILogger<WebhookDispatcher> _logger;
 
     public WebhookDispatcher(
@@ -37,12 +38,14 @@ public sealed class WebhookDispatcher : IWebhookDispatcher
         IEnumerable<IWebhookEventHandler> handlers,
         IOptions<RazorpayOptions> options,
         ITimeProvider time,
-        ILogger<WebhookDispatcher> logger)
+        ILogger<WebhookDispatcher> logger,
+        RazorpayMetrics? metrics = null)
     {
         _razorpay = razorpay;
         _db = db;
         _options = options.Value;
         _time = time;
+        _metrics = metrics;
         _logger = logger;
 
         // Build the registry once — duplicate event types fail-fast at construction.
@@ -106,6 +109,12 @@ public sealed class WebhookDispatcher : IWebhookDispatcher
             }
         }
 
+        // §18.4 — events_received counter (post-signature, post-parse).
+        _metrics?.WebhookEventsReceived.Add(
+            1,
+            new KeyValuePair<string, object?>("event_type", envelope.Event),
+            new KeyValuePair<string, object?>("mode", _options.Mode.ToString()));
+
         // 4. Persist audit row + idempotency check.
         // Fast path: explicit lookup short-circuits Razorpay's at-least-once
         // redeliveries without burning an INSERT round-trip. Race path: the
@@ -164,6 +173,7 @@ public sealed class WebhookDispatcher : IWebhookDispatcher
 
         // 6. Dispatch.
         record.MarkDispatched();
+        var dispatchStart = System.Diagnostics.Stopwatch.GetTimestamp();
 
         HandlerResult outcome;
         try
@@ -181,6 +191,14 @@ public sealed class WebhookDispatcher : IWebhookDispatcher
                 "Webhook handler {Handler} threw for event {EventType} (id {RazorpayEventId})",
                 handler.GetType().Name, envelope.Event, envelope.Id);
 
+            _metrics?.WebhookEventsFailed.Add(
+                1,
+                new KeyValuePair<string, object?>("event_type", envelope.Event),
+                new KeyValuePair<string, object?>("error_class", ex.GetType().Name));
+            _metrics?.WebhookDispatchDurationMs.Record(
+                System.Diagnostics.Stopwatch.GetElapsedTime(dispatchStart).TotalMilliseconds,
+                new KeyValuePair<string, object?>("event_type", envelope.Event));
+
             // Discard partial domain mutations from the failed handler so we
             // don't accidentally commit them alongside the failure marker.
             _db.ChangeTracker.Clear();
@@ -192,6 +210,13 @@ public sealed class WebhookDispatcher : IWebhookDispatcher
             // retries via the Webhook Inbox.
             return Result.Success();
         }
+
+        _metrics?.WebhookDispatchDurationMs.Record(
+            System.Diagnostics.Stopwatch.GetElapsedTime(dispatchStart).TotalMilliseconds,
+            new KeyValuePair<string, object?>("event_type", envelope.Event));
+        _metrics?.WebhookEventsProcessed.Add(
+            1,
+            new KeyValuePair<string, object?>("event_type", envelope.Event));
 
         // 7. Persist outcome.
         if (outcome.Outcome == HandlerOutcome.Skipped)

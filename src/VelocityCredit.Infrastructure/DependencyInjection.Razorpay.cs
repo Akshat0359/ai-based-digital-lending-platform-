@@ -46,6 +46,8 @@ public static partial class DependencyInjection
         });
 
         services.AddScoped<IRazorpayService, RazorpayService>();
+        services.AddSingleton<RazorpayMetrics>();
+        services.AddScoped<IDisbursementBalanceGuard, DisbursementBalanceGuard>();
         services.AddScoped<IRecurringChargePaymentResolver,
             global::VelocityCredit.Application.Payments.Services.RecurringChargePaymentResolver>();
 
