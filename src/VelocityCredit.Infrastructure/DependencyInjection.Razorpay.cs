@@ -46,6 +46,8 @@ public static partial class DependencyInjection
         });
 
         services.AddScoped<IRazorpayService, RazorpayService>();
+        services.AddScoped<IRecurringChargePaymentResolver,
+            global::VelocityCredit.Application.Payments.Services.RecurringChargePaymentResolver>();
 
         // Webhook dispatcher + per-event-type handlers (auto-discovered).
         services.AddScoped<IWebhookDispatcher, WebhookDispatcher>();

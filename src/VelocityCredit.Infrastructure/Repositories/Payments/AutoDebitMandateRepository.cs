@@ -18,6 +18,15 @@ public class AutoDebitMandateRepository : BaseRepository<AutoDebitMandate>, IAut
             m => m.LoanId == loanId && m.Status == MandateStatus.Active,
             cancellationToken);
 
+    public async Task<AutoDebitMandate?> GetByRazorpaySubscriptionIdAsync(
+        string razorpaySubscriptionId, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(razorpaySubscriptionId);
+        return await DbSet.FirstOrDefaultAsync(
+            m => m.RazorpaySubscriptionId == razorpaySubscriptionId,
+            cancellationToken);
+    }
+
     public async Task<AutoDebitMandate?> GetLatestByLoanIdAsync(Guid loanId, CancellationToken cancellationToken = default) =>
         await DbSet.AsNoTracking()
             .Where(m => m.LoanId == loanId)
