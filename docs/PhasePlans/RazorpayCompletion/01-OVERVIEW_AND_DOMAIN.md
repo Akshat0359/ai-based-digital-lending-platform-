@@ -41,7 +41,7 @@ The 17 gaps from `RAZORPAY_FLOW_AND_GAPS.md` collapse into eight independently s
 | **WS-5** | **Refund Eventual Consistency + Partial Refunds** | §6.1 (refund.*), §6.6 | `PaymentStatus.PartiallyRefunded`, handlers for `refund.created/processed/failed`, `RefundReconciler` | Admin **Refund Drawer** (initiate refund, see status, partial refund history); borrower **Payment Detail** shows refund timeline |
 | **WS-6** | **Disputes / Chargebacks** | §6.13, §6.1 (dispute.*) | `Dispute` entity, dispute state machine (Open → UnderReview → Won/Lost/Closed), handlers for `payment.dispute.created/won/lost/closed`, evidence upload | Admin **Disputes Queue** + **Dispute Detail** with evidence upload; borrower notification only |
 | **WS-7** | **Real Razorpay Settlements + Reconciliation 2.0** | §6.2, §6.14 | `RazorpaySettlementsApiClient`, daily settlement-fetch job, expanded `ReconciliationEngine` with separate lanes for one-time payments vs subscription invoices vs refunds | Admin **Reconciliation** screen gains *lane selector*, *settlement list*, *upload CSV fallback*, *resolve dispute* drawer |
-| **WS-8** | **Funding-Source Ledger + Compliance Hardening** | §6.7, §6.9, §6.12, §6.17 | `MerchantFundingLedger` entity, balance pre-check, idempotency-key namespacing, DPDP consent log, per-product mandate cap | Admin **Funding Ledger** screen (top-ups, projected runway); borrower **Auto-Debit Setup** consent checkbox |
+| **WS-8** | **Funding-Source Ledger + Compliance Hardening** | §6.7, §6.12, §6.17 | `MerchantFundingLedger` entity, balance pre-check, DPDP consent log, per-product mandate cap | Admin **Funding Ledger** screen (top-ups, projected runway); borrower **Auto-Debit Setup** consent checkbox |
 
 ### 1.3 What This Phase Does NOT Include
 
@@ -174,14 +174,14 @@ Razorpay__DefaultSubscriptionPlanId = plan_LivePlanID
 
 ## 3. Domain Model — New Entities
 
-All new entities live in `VelocityCredit.Domain/Entities/Payments/` (or `/Admin/` for `WebhookEvent` and `MerchantFundingLedger`). All inherit from `Entity` (or `AuditableEntity`) and use the existing soft-delete + row-version conventions, except where noted.
+All new entities live in `VelocityCredit.Domain/Entities/Payments/` (or `/Admin/` for `WebhookEvent` and `MerchantFundingLedger`). All inherit from `BaseEntity` (`VelocityCredit.Domain/Common/BaseEntity.cs`), which already provides the `Id`, audit fields (`CreatedAtUtc`/`CreatedBy`/`ModifiedAtUtc`/`ModifiedBy`), soft-delete fields (`IsDeleted`/`DeletedAtUtc`/`DeletedBy`), and the SQL Server `RowVersion` concurrency token via `[Timestamp]`. Append-only entities (e.g. `WebhookEvent`) keep the soft-delete columns but configure their EF mapping to never expose deletes through the standard repository.
 
 ### 3.1 `WebhookEvent` (new — append-only, no soft-delete)
 
 | Field | Type | Notes |
 |-------|------|-------|
 | `Id` | `Guid` | PK |
-| `RazorpayEventId` | `string` | Unique; from Razorpay header `X-Razorpay-Event-Id`. Unique index. |
+| `RazorpayEventId` | `string` | Unique; extracted from the verified webhook JSON body's top-level `id` field (Razorpay does not send the event ID as a header — only `X-Razorpay-Signature`). Unique index. |
 | `EventType` | `string` | e.g. `payment.captured`, `subscription.charged` |
 | `AccountId` | `string?` | `account_id` field from envelope |
 | `RawBody` | `string` | Verified raw JSON; max 64 KB |
@@ -277,7 +277,7 @@ All new entities live in `VelocityCredit.Domain/Entities/Payments/` (or `/Admin/
 - Add `LastChargedAt`, `LastChargeAmount`, `TotalChargedCount`.
 - Add `MaxAmountOverride` (nullable decimal) so per-product limits override the default 1.5× EMI (closes §6.17).
 - Add `ConsentDocumentId` (FK → `Document`) capturing the borrower's e-mandate consent at setup time (closes §6.12).
-- Existing methods `MarkAuthenticated`, `Activate`, `Pause`, `Resume`, `MarkExpired` are now invoked from new webhook handlers (§3 of Part 2).
+- Existing methods `Authenticate`, `Activate`, `Pause`, `Resume`, `Cancel`, `Expire` (defined on `AutoDebitMandate`) are now invoked from new webhook handlers (§11 of Part 2).
 
 ### 4.4 `RazorpayOptions` (modified)
 
@@ -372,11 +372,11 @@ This was already defined in Phase 3 but was unreachable (gap §6.3). Workstream 
 
 | Hazard | Mitigation |
 |--------|-----------|
-| Razorpay redelivers the same event | `WebhookEvent.RazorpayEventId` is unique; `INSERT ON CONFLICT DO NOTHING` semantics, then process exactly once |
+| Razorpay redelivers the same event | `WebhookEvent.RazorpayEventId` is unique-indexed; on SQL Server we attempt the insert and treat duplicate-key `DbUpdateException` (constraint `IX_WebhookEvents_RazorpayEventId`) as "already recorded" — return 200 and skip. |
 | Two admins click "Refund" simultaneously | `Payment.RowVersion` optimistic concurrency on the parent; the second submit returns 409 |
 | Payment captured webhook arrives **before** the synchronous `/verify` call completes | Webhook handler checks current status; both paths converge on `MarkAsCaptured` which is idempotent (already implemented) |
 | Subscription charge webhook arrives before mandate is `Active` | Charge handler treats this as a state-machine fault: log + park the event (`Failed`) for manual review (do not silently drop) |
-| Two borrowers post the same `IdempotencyKey` for `CreatePaymentOrder` | Server namespaces the receipt as `P:{loanId}:{emiId}:{clientKey}` before persisting (closes §6.9) |
+| Two borrowers post the same `IdempotencyKey` for `CreatePaymentOrder` | Not a real risk for one-time EMI/foreclosure payments — `IdempotencyKey` is server-computed deterministically (`vc-emi-{LoanId}-{EmiId}` / `vc-foreclosure-{LoanId}`) and inherits the borrower scoping from `LoanId`. New auto-debit charges (created from `subscription.charged`) use a server-side receipt format `AD:{mandateId}:{installmentNumber}` to avoid colliding with one-time-payment receipts. |
 | Admin refunds a payment that was already partially refunded | `Refund.Amount` validation: `≤ Payment.Amount - Σ(processed + pending refunds)` |
 | Disbursement retried while polling job is mid-flight | Polling job uses `WHERE Status = Processing` and `RowVersion`; retry resets to `Initiated` so the polling row stops being eligible |
 | Settlement CSV imported twice | `RazorpaySettlementEntry.Id` (Razorpay's settlement ID) unique-indexed in the new table |

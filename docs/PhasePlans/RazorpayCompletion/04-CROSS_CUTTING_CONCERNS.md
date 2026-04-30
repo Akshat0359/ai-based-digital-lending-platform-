@@ -37,19 +37,21 @@
 
 ### 27.4 Authorization Model
 
-- All new admin endpoints sit behind ABAC policies registered in `AdminAuthorizationPolicyExtensions` (Phase 5 pattern).
-- `Webhooks.Resolve` and `Disputes.Escalate` require the `Administrator` role (cannot be delegated to `FinanceOps`) because both override system state.
+- All new admin endpoints sit behind ABAC policies registered in `AdminAuthorizationPolicyExtensions` (Phase 5 pattern). Policy names follow the existing `Admin.<Area>.<Action>` convention exposed by the nested classes inside `AdminPolicyNames` (e.g. `AdminPolicyNames.Webhooks.View == "Admin.Webhooks.View"`).
+- `Admin.Webhooks.Resolve` and `Admin.Disputes.Escalate` require the `Administrator` role (cannot be delegated to `FinanceOps`) because both override system state.
 - `Refund` actions require both an authenticated admin and the existing 4-eyes dual-approval policy if `amount > ₹50,000` (existing policy reused, not changed).
 
-### 27.5 Idempotency-Key Namespacing (closes Gap §6.9)
+### 27.5 Receipt Format
 
-| Receipt prefix | Origin | Format |
+`Payment.Receipt` is unique-indexed (`IX_Payments_Receipt`) and carries the same value as the upstream `IdempotencyKey`. All receipts are computed **server-side** — the client never supplies a receipt — so cross-borrower collisions are structurally impossible.
+
+| Receipt format | Origin | Source |
 |----------------|--------|--------|
-| `P:` | EMI payment | `P:{loanId}:{emiId}:{clientGuid}` |
-| `F:` | Foreclosure | `F:{loanId}:{clientGuid}` |
-| `AD:` | Auto-debit charge | `AD:{mandateId}:{installmentNumber}` |
+| `vc-emi-{loanId}-{emiId}` | EMI payment (existing) | `CreatePaymentOrderCommand.IdempotencyKey` |
+| `vc-foreclosure-{loanId}` | Foreclosure (existing) | `InitiateForeclosureCommand.IdempotencyKey` |
+| `AD:{mandateId}:{installmentNumber}` | Auto-debit charge (new — WS-3) | `IRecurringChargePaymentResolver` |
 
-The unique index on `Payment.Receipt` cannot be violated by two borrowers submitting the same `clientGuid` because the prefix encodes the loan / mandate.
+The auto-debit format is introduced for `subscription.charged` recurrence so that recurring-charge `Payment` rows do not collide with one-time-payment receipts (`mandateId` is loan-scoped via the `AutoDebitMandate.LoanId` FK; `installmentNumber` is unique within a loan).
 
 ### 27.6 Rate Limiting
 

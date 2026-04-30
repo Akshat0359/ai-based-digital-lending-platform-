@@ -67,8 +67,9 @@ Controller: `AdminDisbursementsController` and `PaymentsController.GetDisburseme
 
 ### 2.3 Domain & Persistence
 - Entity: `Domain/Entities/Payments/DisbursementTransfer.cs`.
-- States: `Initiated → Processing → Completed | Failed`.
+- States: `Initiated → Processing → Completed | Failed | Reversed` (the `DisbursementStatus` enum defines `Reversed = 4`; `DisbursementTransfer.MarkAsReversed(reason)` transitions `Completed → Reversed`).
 - Failed transfers can be retried (see `IncrementRetry`, `MaxRetries`, `RetryCount`).
+- `Reversed` is an exception state for investigation and reconciliation — it is **not** the normal "retry the failed payout" path. A reversed transfer should only be redone by initiating a new disbursement flow after the reversal has been confirmed and reviewed by ops.
 
 ### 2.4 Step-by-Step Flow (Code)
 
@@ -87,7 +88,7 @@ Controller: `AdminDisbursementsController` and `PaymentsController.GetDisburseme
 
 - Loads all transfers in non-terminal states.
 - Calls `IRazorpayService.GetTransferDetailAsync(razorpayTransferId)`.
-- If Razorpay reports `status == "processed"` with a `utr` and `completed_at`, it calls `transfer.MarkAsCompleted(utr, completedAt)`.
+- If Razorpay reports `status == "processed"` with a `utr` and `processed_at`, it calls `transfer.MarkAsCompleted(utr, completedAt)` (Razorpay's `processed_at` Unix timestamp is mapped to the domain `CompletedAt` field by `RazorpayService.GetTransferDetailAsync`).
 - If a `failure_reason` is present, it calls `transfer.MarkAsFailed(reason)`.
 
 **Why polling and not webhook?** See §6.2 (gap). The product currently does not subscribe to Razorpay's `transfer.processed` / `transfer.failed` / `transfer.reversed` webhook events.
@@ -190,7 +191,7 @@ The Razorpay merchant account must have a **funded balance** (or a linked Routes
 `Created → Authenticated → Active → (Paused) → Cancelled | Expired`.
 
 ### 4.5 ⚠️ Missing Pieces
-- The state transitions `Authenticated`, `Active`, `Paused` are domain methods that are **never invoked anywhere in the application**. They are only reachable via the `subscription.authenticated` / `subscription.activated` / `subscription.charged` / `subscription.halted` / `subscription.cancelled` Razorpay webhooks, **which the webhook handler does not listen for** (§6.1). Net effect today: every mandate stays in `Created` forever, no auto-debit is recorded against any EMI, and the loan never gets credited from a recurring charge.
+- The mandate-lifecycle transitions are wired by the domain methods `Authenticate(...)`, `Activate(activatedAt, nextDebitDate)`, `Pause()`, `Resume(nextDebitDate)`, `Cancel(reason, cancelledAt)`, and `Expire()` (defined in `AutoDebitMandate.cs`). Outside of unit tests these methods are **never invoked anywhere in the application**. They are only meant to be driven by the `subscription.authenticated` / `subscription.activated` / `subscription.charged` / `subscription.halted` / `subscription.cancelled` Razorpay webhooks, **which the webhook handler does not listen for** (§6.1). Net effect today: every mandate stays in `Created` forever, no auto-debit is recorded against any EMI, and the loan never gets credited from a recurring charge.
 - See §6.3 for the full list.
 
 ---
@@ -268,7 +269,7 @@ These are the items that are **missing, stubbed, or only partially wired up**. E
 **Impact:** The reconciliation report runs cleanly only because there is nothing to compare against. Production must implement the **Razorpay Settlements API** (`GET /v1/settlements`, `GET /v1/settlements/recon/combined`) and a working CSV importer for the daily settlement file Razorpay emails to the merchant.
 
 ### 6.3 ❗ E-Mandate state machine never advances past `Created`
-**Where:** `Domain/Entities/Payments/AutoDebitMandate.cs` defines `MarkAuthenticated()`, `Activate()`, `Pause()`, `Resume()`, `MarkExpired()`. None of these are called outside unit tests.
+**Where:** `Domain/Entities/Payments/AutoDebitMandate.cs` defines `Authenticate(...)`, `Activate(activatedAt, nextDebitDate)`, `Pause()`, `Resume(nextDebitDate)`, `Cancel(reason, cancelledAt)`, and `Expire()`. None of these are called outside unit tests.
 **Cause:** Direct consequence of §6.1 — the webhooks that should drive these transitions are not handled.
 **Impact:** No EMIs are ever auto-charged through Velocity's flow, even after the borrower successfully authorises the e-mandate on Razorpay's hosted page.
 
@@ -299,8 +300,8 @@ Even if §6.1/§6.3 were fixed, there is no handler that, on `subscription.charg
 - A failed Razorpay API call simply logs a warning; there is no exponential backoff or per-transfer retry counter dedicated to *poll* failures (separate from *transfer* failures).
 - Replacing this with `transfer.*` webhook handling (see §6.1) would be both more reliable and lower latency.
 
-### 6.9 ⚠️ Idempotency key collisions across borrowers
-`Payment.Receipt` uses `CreatePaymentOrderCommand.IdempotencyKey` and is unique at the DB level (`IX_Payments_Receipt`). However the key is supplied by the client. Two different borrowers submitting the same key (e.g. constant `"emi-1"`) would race on the unique index. Recommend prefixing on the server with `{loanId}:{emiId}:{clientKey}` before persisting.
+### 6.9 ✅ ~~Idempotency key collisions across borrowers~~ — *not a gap*
+On review, `CreatePaymentOrderCommand.IdempotencyKey` is **server-computed deterministically** as `vc-emi-{LoanId}-{EmiId}` (and `vc-foreclosure-{LoanId}` for foreclosure) inside the command record itself (`src/VelocityCredit.Application/Payments/Commands/PaymentCommands.cs`). The client never supplies the key, so the cross-borrower collision scenario originally listed here cannot occur. `IX_Payments_Receipt` plus the deterministic format already give us correct exactly-once semantics for one-time payments. **No remediation required.** Auto-debit charges (introduced in §6.3/§6.4) will be assigned their own server-side receipt format (e.g. `AD:{mandateId}:{installmentNumber}`) when the recurring-charge handler is built.
 
 ### 6.10 ⚠️ Webhook endpoint accepts any signed body without IP allow-listing
 `/api/v1/payments/webhook` is `[AllowAnonymous]` and only enforces HMAC. Razorpay publishes a static IP allow-list; an additional middleware check would harden against secret leakage.
@@ -355,7 +356,7 @@ A pragmatic sequence — each step is independently shippable:
 5. **Refund webhooks + partial-refund state** (§6.1, §6.6).
 6. **Dispute / chargeback entity + webhooks** (§6.13).
 7. **Funding-source ledger** (§6.7) — needed before scale-up.
-8. **Hardening:** IP allow-list (§6.10), idempotency-key namespacing (§6.9), Live/Test mode flag (§6.15), per-product mandate cap (§6.17), DPDP consent log (§6.12).
+8. **Hardening:** IP allow-list (§6.10), Live/Test mode flag (§6.15), per-product mandate cap (§6.17), DPDP consent log (§6.12).
 
 ---
 

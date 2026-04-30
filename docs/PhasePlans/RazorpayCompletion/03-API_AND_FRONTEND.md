@@ -23,40 +23,42 @@ This part is the **end-to-end** view: every borrower screen, every admin screen,
 | B6 | `GET`  | `/api/v1/payments/{paymentId}/refunds` *(new)* | `Payments.ManageOwn` | WS-5 | none |
 | B7 | `POST` | `/api/v1/payments/webhook` *(modified — now delegates to dispatcher)* | AllowAnonymous + IP allow-list + HMAC | WS-2..7 | raw |
 
-`/payments/create-order` and `/payments/verify` keep the same routes; only their handlers are touched (idempotency-key namespacing).
+`/payments/create-order` and `/payments/verify` keep the same routes and the same server-computed `IdempotencyKey` (`vc-emi-{LoanId}-{EmiId}` / `vc-foreclosure-{LoanId}`) — those are already collision-safe. Only their handlers gain the `IRazorpayService.Mode` awareness for logging.
 
 ### 20.2 Admin API (`VelocityCredit.AdminApi`) — additions and modifications
 
 | # | Method | Route | Auth Policy | Workstream |
 |---|--------|-------|-------------|-----------|
-| A1 | `GET`  | `/api/v1/admin/webhooks` *(new)* | `Webhooks.View` | WS-2 |
-| A2 | `GET`  | `/api/v1/admin/webhooks/{id}` *(new)* | `Webhooks.View` | WS-2 |
-| A3 | `POST` | `/api/v1/admin/webhooks/{id}/retry` *(new)* | `Webhooks.Retry` | WS-2 |
-| A4 | `POST` | `/api/v1/admin/webhooks/{id}/resolve` *(new)* | `Webhooks.Resolve` | WS-2 |
-| A5 | `POST` | `/api/v1/admin/payments/{id}/refund` *(modified)* | `Payments.Refund` | WS-5 |
-| A6 | `GET`  | `/api/v1/admin/refunds` *(new)* | `Payments.View` | WS-5 |
-| A7 | `GET`  | `/api/v1/admin/refunds/{id}` *(new)* | `Payments.View` | WS-5 |
-| A8 | `GET`  | `/api/v1/admin/disputes` *(new)* | `Disputes.View` | WS-6 |
-| A9 | `GET`  | `/api/v1/admin/disputes/{id}` *(new)* | `Disputes.View` | WS-6 |
-| A10 | `POST` | `/api/v1/admin/disputes/{id}/evidence` *(new)* | `Disputes.SubmitEvidence` | WS-6 |
-| A11 | `POST` | `/api/v1/admin/disputes/{id}/escalate` *(new)* | `Disputes.Escalate` | WS-6 |
-| A12 | `GET`  | `/api/v1/admin/funding-ledger` *(new)* | `Funding.View` | WS-8 |
-| A13 | `POST` | `/api/v1/admin/funding-ledger/topup` *(new)* | `Funding.Record` | WS-8 |
-| A14 | `GET`  | `/api/v1/admin/funding-ledger/balance` *(new)* | `Funding.View` | WS-8 |
-| A15 | `GET`  | `/api/v1/admin/razorpay/settings` *(new — read-only)* | `System.Diagnostics` | WS-1 |
-| A16 | `GET`  | `/api/v1/admin/reconciliation/lanes` *(new — list lanes for filter dropdown)* | `Reconciliation.View` | WS-7 |
-| A17 | `POST` | `/api/v1/admin/disbursements/{id}/retry` *(modified — now sets retry suffix)* | `Disbursements.Retry` | WS-4 |
+| A1 | `GET`  | `/api/v1/admin/webhooks` *(new)* | `Admin.Webhooks.View` | WS-2 |
+| A2 | `GET`  | `/api/v1/admin/webhooks/{id}` *(new)* | `Admin.Webhooks.View` | WS-2 |
+| A3 | `POST` | `/api/v1/admin/webhooks/{id}/retry` *(new)* | `Admin.Webhooks.Retry` | WS-2 |
+| A4 | `POST` | `/api/v1/admin/webhooks/{id}/resolve` *(new)* | `Admin.Webhooks.Resolve` | WS-2 |
+| A5 | `POST` | `/api/v1/admin/payments/{id}/refund` *(modified)* | `Admin.Payments.Refund` | WS-5 |
+| A6 | `GET`  | `/api/v1/admin/refunds` *(new)* | `Admin.Payments.View` | WS-5 |
+| A7 | `GET`  | `/api/v1/admin/refunds/{id}` *(new)* | `Admin.Payments.View` | WS-5 |
+| A8 | `GET`  | `/api/v1/admin/disputes` *(new)* | `Admin.Disputes.View` | WS-6 |
+| A9 | `GET`  | `/api/v1/admin/disputes/{id}` *(new)* | `Admin.Disputes.View` | WS-6 |
+| A10 | `POST` | `/api/v1/admin/disputes/{id}/evidence` *(new)* | `Admin.Disputes.SubmitEvidence` | WS-6 |
+| A11 | `POST` | `/api/v1/admin/disputes/{id}/escalate` *(new)* | `Admin.Disputes.Escalate` | WS-6 |
+| A12 | `GET`  | `/api/v1/admin/funding-ledger` *(new)* | `Admin.Funding.View` | WS-8 |
+| A13 | `POST` | `/api/v1/admin/funding-ledger/topup` *(new)* | `Admin.Funding.Record` | WS-8 |
+| A14 | `GET`  | `/api/v1/admin/funding-ledger/balance` *(new)* | `Admin.Funding.View` | WS-8 |
+| A15 | `GET`  | `/api/v1/admin/razorpay/settings` *(new — read-only)* | `Admin.Diagnostics.View` | WS-1 |
+| A16 | `GET`  | `/api/v1/admin/reconciliation/lanes` *(new — list lanes for filter dropdown)* | `Admin.Reconciliation.View` | WS-7 |
+| A17 | `POST` | `/api/v1/admin/disbursements/{id}/retry` *(modified — now sets retry suffix)* | `Admin.Disbursements.Retry` | WS-4 |
 
 ### 20.3 Authorization Policies
 
-New policy names added to `AdminPolicyNames`:
+New policy names added to `AdminPolicyNames` (following the existing nested-class `Admin.<Area>.<Action>` convention used by `AdminPolicyNames.Roles.View = "Admin.Roles.View"` etc.):
 
+```csharp
+AdminPolicyNames.Webhooks    : View, Retry, Resolve            // "Admin.Webhooks.View" …
+AdminPolicyNames.Disputes    : View, SubmitEvidence, Escalate  // "Admin.Disputes.View" …
+AdminPolicyNames.Funding     : View, Record                    // "Admin.Funding.View" …
+AdminPolicyNames.Diagnostics : View                            // "Admin.Diagnostics.View"
 ```
-Webhooks.View, Webhooks.Retry, Webhooks.Resolve
-Disputes.View, Disputes.SubmitEvidence, Disputes.Escalate
-Funding.View, Funding.Record
-System.Diagnostics
-```
+
+Naming uses `Admin.Diagnostics.View` rather than `System.Diagnostics` to (a) follow the established repo convention and (b) avoid colliding with the .NET `System.Diagnostics` namespace in mental model and code search.
 
 Policies map to the existing `Administrator` and `FinanceOps` roles via `AdminAuthorizationPolicyExtensions.Phase5.cs`.
 
@@ -127,7 +129,7 @@ The borrower app lives in `src/VelocityCredit.Ui` (component library) hosted by 
 **Route:** `/my-loans/{LoanId}/pay/{EmiId}` (unchanged).
 
 **Changes:**
-- Idempotency key sent to `/payments/create-order` is now `{loanId}:{emiId}:{guid}`. Server applies the `P:` namespace.
+- The existing server-computed `IdempotencyKey = "vc-emi-{LoanId}-{EmiId}"` (set inside `CreatePaymentOrderCommand` itself) is already collision-safe across borrowers — no client-supplied key is involved.
 - After Checkout returns, the page polls `GET /payments/{id}` every 2 s for up to 30 s **until status reaches a terminal state** (`Captured` or `Failed`). This handles the race where the synchronous `/verify` call did not run (modal abandoned mid-flight) but the webhook eventually marks the payment.
 - New error banner if the server returns *"signature mismatch"* (rare; instructs the borrower to refresh and try again).
 
@@ -350,7 +352,7 @@ PaymentsController.Webhook (AllowAnonymous)
 WebhookDispatcher
    │  IP allow-list check (Live)
    │  HMAC verify
-   │  WebhookEvent INSERT (ON CONFLICT skip)
+   │  WebhookEvent INSERT (unique index on RazorpayEventId; SQL Server duplicate-key → skip)
    │  resolve TransferProcessedHandler
    ▼
 TransferProcessedHandler
@@ -369,7 +371,7 @@ Borrower opens DisbursementStatus.razor
 
 ```
 PayEmi.razor
-   │  POST /payments/create-order  (idempotency key namespaced)
+   │  POST /payments/create-order  (server-computed receipt vc-emi-{loanId}-{emiId})
    ▼  CreatePaymentOrderCommandHandler
        │  IRazorpayService.CreateOrderAsync
        │  Payment row in Processing
@@ -403,9 +405,9 @@ AutoDebitSetup.razor → razorpayInterop.openHostedUrlInNewTab(AuthorizationUrl)
    ▼  borrower completes UPI Autopay PIN on Razorpay's hosted page
                                       ⋮
 Razorpay → webhook subscription.authenticated
-   ▼  SubscriptionAuthenticatedHandler → mandate.MarkAuthenticated()
+   ▼  SubscriptionAuthenticatedHandler → mandate.Authenticate(subscriptionId, customerId, authType, authenticatedAtUtc)
 Razorpay → webhook subscription.activated
-   ▼  SubscriptionActivatedHandler → mandate.Activate()
+   ▼  SubscriptionActivatedHandler → mandate.Activate(activatedAtUtc, nextDebitDate)
                                       ⋮
 AutoDebitSetup.razor (polling) sees Active → redirect to /auto-debit/{loanId}/status
                                       ⋮

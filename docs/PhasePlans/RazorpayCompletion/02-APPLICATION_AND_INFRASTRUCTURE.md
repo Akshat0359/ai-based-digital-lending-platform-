@@ -66,8 +66,8 @@ A single new method `AddRazorpayPlatform(this IServiceCollection, IConfiguration
 1. Receive `(rawBody, signature, sourceIp)` from the controller.
 2. **IP allow-list check** (Live only): fail with 403 if not in `WebhookIpAllowList` (and the loopback / dev addresses).
 3. **HMAC verify** via existing `IRazorpayService.VerifyWebhookSignature`.
-4. **Idempotency**: parse `event` JSON to extract `id` (Razorpay event UUID). `INSERT INTO WebhookEvents(...) ON CONFLICT (RazorpayEventId) DO NOTHING`.
-   - Conflict ⇒ return 200, status `Skipped (duplicate)`.
+4. **Idempotency**: parse the verified JSON body to extract its top-level `id` (Razorpay's event UUID — not a header). The `WebhookEvents.RazorpayEventId` column is backed by a unique index. On SQL Server, attempt the `INSERT` and catch `DbUpdateException` whose inner SQL error number is 2601/2627 (duplicate key) — treat it as "already recorded".
+   - Duplicate ⇒ load the existing row, return 200, set status `Skipped (duplicate)`.
 5. Resolve `IWebhookEventHandler<T>` from a keyed registry by `EventType`. Missing ⇒ status `Skipped (no handler)`, return 200.
 6. Open a CQRS-style scope, call the handler. On success, set `Status = Processed`, populate `RelatedEntityType/Id`. On exception, set `Status = Failed`, persist truncated stack into `LastError`, return 200 (so Razorpay does not infinitely redeliver — admin can retry from Webhook Inbox).
 7. Always commit the `WebhookEvent` row (in its own UoW transaction) before returning, so the audit log is always written.
@@ -144,7 +144,7 @@ Subscription charges arrive without an `order_id`. The existing webhook handler 
 > 5. Otherwise create a new `Payment`:
 >    - `PaymentType = AutoDebit`
 >    - `Status = Captured`
->    - `Receipt = "AD:{mandateId}:{installmentNumber}"` (namespaced — closes §6.9)
+>    - `Receipt = "AD:{mandateId}:{installmentNumber}"` (server-side namespacing keeps recurring-charge receipts disjoint from one-time-payment receipts under the existing `IX_Payments_Receipt` unique index)
 >    - `RazorpayPaymentId = payment.id`
 >    - `Amount = payment.amount / 100m`
 > 6. Append `PaymentStatusHistory`.
@@ -154,13 +154,13 @@ Subscription charges arrive without an `order_id`. The existing webhook handler 
 ### 11.3 `SubscriptionAuthenticatedHandler`
 
 - Lookup mandate by `RazorpaySubscriptionId`.
-- Call `mandate.MarkAuthenticated()`.
+- Call `mandate.Authenticate(razorpaySubscriptionId, razorpayCustomerId, authType, authenticatedAt)` — mapping `authType` (UPI Autopay / NACH / card) and the timestamps from the webhook payload.
 - Persist `ConsentDocumentId` if present in payload.
 - Notify the borrower via `INotificationSender` (template `auto_debit_authenticated`).
 
 ### 11.4 `SubscriptionActivatedHandler`
 
-- Lookup mandate; call `mandate.Activate()`.
+- Lookup mandate; call `mandate.Activate(activatedAt, nextDebitDate)` using the activation timestamp and first-charge date from the webhook payload (`current_start` / `charge_at`).
 - Notify borrower (template `auto_debit_active`).
 
 ### 11.5 `SubscriptionChargedHandler`
@@ -170,7 +170,7 @@ Subscription charges arrive without an `order_id`. The existing webhook handler 
 
 ### 11.6 `SubscriptionHaltedHandler` / `SubscriptionPausedHandler` / `SubscriptionResumedHandler` / `SubscriptionCancelledHandler` / `SubscriptionCompletedHandler`
 
-Each maps directly to the existing domain method (`Pause`, `Resume`, `Cancel`, `MarkExpired`). All raise an admin alert via the existing `AdminAlertJob` for terminal states (`Halted`, `Cancelled`).
+Each maps to the existing domain method on `AutoDebitMandate`: `Pause()`, `Resume(nextDebitDate)`, `Cancel(reason, cancelledAt)`, `Expire()` (used for both `subscription.halted` after retries and `subscription.completed` at end-of-term). All raise an admin alert via the existing `AdminAlertJob` for terminal states (`Halted`, `Cancelled`).
 
 ### 11.7 New Background Job: `MandateStuckJob`
 
