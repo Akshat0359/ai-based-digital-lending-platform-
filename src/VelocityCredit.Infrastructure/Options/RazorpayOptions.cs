@@ -1,11 +1,35 @@
+using VelocityCredit.Domain.Enums;
+
 namespace VelocityCredit.Infrastructure.Options;
 
+/// <summary>
+/// Configuration contract for the Razorpay integration. The <see cref="Mode"/>
+/// property is the single switch that drives every behavioural difference between
+/// in-process tests, Razorpay's test plane, and live production.
+/// </summary>
+/// <remarks>
+/// Defined in <c>docs/PhasePlans/RazorpayCompletion/01-OVERVIEW_AND_DOMAIN.md</c> §2 and §4.4.
+/// Boot-time validation is added in Phase 02 (<see cref="RazorpayMode"/>-aware <c>IValidateOptions</c>).
+/// </remarks>
 public class RazorpayOptions
 {
     public const string SectionName = "Razorpay";
+
+    /// <summary>
+    /// Operating mode (Mock | Sandbox | Live). The single switch that drives every
+    /// difference between offline tests, sandbox/test plane, and production.
+    /// </summary>
+    public RazorpayMode Mode { get; set; } = RazorpayMode.Sandbox;
+
     public string KeyId { get; set; } = string.Empty;
     public string KeySecret { get; set; } = string.Empty;
     public string WebhookSecret { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Razorpay API base URL. When left at the default it points at the public
+    /// Razorpay endpoint shared by Sandbox and Live (mode is a function of the keys,
+    /// not the host). Boot-time validation in Phase 02 enforces HTTPS.
+    /// </summary>
     public string BaseUrl { get; set; } = "https://api.razorpay.com/v1/";
 
     /// <summary>
@@ -15,4 +39,25 @@ public class RazorpayOptions
     /// setup will fail with a descriptive error.
     /// </summary>
     public string DefaultSubscriptionPlanId { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Razorpay-published webhook source IPs (and optional CIDRs) that the inbound
+    /// webhook controller will accept. Empty in Sandbox is permitted; in Live mode
+    /// startup fails fast unless this list is non-empty.
+    /// </summary>
+    public string[] WebhookIpAllowList { get; set; } = Array.Empty<string>();
+
+    /// <summary>
+    /// When true, the <c>DisbursementPollingJob</c> runs as a fallback polling loop.
+    /// The default is <c>true</c> so that Sandbox / CI environments without a webhook
+    /// tunnel still see disbursement state converge. Live deployments should explicitly
+    /// set this to <c>false</c> in their configuration once webhooks are wired (the
+    /// webhook is the source of truth — see gap §6.16). Phase-02 introduces an
+    /// <c>IPostConfigureOptions&lt;RazorpayOptions&gt;</c> that auto-flips this to
+    /// <c>false</c> when <see cref="Mode"/> is <see cref="RazorpayMode.Live"/>.
+    /// </summary>
+    public bool EnableDisbursementPollingFallback { get; set; } = true;
+
+    /// <summary>Razorpay-specific reconciliation sub-options.</summary>
+    public RazorpayReconciliationOptions Reconciliation { get; set; } = new();
 }
