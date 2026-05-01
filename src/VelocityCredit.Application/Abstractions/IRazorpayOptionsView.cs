@@ -34,4 +34,5 @@ public sealed record RazorpayOptionsSnapshot(
     bool EnableDisbursementPollingFallback,
     bool AutoFetchSettlements,
     int WebhookIpAllowListCount,
-    decimal DisbursementSafetyBufferRupees);
+    decimal DisbursementSafetyBufferRupees,
+    decimal RefundDualApprovalThresholdRupees);

@@ -20,7 +20,7 @@ public class DisputeConfiguration : IEntityTypeConfiguration<Dispute>
 
         b.Property(x => x.RazorpayDisputeId).HasMaxLength(100).IsRequired();
         b.Property(x => x.Reason).HasMaxLength(100).IsRequired();
-        b.Property(x => x.Resolution).HasMaxLength(500);
+        b.Property(x => x.Resolution).HasMaxLength(512);
 
         b.Property(x => x.Status)
             .IsRequired()

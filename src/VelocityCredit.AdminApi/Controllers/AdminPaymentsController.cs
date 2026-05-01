@@ -122,7 +122,7 @@ public partial class AdminPaymentsController : ControllerBase
     {
         LogInitiatingRefund(id, request.Amount);
 
-        var command = new InitiateRefundCommand(id, request.Amount, request.Reason);
+        var command = new InitiateRefundCommand(id, request.Amount, request.Reason, request.SecondaryApproverId);
         var result = await _mediator.Send(command, cancellationToken);
         if (!result.IsSuccess)
         {

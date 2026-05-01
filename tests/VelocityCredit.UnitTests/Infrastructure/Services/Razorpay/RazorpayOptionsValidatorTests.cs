@@ -137,4 +137,81 @@ public class RazorpayOptionsValidatorTests
         // Aggregated: live-key-prefix, allow-list, KeySecret, WebhookSecret, BaseUrl HTTPS.
         r.Failures.Should().HaveCountGreaterThanOrEqualTo(4);
     }
+
+    // ── Phase 04 §27 — new options validation ──────────────────────────────
+
+    [Fact]
+    public void MaxWebhookBodyBytes_below_one_kilobyte_fails()
+    {
+        var v = new RazorpayOptionsValidator();
+        var opts = Valid(RazorpayMode.Sandbox, "rzp_test_x");
+        opts.MaxWebhookBodyBytes = 512;
+
+        var r = v.Validate(null, opts);
+
+        r.Failed.Should().BeTrue();
+        r.Failures.Should().ContainMatch("*MaxWebhookBodyBytes*");
+    }
+
+    [Fact]
+    public void MaxWebhookBodyBytes_default_passes()
+    {
+        var v = new RazorpayOptionsValidator();
+        var opts = Valid(RazorpayMode.Sandbox, "rzp_test_x");
+        // default = 64 KB
+
+        var r = v.Validate(null, opts);
+
+        r.Succeeded.Should().BeTrue();
+    }
+
+    [Fact]
+    public void RefundDualApprovalThreshold_negative_fails()
+    {
+        var v = new RazorpayOptionsValidator();
+        var opts = Valid(RazorpayMode.Sandbox, "rzp_test_x");
+        opts.RefundDualApprovalThresholdRupees = -1m;
+
+        var r = v.Validate(null, opts);
+
+        r.Failed.Should().BeTrue();
+        r.Failures.Should().ContainMatch("*RefundDualApprovalThresholdRupees*");
+    }
+
+    [Fact]
+    public void RefundDualApprovalThreshold_zero_is_allowed()
+    {
+        var v = new RazorpayOptionsValidator();
+        var opts = Valid(RazorpayMode.Sandbox, "rzp_test_x");
+        opts.RefundDualApprovalThresholdRupees = 0m; // disable 4-eyes
+
+        var r = v.Validate(null, opts);
+
+        r.Succeeded.Should().BeTrue();
+    }
+
+    [Fact]
+    public void HealthCheckCacheSeconds_negative_fails()
+    {
+        var v = new RazorpayOptionsValidator();
+        var opts = Valid(RazorpayMode.Sandbox, "rzp_test_x");
+        opts.HealthCheckCacheSeconds = -1;
+
+        var r = v.Validate(null, opts);
+
+        r.Failed.Should().BeTrue();
+        r.Failures.Should().ContainMatch("*HealthCheckCacheSeconds*");
+    }
+
+    [Fact]
+    public void HealthCheckCacheSeconds_zero_is_allowed_disables_caching()
+    {
+        var v = new RazorpayOptionsValidator();
+        var opts = Valid(RazorpayMode.Sandbox, "rzp_test_x");
+        opts.HealthCheckCacheSeconds = 0;
+
+        var r = v.Validate(null, opts);
+
+        r.Succeeded.Should().BeTrue();
+    }
 }

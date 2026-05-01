@@ -74,6 +74,15 @@ public static partial class DependencyInjection
         services.TryAddScoped<IWebhookDispatcher, WebhookDispatcher>();
         RegisterWebhookHandlers(services);
 
+        // Phase 04 §30.4 — register the Razorpay health check (cached per
+        // RazorpayOptions.HealthCheckCacheSeconds; mode/key-prefix verified)
+        // and tag it 'razorpay' / 'ready' so /health/razorpay and the
+        // overall readiness probe can pick it up.
+        services.AddHealthChecks().AddCheck<HealthChecks.RazorpayHealthCheck>(
+            name: "razorpay",
+            failureStatus: Microsoft.Extensions.Diagnostics.HealthChecks.HealthStatus.Degraded,
+            tags: new[] { "razorpay", "ready" });
+
         return services;
     }
 

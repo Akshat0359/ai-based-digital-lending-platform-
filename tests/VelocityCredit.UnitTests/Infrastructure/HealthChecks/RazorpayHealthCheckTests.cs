@@ -2,9 +2,12 @@ using System.Net;
 using FluentAssertions;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Moq;
 using Moq.Protected;
+using VelocityCredit.Domain.Enums;
 using VelocityCredit.Infrastructure.HealthChecks;
+using VelocityCredit.Infrastructure.Options;
 using Xunit;
 
 namespace VelocityCredit.UnitTests.Infrastructure.HealthChecks;
@@ -16,6 +19,8 @@ public class RazorpayHealthCheckTests
     private readonly Mock<IHttpClientFactory> _httpClientFactory;
     private readonly Mock<ILogger<RazorpayHealthCheck>> _logger;
     private readonly Mock<HttpMessageHandler> _httpMessageHandler;
+    private readonly Mock<IOptionsMonitor<RazorpayOptions>> _options;
+    private readonly RazorpayOptions _optionsValue;
     private readonly RazorpayHealthCheck _sut;
 
     public RazorpayHealthCheckTests()
@@ -31,8 +36,21 @@ public class RazorpayHealthCheckTests
             .Setup(f => f.CreateClient("Razorpay"))
             .Returns(httpClient);
 
+        // The health check is now mode/key-prefix aware (Phase 04 §30.4).
+        // Test default: Sandbox, valid test key — so the API ping path runs.
+        _optionsValue = new RazorpayOptions
+        {
+            Mode = RazorpayMode.Sandbox,
+            KeyId = "rzp_test_abc123",
+            KeySecret = "secret",
+            WebhookSecret = "wh_secret",
+            HealthCheckCacheSeconds = 0, // disable caching so each test starts cold
+        };
+        _options = new Mock<IOptionsMonitor<RazorpayOptions>>();
+        _options.Setup(o => o.CurrentValue).Returns(_optionsValue);
+
         _logger = new Mock<ILogger<RazorpayHealthCheck>>();
-        _sut = new RazorpayHealthCheck(_httpClientFactory.Object, _logger.Object);
+        _sut = new RazorpayHealthCheck(_httpClientFactory.Object, _options.Object, _logger.Object);
     }
 
     private void SetupHttpResponse(HttpStatusCode statusCode)
@@ -132,4 +150,90 @@ public class RazorpayHealthCheckTests
         result.Description.Should().Contain("timed out");
         result.Exception.Should().BeOfType<TaskCanceledException>();
     }
+
+    // ── Phase 04 §30.4 — mode/key-prefix verification ─────────────────────
+
+    [Fact]
+    public async Task CheckHealthAsync_Should_ReturnUnhealthy_When_LiveMode_With_TestKey()
+    {
+        _optionsValue.Mode = RazorpayMode.Live;
+        _optionsValue.KeyId = "rzp_test_abc"; // wrong prefix for Live
+
+        var result = await _sut.CheckHealthAsync(new HealthCheckContext(), CancellationToken.None);
+
+        result.Status.Should().Be(HealthStatus.Unhealthy);
+        result.Description.Should().Contain("Live");
+        // Must NOT have called the API — the mismatch is detected pre-flight.
+        _httpMessageHandler.Protected().Verify(
+            "SendAsync", Times.Never(),
+            ItExpr.IsAny<HttpRequestMessage>(), ItExpr.IsAny<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task CheckHealthAsync_Should_ReturnDegraded_When_SandboxMode_With_NonTestKey()
+    {
+        _optionsValue.Mode = RazorpayMode.Sandbox;
+        _optionsValue.KeyId = "rzp_unrecognised_prefix";
+
+        var result = await _sut.CheckHealthAsync(new HealthCheckContext(), CancellationToken.None);
+
+        result.Status.Should().Be(HealthStatus.Degraded);
+    }
+
+    [Fact]
+    public async Task CheckHealthAsync_Should_ReturnHealthy_In_MockMode_Without_HttpCall()
+    {
+        _optionsValue.Mode = RazorpayMode.Mock;
+        _optionsValue.KeyId = string.Empty;
+
+        var result = await _sut.CheckHealthAsync(new HealthCheckContext(), CancellationToken.None);
+
+        result.Status.Should().Be(HealthStatus.Healthy);
+        result.Description.Should().Contain("Mock");
+        _httpMessageHandler.Protected().Verify(
+            "SendAsync", Times.Never(),
+            ItExpr.IsAny<HttpRequestMessage>(), ItExpr.IsAny<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task CheckHealthAsync_Should_Cache_Result_Across_Probes_When_Caching_Enabled()
+    {
+        _optionsValue.HealthCheckCacheSeconds = 60;
+        SetupHttpResponse(HttpStatusCode.OK);
+
+        var first = await _sut.CheckHealthAsync(new HealthCheckContext(), CancellationToken.None);
+        var second = await _sut.CheckHealthAsync(new HealthCheckContext(), CancellationToken.None);
+
+        first.Status.Should().Be(HealthStatus.Healthy);
+        second.Status.Should().Be(HealthStatus.Healthy);
+        // Cache should suppress the second HTTP call.
+        _httpMessageHandler.Protected().Verify(
+            "SendAsync", Times.Once(),
+            ItExpr.IsAny<HttpRequestMessage>(), ItExpr.IsAny<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task CheckHealthAsync_Should_Not_Cache_When_Disabled()
+    {
+        _optionsValue.HealthCheckCacheSeconds = 0; // disabled
+
+        // Each call must return a fresh HttpResponseMessage (the prior one is
+        // disposed by HttpClient). Using a factory ensures the second probe
+        // doesn't get back a disposed instance.
+        _httpMessageHandler
+            .Protected()
+            .Setup<Task<HttpResponseMessage>>(
+                "SendAsync",
+                ItExpr.IsAny<HttpRequestMessage>(),
+                ItExpr.IsAny<CancellationToken>())
+            .ReturnsAsync(() => new HttpResponseMessage(HttpStatusCode.OK));
+
+        await _sut.CheckHealthAsync(new HealthCheckContext(), CancellationToken.None);
+        await _sut.CheckHealthAsync(new HealthCheckContext(), CancellationToken.None);
+
+        _httpMessageHandler.Protected().Verify(
+            "SendAsync", Times.Exactly(2),
+            ItExpr.IsAny<HttpRequestMessage>(), ItExpr.IsAny<CancellationToken>());
+    }
 }
+

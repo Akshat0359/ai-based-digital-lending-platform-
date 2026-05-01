@@ -84,6 +84,51 @@ builder.Services.AddHealthChecks()
         failureStatus: HealthStatus.Unhealthy,
         tags: new[] { "db", "sql", "sqlserver" });
 
+// Phase 04 §27.6b — global admin rate limiting. Each admin gets their own
+// token-bucket so a runaway script (or compromised token) can't pummel the
+// admin surface. The webhook intake lives on the borrower API, not here, so
+// this limiter does NOT cover Razorpay webhooks. Tunable via
+// "RateLimiting:Admin:*" if Ops needs to tighten/loosen at runtime.
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+    var perMinute = builder.Configuration.GetValue<int?>("RateLimiting:Admin:PermitsPerMinute") ?? 120;
+    var burst = builder.Configuration.GetValue<int?>("RateLimiting:Admin:BurstCapacity") ?? 30;
+
+    // Apply token-bucket per admin (subject claim). Anonymous traffic shares
+    // the "anon" partition so an unauthenticated flood is still bounded.
+    options.GlobalLimiter = System.Threading.RateLimiting.PartitionedRateLimiter.Create<HttpContext, string>(
+        httpContext =>
+        {
+            // Skip health endpoints — operators should be able to probe even
+            // under load — and the OpenAPI doc endpoint.
+            var path = httpContext.Request.Path.Value ?? string.Empty;
+            if (path.StartsWith("/health", StringComparison.OrdinalIgnoreCase)
+                || path.StartsWith("/openapi", StringComparison.OrdinalIgnoreCase)
+                || path.StartsWith("/scalar", StringComparison.OrdinalIgnoreCase))
+            {
+                return System.Threading.RateLimiting.RateLimitPartition.GetNoLimiter("noop");
+            }
+
+            var partitionKey = httpContext.User?.FindFirst(
+                System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
+                ?? httpContext.Connection.RemoteIpAddress?.ToString()
+                ?? "anon";
+
+            return System.Threading.RateLimiting.RateLimitPartition.GetTokenBucketLimiter(
+                partitionKey,
+                _ => new System.Threading.RateLimiting.TokenBucketRateLimiterOptions
+                {
+                    TokenLimit = burst,
+                    QueueLimit = 0,
+                    ReplenishmentPeriod = TimeSpan.FromSeconds(1),
+                    TokensPerPeriod = Math.Max(1, perMinute / 60),
+                    AutoReplenishment = true,
+                });
+        });
+});
+
 builder.Services.AddControllers();
 
 // ✅ Configure OpenAPI with comprehensive documentation
@@ -263,6 +308,7 @@ if (app.Environment.IsDevelopment())
 // Authentication & Authorization Middleware (ORDER MATTERS!)
 app.UseAuthentication(); // First: Identify who you are
 app.UseAuthorization();  // Second: Check what you can do
+app.UseRateLimiter();    // Third: Phase 04 §27.6b admin token bucket
 
 app.MapControllers();
 
@@ -301,6 +347,32 @@ app.MapHealthChecks("/health/live", new HealthCheckOptions
     Predicate = _ => false // Only checks that the app is running
 }).WithTags("Health");
 
+// Phase 04 §30.4 — Razorpay surface readiness. Returns the same verbose JSON
+// shape as /health so operators can spot mode mismatches and credential
+// failures at a glance.
+app.MapHealthChecks("/health/razorpay", new HealthCheckOptions
+{
+    Predicate = check => check.Tags.Contains("razorpay"),
+    ResponseWriter = async (context, report) =>
+    {
+        context.Response.ContentType = "application/json";
+        var response = new
+        {
+            status = report.Status.ToString(),
+            checks = report.Entries.Select(e => new
+            {
+                name = e.Key,
+                status = e.Value.Status.ToString(),
+                description = e.Value.Description,
+                duration = e.Value.Duration.ToString(),
+                exception = e.Value.Exception?.Message,
+                data = e.Value.Data
+            }),
+            totalDuration = report.TotalDuration.ToString()
+        };
+        await context.Response.WriteAsJsonAsync(response);
+    }
+}).WithTags("Health");
 // AI readiness — ONNX integrity, OpenAI key, Semantic Kernel build.
 // Same shape as /health so testers/Aspire can tell at a glance whether AI
 // endpoints will succeed from the Admin surface too.

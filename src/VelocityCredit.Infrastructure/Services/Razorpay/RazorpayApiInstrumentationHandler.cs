@@ -1,11 +1,13 @@
 using System.Diagnostics;
+using VelocityCredit.Infrastructure.Telemetry;
 
 namespace VelocityCredit.Infrastructure.Services.Razorpay;
 
 /// <summary>
 /// HTTP delegating handler that records the Phase 02 §18.4 outbound API
 /// signals (<c>razorpay.api.call_duration_ms</c>, <c>razorpay.api.errors</c>)
-/// for every request issued through the typed <c>"Razorpay"</c> HttpClient.
+/// and the Phase 04 §30.2 <c>razorpay.api.{METHOD} {endpoint}</c> trace
+/// spans for every request issued through the typed <c>"Razorpay"</c> HttpClient.
 /// </summary>
 public sealed class RazorpayApiInstrumentationHandler : DelegatingHandler
 {
@@ -23,14 +25,30 @@ public sealed class RazorpayApiInstrumentationHandler : DelegatingHandler
         var endpoint = ClassifyEndpoint(request);
         var method = request.Method.Method;
 
+        // Phase 04 §30.2 — distributed-trace span around the outbound call.
+        // The standard HttpClient instrumentation already creates a span, but
+        // this one carries Razorpay-specific tags (endpoint with :id collapsed,
+        // mode-aware descriptor) that downstream dashboards filter on.
+        using var span = RazorpayActivitySource.Source.StartActivity(
+            RazorpayActivitySource.ApiCallSpan(method, endpoint),
+            ActivityKind.Client);
+        span?.SetTag("razorpay.endpoint", endpoint);
+        span?.SetTag("razorpay.method", method);
+
         HttpResponseMessage? response = null;
         try
         {
             response = await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
+            span?.SetTag("razorpay.status", (int)response.StatusCode);
+            if (!response.IsSuccessStatusCode)
+            {
+                span?.SetStatus(ActivityStatusCode.Error, $"http-{(int)response.StatusCode}");
+            }
             return response;
         }
-        catch
+        catch (Exception ex)
         {
+            span?.SetStatus(ActivityStatusCode.Error, ex.GetType().Name);
             _metrics.ApiErrors.Add(
                 1,
                 new KeyValuePair<string, object?>("endpoint", endpoint),

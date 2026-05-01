@@ -73,10 +73,19 @@ public record ResumeAutoDebitCommand(
 ) : IRequest<Result>;
 
 /// <summary>Initiates a refund for a captured payment.</summary>
+/// <param name="PaymentId">Captured payment to refund.</param>
+/// <param name="Amount">Refund amount in rupees, or <c>null</c> for a full refund.</param>
+/// <param name="Reason">Free-text reason captured from the admin (audited).</param>
+/// <param name="SecondaryApproverId">
+/// Phase 04 §27.4 — distinct admin user who approves a high-value refund. Required
+/// (and must differ from the initiating admin) when <paramref name="Amount"/> exceeds
+/// <c>Razorpay:RefundDualApprovalThresholdRupees</c>. Ignored otherwise.
+/// </param>
 public record InitiateRefundCommand(
     Guid PaymentId,
     decimal? Amount,
-    string Reason
+    string Reason,
+    Guid? SecondaryApproverId = null
 ) : IRequest<Result<PaymentDetailDto>>, ITransactionalCommand;
 
 /// <summary>Completes a foreclosure payment after Razorpay checkout.</summary>
