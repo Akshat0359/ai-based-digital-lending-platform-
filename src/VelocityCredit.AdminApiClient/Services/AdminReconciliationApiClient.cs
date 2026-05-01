@@ -106,4 +106,9 @@ public sealed class AdminReconciliationApiClient : AdminApiClientServiceBase, IA
         Guid reportId,
         CancellationToken cancellationToken = default)
         => GetBytesAsync($"reports/{reportId}/export", cancellationToken);
+
+    /// <inheritdoc />
+    public Task<ApiResponse<List<VelocityCredit.Contracts.Payments.ReconciliationLaneDto>>> ListLanesAsync(
+        CancellationToken cancellationToken = default)
+        => GetAsync<List<VelocityCredit.Contracts.Payments.ReconciliationLaneDto>>("lanes", cancellationToken);
 }

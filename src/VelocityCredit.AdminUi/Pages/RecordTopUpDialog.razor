@@ -1,0 +1,58 @@
+@namespace VelocityCredit.AdminUi.Pages
+
+<MudDialog>
+    <DialogContent>
+        <MudStack Spacing="3">
+            <MudDatePicker Label="Occurred At"
+                           Date="@occurred"
+                           DateChanged="@(d => occurred = d)"
+                           DateFormat="yyyy-MM-dd"
+                           Required="true"
+                           MaxDate="DateTime.Today" />
+            <MudTextField T="decimal" Label="Amount (INR)" @bind-Value="amount" Required="true"
+                          Variant="Variant.Outlined" />
+            <MudTextField T="string" Label="Source" @bind-Value="source" Required="true"
+                          Placeholder="wire / upi / razorpayx" Variant="Variant.Outlined" />
+            <MudTextField T="string" Label="Reference Id (UTR / Txn id)" @bind-Value="referenceId"
+                          Variant="Variant.Outlined" />
+            <MudTextField T="string" Label="Notes" @bind-Value="notes" Lines="2"
+                          Variant="Variant.Outlined" />
+        </MudStack>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Cancel">Cancel</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled"
+                   OnClick="Submit"
+                   Disabled="@(!IsValid)">Save</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    private DateTime? occurred = DateTime.Today;
+    private decimal amount;
+    private string source = string.Empty;
+    private string? referenceId;
+    private string? notes;
+
+    private bool IsValid => occurred.HasValue
+                            && amount > 0m
+                            && !string.IsNullOrWhiteSpace(source);
+
+    private void Cancel() => MudDialog.Cancel();
+
+    private void Submit()
+    {
+        if (!IsValid) return;
+        var req = new VelocityCredit.Contracts.Payments.RecordFundingTopUpRequest
+        {
+            OccurredAt = occurred!.Value.ToUniversalTime(),
+            Amount = amount,
+            Source = source.Trim(),
+            ReferenceId = string.IsNullOrWhiteSpace(referenceId) ? null : referenceId.Trim(),
+            Notes = string.IsNullOrWhiteSpace(notes) ? null : notes,
+        };
+        MudDialog.Close(DialogResult.Ok(req));
+    }
+}

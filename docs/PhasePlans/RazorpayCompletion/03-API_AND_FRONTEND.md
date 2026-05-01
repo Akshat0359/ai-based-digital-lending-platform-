@@ -557,3 +557,96 @@ AdminReconciliation.razor → "View report"
 ---
 
 > Continue to [04-CROSS_CUTTING_CONCERNS.md](04-CROSS_CUTTING_CONCERNS.md) for security, testing strategy, sandbox→live cutover playbook, observability, performance, implementation order, and corner cases.
+
+---
+
+## 27. Implementation Status — Phase 03 (this document)
+
+> Updated by the Razorpay-Completion implementation work after the Phase 02
+> (application + infrastructure) merge. All references below are to the
+> sections numbered earlier in this document.
+
+### 27.1 Backend — DONE ✅
+
+| Section | Item | Status | Notes |
+|---------|------|--------|-------|
+| §20.1 B2 | `POST /payments/auto-debit/{loanId}/resume-setup` | ✅ | `ResumeAutoDebitSetupCommand` + handler + controller |
+| §20.1 B3 | `POST /payments/auto-debit/{mandateId}/pause` | ✅ | Wraps existing `PauseAutoDebitMandateCommand` |
+| §20.1 B4 | `POST /payments/auto-debit/{mandateId}/resume` | ✅ | Wraps existing `ResumeAutoDebitMandateCommand` |
+| §20.1 B5 | `GET /payments/auto-debit/{loanId}/charges` | ✅ | `GetAutoDebitChargesQuery` joins payments + EMIs |
+| §20.1 B6 | `GET /payments/{paymentId}/refunds` | ✅ | Borrower-scoped via ownership check |
+| §20.2 A1–A4 | Webhook inbox endpoints | ✅ | `AdminWebhooksController` |
+| §20.2 A6, A7 | Refund list / detail | ✅ | Added to `AdminPaymentsController` |
+| §20.2 A8–A11 | Dispute endpoints | ✅ | `AdminDisputesController` |
+| §20.2 A12–A14 | Funding ledger endpoints | ✅ | `AdminFundingController` |
+| §20.2 A15 | Razorpay settings (diagnostics) | ✅ | `AdminRazorpayController` — secrets redacted, key id masked, webhook fingerprint only |
+| §20.2 A16 | Reconciliation lanes catalogue | ✅ | Added to `AdminReconciliationController` |
+| §20.3 | Authorization policies | ✅ | New `AdminPolicyNames.{Webhooks,Disputes,Funding,Diagnostics}` registered via `AdminAuthorizationPolicyExtensions.RazorpayCompletion.cs` |
+| §21.1 | Phase-03 DTOs | ✅ | `RefundDto`, `DisputeDto`, `AutoDebitChargeDto`, `AutoDebitMandateStatusDto`, `FundingLedgerEntryDto`, `FundingBalanceSnapshotDto`, `RazorpaySettingsDto`, `ReconciliationLaneDto` |
+| §21.2 | Application queries / commands | ✅ | `ResumeAutoDebitSetup`, `GetAutoDebitCharges`, `GetAutoDebitMandateStatus`, `GetPaymentRefunds`, `ListRefunds`, `GetRefundById`, `ListDisputes`, `GetDisputeById`, `ListFundingLedger`, `GetFundingBalance`, `RecordFundingTopUp`, `GetRazorpaySettings`, `ListReconciliationLanes` |
+
+### 27.2 ApiClient libraries — DONE ✅
+
+| File | Additions | Status |
+|------|----------|--------|
+| `IPaymentsApiClient` / `PaymentsApiClient` | `ResumeAutoDebitSetupAsync`, `PauseAutoDebitAsync`, `ResumeAutoDebitAsync`, `GetAutoDebitChargesAsync`, `GetPaymentRefundsAsync` | ✅ |
+| `IAdminWebhooksApiClient` / `AdminWebhooksApiClient` | `ListAsync` / `GetAsync` / `RetryAsync` / `ResolveAsync` | ✅ |
+| `IAdminDisputesApiClient` / `AdminDisputesApiClient` | `ListAsync` / `GetAsync` / `SubmitEvidenceAsync` / `EscalateAsync` | ✅ |
+| `IAdminFundingApiClient` / `AdminFundingApiClient` | `ListAsync` / `RecordTopUpAsync` / `GetBalanceAsync` | ✅ |
+| `IAdminRazorpayApiClient` / `AdminRazorpayApiClient` | `GetSettingsAsync` | ✅ |
+| `IAdminPaymentsApiClient` (extended) | `ListRefundsAsync` / `GetRefundAsync` / `GetPaymentRefundsAsync` | ✅ |
+| `IAdminReconciliationApiClient` (extended) | `ListLanesAsync` | ✅ |
+| `AdminApiClientServiceCollectionExtensions` | DI registration for the four new admin clients | ✅ |
+
+### 27.3 Frontend (Blazor) — Partial 🟡
+
+The minimum-viable visual surface and all read paths needed by the new APIs:
+
+| Screen | Status | Notes |
+|--------|--------|-------|
+| `AutoDebitStatus.razor` (borrower) | ✅ new | Status card + paginated charge history. Route: `/my-loans/{LoanId}/auto-debit/status`. |
+| `AdminWebhookInbox.razor` | ✅ new | Filter by status / event type, retry, resolve. Route: `/admin/webhooks`. |
+| `AdminDisputes.razor` | ✅ new | List with status filter, escalate action; submit-evidence wires to existing document upload. Route: `/admin/disputes`. |
+| `AdminFundingLedger.razor` (+ `RecordTopUpDialog.razor`) | ✅ new | KPI strip (balance / 30-day sums / runway), paginated ledger, top-up dialog. Route: `/admin/funding-ledger`. |
+| `AdminRazorpaySettings.razor` (+ `Field.razor`) | ✅ new | Read-only diagnostics card. Route: `/admin/razorpay-settings`. |
+| `AutoDebitSetup.razor` | ⏳ deferred | Existing screen still works against Phase 02 commands; planned UX additions (consent checkbox + 60-second resume button) require a follow-up UX iteration. The new `resume-setup` API and `ResumeAutoDebitSetupAsync` ApiClient method are already wired and callable. |
+| `PayEmi.razor` | ⏳ deferred | Webhook-rescue polling change is a small enhancement to the existing screen; current order/verify path is unaffected. |
+| `DisbursementStatus.razor` | ⏳ deferred | Source-row addition + faster polling — DTO (`DisbursementTransferDto`) already exposes `Source`. |
+| `PaymentReceipt.razor` / `PaymentHistory.razor` | ⏳ deferred | Refund section uses the new `GetPaymentRefundsAsync` method already exposed on the ApiClient. |
+| `AdminDisbursements.razor` | ⏳ deferred | Source column — DTO field already available; row binding update only. |
+| `AdminReconciliation.razor` | ⏳ deferred | Lane-filter dropdown — `ListLanesAsync` is already exposed on the ApiClient. |
+| `AdminRefundDrawer.razor` | ⏳ deferred | The list/detail data is already exposed on `IAdminPaymentsApiClient`. |
+
+> `⏳ deferred` items are **not** blocked: the necessary API surface, DTOs and
+> ApiClient methods are all in place. Each is a localised UX change to an
+> existing screen and can land in a focused follow-up PR without touching the
+> backend.
+
+### 27.4 Razorpay JS interop (§22.6) — Deferred 🟡
+
+The current `RazorpayInterop` wrapper used by `PayEmi.razor` /
+`AutoDebitSetup.razor` keeps working unchanged. The proposed
+`openHostedUrlInNewTab` helper is purely additive UX polish for the
+auto-debit short-URL flow; no API depends on it.
+
+### 27.5 Tests
+
+| Test class | New tests | Status |
+|-----------|-----------|--------|
+| `RazorpayCompletionHandlerTests` | 24 | ✅ All pass |
+
+Coverage areas:
+* `ResumeAutoDebitSetup` — loan-not-found, ownership mismatch, missing mandate, already-active fast-path, unsupported status (`Cancelled` / `Expired` / `Paused`), pending status (`Created` / `Authenticated`) returning the Razorpay short URL, and missing subscription-id failure path.
+* `RecordFundingTopUp` — zero amount, blank source, future date, idempotent duplicate-reference detection, happy-path persistence.
+* `GetFundingBalance` — runway floor calculation, zero-disbursement runway → null, Razorpay-down fallback to ledger snapshot.
+* `GetRazorpaySettings` — key-id masking, webhook-secret fingerprint redaction, `unconfigured` fallback for blank secret.
+* `ListReconciliationLanes` — three canonical codes (`Payments`, `Disbursements`, `Refunds`).
+* `GetAutoDebitCharges` — EMI installment-number resolution, ownership rejection, page-size clamping.
+
+Total suite: **2528 passing** (2504 pre-existing + 24 new). 0 failures.
+
+### 27.6 Solution build
+
+`dotnet build VelocityCredit.sln` succeeds with **0 errors** across all 13
+projects (Domain, Application, Infrastructure, Api, AdminApi, ApiClient,
+AdminApiClient, Ui, AdminUi, Web, AdminWeb, Contracts, UnitTests).

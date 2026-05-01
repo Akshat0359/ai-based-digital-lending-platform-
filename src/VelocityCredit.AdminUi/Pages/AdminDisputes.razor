@@ -1,0 +1,80 @@
+@page "/admin/disputes"
+@attribute [Authorize]
+
+@* Phase 03 §23.3 — Disputes (chargebacks) screen. *@
+
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="mt-6 mb-8">
+
+    <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-6">
+        <MudStack Spacing="0">
+            <MudStack Row="true" AlignItems="AlignItems.Center">
+                <MudIcon Icon="@Icons.Material.Filled.Gavel" Color="Color.Primary"
+                         Style="font-size: 2rem;" />
+                <MudText Typo="Typo.h4" Style="font-weight: 700;">Disputes</MudText>
+            </MudStack>
+            <MudText Typo="Typo.subtitle1" Color="Color.Secondary">
+                Chargebacks and merchant disputes raised against captured payments.
+            </MudText>
+        </MudStack>
+        <MudButton StartIcon="@Icons.Material.Filled.Refresh"
+                   Variant="Variant.Outlined" Color="Color.Primary"
+                   OnClick="ReloadAsync" Disabled="@isLoading">Refresh</MudButton>
+    </MudStack>
+
+    <MudPaper Elevation="2" Class="pa-4 rounded-lg mb-4">
+        <MudGrid Spacing="3">
+            <MudItem xs="12" md="3">
+                <MudSelect T="DisputeStatus?" Value="statusFilter"
+                           ValueChanged="OnStatusChanged"
+                           Label="Status" Variant="Variant.Outlined" Clearable="true">
+                    <MudSelectItem T="DisputeStatus?" Value="@((DisputeStatus?)null)">All</MudSelectItem>
+                    @foreach (DisputeStatus s in Enum.GetValues<DisputeStatus>())
+                    {
+                        <MudSelectItem T="DisputeStatus?" Value="@((DisputeStatus?)s)">@s.ToString()</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+        </MudGrid>
+    </MudPaper>
+
+    @if (!string.IsNullOrEmpty(errorMessage))
+    {
+        <MudAlert Severity="Severity.Error" Class="mb-4" ShowCloseIcon="true"
+                  CloseIconClicked="() => errorMessage = null">@errorMessage</MudAlert>
+    }
+
+    <MudPaper Elevation="2" Class="rounded-lg">
+        <MudTable Items="@disputes" Loading="@isLoading" Hover="true" Dense="true">
+            <HeaderContent>
+                <MudTh>Raised</MudTh>
+                <MudTh>Razorpay Id</MudTh>
+                <MudTh>Status</MudTh>
+                <MudTh>Reason</MudTh>
+                <MudTh Style="text-align:right">Amount</MudTh>
+                <MudTh>Respond By</MudTh>
+                <MudTh Style="width:200px">Actions</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd>@context.RaisedAt.ToLocalTime().ToString("yyyy-MM-dd")</MudTd>
+                <MudTd Style="font-family: monospace; font-size: 0.85em">@context.RazorpayDisputeId</MudTd>
+                <MudTd><MudChip T="string" Size="Size.Small" Color="@StatusColor(context.Status)">@context.Status</MudChip></MudTd>
+                <MudTd>@context.Reason</MudTd>
+                <MudTd Style="text-align:right">@context.Amount.ToString("N2") @context.Currency</MudTd>
+                <MudTd>@(context.RespondBy?.ToLocalTime().ToString("yyyy-MM-dd") ?? "—")</MudTd>
+                <MudTd>
+                    <MudStack Row="true" Spacing="1">
+                        <MudButton Size="Size.Small" StartIcon="@Icons.Material.Filled.Upload"
+                                   OnClick="@(() => SubmitEvidenceAsync(context.Id))"
+                                   Disabled="@(!CanSubmit(context.Status))"
+                                   Variant="Variant.Outlined" Color="Color.Primary">Evidence</MudButton>
+                        <MudButton Size="Size.Small" StartIcon="@Icons.Material.Filled.Warning"
+                                   OnClick="@(() => EscalateAsync(context.Id))"
+                                   Disabled="@(!CanEscalate(context.Status))"
+                                   Variant="Variant.Outlined" Color="Color.Warning">Escalate</MudButton>
+                    </MudStack>
+                </MudTd>
+            </RowTemplate>
+            <PagerContent><MudTablePager /></PagerContent>
+        </MudTable>
+    </MudPaper>
+</MudContainer>

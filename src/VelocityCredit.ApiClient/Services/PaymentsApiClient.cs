@@ -111,6 +111,44 @@ public sealed class PaymentsApiClient : ApiClientServiceBase, IPaymentsApiClient
         => DeleteAsync($"auto-debit/{mandateId}", ct);
 
     /// <inheritdoc/>
+    public Task<ApiResponse<AutoDebitSetupDto>> ResumeAutoDebitSetupAsync(
+        Guid loanId,
+        CancellationToken ct = default)
+        => PostAsync<object, AutoDebitSetupDto>(
+            $"auto-debit/{loanId}/resume-setup", new { }, ct);
+
+    /// <inheritdoc/>
+    public Task<ApiResponse<bool>> PauseAutoDebitAsync(
+        Guid mandateId,
+        string? reason = null,
+        CancellationToken ct = default)
+        => PostAsync<PauseAutoDebitRequest, bool>(
+            $"auto-debit/{mandateId}/pause",
+            new PauseAutoDebitRequest { Reason = reason },
+            ct);
+
+    /// <inheritdoc/>
+    public Task<ApiResponse<bool>> ResumeAutoDebitAsync(
+        Guid mandateId,
+        CancellationToken ct = default)
+        => PostAsync<object, bool>($"auto-debit/{mandateId}/resume", new { }, ct);
+
+    /// <inheritdoc/>
+    public Task<ApiResponse<PagedResult<AutoDebitChargeDto>>> GetAutoDebitChargesAsync(
+        Guid loanId,
+        int pageNumber = 1,
+        int pageSize = 20,
+        CancellationToken ct = default)
+        => GetAsync<PagedResult<AutoDebitChargeDto>>(
+            $"auto-debit/{loanId}/charges?pageNumber={pageNumber}&pageSize={pageSize}", ct);
+
+    /// <inheritdoc/>
+    public Task<ApiResponse<List<RefundDto>>> GetPaymentRefundsAsync(
+        Guid paymentId,
+        CancellationToken ct = default)
+        => GetAsync<List<RefundDto>>($"{paymentId}/refunds", ct);
+
+    /// <inheritdoc/>
     public Task<ApiResponse<PaymentOrderDto>> CreateForeclosureOrderAsync(
         Guid loanId,
         decimal amount,

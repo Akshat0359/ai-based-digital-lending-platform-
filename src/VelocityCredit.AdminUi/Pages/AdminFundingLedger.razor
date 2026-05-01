@@ -1,0 +1,85 @@
+@page "/admin/funding-ledger"
+@attribute [Authorize]
+
+@* Phase 03 §23.4 — Merchant Funding Ledger screen. *@
+
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="mt-6 mb-8">
+
+    <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-6">
+        <MudStack Spacing="0">
+            <MudStack Row="true" AlignItems="AlignItems.Center">
+                <MudIcon Icon="@Icons.Material.Filled.AccountBalance" Color="Color.Primary"
+                         Style="font-size: 2rem;" />
+                <MudText Typo="Typo.h4" Style="font-weight: 700;">Funding Ledger</MudText>
+            </MudStack>
+            <MudText Typo="Typo.subtitle1" Color="Color.Secondary">
+                Razorpay merchant balance, recent disbursements, and operator-recorded top-ups.
+            </MudText>
+        </MudStack>
+        <MudStack Row="true" Spacing="2">
+            <MudButton StartIcon="@Icons.Material.Filled.Add" Color="Color.Primary" Variant="Variant.Filled"
+                       OnClick="OpenTopUpDialog" Disabled="@isLoading">Record Top-up</MudButton>
+            <MudButton StartIcon="@Icons.Material.Filled.Refresh" Variant="Variant.Outlined" Color="Color.Primary"
+                       OnClick="ReloadAsync" Disabled="@isLoading">Refresh</MudButton>
+        </MudStack>
+    </MudStack>
+
+    @* KPI strip *@
+    @if (balance is not null)
+    {
+        <MudGrid Spacing="3" Class="mb-4">
+            <MudItem xs="12" md="3">
+                <MudPaper Elevation="1" Class="pa-4 rounded-lg">
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">Current Balance</MudText>
+                    <MudText Typo="Typo.h5">₹ @balance.CurrentBalance.ToString("N2")</MudText>
+                </MudPaper>
+            </MudItem>
+            <MudItem xs="12" md="3">
+                <MudPaper Elevation="1" Class="pa-4 rounded-lg">
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">Disbursed (30d)</MudText>
+                    <MudText Typo="Typo.h5">₹ @balance.Disbursed30Days.ToString("N2")</MudText>
+                </MudPaper>
+            </MudItem>
+            <MudItem xs="12" md="3">
+                <MudPaper Elevation="1" Class="pa-4 rounded-lg">
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">Topped-up (30d)</MudText>
+                    <MudText Typo="Typo.h5">₹ @balance.ToppedUp30Days.ToString("N2")</MudText>
+                </MudPaper>
+            </MudItem>
+            <MudItem xs="12" md="3">
+                <MudPaper Elevation="1" Class="pa-4 rounded-lg">
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">Projected Runway</MudText>
+                    <MudText Typo="Typo.h5">@(balance.ProjectedRunwayDays?.ToString() ?? "—") days</MudText>
+                </MudPaper>
+            </MudItem>
+        </MudGrid>
+    }
+
+    @if (!string.IsNullOrEmpty(errorMessage))
+    {
+        <MudAlert Severity="Severity.Error" Class="mb-4" ShowCloseIcon="true"
+                  CloseIconClicked="() => errorMessage = null">@errorMessage</MudAlert>
+    }
+
+    <MudPaper Elevation="2" Class="rounded-lg">
+        <MudTable Items="@entries" Loading="@isLoading" Hover="true" Dense="true">
+            <HeaderContent>
+                <MudTh>Occurred</MudTh>
+                <MudTh>Direction</MudTh>
+                <MudTh Style="text-align:right">Amount</MudTh>
+                <MudTh>Source</MudTh>
+                <MudTh>Reference</MudTh>
+                <MudTh>Notes</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd>@context.OccurredAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</MudTd>
+                <MudTd><MudChip T="string" Size="Size.Small" Color="@DirectionColor(context.Direction)">@context.Direction</MudChip></MudTd>
+                <MudTd Style="text-align:right">₹ @context.SignedAmount.ToString("N2")</MudTd>
+                <MudTd>@context.Source</MudTd>
+                <MudTd Style="font-family: monospace; font-size: 0.85em">@context.ReferenceId</MudTd>
+                <MudTd>@context.Notes</MudTd>
+            </RowTemplate>
+            <PagerContent><MudTablePager /></PagerContent>
+        </MudTable>
+    </MudPaper>
+</MudContainer>

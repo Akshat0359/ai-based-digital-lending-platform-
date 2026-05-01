@@ -69,4 +69,32 @@ public sealed class AdminPaymentsApiClient : AdminApiClientServiceBase, IAdminPa
             $"{id}/reconcile",
             request,
             cancellationToken);
+
+    /// <inheritdoc />
+    public Task<ApiResponse<PagedResult<RefundDto>>> ListRefundsAsync(
+        Domain.Enums.RefundStatus? status = null,
+        DateTime? initiatedFrom = null,
+        DateTime? initiatedTo = null,
+        int pageNumber = 1,
+        int pageSize = 25,
+        CancellationToken cancellationToken = default)
+    {
+        var endpoint = $"refunds?pageNumber={pageNumber}&pageSize={pageSize}";
+        if (status.HasValue) endpoint += $"&status={status.Value}";
+        if (initiatedFrom.HasValue)
+            endpoint += $"&initiatedFrom={Uri.EscapeDataString(initiatedFrom.Value.ToString("o"))}";
+        if (initiatedTo.HasValue)
+            endpoint += $"&initiatedTo={Uri.EscapeDataString(initiatedTo.Value.ToString("o"))}";
+        return GetAsync<PagedResult<RefundDto>>(endpoint, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public Task<ApiResponse<RefundDto>> GetRefundAsync(
+        Guid refundId, CancellationToken cancellationToken = default)
+        => GetAsync<RefundDto>($"refunds/{refundId}", cancellationToken);
+
+    /// <inheritdoc />
+    public Task<ApiResponse<List<RefundDto>>> GetPaymentRefundsAsync(
+        Guid paymentId, CancellationToken cancellationToken = default)
+        => GetAsync<List<RefundDto>>($"{paymentId}/refunds", cancellationToken);
 }

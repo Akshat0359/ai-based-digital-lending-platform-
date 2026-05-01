@@ -84,4 +84,10 @@ public interface IAdminReconciliationApiClient
     Task<byte[]> ExportReportAsync(
         Guid reportId,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Returns the canonical reconciliation lane catalogue. Phase 03 §20.2 (A16).
+    /// </summary>
+    Task<ApiResponse<List<VelocityCredit.Contracts.Payments.ReconciliationLaneDto>>> ListLanesAsync(
+        CancellationToken cancellationToken = default);
 }
