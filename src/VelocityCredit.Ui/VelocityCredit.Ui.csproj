@@ -26,4 +26,8 @@
     <Folder Include="Examples\" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="VelocityCredit.Ui.Tests" />
+  </ItemGroup>
+
 </Project>

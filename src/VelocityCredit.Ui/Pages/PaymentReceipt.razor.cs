@@ -21,7 +21,7 @@ public partial class PaymentReceipt : ComponentBase
 
     /// <summary>Total of refunds whose status is final-success. Phase 03 §22.5.</summary>
     private decimal RefundedTotal => refunds
-        .Where(r => r.Status == Domain.Enums.RefundStatus.Processed)
+        .Where(r => r.Status == RefundStatus.Processed)
         .Sum(r => r.Amount);
 
     /// <summary>Gets or sets the payment ID from the route parameter.</summary>

@@ -59,10 +59,16 @@ window.razorpayInterop = {
      * Open an external hosted URL (e.g. Razorpay's e-mandate authorization page)
      * in a new tab so the borrower's session in the credit app is preserved.
      * Falls back to a same-tab navigation if the popup is blocked.
+     *
+     * The URL is restricted to https on a small allow-list of Razorpay-owned
+     * hosts before any navigation happens; any other input causes the helper
+     * to no-op and return false. This is a defence-in-depth check against an
+     * upstream component supplying an unsafe URL — backend validation in
+     * `RazorpayService` is still the source of truth.
      * Phase 03 §22.6.
      */
     openHostedUrlInNewTab: function (url) {
-        if (!url) {
+        if (!url || !razorpayInterop._isAllowedHostedUrl(url)) {
             return false;
         }
         try {
@@ -74,6 +80,27 @@ window.razorpayInterop = {
             return true;
         } catch (e) {
             window.location.href = url;
+            return false;
+        }
+    },
+
+    /**
+     * Returns true only for `https://` URLs whose hostname is razorpay.com or
+     * a subdomain of it (e.g. `rzp.io` is also accepted because Razorpay
+     * issues short-URLs from that host). Internal — not exposed to .NET.
+     */
+    _isAllowedHostedUrl: function (url) {
+        try {
+            var u = new URL(url, window.location.href);
+            if (u.protocol !== 'https:') {
+                return false;
+            }
+            var host = u.hostname.toLowerCase();
+            return host === 'razorpay.com'
+                || host.endsWith('.razorpay.com')
+                || host === 'rzp.io'
+                || host.endsWith('.rzp.io');
+        } catch (e) {
             return false;
         }
     },

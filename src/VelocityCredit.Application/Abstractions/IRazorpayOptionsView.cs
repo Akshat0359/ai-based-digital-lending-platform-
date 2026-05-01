@@ -8,9 +8,12 @@ namespace VelocityCredit.Application.Abstractions;
 /// <c>IOptionsMonitor&lt;RazorpayOptions&gt;</c>.
 /// </summary>
 /// <remarks>
-/// All fields here MUST be safe to surface to admin diagnostics — secrets
-/// (<c>KeySecret</c>, raw <c>WebhookSecret</c>) are intentionally absent.
-/// Phase 03 §23.6.
+/// The merchant's <c>KeySecret</c> is intentionally absent — there is no
+/// caller in the Application layer that legitimately needs it. The
+/// <c>WebhookSecret</c> is forwarded so the diagnostics handler
+/// (<c>GetRazorpaySettingsQueryHandler</c>, Phase 03 §23.6) can compute a
+/// short HMAC fingerprint; it is never persisted, never logged, and never
+/// returned over the wire — only the fingerprint is.
 /// </remarks>
 public interface IRazorpayOptionsView
 {

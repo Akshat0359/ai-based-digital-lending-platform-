@@ -5,6 +5,7 @@ using VelocityCredit.Application.Common;
 using VelocityCredit.Application.Payments.Queries;
 using VelocityCredit.Contracts.Payments;
 using VelocityCredit.Domain.Entities.Payments;
+using VelocityCredit.SharedKernel.Constants;
 
 namespace VelocityCredit.Application.Payments.Handlers;
 
@@ -132,14 +133,34 @@ public class GetPaymentRefundsQueryHandler
         GetPaymentRefundsQuery request,
         CancellationToken cancellationToken)
     {
-        // No tenancy check here: callers go through PaymentsController (borrower
-        // ownership already enforced when they reach a payment detail) or
-        // AdminPaymentsController (policy-gated).
-        GetCurrentUserId("list payment refunds");
+        var userId = GetCurrentUserId("list payment refunds");
 
         var payment = await _unitOfWork.Payments.GetByIdAsync(request.PaymentId, cancellationToken);
         if (payment is null)
             return Result<IReadOnlyList<RefundDto>>.Failure("Payment not found");
+
+        // Borrower-tenancy enforcement (Phase 03 §22.5 / WS-5):
+        // PaymentsController is only protected by Payments.ManageOwn (auth-only),
+        // so without an explicit ownership check any authenticated borrower
+        // could enumerate another borrower's refund history with a guessed
+        // payment GUID. Admin callers (AdminPaymentsController) bypass the
+        // check because the controller is policy-gated and admins by design
+        // can read any payment's refunds.
+        if (!CurrentUser.IsInRole(RoleNames.Administrator)
+            && !CurrentUser.IsInRole(RoleNames.SuperAdmin))
+        {
+            var loan = await _unitOfWork.Loans.GetByIdAsync(payment.LoanId, cancellationToken);
+            if (loan is null)
+                return Result<IReadOnlyList<RefundDto>>.Failure("Payment not found");
+
+            var borrower = await _unitOfWork.Borrowers.GetByUserIdAsync(userId, cancellationToken);
+            if (borrower is null || loan.BorrowerId != borrower.Id)
+            {
+                // Same opaque error as "not found" so the endpoint cannot be
+                // used to confirm whether a given payment id exists.
+                return Result<IReadOnlyList<RefundDto>>.Failure("Payment not found");
+            }
+        }
 
         var refunds = await _unitOfWork.Refunds.GetByPaymentIdAsync(request.PaymentId, cancellationToken);
         var dto = (IReadOnlyList<RefundDto>)refunds.Select(r => r.ToDto()).ToList();

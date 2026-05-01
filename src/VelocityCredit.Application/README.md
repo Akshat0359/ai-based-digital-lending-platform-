@@ -1111,3 +1111,6 @@ Validation → Idempotency → Transaction → AdminAudit → Performance → Ha
 - `ResolveReconciliationItemCommand` returns `Result<ResolveReconciliationItemResultDto>` populated from the persisted entity state so API responses always reflect saved values.
 - `RequestInfoCommandHandler` only sends a notification when a real `ApplicationUser` id can be resolved for the borrower; otherwise `NotificationSent=false` and a warning is logged.
 - `UploadSettlementCommand` uses a dedicated `AdminAction.SettlementUploaded` audit action (separate from `ReconciliationReportGenerated`).
+- `GetPaymentRefundsQueryHandler` (Phase 03 §22.5) enforces borrower tenancy: a non-admin caller may read `/payments/{paymentId}/refunds` only for a payment whose loan they own; cross-borrower lookups return the same opaque "Payment not found" error so the endpoint cannot be used as an existence oracle. `Administrator` and `SuperAdmin` roles bypass the check (used by `AdminPaymentsController`).
+- `ResumeAutoDebitSetupCommandHandler` (Phase 03 §20.1 B2) never echoes raw upstream Razorpay error messages — exceptions are logged with the subscription id but the user-facing failure is generic.
+- `GetFundingBalanceQueryHandler` (Phase 03 §20.2 A14) uses `MoneyConstants.Round` (AwayFromZero) for rupee values, consistent with the rest of the lending domain.

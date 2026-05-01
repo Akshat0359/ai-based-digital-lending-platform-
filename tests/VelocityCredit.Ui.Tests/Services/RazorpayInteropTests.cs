@@ -113,4 +113,32 @@ public sealed class RazorpayInteropTests
         result.Cancelled.Should().BeFalse();
         result.Error.Should().NotBeNullOrEmpty();
     }
+
+    [Fact]
+    public async Task ReadReturnToAsync_returns_value_from_js()
+    {
+        var js = new Mock<IJSRuntime>();
+        js.Setup(j => j.InvokeAsync<string?>(
+                "razorpayInterop.readReturnTo",
+                It.IsAny<object?[]>()))
+          .ReturnsAsync("/my-loans/abc/auto-debit");
+
+        var sut = new RazorpayInterop(js.Object);
+
+        (await sut.ReadReturnToAsync()).Should().Be("/my-loans/abc/auto-debit");
+    }
+
+    [Fact]
+    public async Task ReadReturnToAsync_returns_null_when_js_unavailable()
+    {
+        var js = new Mock<IJSRuntime>();
+        js.Setup(j => j.InvokeAsync<string?>(
+                It.IsAny<string>(),
+                It.IsAny<object?[]>()))
+          .ThrowsAsync(new JSException("localStorage disabled"));
+
+        var sut = new RazorpayInterop(js.Object);
+
+        (await sut.ReadReturnToAsync()).Should().BeNull();
+    }
 }

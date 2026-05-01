@@ -9,6 +9,7 @@ using VelocityCredit.Application.Common;
 using VelocityCredit.Application.Payments.Commands;
 using VelocityCredit.Application.Payments.Queries;
 using VelocityCredit.Contracts.Payments;
+using VelocityCredit.Domain.Common;
 using VelocityCredit.Domain.Entities.Admin;
 using VelocityCredit.Domain.Enums;
 
@@ -92,8 +93,12 @@ public class ResumeAutoDebitSetupCommandHandler
             Logger.LogError(ex,
                 "Razorpay subscription fetch failed for {SubscriptionId}",
                 mandate.RazorpaySubscriptionId);
+            // Don't leak the upstream exception message — it can include
+            // request ids, internal endpoints, or vendor-specific failure
+            // text that's neither stable nor user-safe.
             return Result<AutoDebitSetupDto>.Failure(
-                $"Failed to fetch Razorpay subscription: {ex.Message}");
+                "We couldn't reach the payment gateway to resume mandate setup. " +
+                "Please try again in a moment.");
         }
 
         return Result<AutoDebitSetupDto>.Success(new AutoDebitSetupDto
@@ -248,7 +253,7 @@ public class GetFundingBalanceQueryHandler
             CurrentBalance = currentBalance,
             Disbursed30Days = disbursed30,
             ToppedUp30Days = topUp30,
-            SevenDayAverageDisbursement = Math.Round(avgDailyDisbursement, 2, MidpointRounding.ToEven),
+            SevenDayAverageDisbursement = MoneyConstants.Round(avgDailyDisbursement),
             ProjectedRunwayDays = runway,
             SnapshotAt = now,
         });
@@ -257,11 +262,11 @@ public class GetFundingBalanceQueryHandler
 
 /// <summary>
 /// Phase 03 §23.6 — read-only diagnostics view of the running Razorpay options.
-/// Sensitive values (KeySecret, WebhookSecret, full KeyId) are NEVER surfaced;
-/// only a masked id and a short HMAC fingerprint of the webhook secret leave
-/// the host. The handler resolves <see cref="IOptionsMonitor{T}"/> through
-/// reflection on <see cref="IRazorpayService"/> to avoid leaking the
-/// Infrastructure-layer <c>RazorpayOptions</c> type into Application.
+/// Sensitive values (<c>KeySecret</c>, raw <c>WebhookSecret</c>, full <c>KeyId</c>)
+/// are NEVER surfaced; only a masked id and a short HMAC fingerprint of the
+/// webhook secret leave the host. Reads <see cref="IRazorpayOptionsView"/>,
+/// the Application-layer projection of <c>IOptionsMonitor&lt;RazorpayOptions&gt;</c>
+/// owned by Infrastructure.
 /// </summary>
 public class GetRazorpaySettingsQueryHandler
     : BaseCommandHandler, IRequestHandler<GetRazorpaySettingsQuery, Result<RazorpaySettingsDto>>

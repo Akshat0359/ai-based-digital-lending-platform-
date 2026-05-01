@@ -13,7 +13,7 @@ namespace VelocityCredit.Ui.Pages;
 /// Opens Razorpay checkout and handles success, cancellation, and failure flows.
 /// Route: /my-loans/{LoanId}/pay/{EmiId}
 /// </summary>
-public partial class PayEmi : ComponentBase
+public partial class PayEmi : ComponentBase, IDisposable
 {
     private EmiDto? emi;
     private string loanNumber = string.Empty;
@@ -22,6 +22,7 @@ public partial class PayEmi : ComponentBase
     private bool wasCancelled;
     private string? errorMessage;
     private List<BreadcrumbItem> breadcrumbs = [];
+    private readonly CancellationTokenSource _disposalCts = new();
 
     /// <summary>Gets or sets the loan ID from the route parameter.</summary>
     [Parameter]
@@ -165,7 +166,7 @@ public partial class PayEmi : ComponentBase
             // mid-flight, transient signature mismatch, or 5xx) the webhook may
             // still capture the payment within seconds. Poll the payment row
             // every 2 s for up to 30 s before giving up. Phase 03 §22.1.
-            var rescued = await PollForCapturedPaymentAsync(order.PaymentId);
+            var rescued = await PollForCapturedPaymentAsync(order.PaymentId, ct: _disposalCts.Token);
 
             if (rescued is { Status: PaymentStatus.Captured })
             {
@@ -187,21 +188,29 @@ public partial class PayEmi : ComponentBase
     }
 
     /// <summary>
-    /// Polls <c>GET /payments/{id}</c> every 2 s for up to 30 s, returning the
-    /// payment row as soon as it reaches a terminal state (<see cref="PaymentStatus.Captured"/>
+    /// Polls <c>GET /payments/{id}</c> every <paramref name="delayMs"/> ms for up
+    /// to <paramref name="maxAttempts"/> attempts, returning the payment row as
+    /// soon as it reaches a terminal state (<see cref="PaymentStatus.Captured"/>
     /// or <see cref="PaymentStatus.Failed"/>) or <see langword="null"/> when the
-    /// budget is exhausted. Visible-for-testing.
+    /// budget is exhausted or the supplied <paramref name="ct"/> is signalled
+    /// (e.g. the component disposes / the user navigates away). Visible-for-testing.
     /// </summary>
     internal async Task<PaymentDetailDto?> PollForCapturedPaymentAsync(
         Guid paymentId,
         int maxAttempts = 15,
-        int delayMs = 2000)
+        int delayMs = 2000,
+        CancellationToken ct = default)
     {
         for (var attempt = 0; attempt < maxAttempts; attempt++)
         {
+            if (ct.IsCancellationRequested)
+            {
+                return null;
+            }
+
             try
             {
-                var response = await PaymentsApiClient.GetPaymentAsync(paymentId);
+                var response = await PaymentsApiClient.GetPaymentAsync(paymentId, ct);
                 if (response.Success && response.Data is { } payment)
                 {
                     if (payment.Status is PaymentStatus.Captured or PaymentStatus.Failed)
@@ -210,6 +219,10 @@ public partial class PayEmi : ComponentBase
                     }
                 }
             }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                return null;
+            }
             catch
             {
                 // swallow transient errors and keep polling
@@ -217,11 +230,28 @@ public partial class PayEmi : ComponentBase
 
             if (attempt < maxAttempts - 1)
             {
-                await Task.Delay(delayMs);
+                try
+                {
+                    await Task.Delay(delayMs, ct);
+                }
+                catch (OperationCanceledException)
+                {
+                    return null;
+                }
             }
         }
 
         return null;
+    }
+
+    /// <inheritdoc/>
+    public void Dispose()
+    {
+        if (!_disposalCts.IsCancellationRequested)
+        {
+            _disposalCts.Cancel();
+        }
+        _disposalCts.Dispose();
     }
 
     private static Color GetEmiStatusColor(EmiStatus status) => status switch
