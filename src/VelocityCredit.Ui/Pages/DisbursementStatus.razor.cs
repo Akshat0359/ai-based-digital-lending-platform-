@@ -11,11 +11,15 @@ namespace VelocityCredit.Ui.Pages;
 /// Shows the progress of loan disbursement with bank details.
 /// Route: /my-loans/{LoanId}/disbursement
 /// </summary>
-public partial class DisbursementStatusPage : ComponentBase
+public partial class DisbursementStatusPage : ComponentBase, IDisposable
 {
+    /// <summary>How often to refresh while the transfer is in flight. Phase 03 §22.4.</summary>
+    internal const int PollingIntervalMs = 5000;
+
     protected DisbursementTransferDto? disbursement;
     protected bool isLoading = true;
     protected string? errorMessage;
+    private CancellationTokenSource? pollingCts;
 
     protected readonly List<BreadcrumbItem> breadcrumbs = [];
 
@@ -53,6 +57,14 @@ public partial class DisbursementStatusPage : ComponentBase
             if (response.Success && response.Data is not null)
             {
                 disbursement = response.Data;
+
+                // Poll while the transfer is in flight; webhook-driven updates
+                // typically land within seconds in Live mode. Phase 03 §22.4.
+                if (disbursement.Status is Domain.Enums.DisbursementStatus.Initiated
+                    or Domain.Enums.DisbursementStatus.Processing)
+                {
+                    StartPolling();
+                }
             }
             else
             {
@@ -68,6 +80,64 @@ public partial class DisbursementStatusPage : ComponentBase
             isLoading = false;
         }
     }
+
+    private void StartPolling()
+    {
+        StopPolling();
+        pollingCts = new CancellationTokenSource();
+        _ = PollLoopAsync(pollingCts.Token);
+    }
+
+    private async Task PollLoopAsync(CancellationToken ct)
+    {
+        while (!ct.IsCancellationRequested)
+        {
+            try
+            {
+                await Task.Delay(PollingIntervalMs, ct);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+
+            if (ct.IsCancellationRequested) return;
+
+            try
+            {
+                var response = await PaymentsApiClient.GetDisbursementStatusAsync(LoanId);
+                if (ct.IsCancellationRequested) return;
+
+                if (response.Success && response.Data is { } current)
+                {
+                    disbursement = current;
+                    await InvokeAsync(StateHasChanged);
+
+                    // Stop polling once the transfer reaches a terminal state.
+                    if (current.Status is not Domain.Enums.DisbursementStatus.Initiated
+                            and not Domain.Enums.DisbursementStatus.Processing)
+                    {
+                        StopPolling();
+                        return;
+                    }
+                }
+            }
+            catch
+            {
+                // Swallow transient errors and keep polling.
+            }
+        }
+    }
+
+    private void StopPolling()
+    {
+        pollingCts?.Cancel();
+        pollingCts?.Dispose();
+        pollingCts = null;
+    }
+
+    /// <inheritdoc/>
+    public void Dispose() => StopPolling();
 
     protected Color GetStepColor(Domain.Enums.DisbursementStatus step)
     {

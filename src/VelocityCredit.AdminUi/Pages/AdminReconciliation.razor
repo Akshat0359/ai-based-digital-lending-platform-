@@ -251,6 +251,32 @@
                                    Size="Size.Small" />
                 </MudStack>
 
+                @* Lane Filter (Phase 03 §23.8 / A16) *@
+                @if (lanes.Count > 0)
+                {
+                    <MudStack Row="true" AlignItems="AlignItems.Center" Class="mb-2" Spacing="2">
+                        <MudIcon Icon="@Icons.Material.Filled.FilterAlt" Size="Size.Small" Color="Color.Secondary" />
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">Lane:</MudText>
+                        <MudChip T="string"
+                                 Size="Size.Small"
+                                 Color="@(selectedLaneCode is null ? Color.Primary : Color.Default)"
+                                 Variant="@(selectedLaneCode is null ? Variant.Filled : Variant.Outlined)"
+                                 OnClick="@(() => HandleLaneFilter(null))">
+                            All
+                        </MudChip>
+                        @foreach (var lane in lanes)
+                        {
+                            <MudChip T="string"
+                                     Size="Size.Small"
+                                     Color="@(selectedLaneCode == lane.Code ? Color.Primary : Color.Default)"
+                                     Variant="@(selectedLaneCode == lane.Code ? Variant.Filled : Variant.Outlined)"
+                                     OnClick="@(() => HandleLaneFilter(lane.Code))">
+                                @lane.DisplayName
+                            </MudChip>
+                        }
+                    </MudStack>
+                }
+
                 @* Status Filter Chips *@
                 <MudStack Row="true" AlignItems="AlignItems.Center" Class="mb-4" Spacing="2">
                     <MudChip T="string"

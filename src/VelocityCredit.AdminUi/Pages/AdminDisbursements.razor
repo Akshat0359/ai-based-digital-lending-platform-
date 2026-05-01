@@ -173,6 +173,23 @@
                                     @(disbursement.CompletedAt?.ToLocalTime().ToString("dd MMM yyyy HH:mm") ?? "—")
                                 </MudText>
                             </MudItem>
+                            <MudItem xs="12" sm="6">
+                                <MudText Typo="Typo.caption" Color="Color.Secondary">SOURCE</MudText>
+                                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
+                                    <MudIcon Icon="@(disbursement.Source == Domain.Enums.DisbursementSource.Webhook
+                                                        ? Icons.Material.Filled.Link
+                                                        : Icons.Material.Filled.HourglassBottom)"
+                                             Size="Size.Small"
+                                             Color="@(disbursement.Source == Domain.Enums.DisbursementSource.Webhook
+                                                        ? Color.Success
+                                                        : Color.Warning)" />
+                                    <MudText Typo="Typo.body2">
+                                        @(disbursement.Source == Domain.Enums.DisbursementSource.Webhook
+                                            ? "Webhook"
+                                            : "Polling fallback")
+                                    </MudText>
+                                </MudStack>
+                            </MudItem>
                         </MudGrid>
 
                         @if (!string.IsNullOrWhiteSpace(disbursement.FailureReason))

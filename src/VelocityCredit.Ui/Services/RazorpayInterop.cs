@@ -37,6 +37,21 @@ public interface IRazorpayInterop
 {
     Task<RazorpayCallbackResult> OpenCheckoutAsync(RazorpayCheckoutOptions options);
     Task PrintReceiptAsync();
+
+    /// <summary>
+    /// Opens a Razorpay hosted URL (e.g. an e-mandate authorization page) in a
+    /// new browser tab. Returns <c>true</c> when the popup opened successfully;
+    /// when popups are blocked the JS helper falls back to a same-tab navigation
+    /// and returns <c>false</c>. Phase 03 §22.6.
+    /// </summary>
+    Task<bool> OpenHostedUrlInNewTabAsync(string url);
+
+    /// <summary>
+    /// Stashes a return-to URL in <c>localStorage</c> so the page rendered after
+    /// the borrower returns from a Razorpay hosted flow can resume cleanly.
+    /// Pass <see langword="null"/> to clear. Phase 03 §22.6.
+    /// </summary>
+    Task PrefersReturnToAsync(string? url);
 }
 
 /// <summary>
@@ -68,5 +83,34 @@ public sealed class RazorpayInterop : IRazorpayInterop
     public async Task PrintReceiptAsync()
     {
         await _js.InvokeVoidAsync("razorpayInterop.printReceipt");
+    }
+
+    public async Task<bool> OpenHostedUrlInNewTabAsync(string url)
+    {
+        if (string.IsNullOrWhiteSpace(url))
+        {
+            return false;
+        }
+
+        try
+        {
+            return await _js.InvokeAsync<bool>("razorpayInterop.openHostedUrlInNewTab", url);
+        }
+        catch (JSException)
+        {
+            return false;
+        }
+    }
+
+    public async Task PrefersReturnToAsync(string? url)
+    {
+        try
+        {
+            await _js.InvokeVoidAsync("razorpayInterop.prefersReturnTo", url);
+        }
+        catch (JSException)
+        {
+            // localStorage may be disabled (private browsing); silently ignore.
+        }
     }
 }

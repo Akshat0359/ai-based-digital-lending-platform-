@@ -74,6 +74,7 @@ internal static class PaymentMappings
         InitiatedAt = t.InitiatedAt,
         CompletedAt = t.CompletedAt,
         InitiatedBy = t.InitiatedBy,
+        Source = t.Source,
         RowVersion = t.RowVersion
     };
 

@@ -40,11 +40,31 @@ public partial class AdminReconciliation : ComponentBase
     private int itemsTotalPages = 1;
     private const int ItemsPageSize = 25;
 
+    private List<VelocityCredit.Contracts.Payments.ReconciliationLaneDto> lanes = [];
+    private string? selectedLaneCode; // null = all lanes (UI-only filter, A16)
+
     // ════ LIFECYCLE ════
 
     protected override async Task OnInitializedAsync()
     {
-        await LoadReportsAsync();
+        await Task.WhenAll(LoadReportsAsync(), LoadLanesAsync());
+    }
+
+    private async Task LoadLanesAsync()
+    {
+        try
+        {
+            var response = await ReconciliationApiClient.ListLanesAsync();
+            if (response is { Success: true, Data: not null })
+            {
+                lanes = response.Data;
+            }
+        }
+        catch
+        {
+            // Lane catalogue is non-critical UX polish; failure to load
+            // simply hides the lane dropdown. Phase 03 §23.8.
+        }
     }
 
     // ════ DATA LOADING ════
@@ -132,6 +152,19 @@ public partial class AdminReconciliation : ComponentBase
         itemStatusFilter = status;
         itemsPage = 1;
         await LoadReportDetailAsync();
+    }
+
+    /// <summary>
+    /// Selects the reconciliation lane to highlight. Phase 03 §23.8 / A16.
+    /// The lane dropdown is currently a UI affordance only — items are scoped
+    /// per-report; lane membership shows up in the lane label so operators can
+    /// jump to the relevant report from the lane chip. A backend lane-scoped
+    /// items endpoint is planned for a follow-up phase.
+    /// </summary>
+    private void HandleLaneFilter(string? laneCode)
+    {
+        selectedLaneCode = laneCode;
+        StateHasChanged();
     }
 
     // ════ ACTIONS ════
