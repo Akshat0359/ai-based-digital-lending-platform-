@@ -99,6 +99,9 @@ public class ApplicationDbContext : DbContext
     // Razorpay webhook audit log — Phase 02 (Razorpay Completion)
     public DbSet<WebhookEvent> WebhookEvents => Set<WebhookEvent>();
 
+    // Phase 02 §16.1 — merchant funding ledger driving WS-8 pre-disbursement checks.
+    public DbSet<MerchantFundingLedger> MerchantFundingLedger => Set<MerchantFundingLedger>();
+
     // Phase 02 Wave 3 — first-class refund + dispute aggregates.
     public DbSet<Refund> Refunds => Set<Refund>();
     public DbSet<Dispute> Disputes => Set<Dispute>();

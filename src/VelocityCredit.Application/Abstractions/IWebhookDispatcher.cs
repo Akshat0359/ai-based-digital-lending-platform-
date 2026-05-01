@@ -32,4 +32,19 @@ public interface IWebhookDispatcher
         string signatureHeader,
         string? sourceIp,
         CancellationToken ct);
+
+    /// <summary>
+    /// Re-runs the registered handler for a previously-failed
+    /// <see cref="VelocityCredit.Domain.Entities.Admin.WebhookEvent"/> row.
+    /// Reuses the persisted raw body — does not re-verify the signature
+    /// (the row was only persisted once HMAC succeeded). Phase 02 §10.5.
+    /// </summary>
+    /// <returns>
+    /// <see cref="Result.Success"/> if the row reached
+    /// <see cref="VelocityCredit.Domain.Enums.WebhookEventStatus.Processed"/>
+    /// or <see cref="VelocityCredit.Domain.Enums.WebhookEventStatus.Skipped"/>;
+    /// <see cref="Result.Failure"/> if the handler raised again (the row is
+    /// re-marked Failed with the new exception).
+    /// </returns>
+    Task<Result> RetryAsync(Guid webhookEventId, CancellationToken ct);
 }

@@ -88,6 +88,27 @@ public sealed class TransferProcessedHandler : IWebhookEventHandler
         transfer.RecordWebhookSync(record.Id);
         await _uow.DisbursementTransfers.UpdateAsync(transfer, rowVersion, ct);
 
+        // Phase 02 §12.1, §16.1 — append a Disbursement row to the merchant
+        // funding ledger so the WS-8 funding chart reflects the outflow. The
+        // (Source, ReferenceId) unique index protects against double-posting on
+        // webhook redeliveries; the explicit lookup short-circuits the common
+        // path before the unique-index round-trip.
+        const string ledgerSource = "RazorpayWebhook:transfer.processed";
+        var existingLedger = await _uow.MerchantFundingLedger
+            .GetByReferenceAsync(ledgerSource, id, ct);
+        if (existingLedger is null)
+        {
+            var ledgerRow = MerchantFundingLedger.RecordDisbursement(
+                occurredAt: ts,
+                amount: transfer.Amount,
+                disbursementTransferId: transfer.Id,
+                source: ledgerSource,
+                referenceId: id,
+                balanceAfter: null,
+                notes: $"Razorpay transfer {id} (UTR {utr}) credited.");
+            await _uow.MerchantFundingLedger.AddAsync(ledgerRow, ct);
+        }
+
         return HandlerResult.Processed(nameof(DisbursementTransfer), transfer.Id);
     }
 }

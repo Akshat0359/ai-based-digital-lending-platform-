@@ -417,4 +417,92 @@ public sealed class WebhookDispatcher : IWebhookDispatcher
 
     private static string TruncateForAudit(string s) =>
         s.Length > WebhookEvent.MaxLastErrorChars ? s[..WebhookEvent.MaxLastErrorChars] : s;
+
+    /// <inheritdoc />
+    public async Task<Result> RetryAsync(Guid webhookEventId, CancellationToken ct)
+    {
+        var record = await _db.WebhookEvents.FirstOrDefaultAsync(e => e.Id == webhookEventId, ct);
+        if (record is null)
+            return Result.Failure("Webhook event not found.");
+
+        // Only Failed rows can be retried — Received/Dispatched are in-flight,
+        // Processed/Skipped are terminal.
+        if (record.Status != WebhookEventStatus.Failed)
+            return Result.Failure(
+                $"Cannot retry a webhook event in status '{record.Status}'.");
+
+        // Re-parse the persisted body (already HMAC-verified at original receipt).
+        RazorpayEventEnvelope envelope;
+        using (var doc = TryParseJson(record.RawBody, out var parseError))
+        {
+            if (doc is null)
+                return Result.Failure(parseError ?? "Persisted body is no longer parseable.");
+            try
+            {
+                envelope = ParseEnvelope(doc.RootElement, record.RawBody, record.Signature);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Result.Failure(ex.Message);
+            }
+        }
+
+        if (!_handlers.TryGetValue(envelope.Event, out var handler))
+        {
+            record.MarkDispatched();
+            record.MarkSkipped($"No handler registered for '{envelope.Event}'", _time.UtcNow);
+            await _db.SaveChangesAsync(ct);
+            return Result.Success();
+        }
+
+        record.MarkDispatched();
+        var dispatchStart = System.Diagnostics.Stopwatch.GetTimestamp();
+        HandlerResult outcome;
+        try
+        {
+            var payloadSlice = ExtractPrimaryPayload(envelope);
+            outcome = await handler.HandleAsync(record, envelope, payloadSlice, ct);
+        }
+        catch (OperationCanceledException) { throw; }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex,
+                "Webhook retry — handler {Handler} threw for event {EventType} (id {RazorpayEventId})",
+                handler.GetType().Name, envelope.Event, envelope.Id);
+            _metrics?.WebhookEventsFailed.Add(
+                1,
+                new KeyValuePair<string, object?>("event_type", envelope.Event),
+                new KeyValuePair<string, object?>("error_class", ex.GetType().Name));
+            _metrics?.WebhookDispatchDurationMs.Record(
+                System.Diagnostics.Stopwatch.GetElapsedTime(dispatchStart).TotalMilliseconds,
+                new KeyValuePair<string, object?>("event_type", envelope.Event));
+
+            _db.ChangeTracker.Clear();
+            // Reload the record after the clear so EF tracks the failure update.
+            var reload = await _db.WebhookEvents.FirstAsync(e => e.Id == webhookEventId, ct);
+            // Domain rule: MarkFailed requires Dispatched. We forced Dispatched
+            // above, but the change-tracker clear discarded that mutation.
+            // Replay the transition on the freshly-loaded row.
+            if (reload.Status == WebhookEventStatus.Failed)
+                reload.MarkDispatched();
+            reload.MarkFailed(TruncateForAudit(ex.ToString()), _time.UtcNow);
+            await _db.SaveChangesAsync(ct);
+            return Result.Failure($"Handler raised on retry: {ex.Message}");
+        }
+
+        _metrics?.WebhookDispatchDurationMs.Record(
+            System.Diagnostics.Stopwatch.GetElapsedTime(dispatchStart).TotalMilliseconds,
+            new KeyValuePair<string, object?>("event_type", envelope.Event));
+        _metrics?.WebhookEventsProcessed.Add(
+            1,
+            new KeyValuePair<string, object?>("event_type", envelope.Event));
+
+        if (outcome.Outcome == HandlerOutcome.Skipped)
+            record.MarkSkipped(outcome.SkipReason ?? "Handler returned Skipped", _time.UtcNow);
+        else
+            record.MarkProcessed(outcome.RelatedEntityType, outcome.RelatedEntityId, _time.UtcNow);
+
+        await _db.SaveChangesAsync(ct);
+        return Result.Success();
+    }
 }

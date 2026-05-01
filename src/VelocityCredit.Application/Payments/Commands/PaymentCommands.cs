@@ -55,6 +55,23 @@ public record CancelAutoDebitCommand(
     string? Reason = null
 ) : IRequest<Result>;
 
+/// <summary>
+/// Pauses an active auto-debit mandate at Razorpay (and locally) — borrower-initiated.
+/// Phase 02 §11.8.
+/// </summary>
+public record PauseAutoDebitCommand(
+    Guid MandateId,
+    string? Reason = null
+) : IRequest<Result>;
+
+/// <summary>
+/// Resumes a paused auto-debit mandate at Razorpay (and locally) — borrower-initiated.
+/// Phase 02 §11.8.
+/// </summary>
+public record ResumeAutoDebitCommand(
+    Guid MandateId
+) : IRequest<Result>;
+
 /// <summary>Initiates a refund for a captured payment.</summary>
 public record InitiateRefundCommand(
     Guid PaymentId,
@@ -77,3 +94,41 @@ public record CreateForeclosureOrderCommand(
 {
     public string IdempotencyKey => $"vc-foreclosure-{LoanId}";
 }
+
+/// <summary>
+/// Admin-initiated dispute evidence submission. Persists the chosen evidence
+/// document on the dispute and forwards the contest payload to Razorpay
+/// (<c>PUT /v1/disputes/{id}/contest</c>). Phase 02 §14.3.
+/// </summary>
+public record SubmitDisputeEvidenceCommand(
+    Guid DisputeId,
+    Guid EvidenceDocumentId,
+    string? Summary = null,
+    string? CustomerCommunication = null,
+    string? Note = null
+) : IRequest<Result>, ITransactionalCommand;
+
+/// <summary>
+/// Admin-only escalation of a dispute (internal audit only — no Razorpay call).
+/// Phase 02 §14.3.
+/// </summary>
+public record EscalateDisputeCommand(
+    Guid DisputeId,
+    string Note
+) : IRequest<Result>;
+
+/// <summary>
+/// Re-runs the webhook dispatcher against a previously-failed
+/// <c>WebhookEvent</c> row (admin-driven). Phase 02 §10.5.
+/// </summary>
+public record RetryWebhookEventCommand(
+    Guid WebhookEventId
+) : IRequest<Result>;
+
+/// <summary>
+/// Force-skips a failed <c>WebhookEvent</c> with an audit note. Phase 02 §10.5.
+/// </summary>
+public record MarkWebhookEventResolvedCommand(
+    Guid WebhookEventId,
+    string Note
+) : IRequest<Result>;

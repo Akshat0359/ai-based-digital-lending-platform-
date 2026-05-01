@@ -77,6 +77,7 @@ public class UnitOfWork : IUnitOfWork
 
     // Razorpay-completion repositories (lazy-initialized)
     private IWebhookEventRepository? _webhookEventRepository;
+    private IMerchantFundingLedgerRepository? _merchantFundingLedgerRepository;
 
     public UnitOfWork(
         ApplicationDbContext context,
@@ -210,6 +211,9 @@ public class UnitOfWork : IUnitOfWork
 
     public IWebhookEventRepository WebhookEvents =>
         _webhookEventRepository ??= new WebhookEventRepository(_context);
+
+    public IMerchantFundingLedgerRepository MerchantFundingLedger =>
+        _merchantFundingLedgerRepository ??= new MerchantFundingLedgerRepository(_context);
 
     // ── Transaction & Persistence ─────────────────────────────────────────────
 

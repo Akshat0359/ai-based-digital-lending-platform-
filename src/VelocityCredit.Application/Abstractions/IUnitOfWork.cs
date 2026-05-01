@@ -146,6 +146,9 @@ public interface IUnitOfWork : IDisposable
     /// <summary>Gets the inbound Razorpay webhook audit-log repository (Phase 02 §10.1).</summary>
     IWebhookEventRepository WebhookEvents { get; }
 
+    /// <summary>Gets the merchant funding ledger repository (Phase 02 §16.1).</summary>
+    IMerchantFundingLedgerRepository MerchantFundingLedger { get; }
+
     // ── Transaction & Persistence ─────────────────────────────────────────────
 
     /// <summary>
