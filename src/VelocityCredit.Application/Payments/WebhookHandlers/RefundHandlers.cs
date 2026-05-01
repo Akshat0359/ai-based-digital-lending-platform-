@@ -120,18 +120,23 @@ public sealed class RefundCreatedHandler : IWebhookEventHandler
 }
 
 /// <summary>
-/// Phase 02 §13.2 — <c>refund.processed</c>. Refund settled; updates the parent
-/// payment's status (PartiallyRefunded / Refunded), and on full refund of an
-/// EMI payment reverses the EMI back to Due.
+/// Phase 02 §13.2 — <c>refund.processed</c>. Refund settled; the actual
+/// payment-side reconciliation (parent <see cref="Payment"/> status update +
+/// EMI / loan reversal) is delegated to <see cref="Services.IRefundFinalizer"/>
+/// so the same reconciliation runs from the <c>RefundReconcileJob</c> safety net.
 /// </summary>
 public sealed class RefundProcessedHandler : IWebhookEventHandler
 {
     private readonly IUnitOfWork _uow;
+    private readonly Services.IRefundFinalizer _finalizer;
     private readonly ILogger<RefundProcessedHandler> _logger;
 
-    public RefundProcessedHandler(IUnitOfWork uow, ILogger<RefundProcessedHandler> logger)
+    public RefundProcessedHandler(
+        IUnitOfWork uow,
+        Services.IRefundFinalizer finalizer,
+        ILogger<RefundProcessedHandler> logger)
     {
-        _uow = uow; _logger = logger;
+        _uow = uow; _finalizer = finalizer; _logger = logger;
     }
 
     public string EventType => "refund.processed";
@@ -164,47 +169,7 @@ public sealed class RefundProcessedHandler : IWebhookEventHandler
         var rv = refund.RowVersion;
         refund.MarkProcessed(id, ts, arn);
 
-        // Update parent payment's aggregate state.
-        var payment = await _uow.Payments.GetByIdAsync(refund.PaymentId, ct);
-        if (payment is not null)
-        {
-            payment.RegisterRefund(refund);
-
-            // §13.4 — on full refund of an EMI / AutoDebit payment, reverse the
-            // EMI back to Due so the next billing cycle re-collects.
-            if (payment.Status == PaymentStatus.Refunded
-                && payment.EmiId.HasValue
-                && payment.PaymentType is PaymentType.EmiPayment or PaymentType.AutoDebit)
-            {
-                var loan = await _uow.Loans.GetByIdWithDetailsAsync(payment.LoanId, ct);
-                var emi = loan?.Emis.FirstOrDefault(e => e.Id == payment.EmiId.Value);
-                if (emi is not null && emi.Status == EmiStatus.Paid)
-                {
-                    emi.Status = EmiStatus.Due;
-                    emi.PaidAmount = 0m;
-                    emi.PaidAt = null;
-                    emi.PaymentReferenceId = null;
-                    if (loan is not null)
-                    {
-                        loan.OutstandingPrincipal += emi.PrincipalComponent;
-                        loan.OutstandingAmount += emi.TotalAmount;
-                        loan.PaidEmiCount = Math.Max(0, loan.PaidEmiCount - 1);
-                        if (loan.Status == LoanStatus.Closed)
-                        {
-                            // Best-effort revert: if the loan was closed solely due
-                            // to this EMI's payment, we cannot cleanly transition
-                            // Closed → Active, so flag for admin via a log warning.
-                            _logger.LogWarning(
-                                "Refund {RefundId} reverses EMI on closed loan {LoanId} — admin reconciliation required",
-                                refund.Id, loan.Id);
-                        }
-                    }
-                }
-            }
-
-            await _uow.Payments.UpdateAsync(payment, payment.RowVersion, ct);
-        }
-
+        await _finalizer.ApplyAsync(refund, ct);
         await _uow.Refunds.UpdateAsync(refund, rv, ct);
         return HandlerResult.Processed(nameof(Refund), refund.Id);
     }

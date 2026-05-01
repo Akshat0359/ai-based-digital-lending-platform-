@@ -46,6 +46,16 @@ public class SubmitDisputeEvidenceCommandHandler
         if (string.IsNullOrEmpty(dispute.RazorpayDisputeId))
             return Result.Failure("Dispute is not linked to a Razorpay disp_id and cannot be contested.");
 
+        // Razorpay's contest API expects Razorpay-uploaded document IDs (`doc_xxx`),
+        // not internal GUIDs. The document must have been mirrored into Razorpay
+        // storage out-of-band, populating `Document.RazorpayDocumentId`. We refuse
+        // to send an internal id here because Razorpay would reject it server-side.
+        if (string.IsNullOrEmpty(document.RazorpayDocumentId))
+            return Result.Failure(
+                "Evidence document has not been uploaded to Razorpay yet " +
+                "(Document.RazorpayDocumentId is null). Mirror the document via the " +
+                "Razorpay documents API and store the returned doc_xxx id before contesting.");
+
         // Domain-level transition first — it enforces the state-machine rule
         // (only Open disputes accept evidence) before we commit to the
         // outbound Razorpay call.
@@ -61,9 +71,6 @@ public class SubmitDisputeEvidenceCommandHandler
 
         try
         {
-            // Razorpay expects document IDs (`doc_xxx`) — we pass the document
-            // metadata id; the document service must have already mirrored it
-            // into Razorpay storage out-of-band (matches Phase 5 evidence flow).
             var evidence = new DisputeEvidenceRequest(
                 Summary: request.Summary,
                 ShippingProofUrl: null,
@@ -75,7 +82,7 @@ public class SubmitDisputeEvidenceCommandHandler
                 RefundConfirmation: null,
                 AccessActivityLog: null,
                 OtherEvidence: null,
-                OtherDocumentIds: new[] { request.EvidenceDocumentId.ToString() });
+                OtherDocumentIds: new[] { document.RazorpayDocumentId! });
 
             await _razorpay.SubmitDisputeEvidenceAsync(
                 dispute.RazorpayDisputeId, evidence, cancellationToken);

@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Text;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using VelocityCredit.Application.Abstractions;
 using VelocityCredit.Application.Payments.WebhookHandlers;
@@ -21,7 +22,9 @@ public static partial class DependencyInjection
 {
     /// <summary>
     /// Registers all Razorpay platform services. Idempotent — safe to call
-    /// multiple times (subsequent calls are no-ops thanks to TryAddSingleton).
+    /// multiple times: every registration uses <c>TryAdd*</c> (or
+    /// <c>TryAddEnumerable</c> for the per-event handler set), so a second
+    /// invocation is a true no-op rather than producing duplicate handlers.
     /// </summary>
     public static IServiceCollection AddRazorpayPlatform(
         this IServiceCollection services,
@@ -31,14 +34,17 @@ public static partial class DependencyInjection
         services.AddOptions<RazorpayOptions>()
             .Bind(configuration.GetSection(RazorpayOptions.SectionName))
             .ValidateOnStart();
-        services.AddSingleton<IValidateOptions<RazorpayOptions>, RazorpayOptionsValidator>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IValidateOptions<RazorpayOptions>, RazorpayOptionsValidator>());
 
         // Typed HttpClient — Basic auth headers are evaluated per request from
-        // current options so KeyId/Secret rotation does not require a restart.
-        services.AddTransient<RazorpayApiInstrumentationHandler>();
+        // the live IOptionsMonitor snapshot so KeyId/Secret rotation does not
+        // require a restart. AddHttpClient is itself idempotent for the named
+        // client, but the message-handler registration must use TryAdd.
+        services.TryAddTransient<RazorpayApiInstrumentationHandler>();
         services.AddHttpClient("Razorpay", (sp, client) =>
         {
-            var options = sp.GetRequiredService<IOptions<RazorpayOptions>>().Value;
+            var options = sp.GetRequiredService<IOptionsMonitor<RazorpayOptions>>().CurrentValue;
             client.BaseAddress = new Uri(options.BaseUrl);
             var credentials = Convert.ToBase64String(
                 Encoding.UTF8.GetBytes($"{options.KeyId}:{options.KeySecret}"));
@@ -47,22 +53,24 @@ public static partial class DependencyInjection
         })
         .AddHttpMessageHandler<RazorpayApiInstrumentationHandler>();
 
-        services.AddScoped<IRazorpayService>(sp =>
+        services.TryAddScoped<IRazorpayService>(sp =>
         {
-            var opts = sp.GetRequiredService<IOptions<RazorpayOptions>>().Value;
+            var opts = sp.GetRequiredService<IOptionsMonitor<RazorpayOptions>>().CurrentValue;
             return opts.Mode switch
             {
                 Domain.Enums.RazorpayMode.Mock => ActivatorUtilities.CreateInstance<MockRazorpayService>(sp),
                 _ => ActivatorUtilities.CreateInstance<RazorpayService>(sp),
             };
         });
-        services.AddSingleton<RazorpayMetrics>();
-        services.AddScoped<IDisbursementBalanceGuard, DisbursementBalanceGuard>();
-        services.AddScoped<IRecurringChargePaymentResolver,
+        services.TryAddSingleton<RazorpayMetrics>();
+        services.TryAddScoped<IDisbursementBalanceGuard, DisbursementBalanceGuard>();
+        services.TryAddScoped<IRecurringChargePaymentResolver,
             global::VelocityCredit.Application.Payments.Services.RecurringChargePaymentResolver>();
+        services.TryAddScoped<global::VelocityCredit.Application.Payments.Services.IRefundFinalizer,
+            global::VelocityCredit.Application.Payments.Services.RefundFinalizer>();
 
         // Webhook dispatcher + per-event-type handlers (auto-discovered).
-        services.AddScoped<IWebhookDispatcher, WebhookDispatcher>();
+        services.TryAddScoped<IWebhookDispatcher, WebhookDispatcher>();
         RegisterWebhookHandlers(services);
 
         return services;
@@ -70,7 +78,8 @@ public static partial class DependencyInjection
 
     /// <summary>
     /// Auto-registers every concrete <see cref="IWebhookEventHandler"/> in the
-    /// Application assembly. New handlers light up by simply existing.
+    /// Application assembly. Uses <c>TryAddEnumerable</c> so repeated calls do
+    /// not produce duplicate handler instances behind <c>IEnumerable&lt;…&gt;</c>.
     /// </summary>
     private static void RegisterWebhookHandlers(IServiceCollection services)
     {
@@ -83,7 +92,7 @@ public static partial class DependencyInjection
                 continue;
             if (!handlerType.IsAssignableFrom(type))
                 continue;
-            services.AddScoped(handlerType, type);
+            services.TryAddEnumerable(ServiceDescriptor.Scoped(handlerType, type));
         }
     }
 }

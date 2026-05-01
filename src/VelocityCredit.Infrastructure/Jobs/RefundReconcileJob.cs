@@ -63,6 +63,8 @@ public sealed class RefundReconcileJob : BackgroundService
         using var scope = _scopeFactory.CreateScope();
         var uow = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
         var razorpay = scope.ServiceProvider.GetRequiredService<IRazorpayService>();
+        var finalizer = scope.ServiceProvider
+            .GetRequiredService<global::VelocityCredit.Application.Payments.Services.IRefundFinalizer>();
 
         var candidates = await uow.Refunds.GetPendingOlderThanAsync(threshold, ct);
         if (candidates.Count == 0) return;
@@ -91,6 +93,11 @@ public sealed class RefundReconcileJob : BackgroundService
                                 razorpayRefundId: refund.RazorpayRefundId!,
                                 processedAt: detail.ProcessedAt ?? DateTime.UtcNow,
                                 arnNumber: detail.Arn);
+                            // Run the same payment-side reconciliation the
+                            // refund.processed webhook would have run, so the
+                            // parent Payment status, EMI, and Loan outstanding
+                            // are kept consistent when the webhook is missed.
+                            await finalizer.ApplyAsync(refund, ct);
                             await uow.Refunds.UpdateAsync(refund, rowVersion, ct);
                         }
                         break;

@@ -2255,6 +2255,10 @@ namespace VelocityCredit.Infrastructure.Persistence.Migrations
                     b.Property<int>("OwnerType")
                         .HasColumnType("int");
 
+                    b.Property<string>("RazorpayDocumentId")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
                     b.Property<string>("RejectionReason")
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
@@ -2288,6 +2292,10 @@ namespace VelocityCredit.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("LoanApplicationId");
+
+                    b.HasIndex("RazorpayDocumentId")
+                        .IsUnique()
+                        .HasFilter("[RazorpayDocumentId] IS NOT NULL");
 
                     b.HasIndex("OwnerId", "OwnerType");
 

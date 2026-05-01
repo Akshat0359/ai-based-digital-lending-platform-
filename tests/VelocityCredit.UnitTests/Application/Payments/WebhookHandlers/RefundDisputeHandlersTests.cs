@@ -153,7 +153,7 @@ public class RefundHandlersTests
         _refunds.Setup(r => r.GetByRazorpayRefundIdAsync("rfnd_1", default)).ReturnsAsync(refund);
         _payments.Setup(r => r.GetByIdAsync(payment.Id, default)).ReturnsAsync(payment);
 
-        var h = new RefundProcessedHandler(_uow.Object, NullLogger<RefundProcessedHandler>.Instance);
+        var h = new RefundProcessedHandler(_uow.Object, new VelocityCredit.Application.Payments.Services.RefundFinalizer(_uow.Object, NullLogger<VelocityCredit.Application.Payments.Services.RefundFinalizer>.Instance), NullLogger<RefundProcessedHandler>.Instance);
         var r = await h.HandleAsync(NewRecord("refund.processed"), env, p, default);
 
         r.Outcome.Should().Be(HandlerOutcome.Processed);
@@ -172,7 +172,7 @@ public class RefundHandlersTests
         _refunds.Setup(r => r.GetByRazorpayRefundIdAsync("rfnd_1", default)).ReturnsAsync(refund);
         _payments.Setup(r => r.GetByIdAsync(payment.Id, default)).ReturnsAsync(payment);
 
-        var h = new RefundProcessedHandler(_uow.Object, NullLogger<RefundProcessedHandler>.Instance);
+        var h = new RefundProcessedHandler(_uow.Object, new VelocityCredit.Application.Payments.Services.RefundFinalizer(_uow.Object, NullLogger<VelocityCredit.Application.Payments.Services.RefundFinalizer>.Instance), NullLogger<RefundProcessedHandler>.Instance);
         var r = await h.HandleAsync(NewRecord("refund.processed"), env, p, default);
 
         r.Outcome.Should().Be(HandlerOutcome.Processed);
@@ -210,7 +210,7 @@ public class RefundHandlersTests
         loan.Emis.Add(emi);
         _loans.Setup(r => r.GetByIdWithDetailsAsync(loanId, default)).ReturnsAsync(loan);
 
-        var h = new RefundProcessedHandler(_uow.Object, NullLogger<RefundProcessedHandler>.Instance);
+        var h = new RefundProcessedHandler(_uow.Object, new VelocityCredit.Application.Payments.Services.RefundFinalizer(_uow.Object, NullLogger<VelocityCredit.Application.Payments.Services.RefundFinalizer>.Instance), NullLogger<RefundProcessedHandler>.Instance);
         var r = await h.HandleAsync(NewRecord("refund.processed"), env, p, default);
 
         r.Outcome.Should().Be(HandlerOutcome.Processed);
@@ -230,7 +230,7 @@ public class RefundHandlersTests
         refund.MarkProcessed("rfnd_1", DateTime.UtcNow);
         var (env, p) = Build("refund.processed", "rfnd_1");
         _refunds.Setup(r => r.GetByRazorpayRefundIdAsync("rfnd_1", default)).ReturnsAsync(refund);
-        var h = new RefundProcessedHandler(_uow.Object, NullLogger<RefundProcessedHandler>.Instance);
+        var h = new RefundProcessedHandler(_uow.Object, new VelocityCredit.Application.Payments.Services.RefundFinalizer(_uow.Object, NullLogger<VelocityCredit.Application.Payments.Services.RefundFinalizer>.Instance), NullLogger<RefundProcessedHandler>.Instance);
         var r = await h.HandleAsync(NewRecord("refund.processed"), env, p, default);
         r.Outcome.Should().Be(HandlerOutcome.Skipped);
     }
@@ -240,7 +240,7 @@ public class RefundHandlersTests
     {
         var (env, p) = Build("refund.processed", "rfnd_404");
         _refunds.Setup(r => r.GetByRazorpayRefundIdAsync("rfnd_404", default)).ReturnsAsync((Refund?)null);
-        var h = new RefundProcessedHandler(_uow.Object, NullLogger<RefundProcessedHandler>.Instance);
+        var h = new RefundProcessedHandler(_uow.Object, new VelocityCredit.Application.Payments.Services.RefundFinalizer(_uow.Object, NullLogger<VelocityCredit.Application.Payments.Services.RefundFinalizer>.Instance), NullLogger<RefundProcessedHandler>.Instance);
         var r = await h.HandleAsync(NewRecord("refund.processed"), env, p, default);
         r.Outcome.Should().Be(HandlerOutcome.Skipped);
     }

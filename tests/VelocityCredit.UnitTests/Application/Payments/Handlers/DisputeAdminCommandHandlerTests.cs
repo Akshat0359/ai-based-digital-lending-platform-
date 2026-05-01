@@ -40,7 +40,7 @@ public class DisputeAdminCommandHandlerTests
             reason: "chargeback",
             raisedAt: DateTime.UtcNow);
 
-    private static Document Doc() => new()
+    private static Document Doc(string? razorpayDocId = "doc_evidence_1") => new()
     {
         Id = Guid.NewGuid(),
         FileName = "evidence.pdf",
@@ -48,6 +48,7 @@ public class DisputeAdminCommandHandlerTests
         StoragePath = "evidence/1.pdf",
         ContentType = "application/pdf",
         FileSizeBytes = 1024,
+        RazorpayDocumentId = razorpayDocId,
     };
 
     private SubmitDisputeEvidenceCommandHandler EvidenceSut() =>
@@ -97,6 +98,48 @@ public class DisputeAdminCommandHandlerTests
             new SubmitDisputeEvidenceCommand(d.Id, doc.Id), default);
         r.IsSuccess.Should().BeFalse();
         r.Error.Should().Contain("UnderReview");
+    }
+
+    [Fact]
+    public async Task Submit_rejects_when_document_has_no_razorpay_doc_id()
+    {
+        // Phase 02 §14.4 — Razorpay rejects internal GUIDs; the document
+        // must have been mirrored into Razorpay storage first.
+        var d = OpenDispute();
+        var doc = Doc(razorpayDocId: null);
+        _disputes.Setup(r => r.GetByIdAsync(d.Id, It.IsAny<CancellationToken>())).ReturnsAsync(d);
+        _docs.Setup(r => r.GetByIdAsync(doc.Id, It.IsAny<CancellationToken>())).ReturnsAsync(doc);
+
+        var r = await EvidenceSut().Handle(
+            new SubmitDisputeEvidenceCommand(d.Id, doc.Id), default);
+        r.IsSuccess.Should().BeFalse();
+        r.Error.Should().Contain("RazorpayDocumentId");
+        d.Status.Should().Be(DisputeStatus.Open); // domain not transitioned
+        _rzp.Verify(s => s.SubmitDisputeEvidenceAsync(
+                It.IsAny<string>(), It.IsAny<DisputeEvidenceRequest>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Fact]
+    public async Task Submit_forwards_only_razorpay_doc_id_in_other_documents()
+    {
+        var d = OpenDispute();
+        var doc = Doc(razorpayDocId: "doc_abc123");
+        _disputes.Setup(r => r.GetByIdAsync(d.Id, It.IsAny<CancellationToken>())).ReturnsAsync(d);
+        _docs.Setup(r => r.GetByIdAsync(doc.Id, It.IsAny<CancellationToken>())).ReturnsAsync(doc);
+
+        var r = await EvidenceSut().Handle(
+            new SubmitDisputeEvidenceCommand(d.Id, doc.Id), default);
+
+        r.IsSuccess.Should().BeTrue();
+        _rzp.Verify(s => s.SubmitDisputeEvidenceAsync(
+                "disp_1",
+                It.Is<DisputeEvidenceRequest>(req =>
+                    req.OtherDocumentIds != null
+                    && req.OtherDocumentIds.Count == 1
+                    && req.OtherDocumentIds[0] == "doc_abc123"),
+                It.IsAny<CancellationToken>()),
+            Times.Once);
     }
 
     [Fact]

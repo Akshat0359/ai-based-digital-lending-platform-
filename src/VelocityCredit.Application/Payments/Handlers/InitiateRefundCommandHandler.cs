@@ -96,13 +96,11 @@ public class InitiateRefundCommandHandler
 
         await _unitOfWork.Refunds.AddAsync(refundEntity, cancellationToken);
 
-        await _unitOfWork.PaymentStatusHistory.AddAsync(
-            PaymentStatusHistory.Create(
-                payment.Id, payment.Status, payment.Status,
-                CurrentUser.UserId ?? "System",
-                $"Refund {result.RefundId} initiated for {refundAmount:0.00}: {request.Reason}"),
-            cancellationToken);
-
+        // The Refund aggregate itself is the audit trail for this event; we
+        // intentionally do NOT write a no-op (FromStatus == ToStatus)
+        // PaymentStatusHistory row here. PaymentStatusHistory is the audit
+        // trail for actual Payment status transitions only — a refund being
+        // initiated against a Captured payment is not a Payment transition.
         await _unitOfWork.Payments.UpdateAsync(payment, payment.RowVersion, cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 

@@ -597,6 +597,35 @@ The following items are explicitly deferred to a future settlement-focused phase
 - Reconciliation Engine 2.0 lane separation (§15.3) — the existing Phase-05 reconciliation engine is reused unchanged.
 - Polly resilience pipeline (§9.2) — `RazorpayService` still uses the default HttpClient retry semantics (none beyond TCP). HMAC verification, idempotent webhook handling, and the per-call instrumentation already deliver the safety properties the pipeline would underpin; layering Polly is a contained follow-up.
 
+### 18.6 Wave 6 — PR review hardening (✅ landed)
+
+Tightening pass on top of Wave 5 in response to PR review feedback. No new
+features; each item closes a correctness or consistency gap.
+
+| Item | File / Type | Status |
+|---|---|---|
+| Shared `IRefundFinalizer` runs the parent-payment + EMI/loan reversal so `RefundReconcileJob` matches the webhook path (closes the “processed refund leaves payment Captured” gap) | `…/Application/Payments/Services/RefundFinalizer.cs`, `…/WebhookHandlers/RefundHandlers.cs`, `…/Infrastructure/Jobs/RefundReconcileJob.cs` | ✅ |
+| `Document.RazorpayDocumentId` (nullable, unique sparse index) — dispute evidence now sends the Razorpay-issued `doc_*` id (never an internal GUID); handler fails fast with a clear error if the document was not mirrored | `…/Domain/Entities/Lending/Document.cs`, `…/Persistence/Configurations/Lending/DocumentConfiguration.cs`, `2026…_AddRazorpayDocumentIdToDocuments.cs`, `…/Payments/Handlers/DisputeAdminCommandHandlers.cs` | ✅ |
+| Closed-loan refund safety — `RefundFinalizer` no longer mutates `Loan.OutstandingPrincipal/Amount` or `Emi` fields when the loan is already `Closed`; emits a structured error log for manual reconciliation, leaving the refund row as the source of truth | `…/Application/Payments/Services/RefundFinalizer.cs` | ✅ |
+| `InitiateRefundCommandHandler` no longer writes a no-op `(FromStatus == ToStatus)` `PaymentStatusHistory` row; the `Refund` aggregate is the audit trail for refund initiation | `…/Application/Payments/Handlers/InitiateRefundCommandHandler.cs` | ✅ |
+| `AddRazorpayPlatform` is genuinely idempotent — every registration uses `TryAdd*` and per-event handlers go through `TryAddEnumerable` so a second invocation is a true no-op | `…/Infrastructure/DependencyInjection.Razorpay.cs` | ✅ |
+| Razorpay typed-HttpClient now resolves `IOptionsMonitor<RazorpayOptions>.CurrentValue` per request, so `KeyId` / `KeySecret` rotation is picked up without a process restart | `…/Infrastructure/DependencyInjection.Razorpay.cs` | ✅ |
+
+#### New tests (this wave)
+
+- `RefundFinalizerTests` — 6 cases:
+  1. partial refund marks payment `PartiallyRefunded`,
+  2. full refund marks payment `Refunded`,
+  3. EMI / AutoDebit full refund reverses EMI to `Due` and credits loan outstanding,
+  4. **closed-loan branch — EMI and loan are NOT mutated** (regression guard for the inconsistent-state bug),
+  5. parent payment missing → returns `false`,
+  6. caller passing a non-`Processed` refund throws.
+- `DisputeAdminCommandHandlerTests` — +2 cases:
+  1. evidence document with no `RazorpayDocumentId` is rejected before the Razorpay call,
+  2. `OtherDocumentIds` payload contains exactly the Razorpay `doc_*` id (not the internal GUID).
+
+Total unit-test count: **2,504 passing** (1 skipped).
+
 ---
 
 > Continue to [03-API_AND_FRONTEND.md](03-API_AND_FRONTEND.md) for the API endpoints, DTO contracts, borrower-app screens, admin-app screens, JS interop, and end-to-end sequence diagrams.
