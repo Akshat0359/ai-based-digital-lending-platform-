@@ -1,4 +1,5 @@
 using VelocityCredit.Application.Abstractions.Models;
+using VelocityCredit.Domain.Enums;
 
 namespace VelocityCredit.Application.Abstractions;
 
@@ -7,6 +8,13 @@ namespace VelocityCredit.Application.Abstractions;
 /// </summary>
 public interface IRazorpayService
 {
+    /// <summary>
+    /// The operating mode (Mock | Sandbox | Live). Surfaced so upstream services
+    /// can shape behaviour (e.g. log redaction, IP allow-list enforcement) without
+    /// re-resolving <c>IOptions&lt;RazorpayOptions&gt;</c>. See Phase 02 §9.1.
+    /// </summary>
+    RazorpayMode Mode { get; }
+
     /// <summary>
     /// The Razorpay public <c>key_id</c>, surfaced to the client so the browser
     /// checkout script can be initialised. Configured via <c>Razorpay:KeyId</c>.
@@ -61,9 +69,46 @@ public interface IRazorpayService
 
     Task CancelSubscriptionAsync(string subscriptionId, CancellationToken ct = default);
 
+    /// <summary>
+    /// Pauses an active Razorpay subscription. Calls <c>POST /v1/subscriptions/{id}/pause</c>.
+    /// Phase 02 §11.9.
+    /// </summary>
+    Task PauseSubscriptionAsync(string subscriptionId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Resumes a paused Razorpay subscription. Calls <c>POST /v1/subscriptions/{id}/resume</c>.
+    /// Phase 02 §11.9.
+    /// </summary>
+    Task ResumeSubscriptionAsync(string subscriptionId, CancellationToken ct = default);
+
     Task<RazorpayRefundResult> CreateRefundAsync(
         string razorpayPaymentId,
         decimal? amountInRupees,
         string reason,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// Fetches the latest state of a refund from Razorpay. Used by
+    /// <c>RefundReconcileJob</c> as a defence-in-depth fallback for missed
+    /// <c>refund.processed</c> webhooks. Phase 02 §13.3.
+    /// </summary>
+    Task<RazorpayRefundDetail> GetRefundDetailAsync(
+        string razorpayRefundId,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// Fetches the merchant's current Razorpay balance (rupees). Used by the
+    /// pre-disbursement balance check and the daily balance-snapshot job.
+    /// Phase 02 §9.1, §16.1, §16.2.
+    /// </summary>
+    Task<RazorpayBalanceSnapshot> GetMerchantBalanceAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// Submits dispute evidence to Razorpay via <c>PUT /v1/disputes/{id}/contest</c>.
+    /// Phase 02 §14.4.
+    /// </summary>
+    Task SubmitDisputeEvidenceAsync(
+        string razorpayDisputeId,
+        DisputeEvidenceRequest request,
         CancellationToken ct = default);
 }

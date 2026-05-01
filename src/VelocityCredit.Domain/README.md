@@ -22,6 +22,10 @@ The Domain layer is responsible for:
 
 ## Recent updates
 
+- `Document` now carries a nullable `RazorpayDocumentId` (format `doc_*`)
+  for documents that have been mirrored into Razorpay storage. It is
+  required before the document can be referenced as evidence for a Razorpay
+  dispute contest.
 - `FinancialStatementGenerator` now excludes both legacy `Transfer` and taxonomy `Transfer (Inter-Account)` categories from analytics aggregates to prevent transfer inflation in income/expense metrics.
 
 ## 🏗️ Architecture Principle

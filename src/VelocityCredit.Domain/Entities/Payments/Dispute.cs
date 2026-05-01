@@ -105,10 +105,14 @@ public class Dispute : BaseEntity
         Status = DisputeStatus.UnderReview;
     }
 
-    /// <summary>Transitions <see cref="DisputeStatus.UnderReview"/> → <see cref="DisputeStatus.Won"/>.</summary>
+    /// <summary>
+    /// Transitions <see cref="DisputeStatus.Open"/> or <see cref="DisputeStatus.UnderReview"/>
+    /// → <see cref="DisputeStatus.Won"/>. The Open path covers low-value or
+    /// no-evidence-required disputes Razorpay decides in our favour automatically.
+    /// </summary>
     public void MarkWon(string? resolution, DateTime resolvedAt)
     {
-        if (Status != DisputeStatus.UnderReview)
+        if (Status is not (DisputeStatus.UnderReview or DisputeStatus.Open))
             throw new InvalidOperationException(
                 $"Cannot mark dispute as Won from status '{Status}'.");
 
@@ -117,10 +121,13 @@ public class Dispute : BaseEntity
         ResolvedAt = resolvedAt;
     }
 
-    /// <summary>Transitions <see cref="DisputeStatus.UnderReview"/> → <see cref="DisputeStatus.Lost"/>.</summary>
+    /// <summary>
+    /// Transitions <see cref="DisputeStatus.Open"/> or <see cref="DisputeStatus.UnderReview"/>
+    /// → <see cref="DisputeStatus.Lost"/>.
+    /// </summary>
     public void MarkLost(string? resolution, DateTime resolvedAt)
     {
-        if (Status != DisputeStatus.UnderReview)
+        if (Status is not (DisputeStatus.UnderReview or DisputeStatus.Open))
             throw new InvalidOperationException(
                 $"Cannot mark dispute as Lost from status '{Status}'.");
 

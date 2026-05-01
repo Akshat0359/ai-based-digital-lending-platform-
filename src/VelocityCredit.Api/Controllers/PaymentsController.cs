@@ -96,7 +96,10 @@ public partial class PaymentsController : ControllerBase
 
         LogProcessingWebhook();
 
-        var command = new ProcessWebhookCommand(rawBody, signature);
+        var command = new ProcessWebhookCommand(
+            rawBody,
+            signature,
+            HttpContext.Connection.RemoteIpAddress?.ToString());
         var result = await _mediator.Send(command, cancellationToken);
 
         if (result.IsFailure)

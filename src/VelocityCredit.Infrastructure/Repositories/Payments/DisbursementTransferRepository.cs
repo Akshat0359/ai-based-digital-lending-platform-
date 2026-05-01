@@ -16,6 +16,14 @@ public class DisbursementTransferRepository : BaseRepository<DisbursementTransfe
     public async Task<DisbursementTransfer?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
         await DbSet.FirstOrDefaultAsync(t => t.Id == id, cancellationToken);
 
+    public async Task<DisbursementTransfer?> GetByRazorpayTransferIdAsync(
+        string razorpayTransferId, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(razorpayTransferId);
+        return await DbSet.FirstOrDefaultAsync(
+            t => t.RazorpayTransferId == razorpayTransferId, cancellationToken);
+    }
+
     public async Task<IEnumerable<DisbursementTransfer>> GetPendingTransfersAsync(CancellationToken cancellationToken = default) =>
         await DbSet
             .Where(t => t.Status == DisbursementStatus.Processing)

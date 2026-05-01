@@ -96,12 +96,28 @@ public class ApplicationDbContext : DbContext
     public DbSet<DashboardSnapshot> DashboardSnapshots => Set<DashboardSnapshot>();
     public DbSet<AdminNotificationPreference> AdminNotificationPreferences => Set<AdminNotificationPreference>();
 
+    // Razorpay webhook audit log — Phase 02 (Razorpay Completion)
+    public DbSet<WebhookEvent> WebhookEvents => Set<WebhookEvent>();
+
+    // Phase 02 §16.1 — merchant funding ledger driving WS-8 pre-disbursement checks.
+    public DbSet<MerchantFundingLedger> MerchantFundingLedger => Set<MerchantFundingLedger>();
+
+    // Phase 02 Wave 3 — first-class refund + dispute aggregates.
+    public DbSet<Refund> Refunds => Set<Refund>();
+    public DbSet<Dispute> Disputes => Set<Dispute>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
 
         // Scan & apply IEntityTypeConfiguration<T> from this assembly
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(ApplicationDbContext).Assembly);
+
+        // Phase 02 Wave 3 — Refund and Dispute now have proper EF
+        // configurations under Persistence/Configurations/Payments/. The
+        // temporary Ignore<>() shim from Wave 1 has been removed; the
+        // Refunds/Disputes tables are created by the
+        // AddRazorpayRefundsAndDisputes migration.
 
         // Global query filter for soft delete on all entities implementing ISoftDeletable
         foreach (var entityType in modelBuilder.Model.GetEntityTypes())

@@ -21,6 +21,25 @@ The Application layer is responsible for:
 
 ## Recent updates
 
+- **Razorpay refund reconciliation** — `IRefundFinalizer`
+  (`Payments/Services/RefundFinalizer.cs`) is now the single entry point for
+  applying a `Processed` refund's effects: parent `Payment.RegisterRefund`,
+  EMI rollback to `Due`, and loan outstanding credit. Both the
+  `refund.processed` webhook handler and the `RefundReconcileJob` safety net
+  call it, so a missed webhook can no longer leave the payment `Captured`
+  while the refund is settled. When the parent loan is already `Closed`, the
+  finaliser deliberately does **not** mutate the loan / EMI (which would
+  produce a Closed loan with `OutstandingPrincipal > 0`); instead it logs an
+  error so ops can reconcile manually.
+- **Dispute evidence — Razorpay document IDs** —
+  `SubmitDisputeEvidenceCommandHandler` now sends only the `doc_*` id stored
+  on `Document.RazorpayDocumentId`. Submissions for a document that hasn't
+  been mirrored into Razorpay storage are rejected before the outbound call,
+  with a clear actionable error message.
+- **Refund initiation audit trail** — `InitiateRefundCommandHandler` no
+  longer writes a no-op `(FromStatus == ToStatus)` `PaymentStatusHistory`
+  row; the `Refund` aggregate is the audit trail for refund initiation, and
+  `PaymentStatusHistory` is reserved for true `Payment` status transitions.
 - `RunBureauCheckCommandHandler` now acquires an `IBureauCheckLock` per
   borrower before any provider call and re-checks the validity cache
   inside the lock, so two concurrent refreshes for the same borrower

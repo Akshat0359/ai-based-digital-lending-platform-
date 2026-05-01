@@ -33,16 +33,19 @@ public class InitiateDisbursementCommandHandler
 {
     private readonly IUnitOfWork _unitOfWork;
     private readonly IRazorpayService _razorpay;
+    private readonly IDisbursementBalanceGuard _balanceGuard;
 
     public InitiateDisbursementCommandHandler(
         IUnitOfWork unitOfWork,
         IRazorpayService razorpay,
+        IDisbursementBalanceGuard balanceGuard,
         ICurrentUser currentUser,
         ILogger<InitiateDisbursementCommandHandler> logger)
         : base(currentUser, logger)
     {
         _unitOfWork = unitOfWork;
         _razorpay = razorpay;
+        _balanceGuard = balanceGuard;
     }
 
     public async Task<Result<DisbursementTransferDto>> Handle(
@@ -58,6 +61,22 @@ public class InitiateDisbursementCommandHandler
         if (loan.Status != LoanStatus.PendingDisbursement)
             return Result<DisbursementTransferDto>.Failure(
                 $"Only loans in PendingDisbursement can be disbursed (current status: {loan.Status}).");
+
+        // Phase 02 §16.2 — pre-disbursement balance check (before any DB mutation
+        // or Razorpay API call). Refuses up-front when the merchant balance is
+        // below disbursedAmount + safetyBuffer, surfacing a clear admin-friendly
+        // message so the operator can top up.
+        var balance = await _balanceGuard.CheckAsync(loan.DisbursedAmount, cancellationToken);
+        if (!balance.IsSufficient)
+        {
+            Logger.LogWarning(
+                "Disbursement for loan {LoanId} blocked — insufficient Razorpay balance " +
+                "({Balance:0.00} {Currency} < required {Required:0.00})",
+                loan.Id, balance.CurrentBalance, balance.Currency, balance.RequiredBalance);
+            return Result<DisbursementTransferDto>.Failure(
+                $"Insufficient Razorpay balance — top-up required " +
+                $"(balance ₹{balance.CurrentBalance:0.00}, required ₹{balance.RequiredBalance:0.00}).");
+        }
 
         // Discover existing transfer (AsNoTracking) so we can decide new vs retry vs short-circuit.
         var snapshot = await _unitOfWork.DisbursementTransfers.GetByLoanIdAsync(
@@ -129,7 +148,7 @@ public class InitiateDisbursementCommandHandler
                 request.BeneficiaryIfsc,
                 request.BeneficiaryName,
                 loan.DisbursedAmount,
-                referenceId: $"VCD-{loan.Id}",
+                referenceId: transfer.BuildReferenceId(),
                 cancellationToken);
         }
         catch (Exception ex)

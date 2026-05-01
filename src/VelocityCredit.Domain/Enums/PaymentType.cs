@@ -14,4 +14,11 @@ public enum PaymentType
 
     /// <summary>Refund to borrower.</summary>
     Refund = 3,
+
+    /// <summary>
+    /// Auto-debited EMI collected via Razorpay Subscriptions <c>subscription.charged</c>
+    /// webhook. Distinguishes recurring-charge payments from one-time EMI payments
+    /// so the admin Reconciliation screen and analytics can lane them separately.
+    /// </summary>
+    AutoDebit = 4,
 }

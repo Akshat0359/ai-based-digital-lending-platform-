@@ -125,3 +125,39 @@ public sealed class AutoDebitSetupDto
     public string SubscriptionId { get; init; } = string.Empty;
     public string AuthorizationUrl { get; init; } = string.Empty;
 }
+
+/// <summary>
+/// Summary row for the admin Webhook Inbox list. Phase 02 §10.5.
+/// </summary>
+public sealed class WebhookEventSummaryDto
+{
+    public Guid Id { get; init; }
+    public string RazorpayEventId { get; init; } = string.Empty;
+    public string EventType { get; init; } = string.Empty;
+    public WebhookEventStatus Status { get; init; }
+    public DateTime ReceivedAt { get; init; }
+    public DateTime? ProcessedAt { get; init; }
+    public int AttemptCount { get; init; }
+    public string? RelatedEntityType { get; init; }
+    public Guid? RelatedEntityId { get; init; }
+}
+
+/// <summary>
+/// Full webhook event detail including the verified raw body. Phase 02 §10.5.
+/// </summary>
+public sealed class WebhookEventDetailDto
+{
+    public Guid Id { get; init; }
+    public string RazorpayEventId { get; init; } = string.Empty;
+    public string EventType { get; init; } = string.Empty;
+    public string? AccountId { get; init; }
+    public string RawBody { get; init; } = string.Empty;
+    public string Signature { get; init; } = string.Empty;
+    public WebhookEventStatus Status { get; init; }
+    public DateTime ReceivedAt { get; init; }
+    public DateTime? ProcessedAt { get; init; }
+    public int AttemptCount { get; init; }
+    public string? LastError { get; init; }
+    public string? RelatedEntityType { get; init; }
+    public Guid? RelatedEntityId { get; init; }
+}

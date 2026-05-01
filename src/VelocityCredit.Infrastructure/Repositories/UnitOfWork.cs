@@ -54,6 +54,8 @@ public class UnitOfWork : IUnitOfWork
     private IPaymentStatusHistoryRepository? _paymentStatusHistoryRepository;
     private IDisbursementTransferRepository? _disbursementTransferRepository;
     private IAutoDebitMandateRepository? _autoDebitMandateRepository;
+    private IRefundRepository? _refundRepository;
+    private IDisputeRepository? _disputeRepository;
     private ITransactionLogRepository? _transactionLogRepository;
     private ITransactionRecordRepository? _transactionRecordRepository;
     private IFinancialStatementRepository? _financialStatementRepository;
@@ -72,6 +74,10 @@ public class UnitOfWork : IUnitOfWork
     private IReconciliationItemRepository? _reconciliationItemRepository;
     private IDashboardSnapshotRepository? _dashboardSnapshotRepository;
     private IAdminNotificationPreferenceRepository? _adminNotificationPreferenceRepository;
+
+    // Razorpay-completion repositories (lazy-initialized)
+    private IWebhookEventRepository? _webhookEventRepository;
+    private IMerchantFundingLedgerRepository? _merchantFundingLedgerRepository;
 
     public UnitOfWork(
         ApplicationDbContext context,
@@ -149,6 +155,12 @@ public class UnitOfWork : IUnitOfWork
     public IAutoDebitMandateRepository AutoDebitMandates =>
         _autoDebitMandateRepository ??= new AutoDebitMandateRepository(_context);
 
+    public IRefundRepository Refunds =>
+        _refundRepository ??= new RefundRepository(_context);
+
+    public IDisputeRepository Disputes =>
+        _disputeRepository ??= new DisputeRepository(_context);
+
     public ITransactionLogRepository TransactionLogs =>
         _transactionLogRepository ??= new TransactionLogRepository(_context);
 
@@ -194,6 +206,14 @@ public class UnitOfWork : IUnitOfWork
 
     public IAdminNotificationPreferenceRepository AdminNotificationPreferences =>
         _adminNotificationPreferenceRepository ??= new AdminNotificationPreferenceRepository(_context);
+
+    // ── Razorpay Completion (Phase 02) Properties ─────────────────────────────
+
+    public IWebhookEventRepository WebhookEvents =>
+        _webhookEventRepository ??= new WebhookEventRepository(_context);
+
+    public IMerchantFundingLedgerRepository MerchantFundingLedger =>
+        _merchantFundingLedgerRepository ??= new MerchantFundingLedgerRepository(_context);
 
     // ── Transaction & Persistence ─────────────────────────────────────────────
 

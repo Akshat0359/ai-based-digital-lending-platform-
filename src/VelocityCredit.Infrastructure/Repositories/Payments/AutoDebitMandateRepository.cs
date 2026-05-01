@@ -18,6 +18,15 @@ public class AutoDebitMandateRepository : BaseRepository<AutoDebitMandate>, IAut
             m => m.LoanId == loanId && m.Status == MandateStatus.Active,
             cancellationToken);
 
+    public async Task<AutoDebitMandate?> GetByRazorpaySubscriptionIdAsync(
+        string razorpaySubscriptionId, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(razorpaySubscriptionId);
+        return await DbSet.FirstOrDefaultAsync(
+            m => m.RazorpaySubscriptionId == razorpaySubscriptionId,
+            cancellationToken);
+    }
+
     public async Task<AutoDebitMandate?> GetLatestByLoanIdAsync(Guid loanId, CancellationToken cancellationToken = default) =>
         await DbSet.AsNoTracking()
             .Where(m => m.LoanId == loanId)
@@ -26,6 +35,13 @@ public class AutoDebitMandateRepository : BaseRepository<AutoDebitMandate>, IAut
 
     public async Task<AutoDebitMandate?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
         await DbSet.FirstOrDefaultAsync(m => m.Id == id, cancellationToken);
+
+    public async Task<IReadOnlyList<AutoDebitMandate>> GetStuckCreatedOlderThanAsync(
+        DateTime threshold, CancellationToken cancellationToken = default) =>
+        await DbSet
+            .Where(m => m.Status == VelocityCredit.Domain.Enums.MandateStatus.Created
+                && m.CreatedAtUtc < threshold)
+            .ToListAsync(cancellationToken);
 
     public Task<AutoDebitMandate> AddAsync(AutoDebitMandate mandate, CancellationToken cancellationToken = default)
     {

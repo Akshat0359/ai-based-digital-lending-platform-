@@ -58,6 +58,15 @@ public class RazorpayOptions
     /// </summary>
     public bool EnableDisbursementPollingFallback { get; set; } = true;
 
+    /// <summary>
+    /// Phase 02 §16.2 — minimum buffer (in rupees) to retain in the merchant
+    /// balance after a disbursement attempt. The pre-disbursement balance check
+    /// in <see cref="VelocityCredit.Application.Payments.Handlers.InitiateDisbursementCommandHandler"/>
+    /// rejects a transfer when <c>balance &lt; loan.DisbursedAmount + this buffer</c>.
+    /// Default ₹10,000 keeps overhead for fees and concurrent transfers.
+    /// </summary>
+    public decimal DisbursementSafetyBufferRupees { get; set; } = 10_000m;
+
     /// <summary>Razorpay-specific reconciliation sub-options.</summary>
     public RazorpayReconciliationOptions Reconciliation { get; set; } = new();
 }

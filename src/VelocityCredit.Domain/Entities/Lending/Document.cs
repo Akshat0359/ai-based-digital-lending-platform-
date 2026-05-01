@@ -32,6 +32,15 @@ public class Document : BaseEntity
     public DateTime? VerifiedAt { get; set; }
     public string? RejectionReason { get; set; }
 
+    // ── External Mirroring ────────────────────────────────────────────────────
+    /// <summary>
+    /// Razorpay document identifier (format <c>doc_xxx</c>) returned when the
+    /// document is mirrored into Razorpay storage via the documents API.
+    /// Required before the document can be referenced in dispute-evidence
+    /// submissions (Phase 02 §14.4): the contest API rejects internal GUIDs.
+    /// </summary>
+    public string? RazorpayDocumentId { get; set; }
+
     // ── Domain Methods ────────────────────────────────────────────────────────
 
     /// <summary>Marks the document as verified by an admin.</summary>

@@ -87,6 +87,12 @@ public interface IUnitOfWork : IDisposable
     /// <summary>Gets the auto-debit mandate repository.</summary>
     IAutoDebitMandateRepository AutoDebitMandates { get; }
 
+    /// <summary>Gets the refund repository (Phase 02 §17.1).</summary>
+    IRefundRepository Refunds { get; }
+
+    /// <summary>Gets the dispute repository (Phase 02 §17.1).</summary>
+    IDisputeRepository Disputes { get; }
+
     // ── Phase 3: Analytics ────────────────────────────────────────────────────
 
     /// <summary>Gets the transaction log repository.</summary>
@@ -136,6 +142,12 @@ public interface IUnitOfWork : IDisposable
 
     /// <summary>Gets the admin notification preference repository.</summary>
     IAdminNotificationPreferenceRepository AdminNotificationPreferences { get; }
+
+    /// <summary>Gets the inbound Razorpay webhook audit-log repository (Phase 02 §10.1).</summary>
+    IWebhookEventRepository WebhookEvents { get; }
+
+    /// <summary>Gets the merchant funding ledger repository (Phase 02 §16.1).</summary>
+    IMerchantFundingLedgerRepository MerchantFundingLedger { get; }
 
     // ── Transaction & Persistence ─────────────────────────────────────────────
 

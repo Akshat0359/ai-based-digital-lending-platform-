@@ -31,3 +31,30 @@ public record GetAutoDebitStatusQuery(Guid LoanId) : IRequest<Result<AutoDebitMa
 
 /// <summary>Returns a payment receipt suitable for PDF generation.</summary>
 public record GetPaymentReceiptQuery(Guid PaymentId) : IRequest<Result<PaymentReceiptDto>>;
+
+/// <summary>
+/// Paged list of inbound Razorpay webhook envelopes for the admin Webhook Inbox.
+/// Phase 02 §10.5.
+/// </summary>
+public record ListWebhookEventsQuery(
+    WebhookEventStatus? Status,
+    string? EventType,
+    DateTime? ReceivedFrom,
+    DateTime? ReceivedTo,
+    int PageNumber,
+    int PageSize
+) : IRequest<Result<PagedWebhookEventResult>>;
+
+/// <summary>Paged result set for the admin Webhook Inbox.</summary>
+public record PagedWebhookEventResult(
+    IReadOnlyList<WebhookEventSummaryDto> Items,
+    int TotalCount,
+    int PageNumber,
+    int PageSize);
+
+/// <summary>
+/// Full detail for a single webhook event including the verified raw body.
+/// Phase 02 §10.5.
+/// </summary>
+public record GetWebhookEventDetailQuery(Guid WebhookEventId)
+    : IRequest<Result<WebhookEventDetailDto>>;

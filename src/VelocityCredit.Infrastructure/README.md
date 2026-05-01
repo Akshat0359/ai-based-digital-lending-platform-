@@ -19,6 +19,26 @@ The Infrastructure layer is responsible for:
 - **External Services**: Time providers, HTTP context access, and other infrastructure concerns
 - **AI/ML Services**: ONNX Runtime model inference, feature mapping, and Semantic Kernel chatbot
 
+## Recent updates
+
+- **Razorpay platform DI is now genuinely idempotent** — `AddRazorpayPlatform`
+  uses `TryAdd*` for every singleton/scoped registration and
+  `TryAddEnumerable` for the auto-discovered `IWebhookEventHandler` set, so
+  calling it twice cannot produce duplicate handlers behind
+  `IEnumerable<IWebhookEventHandler>`.
+- **Razorpay credential rotation without restart** — the typed `Razorpay`
+  `HttpClient` factory now reads `IOptionsMonitor<RazorpayOptions>.CurrentValue`
+  per request, so changes to `Razorpay:KeyId` / `Razorpay:KeySecret` are
+  picked up by the next constructed client without a process restart.
+- **`RefundReconcileJob` now applies the full refund-side reconciliation** —
+  when the job promotes a stale refund to `Processed`, it invokes the same
+  `IRefundFinalizer` the `refund.processed` webhook uses, so the parent
+  payment status, EMI, and loan outstanding all converge correctly even
+  when the webhook never arrived.
+- **`Document.RazorpayDocumentId`** — new nullable column with a unique
+  filtered index (migration `AddRazorpayDocumentIdToDocuments`). Holds the
+  Razorpay-issued `doc_*` id used by the dispute-evidence contest API.
+
 ## 🏗️ Architecture Principle
 
 > **Dependency Inversion**: This layer **implements** abstractions defined in `VelocityCredit.Application`. The Application layer depends on interfaces, and Infrastructure provides the concrete implementations.
