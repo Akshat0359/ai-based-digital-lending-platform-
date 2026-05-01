@@ -22,6 +22,18 @@ public interface IRefundRepository
     /// </summary>
     Task<IReadOnlyList<Refund>> GetPendingOlderThanAsync(DateTime threshold, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Returns a paginated slice of refunds for the admin refunds list.
+    /// Phase 03 §20.2 (A6).
+    /// </summary>
+    Task<(IReadOnlyList<Refund> Items, int TotalCount)> ListAsync(
+        RefundStatus? status,
+        DateTime? initiatedFrom,
+        DateTime? initiatedTo,
+        int pageNumber,
+        int pageSize,
+        CancellationToken cancellationToken = default);
+
     Task<Refund> AddAsync(Refund refund, CancellationToken cancellationToken = default);
     Task UpdateAsync(Refund refund, byte[] originalRowVersion, CancellationToken cancellationToken = default);
 }

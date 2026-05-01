@@ -192,6 +192,26 @@ public sealed class MockRazorpayService : IRazorpayService
         return Task.CompletedTask;
     }
 
+    public Task<RazorpaySubscriptionResult> GetSubscriptionAsync(
+        string subscriptionId, CancellationToken ct = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(subscriptionId);
+
+        if (_subscriptions.TryGetValue(subscriptionId, out var existing))
+            return Task.FromResult(existing);
+
+        // Synthesise a stable response so flows that recover after an in-process
+        // restart (e.g. integration tests that exercise resume-setup before
+        // creating the subscription in the same process) still see a usable
+        // hosted URL.
+        var fabricated = new RazorpaySubscriptionResult(
+            SubscriptionId: subscriptionId,
+            CustomerId: string.Empty,
+            Status: "created",
+            ShortUrl: $"https://rzp.mock/sub/{subscriptionId}");
+        return Task.FromResult(fabricated);
+    }
+
     public Task PauseSubscriptionAsync(string subscriptionId, CancellationToken ct = default)
     {
         _logger.LogDebug("Mock pause subscription {SubscriptionId}", subscriptionId);

@@ -304,6 +304,127 @@ public partial class PaymentsController : ControllerBase
         return Ok(ApiResponse<bool>.Ok(true, "Auto-debit mandate cancelled"));
     }
 
+    /// <summary>
+    /// Re-fetches the Razorpay hosted authorisation URL for an in-flight
+    /// auto-debit setup so the borrower can resume an abandoned flow without
+    /// creating a duplicate Razorpay subscription. Phase 03 §22.2 (B2).
+    /// </summary>
+    /// <response code="200">Existing setup URL returned.</response>
+    /// <response code="400">No in-flight setup, or business-rule failure.</response>
+    [HttpPost("auto-debit/{loanId:guid}/resume-setup")]
+    [ProducesResponseType(typeof(ApiResponse<AutoDebitSetupDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> ResumeAutoDebitSetup(Guid loanId, CancellationToken cancellationToken)
+    {
+        LogResumingAutoDebitSetup(loanId);
+        var result = await _mediator.Send(new ResumeAutoDebitSetupCommand(loanId), cancellationToken);
+        return ToActionResult(result, "Auto-debit setup resumed");
+    }
+
+    /// <summary>
+    /// Pauses an active auto-debit mandate (borrower-initiated). Phase 03 §22.2 (B3).
+    /// </summary>
+    [HttpPost("auto-debit/{mandateId:guid}/pause")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> PauseAutoDebit(
+        Guid mandateId,
+        [FromBody] PauseAutoDebitRequest? request,
+        CancellationToken cancellationToken)
+    {
+        LogPausingAutoDebit(mandateId);
+        var result = await _mediator.Send(
+            new PauseAutoDebitCommand(mandateId, request?.Reason), cancellationToken);
+
+        if (result.IsFailure)
+        {
+            if (result.Error!.Contains("not found", StringComparison.OrdinalIgnoreCase))
+                return NotFound(ApiResponse<object>.Fail(result.Error!));
+            return BadRequest(ApiResponse<object>.Fail(result.Error!));
+        }
+
+        return Ok(ApiResponse<bool>.Ok(true, "Auto-debit mandate paused"));
+    }
+
+    /// <summary>
+    /// Resumes a paused auto-debit mandate (borrower-initiated). Phase 03 §22.2 (B4).
+    /// </summary>
+    [HttpPost("auto-debit/{mandateId:guid}/resume")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> ResumeAutoDebit(
+        Guid mandateId,
+        CancellationToken cancellationToken)
+    {
+        LogResumingAutoDebit(mandateId);
+        var result = await _mediator.Send(new ResumeAutoDebitCommand(mandateId), cancellationToken);
+
+        if (result.IsFailure)
+        {
+            if (result.Error!.Contains("not found", StringComparison.OrdinalIgnoreCase))
+                return NotFound(ApiResponse<object>.Fail(result.Error!));
+            return BadRequest(ApiResponse<object>.Fail(result.Error!));
+        }
+
+        return Ok(ApiResponse<bool>.Ok(true, "Auto-debit mandate resumed"));
+    }
+
+    /// <summary>
+    /// Returns the paginated auto-debit charge history for a loan. Phase 03 §22.3 (B5).
+    /// </summary>
+    [HttpGet("auto-debit/{loanId:guid}/charges")]
+    [ProducesResponseType(typeof(ApiResponse<PagedResult<AutoDebitChargeDto>>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetAutoDebitCharges(
+        Guid loanId,
+        [FromQuery] int pageNumber = 1,
+        [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await _mediator.Send(
+            new GetAutoDebitChargesQuery(loanId, pageNumber, pageSize), cancellationToken);
+
+        if (result.IsFailure)
+        {
+            if (result.Error!.Contains("not found", StringComparison.OrdinalIgnoreCase))
+                return NotFound(ApiResponse<object>.Fail(result.Error!));
+            return BadRequest(ApiResponse<object>.Fail(result.Error!));
+        }
+
+        var paged = new PagedResult<AutoDebitChargeDto>
+        {
+            Items = result.Value!.Items.ToList(),
+            TotalCount = result.Value!.TotalCount,
+            PageNumber = result.Value!.PageNumber,
+            PageSize = result.Value!.PageSize,
+        };
+        return Ok(ApiResponse<PagedResult<AutoDebitChargeDto>>.Ok(paged, "Auto-debit charges"));
+    }
+
+    /// <summary>
+    /// Returns the refund history for a payment. Phase 03 §22.5 (B6).
+    /// </summary>
+    [HttpGet("{paymentId:guid}/refunds")]
+    [ProducesResponseType(typeof(ApiResponse<List<RefundDto>>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetPaymentRefunds(Guid paymentId, CancellationToken cancellationToken)
+    {
+        var result = await _mediator.Send(new GetPaymentRefundsQuery(paymentId), cancellationToken);
+
+        if (result.IsFailure)
+        {
+            if (result.Error!.Contains("not found", StringComparison.OrdinalIgnoreCase))
+                return NotFound(ApiResponse<object>.Fail(result.Error!));
+            return BadRequest(ApiResponse<object>.Fail(result.Error!));
+        }
+
+        return Ok(ApiResponse<List<RefundDto>>.Ok(result.Value!.ToList(), "Refunds"));
+    }
+
     #region Helpers
 
     private IActionResult ToActionResult<T>(Result<T> result, string successMessage)
@@ -368,6 +489,18 @@ public partial class PaymentsController : ControllerBase
     [LoggerMessage(Level = LogLevel.Information,
         Message = "Cancelling auto-debit mandate {MandateId}")]
     private partial void LogCancellingAutoDebit(Guid mandateId);
+
+    [LoggerMessage(Level = LogLevel.Information,
+        Message = "Resuming auto-debit setup for loan {LoanId}")]
+    private partial void LogResumingAutoDebitSetup(Guid loanId);
+
+    [LoggerMessage(Level = LogLevel.Information,
+        Message = "Pausing auto-debit mandate {MandateId}")]
+    private partial void LogPausingAutoDebit(Guid mandateId);
+
+    [LoggerMessage(Level = LogLevel.Information,
+        Message = "Resuming auto-debit mandate {MandateId}")]
+    private partial void LogResumingAutoDebit(Guid mandateId);
 
     #endregion
 }

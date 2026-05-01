@@ -65,6 +65,10 @@ public static partial class AdminAuthorizationPolicyExtensions
 
         // Configure audit log policies
         ConfigureAuditLogPolicies(options);
+
+        // Configure Phase 03 (Razorpay completion) policies — webhook inbox,
+        // disputes, funding ledger, diagnostics.
+        ConfigureRazorpayCompletionPolicies(options);
     }
 
     /// <summary>

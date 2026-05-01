@@ -132,3 +132,26 @@ public record MarkWebhookEventResolvedCommand(
     Guid WebhookEventId,
     string Note
 ) : IRequest<Result>;
+
+/// <summary>
+/// Re-fetches the Razorpay hosted authorisation URL for an in-flight auto-debit
+/// mandate (status <c>Created</c> or <c>Authenticated</c>) without creating a
+/// new Razorpay subscription. Drives the "Resume setup" button on
+/// <c>AutoDebitSetup.razor</c>. Phase 03 §22.2 (B2).
+/// </summary>
+public record ResumeAutoDebitSetupCommand(
+    Guid LoanId
+) : IRequest<Result<AutoDebitSetupDto>>;
+
+/// <summary>
+/// Records a manual top-up entry on the merchant funding ledger (admin
+/// flow — operator confirms the wire/UPI top-up arrived in the Razorpay
+/// account). Phase 03 §20.2 (A13), §23.5.
+/// </summary>
+public record RecordFundingTopUpCommand(
+    DateTime OccurredAt,
+    decimal Amount,
+    string Source,
+    string? ReferenceId,
+    string? Notes
+) : IRequest<Result<FundingLedgerEntryDto>>, ITransactionalCommand;

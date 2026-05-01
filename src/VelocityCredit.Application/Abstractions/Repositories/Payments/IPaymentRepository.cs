@@ -23,6 +23,19 @@ public interface IPaymentRepository
         Guid loanId, int pageNumber, int pageSize,
         CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Paginated payments for a loan filtered by <see cref="PaymentType"/> — used
+    /// by the borrower auto-debit charges history (Phase 03 §22.3, B5). Items are
+    /// returned newest-first by <c>CapturedAt</c> (falling back to
+    /// <c>InitiatedAt</c> when not yet captured).
+    /// </summary>
+    Task<(IReadOnlyList<Payment> Items, int TotalCount)> GetByLoanIdAndTypeAsync(
+        Guid loanId,
+        PaymentType paymentType,
+        int pageNumber,
+        int pageSize,
+        CancellationToken cancellationToken = default);
+
     Task<Payment> AddAsync(Payment payment, CancellationToken cancellationToken = default);
     Task UpdateAsync(Payment payment, byte[] originalRowVersion, CancellationToken cancellationToken = default);
 
