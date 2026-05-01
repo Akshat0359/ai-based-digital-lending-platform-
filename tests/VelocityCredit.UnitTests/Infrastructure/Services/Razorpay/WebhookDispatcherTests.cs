@@ -294,6 +294,97 @@ public class WebhookDispatcherTests : IDisposable
         WebhookDispatcher.TryMatchCidr("::1/128", "1.2.3.4").Should().BeFalse();
     }
 
+    // ── RetryAsync (Phase 02 §10.5) ──────────────────────────────────────────
+
+    [Fact]
+    public async Task Retry_returns_failure_for_unknown_id()
+    {
+        var d = Build();
+        var r = await d.RetryAsync(Guid.NewGuid(), default);
+        r.IsFailure.Should().BeTrue();
+        r.Error.Should().Contain("not found");
+    }
+
+    [Fact]
+    public async Task Retry_rejects_when_event_is_not_failed()
+    {
+        var record = WebhookEvent.Receive("e1", "payment.captured", null, Body("e1", "payment.captured"), "sig", _time.UtcNow);
+        await _db.WebhookEvents.AddAsync(record);
+        await _db.SaveChangesAsync();
+
+        var d = Build();
+        var r = await d.RetryAsync(record.Id, default);
+        r.IsFailure.Should().BeTrue();
+        r.Error.Should().Contain("Received");
+    }
+
+    [Fact]
+    public async Task Retry_processes_successfully_when_handler_returns_processed()
+    {
+        var raw = Body("e1", "payment.captured");
+        var record = WebhookEvent.Receive("e1", "payment.captured", null, raw, "sig", _time.UtcNow);
+        record.MarkDispatched();
+        record.MarkFailed("first attempt boom", _time.UtcNow);
+        await _db.WebhookEvents.AddAsync(record);
+        await _db.SaveChangesAsync();
+
+        var paymentId = Guid.NewGuid();
+        var handler = new RecordingHandler("payment.captured",
+            _ => HandlerResult.Processed("Payment", paymentId));
+        var d = Build(handler);
+
+        var r = await d.RetryAsync(record.Id, default);
+        r.IsSuccess.Should().BeTrue();
+
+        var reloaded = await _db.WebhookEvents.AsNoTracking().FirstAsync(e => e.Id == record.Id);
+        reloaded.Status.Should().Be(WebhookEventStatus.Processed);
+        reloaded.RelatedEntityId.Should().Be(paymentId);
+        reloaded.AttemptCount.Should().Be(2); // 1 from original Dispatched, +1 from retry
+        handler.Calls.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Retry_marks_failed_when_handler_throws_again()
+    {
+        var raw = Body("e2", "payment.captured");
+        var record = WebhookEvent.Receive("e2", "payment.captured", null, raw, "sig", _time.UtcNow);
+        record.MarkDispatched();
+        record.MarkFailed("first attempt boom", _time.UtcNow);
+        await _db.WebhookEvents.AddAsync(record);
+        await _db.SaveChangesAsync();
+
+        var handler = new RecordingHandler("payment.captured",
+            _ => throw new InvalidOperationException("still broken"));
+        var d = Build(handler);
+
+        var r = await d.RetryAsync(record.Id, default);
+        r.IsFailure.Should().BeTrue();
+        r.Error.Should().Contain("still broken");
+
+        var reloaded = await _db.WebhookEvents.AsNoTracking().FirstAsync(e => e.Id == record.Id);
+        reloaded.Status.Should().Be(WebhookEventStatus.Failed);
+        reloaded.LastError.Should().Contain("still broken");
+    }
+
+    [Fact]
+    public async Task Retry_skips_when_no_handler_registered()
+    {
+        var raw = Body("e3", "subscription.charged");
+        var record = WebhookEvent.Receive("e3", "subscription.charged", null, raw, "sig", _time.UtcNow);
+        record.MarkDispatched();
+        record.MarkFailed("first boom", _time.UtcNow);
+        await _db.WebhookEvents.AddAsync(record);
+        await _db.SaveChangesAsync();
+
+        var d = Build(); // no handlers
+
+        var r = await d.RetryAsync(record.Id, default);
+        r.IsSuccess.Should().BeTrue();
+
+        var reloaded = await _db.WebhookEvents.AsNoTracking().FirstAsync(e => e.Id == record.Id);
+        reloaded.Status.Should().Be(WebhookEventStatus.Skipped);
+    }
+
     // ── Test fakes ────────────────────────────────────────────────────────────
 
     private sealed class RecordingHandler : IWebhookEventHandler

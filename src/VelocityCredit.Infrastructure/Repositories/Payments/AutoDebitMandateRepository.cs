@@ -36,6 +36,13 @@ public class AutoDebitMandateRepository : BaseRepository<AutoDebitMandate>, IAut
     public async Task<AutoDebitMandate?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
         await DbSet.FirstOrDefaultAsync(m => m.Id == id, cancellationToken);
 
+    public async Task<IReadOnlyList<AutoDebitMandate>> GetStuckCreatedOlderThanAsync(
+        DateTime threshold, CancellationToken cancellationToken = default) =>
+        await DbSet
+            .Where(m => m.Status == VelocityCredit.Domain.Enums.MandateStatus.Created
+                && m.CreatedAtUtc < threshold)
+            .ToListAsync(cancellationToken);
+
     public Task<AutoDebitMandate> AddAsync(AutoDebitMandate mandate, CancellationToken cancellationToken = default)
     {
         DbSet.Add(mandate);

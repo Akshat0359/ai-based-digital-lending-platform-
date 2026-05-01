@@ -20,8 +20,13 @@ public class TransferHandlersTests
 {
     private readonly Mock<IUnitOfWork> _uow = new();
     private readonly Mock<IDisbursementTransferRepository> _transfers = new();
+    private readonly Mock<VelocityCredit.Application.Abstractions.Repositories.Admin.IMerchantFundingLedgerRepository> _ledger = new();
 
-    public TransferHandlersTests() { _uow.SetupGet(u => u.DisbursementTransfers).Returns(_transfers.Object); }
+    public TransferHandlersTests()
+    {
+        _uow.SetupGet(u => u.DisbursementTransfers).Returns(_transfers.Object);
+        _uow.SetupGet(u => u.MerchantFundingLedger).Returns(_ledger.Object);
+    }
 
     private static (RazorpayEventEnvelope env, JsonElement payload) BuildTransferEnvelope(
         string evt, string transferId, string? utr = null, string? failure = null)
@@ -80,6 +85,46 @@ public class TransferHandlersTests
         t.Status.Should().Be(DisbursementStatus.Completed);
         t.UtrNumber.Should().Be("UTR123");
         t.Source.Should().Be(DisbursementSource.Webhook);
+
+        // Phase 02 §12.1, §16.1 — ledger row must be appended.
+        _ledger.Verify(l => l.AddAsync(
+                It.Is<MerchantFundingLedger>(row =>
+                    row.Direction == FundingDirection.Disbursement
+                    && row.Amount == 5000m
+                    && row.RelatedDisbursementTransferId == t.Id
+                    && row.ReferenceId == "tfr_1"
+                    && row.SignedAmount == -5000m),
+                It.IsAny<CancellationToken>()),
+            Times.Once);
+    }
+
+    [Fact]
+    public async Task Processed_does_not_double_post_ledger_on_replay()
+    {
+        var t = NewTransfer();
+        var (env, p) = BuildTransferEnvelope("transfer.processed", "tfr_1", utr: "UTR123");
+        _transfers.Setup(r => r.GetByRazorpayTransferIdAsync("tfr_1", default)).ReturnsAsync(t);
+
+        // First time: no existing ledger row.
+        _ledger.Setup(l => l.GetByReferenceAsync(
+                It.IsAny<string>(), "tfr_1", It.IsAny<CancellationToken>()))
+            .ReturnsAsync((MerchantFundingLedger?)null);
+
+        var h = new TransferProcessedHandler(_uow.Object, NullLogger<TransferProcessedHandler>.Instance);
+        await h.HandleAsync(NewRecord("transfer.processed"), env, p, default);
+        _ledger.Verify(l => l.AddAsync(It.IsAny<MerchantFundingLedger>(), It.IsAny<CancellationToken>()),
+            Times.Once);
+
+        // Second pass simulates a redelivery — the existing row short-circuits the AddAsync.
+        var existing = MerchantFundingLedger.RecordDisbursement(
+            DateTime.UtcNow, 5000m, t.Id, "RazorpayWebhook:transfer.processed", "tfr_1", null);
+        _ledger.Setup(l => l.GetByReferenceAsync(
+                It.IsAny<string>(), "tfr_1", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(existing);
+        // The transfer is now Completed so the handler will skip overall (replay path).
+        await h.HandleAsync(NewRecord("transfer.processed"), env, p, default);
+        _ledger.Verify(l => l.AddAsync(It.IsAny<MerchantFundingLedger>(), It.IsAny<CancellationToken>()),
+            Times.Once); // unchanged
     }
 
     [Fact]

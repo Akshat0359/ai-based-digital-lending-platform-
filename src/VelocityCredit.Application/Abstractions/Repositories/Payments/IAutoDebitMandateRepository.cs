@@ -23,6 +23,16 @@ public interface IAutoDebitMandateRepository
     /// Razorpay subscription.
     /// </summary>
     Task<AutoDebitMandate?> GetLatestByLoanIdAsync(Guid loanId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Phase 02 §11.7 — returns mandates that have been stuck in
+    /// <see cref="VelocityCredit.Domain.Enums.MandateStatus.Created"/> longer
+    /// than <paramref name="threshold"/>. Used by <c>MandateStuckJob</c> to
+    /// flag e-mandate authorisations the borrower never completed.
+    /// </summary>
+    Task<IReadOnlyList<AutoDebitMandate>> GetStuckCreatedOlderThanAsync(
+        DateTime threshold, CancellationToken cancellationToken = default);
+
     Task<AutoDebitMandate?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
     Task<AutoDebitMandate> AddAsync(AutoDebitMandate mandate, CancellationToken cancellationToken = default);
     Task UpdateAsync(AutoDebitMandate mandate, byte[] originalRowVersion, CancellationToken cancellationToken = default);

@@ -309,6 +309,9 @@ public static partial class DependencyInjection
             services.AddHostedService<NotificationProcessorJob>();
             services.AddHostedService<EmiReminderJob>();
             services.AddHostedService<DisbursementPollingJob>();
+            services.AddHostedService<BalanceSnapshotJob>();
+            services.AddHostedService<RefundReconcileJob>();
+            services.AddHostedService<MandateStuckJob>();
         }
 
         return services;

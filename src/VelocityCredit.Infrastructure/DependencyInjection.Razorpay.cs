@@ -35,6 +35,7 @@ public static partial class DependencyInjection
 
         // Typed HttpClient — Basic auth headers are evaluated per request from
         // current options so KeyId/Secret rotation does not require a restart.
+        services.AddTransient<RazorpayApiInstrumentationHandler>();
         services.AddHttpClient("Razorpay", (sp, client) =>
         {
             var options = sp.GetRequiredService<IOptions<RazorpayOptions>>().Value;
@@ -43,9 +44,18 @@ public static partial class DependencyInjection
                 Encoding.UTF8.GetBytes($"{options.KeyId}:{options.KeySecret}"));
             client.DefaultRequestHeaders.Authorization =
                 new System.Net.Http.Headers.AuthenticationHeaderValue("Basic", credentials);
-        });
+        })
+        .AddHttpMessageHandler<RazorpayApiInstrumentationHandler>();
 
-        services.AddScoped<IRazorpayService, RazorpayService>();
+        services.AddScoped<IRazorpayService>(sp =>
+        {
+            var opts = sp.GetRequiredService<IOptions<RazorpayOptions>>().Value;
+            return opts.Mode switch
+            {
+                Domain.Enums.RazorpayMode.Mock => ActivatorUtilities.CreateInstance<MockRazorpayService>(sp),
+                _ => ActivatorUtilities.CreateInstance<RazorpayService>(sp),
+            };
+        });
         services.AddSingleton<RazorpayMetrics>();
         services.AddScoped<IDisbursementBalanceGuard, DisbursementBalanceGuard>();
         services.AddScoped<IRecurringChargePaymentResolver,
