@@ -81,6 +81,38 @@ public interface IPaymentsApiClient
         CancellationToken ct = default);
 
     /// <summary>
+    /// Re-fetches the Razorpay hosted authorisation URL for an in-flight
+    /// auto-debit setup so the borrower can resume an abandoned flow without
+    /// creating a duplicate Razorpay subscription. Phase 03 §22.2 (B2).
+    /// </summary>
+    Task<ApiResponse<AutoDebitSetupDto>> ResumeAutoDebitSetupAsync(
+        Guid loanId,
+        CancellationToken ct = default);
+
+    /// <summary>Pauses an active auto-debit mandate. Phase 03 §22.2 (B3).</summary>
+    Task<ApiResponse<bool>> PauseAutoDebitAsync(
+        Guid mandateId,
+        string? reason = null,
+        CancellationToken ct = default);
+
+    /// <summary>Resumes a paused auto-debit mandate. Phase 03 §22.2 (B4).</summary>
+    Task<ApiResponse<bool>> ResumeAutoDebitAsync(
+        Guid mandateId,
+        CancellationToken ct = default);
+
+    /// <summary>Returns the paginated auto-debit charge history. Phase 03 §22.3 (B5).</summary>
+    Task<ApiResponse<PagedResult<AutoDebitChargeDto>>> GetAutoDebitChargesAsync(
+        Guid loanId,
+        int pageNumber = 1,
+        int pageSize = 20,
+        CancellationToken ct = default);
+
+    /// <summary>Returns the refund history for a payment. Phase 03 §22.5 (B6).</summary>
+    Task<ApiResponse<List<RefundDto>>> GetPaymentRefundsAsync(
+        Guid paymentId,
+        CancellationToken ct = default);
+
+    /// <summary>
     /// Creates a Razorpay order for loan foreclosure.
     /// </summary>
     Task<ApiResponse<PaymentOrderDto>> CreateForeclosureOrderAsync(

@@ -64,6 +64,36 @@ public class PaymentRepository : BaseRepository<Payment>, IPaymentRepository
         return (items, totalCount);
     }
 
+    public async Task<(IReadOnlyList<Payment> Items, int TotalCount)> GetByLoanIdAndTypeAsync(
+        Guid loanId,
+        PaymentType paymentType,
+        int pageNumber,
+        int pageSize,
+        CancellationToken cancellationToken = default)
+    {
+        if (pageNumber < 1) pageNumber = 1;
+        pageSize = pageSize switch
+        {
+            < 1 => 25,
+            > 200 => 200,
+            _ => pageSize,
+        };
+
+        var query = DbSet.AsNoTracking()
+            .Where(p => p.LoanId == loanId && p.PaymentType == paymentType);
+
+        var totalCount = await query.CountAsync(cancellationToken);
+        var items = await query
+            // Newest first — captured charges sort by CapturedAt; in-flight ones
+            // fall back to InitiatedAt so they remain visible at the top.
+            .OrderByDescending(p => p.CapturedAt ?? p.InitiatedAt)
+            .Skip((pageNumber - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(cancellationToken);
+
+        return (items, totalCount);
+    }
+
     public Task<Payment> AddAsync(Payment payment, CancellationToken cancellationToken = default)
     {
         DbSet.Add(payment);

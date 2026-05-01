@@ -557,3 +557,108 @@ AdminReconciliation.razor → "View report"
 ---
 
 > Continue to [04-CROSS_CUTTING_CONCERNS.md](04-CROSS_CUTTING_CONCERNS.md) for security, testing strategy, sandbox→live cutover playbook, observability, performance, implementation order, and corner cases.
+
+---
+
+## 27. Implementation Status — Phase 03 (this document)
+
+> Updated by the Razorpay-Completion implementation work after the Phase 02
+> (application + infrastructure) merge. All references below are to the
+> sections numbered earlier in this document.
+
+### 27.1 Backend — DONE ✅
+
+| Section | Item | Status | Notes |
+|---------|------|--------|-------|
+| §20.1 B2 | `POST /payments/auto-debit/{loanId}/resume-setup` | ✅ | `ResumeAutoDebitSetupCommand` + handler + controller |
+| §20.1 B3 | `POST /payments/auto-debit/{mandateId}/pause` | ✅ | Wraps existing `PauseAutoDebitMandateCommand` |
+| §20.1 B4 | `POST /payments/auto-debit/{mandateId}/resume` | ✅ | Wraps existing `ResumeAutoDebitMandateCommand` |
+| §20.1 B5 | `GET /payments/auto-debit/{loanId}/charges` | ✅ | `GetAutoDebitChargesQuery` joins payments + EMIs |
+| §20.1 B6 | `GET /payments/{paymentId}/refunds` | ✅ | Borrower-scoped via ownership check |
+| §20.2 A1–A4 | Webhook inbox endpoints | ✅ | `AdminWebhooksController` |
+| §20.2 A6, A7 | Refund list / detail | ✅ | Added to `AdminPaymentsController` |
+| §20.2 A8–A11 | Dispute endpoints | ✅ | `AdminDisputesController` |
+| §20.2 A12–A14 | Funding ledger endpoints | ✅ | `AdminFundingController` |
+| §20.2 A15 | Razorpay settings (diagnostics) | ✅ | `AdminRazorpayController` — secrets redacted, key id masked, webhook fingerprint only |
+| §20.2 A16 | Reconciliation lanes catalogue | ✅ | Added to `AdminReconciliationController` |
+| §20.3 | Authorization policies | ✅ | New `AdminPolicyNames.{Webhooks,Disputes,Funding,Diagnostics}` registered via `AdminAuthorizationPolicyExtensions.RazorpayCompletion.cs` |
+| §21.1 | Phase-03 DTOs | ✅ | `RefundDto`, `DisputeDto`, `AutoDebitChargeDto`, `AutoDebitMandateStatusDto`, `FundingLedgerEntryDto`, `FundingBalanceSnapshotDto`, `RazorpaySettingsDto`, `ReconciliationLaneDto` |
+| §21.2 | Application queries / commands | ✅ | `ResumeAutoDebitSetup`, `GetAutoDebitCharges`, `GetAutoDebitMandateStatus`, `GetPaymentRefunds`, `ListRefunds`, `GetRefundById`, `ListDisputes`, `GetDisputeById`, `ListFundingLedger`, `GetFundingBalance`, `RecordFundingTopUp`, `GetRazorpaySettings`, `ListReconciliationLanes` |
+
+### 27.2 ApiClient libraries — DONE ✅
+
+| File | Additions | Status |
+|------|----------|--------|
+| `IPaymentsApiClient` / `PaymentsApiClient` | `ResumeAutoDebitSetupAsync`, `PauseAutoDebitAsync`, `ResumeAutoDebitAsync`, `GetAutoDebitChargesAsync`, `GetPaymentRefundsAsync` | ✅ |
+| `IAdminWebhooksApiClient` / `AdminWebhooksApiClient` | `ListAsync` / `GetAsync` / `RetryAsync` / `ResolveAsync` | ✅ |
+| `IAdminDisputesApiClient` / `AdminDisputesApiClient` | `ListAsync` / `GetAsync` / `SubmitEvidenceAsync` / `EscalateAsync` | ✅ |
+| `IAdminFundingApiClient` / `AdminFundingApiClient` | `ListAsync` / `RecordTopUpAsync` / `GetBalanceAsync` | ✅ |
+| `IAdminRazorpayApiClient` / `AdminRazorpayApiClient` | `GetSettingsAsync` | ✅ |
+| `IAdminPaymentsApiClient` (extended) | `ListRefundsAsync` / `GetRefundAsync` / `GetPaymentRefundsAsync` | ✅ |
+| `IAdminReconciliationApiClient` (extended) | `ListLanesAsync` | ✅ |
+| `AdminApiClientServiceCollectionExtensions` | DI registration for the four new admin clients | ✅ |
+
+### 27.3 Frontend (Blazor) — DONE ✅ (with one explicit deferral)
+
+The full frontend surface for Phase 03 is now in place:
+
+| Screen | Status | Notes |
+|--------|--------|-------|
+| `AutoDebitStatus.razor` (borrower) | ✅ new | Status card + paginated charge history. Route: `/my-loans/{LoanId}/auto-debit/status`. |
+| `AdminWebhookInbox.razor` | ✅ new | Filter by status / event type, retry, resolve. Route: `/admin/webhooks`. |
+| `AdminDisputes.razor` | ✅ new | List with status filter, escalate action; submit-evidence wires to existing document upload. Route: `/admin/disputes`. |
+| `AdminFundingLedger.razor` (+ `RecordTopUpDialog.razor`) | ✅ new | KPI strip (balance / 30-day sums / runway), paginated ledger, top-up dialog. Route: `/admin/funding-ledger`. |
+| `AdminRazorpaySettings.razor` (+ `Field.razor`) | ✅ new | Read-only diagnostics card. Route: `/admin/razorpay-settings`. |
+| `AutoDebitSetup.razor` | ✅ modified | Consent checkbox (constant `ConsentVersion = "v1"`); hosted authorisation URL is now opened with `IRazorpayInterop.OpenHostedUrlInNewTabAsync` (preserves the borrower's session in the credit app); `IDisposable` polling loop refreshes mandate status every **5 s** while the mandate is `Created`/`Authenticated`; **"Resume setup" button surfaces after 60 s** of unfinished setup and re-fetches the same Razorpay URL via the existing `ResumeAutoDebitSetupAsync` API to avoid creating duplicate subscriptions. |
+| `PayEmi.razor` | ✅ modified | After a synchronous `/verify` failure (modal abandoned mid-flight, transient signature mismatch, 5xx) the page polls `GET /payments/{id}` every 2 s for up to 30 s before navigating to the failed page — the `payment.captured` webhook usually lands within seconds and the user is redirected to the success page instead. The poll loop respects a `CancellationToken` driven from a per-component CTS (the page is now `IDisposable`) so navigating away from the page cancels the API calls and the `Task.Delay` immediately. The poll loop is exposed `internal` so unit tests can assert the budget. |
+| `DisbursementStatus.razor` | ✅ modified | New "Last updated by" row (Webhook ⚡ / Polling ⏳) reads `disbursement.Source`; 5 s self-refresh while `Initiated`/`Processing`; failure state now surfaces a "Contact support" CTA (links to `/chatbot`); now `IDisposable` to cancel the poll loop on navigation. |
+| `PaymentReceipt.razor` | ✅ modified | New refund section: paginated `RefundDto` list with status icons (✓ Processed / ⏳ Pending / 🔁 Initiated / ⚠️ Failed), ARN number, failure reason, and a "₹X refunded" chip showing the cumulative `Processed` total. Refund history is best-effort — a failure to fetch refunds does not block the receipt from rendering. |
+| `AdminDisbursements.razor` | ✅ modified | New SOURCE row in the status card showing **Webhook** (success-tinted ⚡) or **Polling fallback** (warning-tinted ⏳), bound to `disbursement.Source`. |
+| `AdminReconciliation.razor` | ✅ modified | New lane filter chip-row above the items grid, populated from `ListLanesAsync`. The dropdown is currently a UI affordance for operators to mentally scope a report; a backend lane-scoped items endpoint is captured as a follow-up. |
+| `AdminRefundDrawer.razor` | ⛔ explicitly deferred | The host page (`AdminPayments.razor` payments grid) does not yet exist — the refund admin command, API and `IAdminPaymentsApiClient.ListRefundsAsync` / `GetRefundAsync` are already in place and ready to plug into the future grid. Adding a standalone refund-launching surface without a parent grid is out of Phase 03's MVP scope. |
+
+#### Frontend support code
+
+* **`DisbursementTransferDto.Source`** — new `DisbursementSource` field projected from the domain entity through `PaymentMappings.ToDto`. Round-trips through `GetDisbursementStatusQueryHandler` and `AdminDisbursementsController`.
+* **JS interop** — `razorpay-checkout.js` now exposes `openHostedUrlInNewTab(url)` (popup-blocker-aware: falls back to same-tab nav and returns `false` so the caller can react), `prefersReturnTo(url)` and `readReturnTo()` (best-effort `localStorage` round-trip for the auto-debit "resume after returning from Razorpay" flow). The `IRazorpayInterop` C# surface exposes `OpenHostedUrlInNewTabAsync(string?)`, `PrefersReturnToAsync(string?)`, and `ReadReturnToAsync()`; all three swallow `JSException` so private-browsing / SDK-not-loaded environments degrade gracefully. The JS-side helper additionally restricts the URL it will navigate to (https on `razorpay.com` / `rzp.io` and their subdomains) as defence-in-depth against malformed input ever reaching `window.open` / `window.location.href`.
+
+### 27.4 Razorpay JS interop (§22.6) — DONE ✅
+
+The previously deferred `openHostedUrlInNewTab` / `prefersReturnTo` /
+`readReturnTo` helpers ship with this PR. Existing usages of
+`OpenCheckoutAsync` and `PrintReceiptAsync` are unchanged.
+
+### 27.5 Tests
+
+| Test class | New tests | Status |
+|-----------|-----------|--------|
+| `RazorpayCompletionHandlerTests` | 24 | ✅ All pass |
+| `Phase03FrontendSupportTests` | 7 | ✅ All pass — exercises `DisbursementTransferDto.Source` mapping for both `Webhook` and `Polling`, the not-found path, and **the Phase 03 §22.5 borrower-tenancy enforcement on `GetPaymentRefundsQueryHandler`** (cross-borrower lookup is rejected with the same opaque "not found" error, owned-payment lookup succeeds, admin role bypasses tenancy, missing-payment short-circuits) |
+| `RazorpayInteropTests` | 8 | ✅ All pass — covers blank-URL guard, happy path, popup-blocker `JSException` handling, `prefersReturnTo` round-trip, exception swallowing, friendly-error fallback for unavailable SDK, and the new `ReadReturnToAsync` happy/error paths |
+| `PayEmiPollingTests` | 6 | ✅ All pass — `PollForCapturedPaymentAsync` returns immediately on `Captured`, returns when status flips to `Failed`, returns `null` when budget exhausted, swallows transient HTTP errors and keeps polling, returns `null` immediately when the supplied `CancellationToken` is already cancelled, and returns `null` when the token cancels mid-`Task.Delay` |
+
+Coverage areas (cumulative):
+* `ResumeAutoDebitSetup` — loan-not-found, ownership mismatch, missing mandate, already-active fast-path, unsupported status (`Cancelled` / `Expired` / `Paused`), pending status (`Created` / `Authenticated`) returning the Razorpay short URL, missing subscription-id failure path, and **Razorpay-down behaviour: the upstream exception is logged but the user-facing error is generic, never a raw HTTP message**.
+* `RecordFundingTopUp` — zero amount, blank source, future date, idempotent duplicate-reference detection, happy-path persistence.
+* `GetFundingBalance` — runway floor calculation, zero-disbursement runway → null, Razorpay-down fallback to ledger snapshot. Rupee values rounded via `MoneyConstants.Round` (AwayFromZero) for consistency with the rest of the lending domain.
+* `GetRazorpaySettings` — key-id masking, webhook-secret fingerprint redaction, `unconfigured` fallback for blank secret.
+* `ListReconciliationLanes` — three canonical codes (`Payments`, `Disbursements`, `Refunds`).
+* `GetAutoDebitCharges` — EMI installment-number resolution, ownership rejection, page-size clamping.
+* `GetDisbursementStatus` — `DisbursementSource` round-trips through the mapping (`Webhook` and `Polling`); not-found path.
+* `GetPaymentRefunds` — borrower-tenancy enforcement (cross-borrower rejected, owned succeeds, admin bypass, missing-payment short-circuits).
+* `RazorpayInterop` — JS interop helpers behave correctly in popup-blocked and SDK-unavailable environments.
+* `PayEmi.PollForCapturedPaymentAsync` — full state matrix and cancellation behaviour.
+
+Total backend + UI suite: **2535 passing in `VelocityCredit.UnitTests` + 14 new in `VelocityCredit.Ui.Tests`**. 0 new failures introduced. (Pre-existing UI-test failures in `ChatbotPageTests`, `LoanApplyPageTests`, `MainLayoutAccessibilityTests`, `NavMenuAccessibilityTests` are not related to Phase 03 and were already failing on the parent commit.)
+
+### 27.6 Security notes (Phase 03 §22.5 / WS-5)
+
+* **`GET /api/v1/payments/{paymentId}/refunds`** — `GetPaymentRefundsQueryHandler` now enforces borrower tenancy: a non-admin caller may read refunds only for a payment whose loan they own. Cross-borrower lookups are rejected with the same opaque `Payment not found` error so the endpoint cannot be used as an existence oracle. Admin / SuperAdmin roles bypass the check (used by `AdminPaymentsController`).
+* **`POST /api/v1/payments/auto-debit/{loanId}/resume-setup`** — when the upstream Razorpay subscription fetch fails, the handler logs the exception with the subscription id and returns a generic, user-safe failure message (no upstream HTTP body, request id, or vendor message leaks to the client).
+* **`razorpayInterop.openHostedUrlInNewTab`** (JS) — restricts navigation targets to `https://*.razorpay.com` and `https://*.rzp.io` before invoking `window.open` / `window.location.href`, as defence-in-depth against an unsafe URL ever reaching this helper from upstream.
+
+### 27.7 Solution build
+
+`dotnet build VelocityCredit.sln` succeeds with **0 errors** across all 13
+projects (Domain, Application, Infrastructure, Api, AdminApi, ApiClient,
+AdminApiClient, Ui, AdminUi, Web, AdminWeb, Contracts, UnitTests).

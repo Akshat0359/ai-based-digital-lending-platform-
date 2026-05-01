@@ -102,6 +102,7 @@ Reusable loading primitives used throughout the app (page loaders, partial overl
 |---------|-------------|
 | **UiState** | Aggregates UI state services (busy state, theme, etc.) |
 | **BusyState** | Tracks in-flight operations, loading messages, and errors |
+| **IRazorpayInterop** | C# wrapper around `wwwroot/js/razorpay-checkout.js`. Exposes `OpenCheckoutAsync` (Razorpay Checkout SDK), `PrintReceiptAsync`, `OpenHostedUrlInNewTabAsync(string?)` (popup-blocker-aware; JS-side host allow-list of `*.razorpay.com` / `*.rzp.io`), `PrefersReturnToAsync(string?)` and `ReadReturnToAsync()` for the auto-debit "resume after return from Razorpay" flow. All members swallow `JSException` so private-browsing / SDK-not-loaded environments degrade gracefully. Phase 03 §22.6. |
 
 ## 🚀 Getting Started
 

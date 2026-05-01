@@ -70,6 +70,14 @@ public interface IRazorpayService
     Task CancelSubscriptionAsync(string subscriptionId, CancellationToken ct = default);
 
     /// <summary>
+    /// Fetches the latest state of a Razorpay subscription including the
+    /// hosted authorisation <c>short_url</c>. Used by Phase 03 §22.2 (B2)
+    /// "resume setup" to surface the existing URL without creating a new
+    /// subscription.
+    /// </summary>
+    Task<RazorpaySubscriptionResult> GetSubscriptionAsync(string subscriptionId, CancellationToken ct = default);
+
+    /// <summary>
     /// Pauses an active Razorpay subscription. Calls <c>POST /v1/subscriptions/{id}/pause</c>.
     /// Phase 02 §11.9.
     /// </summary>

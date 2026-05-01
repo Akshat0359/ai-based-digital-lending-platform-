@@ -31,13 +31,27 @@
     }
     else if (disbursement is not null)
     {
-        <!-- Failure Alert -->
-        @if (disbursement.Status == Domain.Enums.DisbursementStatus.Failed && !string.IsNullOrEmpty(disbursement.FailureReason))
+        <!-- Failure Alert with support CTA -->
+        @if (disbursement.Status == Domain.Enums.DisbursementStatus.Failed)
         {
             <MudAlert Severity="Severity.Error"
                       Icon="@Icons.Material.Filled.ErrorOutline"
                       Class="mb-4">
-                <strong>Disbursement Failed:</strong> @disbursement.FailureReason
+                <MudStack Spacing="2">
+                    <MudText Typo="Typo.body2">
+                        <strong>Disbursement Failed.</strong>
+                        @(string.IsNullOrEmpty(disbursement.FailureReason)
+                            ? "We couldn't transfer the funds to your bank account."
+                            : disbursement.FailureReason)
+                    </MudText>
+                    <MudButton Variant="Variant.Filled"
+                               Color="Color.Error"
+                               Size="Size.Small"
+                               StartIcon="@Icons.Material.Filled.SupportAgent"
+                               Href="/chatbot">
+                        Contact support
+                    </MudButton>
+                </MudStack>
             </MudAlert>
         }
 
@@ -174,6 +188,18 @@
                         <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center">
                             <MudText Typo="Typo.body2" Color="Color.Secondary">IFSC Code</MudText>
                             <MudText Typo="Typo.body2"><code>@disbursement.BeneficiaryIfsc</code></MudText>
+                        </MudStack>
+                    </MudListItem>
+
+                    <MudListItem Icon="@(disbursement.Source == DisbursementSource.Webhook
+                                            ? Icons.Material.Filled.Link
+                                            : Icons.Material.Filled.HourglassBottom)"
+                                 IconColor="Color.Default">
+                        <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center">
+                            <MudText Typo="Typo.body2" Color="Color.Secondary">Last updated by</MudText>
+                            <MudText Typo="Typo.body2">
+                                @(disbursement.Source == DisbursementSource.Webhook ? "Razorpay webhook" : "Polling")
+                            </MudText>
                         </MudStack>
                     </MudListItem>
                 </MudList>

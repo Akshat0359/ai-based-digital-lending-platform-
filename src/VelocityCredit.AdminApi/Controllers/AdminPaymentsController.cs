@@ -179,6 +179,79 @@ public partial class AdminPaymentsController : ControllerBase
             detail.Value!, "Payment reconciled successfully"));
     }
 
+    // ── Refund Lookups (Phase 03 §20.2 A6, A7) ─────────────────────────────────
+
+    /// <summary>
+    /// Returns a paginated list of refunds across all payments. Phase 03 §20.2 (A6).
+    /// Requires <see cref="AdminPolicyNames.Payments.View"/>.
+    /// </summary>
+    [HttpGet("refunds")]
+    [Authorize(Policy = AdminPolicyNames.Payments.View)]
+    [ProducesResponseType(typeof(ApiResponse<PagedResult<RefundDto>>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> ListRefunds(
+        [FromQuery] RefundStatus? status = null,
+        [FromQuery] DateTime? initiatedFrom = null,
+        [FromQuery] DateTime? initiatedTo = null,
+        [FromQuery] int pageNumber = 1,
+        [FromQuery] int pageSize = 25,
+        CancellationToken cancellationToken = default)
+    {
+        pageNumber = Math.Max(1, pageNumber);
+        pageSize = Math.Clamp(pageSize, 1, 100);
+
+        var result = await _mediator.Send(
+            new ListRefundsQuery(status, initiatedFrom, initiatedTo, pageNumber, pageSize),
+            cancellationToken);
+        if (!result.IsSuccess)
+            return BadRequest(ApiResponse<object>.Fail(result.Error!));
+
+        var paged = PagedResult<RefundDto>.Create(
+            result.Value!.Items, result.Value.PageNumber,
+            result.Value.PageSize, result.Value.TotalCount);
+
+        return Ok(ApiResponse<PagedResult<RefundDto>>.Ok(paged, "Refunds retrieved successfully"));
+    }
+
+    /// <summary>
+    /// Returns full detail for a single refund. Phase 03 §20.2 (A7).
+    /// Requires <see cref="AdminPolicyNames.Payments.View"/>.
+    /// </summary>
+    [HttpGet("refunds/{refundId:guid}")]
+    [Authorize(Policy = AdminPolicyNames.Payments.View)]
+    [ProducesResponseType(typeof(ApiResponse<RefundDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetRefund(Guid refundId, CancellationToken cancellationToken)
+    {
+        var result = await _mediator.Send(new GetRefundByIdQuery(refundId), cancellationToken);
+        if (!result.IsSuccess)
+        {
+            if (result.Error!.Contains("not found", StringComparison.OrdinalIgnoreCase))
+                return NotFound(ApiResponse<object>.Fail(result.Error!));
+            return BadRequest(ApiResponse<object>.Fail(result.Error!));
+        }
+        return Ok(ApiResponse<RefundDto>.Ok(result.Value!, "Refund retrieved successfully"));
+    }
+
+    /// <summary>
+    /// Returns the refund history for a single payment. Phase 03 §22.5 (admin parity with B6).
+    /// Requires <see cref="AdminPolicyNames.Payments.View"/>.
+    /// </summary>
+    [HttpGet("{paymentId:guid}/refunds")]
+    [Authorize(Policy = AdminPolicyNames.Payments.View)]
+    [ProducesResponseType(typeof(ApiResponse<List<RefundDto>>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> ListPaymentRefunds(Guid paymentId, CancellationToken cancellationToken)
+    {
+        var result = await _mediator.Send(new GetPaymentRefundsQuery(paymentId), cancellationToken);
+        if (!result.IsSuccess)
+        {
+            if (result.Error!.Contains("not found", StringComparison.OrdinalIgnoreCase))
+                return NotFound(ApiResponse<object>.Fail(result.Error!));
+            return BadRequest(ApiResponse<object>.Fail(result.Error!));
+        }
+        return Ok(ApiResponse<List<RefundDto>>.Ok(result.Value!.ToList(), "Refunds retrieved successfully"));
+    }
+
     #region Logging
 
     [LoggerMessage(Level = LogLevel.Information,

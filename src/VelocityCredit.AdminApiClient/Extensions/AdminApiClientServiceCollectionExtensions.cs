@@ -127,6 +127,12 @@ public static class AdminApiClientServiceCollectionExtensions
         ConfigureHttpClient<IAdminReconciliationApiClient, AdminReconciliationApiClient>(services, options);
         ConfigureHttpClient<IAdminAuditLogApiClient, AdminAuditLogApiClient>(services, options);
 
+        // Razorpay completion (Phase 03)
+        ConfigureHttpClient<IAdminWebhooksApiClient, AdminWebhooksApiClient>(services, options);
+        ConfigureHttpClient<IAdminDisputesApiClient, AdminDisputesApiClient>(services, options);
+        ConfigureHttpClient<IAdminFundingApiClient, AdminFundingApiClient>(services, options);
+        ConfigureHttpClient<IAdminRazorpayApiClient, AdminRazorpayApiClient>(services, options);
+
         // AI and analytics
         ConfigureHttpClient<IAdminAiApiClient, AdminAiApiClient>(services, options);
         ConfigureHttpClient<IAdminAnalyticsApiClient, AdminAnalyticsApiClient>(services, options);

@@ -1,0 +1,101 @@
+@page "/admin/webhooks"
+@attribute [Authorize]
+
+@* Phase 03 §23.2 — Webhook Inbox screen. Lists Razorpay webhook events with
+   status filtering, retry, and resolve actions. *@
+
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="mt-6 mb-8">
+
+    <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-6">
+        <MudStack Spacing="0">
+            <MudStack Row="true" AlignItems="AlignItems.Center">
+                <MudIcon Icon="@Icons.Material.Filled.Webhook" Color="Color.Primary"
+                         Style="font-size: 2rem;" />
+                <MudText Typo="Typo.h4" Style="font-weight: 700;">Razorpay Webhook Inbox</MudText>
+            </MudStack>
+            <MudText Typo="Typo.subtitle1" Color="Color.Secondary">
+                Inspect inbound webhook events, retry failures, and force-resolve
+                handler errors that have already been remedied out-of-band.
+            </MudText>
+        </MudStack>
+        <MudButton StartIcon="@Icons.Material.Filled.Refresh"
+                   Variant="Variant.Outlined" Color="Color.Primary"
+                   OnClick="ReloadAsync" Disabled="@isLoading">Refresh</MudButton>
+    </MudStack>
+
+    <MudPaper Elevation="2" Class="pa-4 rounded-lg mb-4">
+        <MudGrid Spacing="3">
+            <MudItem xs="12" md="3">
+                <MudSelect T="WebhookEventStatus?" Value="statusFilter"
+                           ValueChanged="OnStatusChanged"
+                           Label="Status" Variant="Variant.Outlined" Clearable="true">
+                    <MudSelectItem T="WebhookEventStatus?" Value="@((WebhookEventStatus?)null)">All</MudSelectItem>
+                    @foreach (WebhookEventStatus s in Enum.GetValues<WebhookEventStatus>())
+                    {
+                        <MudSelectItem T="WebhookEventStatus?" Value="@((WebhookEventStatus?)s)">@s.ToString()</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="12" md="4">
+                <MudTextField T="string" Value="@eventTypeFilter"
+                              ValueChanged="OnEventTypeChanged"
+                              Label="Event Type" Variant="Variant.Outlined"
+                              Placeholder="payment.captured" Clearable="true" />
+            </MudItem>
+        </MudGrid>
+    </MudPaper>
+
+    @if (!string.IsNullOrEmpty(errorMessage))
+    {
+        <MudAlert Severity="Severity.Error" Class="mb-4" ShowCloseIcon="true"
+                  CloseIconClicked="() => errorMessage = null">@errorMessage</MudAlert>
+    }
+
+    <MudPaper Elevation="2" Class="rounded-lg">
+        <MudTable Items="@events" Loading="@isLoading" Hover="true" Dense="true">
+            <HeaderContent>
+                <MudTh>Received</MudTh>
+                <MudTh>Razorpay Event Id</MudTh>
+                <MudTh>Type</MudTh>
+                <MudTh>Status</MudTh>
+                <MudTh>Attempts</MudTh>
+                <MudTh>Related</MudTh>
+                <MudTh Style="width:160px">Actions</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd>@context.ReceivedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")</MudTd>
+                <MudTd Style="font-family: monospace; font-size: 0.85em">@context.RazorpayEventId</MudTd>
+                <MudTd>@context.EventType</MudTd>
+                <MudTd>
+                    <MudChip T="string" Size="Size.Small" Color="@StatusColor(context.Status)">
+                        @context.Status
+                    </MudChip>
+                </MudTd>
+                <MudTd>@context.AttemptCount</MudTd>
+                <MudTd Style="max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
+                    @if (context.RelatedEntityType is not null)
+                    {
+                        <span>@context.RelatedEntityType / @context.RelatedEntityId</span>
+                    }
+                </MudTd>
+                <MudTd>
+                    <MudStack Row="true" Spacing="1">
+                        <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Replay"
+                                       Color="Color.Primary"
+                                       OnClick="@(() => RetryAsync(context.Id))"
+                                       Disabled="@(context.Status == WebhookEventStatus.Processed || context.Status == WebhookEventStatus.Skipped)"
+                                       Title="Retry" />
+                        <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.DoneAll"
+                                       Color="Color.Success"
+                                       OnClick="@(() => ResolveAsync(context.Id))"
+                                       Disabled="@(context.Status == WebhookEventStatus.Processed || context.Status == WebhookEventStatus.Skipped)"
+                                       Title="Mark resolved" />
+                    </MudStack>
+                </MudTd>
+            </RowTemplate>
+            <PagerContent>
+                <MudTablePager />
+            </PagerContent>
+        </MudTable>
+    </MudPaper>
+</MudContainer>

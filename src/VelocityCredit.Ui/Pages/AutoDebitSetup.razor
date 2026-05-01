@@ -66,18 +66,25 @@
             </MudCardContent>
 
             <MudCardActions Class="pa-4 justify-center">
-                <MudButton Variant="Variant.Filled"
-                           Color="Color.Primary"
-                           Size="Size.Large"
-                           StartIcon="@Icons.Material.Filled.FlashOn"
-                           Disabled="isProcessing"
-                           OnClick="SetupMandateAsync">
-                    @if (isProcessing)
-                    {
-                        <MudProgressCircular Indeterminate="true" Size="Size.Small" Class="mr-2" />
-                    }
-                    @(mandate?.Status == MandateStatus.Expired ? "Set Up New Mandate" : "Set Up Auto-Debit")
-                </MudButton>
+                <MudStack Spacing="2" AlignItems="AlignItems.Center" Style="width: 100%;">
+                    <MudCheckBox T="bool"
+                                 @bind-Value="consentAccepted"
+                                 Color="Color.Primary"
+                                 Dense="true"
+                                 Label="@($"I authorise Velocity Credit to debit EMIs from my bank account up to the maximum amount on each due date. (Consent {ConsentVersion})")" />
+                    <MudButton Variant="Variant.Filled"
+                               Color="Color.Primary"
+                               Size="Size.Large"
+                               StartIcon="@Icons.Material.Filled.FlashOn"
+                               Disabled="@(isProcessing || !consentAccepted)"
+                               OnClick="SetupMandateAsync">
+                        @if (isProcessing)
+                        {
+                            <MudProgressCircular Indeterminate="true" Size="Size.Small" Class="mr-2" />
+                        }
+                        @(mandate?.Status == MandateStatus.Expired ? "Set Up New Mandate" : "Set Up Auto-Debit")
+                    </MudButton>
+                </MudStack>
             </MudCardActions>
         </MudCard>
     }
@@ -207,9 +214,29 @@
                         @mandate.Status
                     </MudChip>
                     <MudText Typo="Typo.body1" Color="Color.Secondary" Align="Align.Center" Class="px-4">
-                        Your mandate is being processed. This may take a few minutes.
-                        Please check back shortly.
+                        Your mandate is being processed. Complete the e-mandate
+                        authorisation in the new tab; this page will update
+                        automatically once your bank confirms it.
                     </MudText>
+                    @if (showResumeButton)
+                    {
+                        <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Class="mt-2" Dense="true">
+                            Did the authorisation tab close before you finished?
+                            We can re-open the same Razorpay page — no new
+                            mandate will be created.
+                        </MudAlert>
+                        <MudButton Variant="Variant.Filled"
+                                   Color="Color.Primary"
+                                   StartIcon="@Icons.Material.Filled.RestartAlt"
+                                   Disabled="@isProcessing"
+                                   OnClick="ResumeSetupAsync">
+                            @if (isProcessing)
+                            {
+                                <MudProgressCircular Indeterminate="true" Size="Size.Small" Class="mr-2" />
+                            }
+                            Resume setup
+                        </MudButton>
+                    }
                 </MudStack>
             </MudCardContent>
         </MudCard>

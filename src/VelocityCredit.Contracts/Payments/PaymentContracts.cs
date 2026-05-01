@@ -100,6 +100,11 @@ public sealed class DisbursementTransferDto
     public DateTime InitiatedAt { get; init; }
     public DateTime? CompletedAt { get; init; }
     public string InitiatedBy { get; init; } = string.Empty;
+    /// <summary>
+    /// Whether the latest mutation arrived via the live webhook (preferred) or
+    /// was filled in by the polling fallback. Phase 03 §22.4 / §23.7.
+    /// </summary>
+    public DisbursementSource Source { get; init; } = DisbursementSource.Webhook;
     public byte[] RowVersion { get; init; } = [];
 }
 

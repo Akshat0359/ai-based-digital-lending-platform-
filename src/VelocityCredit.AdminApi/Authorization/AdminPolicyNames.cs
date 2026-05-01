@@ -350,6 +350,62 @@ public static class AdminPolicyNames
     }
 
     /// <summary>
+    /// Razorpay webhook inbox policies (Phase 03 §20.3).
+    /// Controls access to the inbound Razorpay webhook audit log.
+    /// </summary>
+    public static class Webhooks
+    {
+        /// <summary>Policy for viewing the webhook event inbox. Required Roles: SuperAdmin, Administrator, Manager.</summary>
+        public const string View = "Admin.Webhooks.View";
+
+        /// <summary>Policy for retrying a failed webhook event. Required Roles: SuperAdmin, Administrator.</summary>
+        public const string Retry = "Admin.Webhooks.Retry";
+
+        /// <summary>Policy for marking a stale webhook event resolved. Required Roles: SuperAdmin, Administrator.</summary>
+        public const string Resolve = "Admin.Webhooks.Resolve";
+    }
+
+    /// <summary>
+    /// Razorpay dispute (chargeback) management policies (Phase 03 §20.3).
+    /// </summary>
+    public static class Disputes
+    {
+        /// <summary>Policy for viewing dispute records. Required Roles: SuperAdmin, Administrator, Manager.</summary>
+        public const string View = "Admin.Disputes.View";
+
+        /// <summary>Policy for submitting evidence on a dispute. Required Roles: SuperAdmin, Administrator.</summary>
+        public const string SubmitEvidence = "Admin.Disputes.SubmitEvidence";
+
+        /// <summary>Policy for escalating a dispute (audit-only). Required Roles: SuperAdmin, Administrator.</summary>
+        public const string Escalate = "Admin.Disputes.Escalate";
+    }
+
+    /// <summary>
+    /// Merchant funding ledger policies (Phase 03 §20.3, WS-8).
+    /// </summary>
+    public static class Funding
+    {
+        /// <summary>Policy for viewing the funding ledger. Required Roles: SuperAdmin, Administrator, Manager.</summary>
+        public const string View = "Admin.Funding.View";
+
+        /// <summary>Policy for recording a manual top-up entry. Required Roles: SuperAdmin, Administrator.</summary>
+        public const string Record = "Admin.Funding.Record";
+    }
+
+    /// <summary>
+    /// Operational diagnostics policies (Phase 03 §20.3, §23.6).
+    /// Read-only views over runtime configuration. Named <c>Admin.Diagnostics.*</c>
+    /// (rather than <c>System.Diagnostics</c>) to follow the established
+    /// <c>Admin.&lt;Area&gt;.&lt;Action&gt;</c> convention and avoid colliding with
+    /// the .NET <c>System.Diagnostics</c> namespace in mental model and code search.
+    /// </summary>
+    public static class Diagnostics
+    {
+        /// <summary>Policy for viewing runtime diagnostics (e.g. Razorpay settings). Required Roles: SuperAdmin, Administrator, Manager.</summary>
+        public const string View = "Admin.Diagnostics.View";
+    }
+
+    /// <summary>
     /// Base admin access policy.
     /// Minimum requirement for accessing any admin endpoint.
     /// </summary>

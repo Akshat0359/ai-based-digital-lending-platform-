@@ -58,4 +58,20 @@ public interface IAdminPaymentsApiClient
         Guid id,
         AdminReconcileRequest request,
         CancellationToken cancellationToken = default);
+
+    /// <summary>Returns paginated refund history. Phase 03 §20.2 (A6).</summary>
+    Task<ApiResponse<PagedResult<RefundDto>>> ListRefundsAsync(
+        Domain.Enums.RefundStatus? status = null,
+        DateTime? initiatedFrom = null,
+        DateTime? initiatedTo = null,
+        int pageNumber = 1,
+        int pageSize = 25,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Returns full detail for a refund. Phase 03 §20.2 (A7).</summary>
+    Task<ApiResponse<RefundDto>> GetRefundAsync(Guid refundId, CancellationToken cancellationToken = default);
+
+    /// <summary>Returns refund history for a single payment.</summary>
+    Task<ApiResponse<List<RefundDto>>> GetPaymentRefundsAsync(
+        Guid paymentId, CancellationToken cancellationToken = default);
 }

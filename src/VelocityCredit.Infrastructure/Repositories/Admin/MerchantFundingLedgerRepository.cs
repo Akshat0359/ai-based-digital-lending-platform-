@@ -58,4 +58,21 @@ public class MerchantFundingLedgerRepository
 
         return (items, totalCount);
     }
+
+    public async Task<decimal> SumAmountAsync(
+        FundingDirection? direction,
+        DateTime occurredFrom,
+        DateTime occurredTo,
+        CancellationToken ct = default)
+    {
+        var query = DbSet.AsNoTracking()
+            .Where(x => x.OccurredAt >= occurredFrom && x.OccurredAt <= occurredTo);
+        if (direction.HasValue)
+            query = query.Where(x => x.Direction == direction.Value);
+
+        // SumAsync over an empty sequence on EF Core 8+ correctly returns 0
+        // (it projects to a nullable and coalesces). The defensive cast keeps
+        // the implementation provider-agnostic in case of in-memory tests.
+        return await query.Select(x => (decimal?)x.Amount).SumAsync(ct) ?? 0m;
+    }
 }

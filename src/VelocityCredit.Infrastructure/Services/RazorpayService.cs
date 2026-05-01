@@ -207,6 +207,26 @@ public class RazorpayService : IRazorpayService
         await EnsureSuccessAsync(response, ct);
     }
 
+    public async Task<RazorpaySubscriptionResult> GetSubscriptionAsync(
+        string subscriptionId, CancellationToken ct = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(subscriptionId);
+
+        using var client = CreateClient();
+        var response = await client.GetAsync($"subscriptions/{subscriptionId}", ct);
+        await EnsureSuccessAsync(response, ct);
+
+        using var doc = await JsonDocument.ParseAsync(
+            await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
+        var root = doc.RootElement;
+
+        return new RazorpaySubscriptionResult(
+            SubscriptionId: root.GetProperty("id").GetString()!,
+            CustomerId: root.TryGetProperty("customer_id", out var c) ? (c.GetString() ?? string.Empty) : string.Empty,
+            Status: root.TryGetProperty("status", out var s) ? (s.GetString() ?? string.Empty) : string.Empty,
+            ShortUrl: root.TryGetProperty("short_url", out var u) ? u.GetString() : null);
+    }
+
     public async Task<RazorpayRefundResult> CreateRefundAsync(
         string razorpayPaymentId, decimal? amountInRupees, string reason,
         CancellationToken ct = default)

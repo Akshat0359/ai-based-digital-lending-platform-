@@ -63,6 +63,7 @@ public static partial class DependencyInjection
             };
         });
         services.TryAddSingleton<RazorpayMetrics>();
+        services.TryAddSingleton<IRazorpayOptionsView, RazorpayOptionsView>();
         services.TryAddScoped<IDisbursementBalanceGuard, DisbursementBalanceGuard>();
         services.TryAddScoped<IRecurringChargePaymentResolver,
             global::VelocityCredit.Application.Payments.Services.RecurringChargePaymentResolver>();

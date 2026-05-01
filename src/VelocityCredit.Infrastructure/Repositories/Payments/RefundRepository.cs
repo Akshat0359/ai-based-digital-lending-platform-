@@ -34,6 +34,41 @@ public class RefundRepository : BaseRepository<Refund>, IRefundRepository
             .Where(r => r.Status == RefundStatus.Pending && r.InitiatedAt < threshold)
             .ToListAsync(cancellationToken);
 
+    public async Task<(IReadOnlyList<Refund> Items, int TotalCount)> ListAsync(
+        RefundStatus? status,
+        DateTime? initiatedFrom,
+        DateTime? initiatedTo,
+        int pageNumber,
+        int pageSize,
+        CancellationToken cancellationToken = default)
+    {
+        if (pageNumber < 1) pageNumber = 1;
+        pageSize = pageSize switch
+        {
+            < 1 => 25,
+            > 200 => 200,
+            _ => pageSize,
+        };
+
+        IQueryable<Refund> query = DbSet.AsNoTracking();
+
+        if (status.HasValue)
+            query = query.Where(r => r.Status == status.Value);
+        if (initiatedFrom.HasValue)
+            query = query.Where(r => r.InitiatedAt >= initiatedFrom.Value);
+        if (initiatedTo.HasValue)
+            query = query.Where(r => r.InitiatedAt <= initiatedTo.Value);
+
+        var total = await query.CountAsync(cancellationToken);
+        var items = await query
+            .OrderByDescending(r => r.InitiatedAt)
+            .Skip((pageNumber - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(cancellationToken);
+
+        return (items, total);
+    }
+
     public Task<Refund> AddAsync(Refund refund, CancellationToken cancellationToken = default)
     {
         DbSet.Add(refund);

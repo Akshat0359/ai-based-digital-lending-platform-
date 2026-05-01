@@ -306,6 +306,25 @@ public partial class AdminReconciliationController : ControllerBase
             result.Value!, "Settlement file processed successfully"));
     }
 
+    /// <summary>
+    /// Returns the canonical reconciliation lane catalogue (Payments,
+    /// Disbursements, Refunds) used by the admin reconciliation lane filter.
+    /// Phase 03 §20.2 (A16).
+    /// </summary>
+    [HttpGet("lanes")]
+    [Authorize(Policy = AdminPolicyNames.Reconciliation.View)]
+    [ProducesResponseType(typeof(ApiResponse<List<VelocityCredit.Contracts.Payments.ReconciliationLaneDto>>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> ListLanes(CancellationToken cancellationToken)
+    {
+        var result = await _mediator.Send(
+            new VelocityCredit.Application.Payments.Queries.ListReconciliationLanesQuery(),
+            cancellationToken);
+        if (!result.IsSuccess)
+            return BadRequest(ApiResponse<object>.Fail(result.Error!));
+        return Ok(ApiResponse<List<VelocityCredit.Contracts.Payments.ReconciliationLaneDto>>.Ok(
+            result.Value!.ToList(), "Reconciliation lanes retrieved successfully"));
+    }
+
     #region Logging
 
     [LoggerMessage(Level = LogLevel.Information,

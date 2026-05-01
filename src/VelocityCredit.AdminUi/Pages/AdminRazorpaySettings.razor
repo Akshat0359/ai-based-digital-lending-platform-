@@ -1,0 +1,67 @@
+@page "/admin/razorpay-settings"
+@attribute [Authorize]
+
+@* Phase 03 §23.6 — Razorpay diagnostics (read-only). *@
+
+<MudContainer MaxWidth="MaxWidth.Medium" Class="mt-6 mb-8">
+
+    <MudStack Row="true" AlignItems="AlignItems.Center" Class="mb-6">
+        <MudIcon Icon="@Icons.Material.Filled.Settings" Color="Color.Primary"
+                 Style="font-size: 2rem;" />
+        <MudText Typo="Typo.h4" Style="font-weight: 700;">Razorpay Settings</MudText>
+    </MudStack>
+
+    @if (isLoading)
+    {
+        <MudProgressLinear Color="Color.Primary" Indeterminate="true" />
+    }
+    else if (!string.IsNullOrEmpty(errorMessage))
+    {
+        <MudAlert Severity="Severity.Error">@errorMessage</MudAlert>
+    }
+    else if (settings is not null)
+    {
+        <MudPaper Elevation="2" Class="pa-6 rounded-lg">
+            <MudGrid Spacing="3">
+                <MudItem xs="12" md="6"><Field Label="Mode" Value="@settings.Mode.ToString()" /></MudItem>
+                <MudItem xs="12" md="6"><Field Label="Key Id (masked)" Value="@settings.KeyIdMasked" Mono="true" /></MudItem>
+                <MudItem xs="12" md="6"><Field Label="Webhook Secret Fingerprint"
+                                               Value="@settings.WebhookSecretFingerprint" Mono="true" /></MudItem>
+                <MudItem xs="12" md="6"><Field Label="Default Subscription Plan Configured"
+                                               Value="@(settings.DefaultSubscriptionPlanIdConfigured ? "Yes" : "No")" /></MudItem>
+                <MudItem xs="12" md="6"><Field Label="Disbursement Polling Fallback"
+                                               Value="@(settings.DisbursementPollingFallback ? "Enabled" : "Disabled")" /></MudItem>
+                <MudItem xs="12" md="6"><Field Label="Auto-fetch Settlements"
+                                               Value="@(settings.AutoFetchSettlements ? "Enabled" : "Disabled")" /></MudItem>
+                <MudItem xs="12" md="6"><Field Label="Webhook IP Allow-list Size"
+                                               Value="@settings.WebhookIpAllowListCount.ToString()" /></MudItem>
+                <MudItem xs="12" md="6"><Field Label="Disbursement Safety Buffer"
+                                               Value="@($"₹ {settings.DisbursementSafetyBufferRupees:N0}")" /></MudItem>
+            </MudGrid>
+            <MudAlert Severity="Severity.Info" Class="mt-4">
+                Secrets are never returned to this screen. To rotate any secret, update the
+                deployment configuration and restart the API tier.
+            </MudAlert>
+        </MudPaper>
+    }
+</MudContainer>
+
+@code {
+    private RazorpaySettingsDto? settings;
+    private bool isLoading = true;
+    private string? errorMessage;
+
+    [Inject] public IAdminRazorpayApiClient RazorpayClient { get; set; } = default!;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var r = await RazorpayClient.GetSettingsAsync();
+            if (r.Success) settings = r.Data;
+            else errorMessage = r.Message ?? "Failed to load Razorpay settings.";
+        }
+        catch (Exception ex) { errorMessage = ex.Message; }
+        finally { isLoading = false; }
+    }
+}

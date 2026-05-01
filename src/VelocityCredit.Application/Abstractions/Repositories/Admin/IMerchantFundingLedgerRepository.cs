@@ -38,4 +38,15 @@ public interface IMerchantFundingLedgerRepository
         int pageNumber,
         int pageSize,
         CancellationToken ct = default);
+
+    /// <summary>
+    /// Sums <see cref="MerchantFundingLedger.Amount"/> for all rows in the supplied
+    /// inclusive date range, optionally filtered by <see cref="FundingDirection"/>.
+    /// Used by the admin funding balance KPI strip (Phase 03 §23.5).
+    /// </summary>
+    Task<decimal> SumAmountAsync(
+        FundingDirection? direction,
+        DateTime occurredFrom,
+        DateTime occurredTo,
+        CancellationToken ct = default);
 }

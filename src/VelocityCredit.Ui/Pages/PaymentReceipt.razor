@@ -138,6 +138,76 @@
             </MudCardContent>
         </MudCard>
 
+        @* ── Refunds Section (Phase 03 §22.5) ── *@
+        @if (refunds.Length > 0)
+        {
+            <MudCard Elevation="3" Class="mb-6">
+                <MudCardContent>
+                    <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-3">
+                        <MudText Typo="Typo.subtitle1">
+                            <MudIcon Icon="@Icons.Material.Filled.Replay"
+                                     Size="Size.Small"
+                                     Class="mr-1"
+                                     Style="vertical-align: middle;" />
+                            <strong>Refunds</strong>
+                        </MudText>
+                        @if (RefundedTotal > 0)
+                        {
+                            <MudChip T="string" Color="Color.Warning" Size="Size.Small">
+                                ₹@RefundedTotal.ToString("N2") refunded
+                            </MudChip>
+                        }
+                    </MudStack>
+
+                    <MudDivider Class="mb-3" />
+
+                    <MudList T="string" Dense="true" Class="pa-0">
+                        @foreach (var refund in refunds)
+                        {
+                            <MudListItem Icon="@GetRefundIcon(refund.Status)"
+                                         IconColor="@GetRefundColor(refund.Status)">
+                                <MudStack Spacing="0">
+                                    <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center">
+                                        <MudText Typo="Typo.body2">
+                                            <strong>₹@refund.Amount.ToString("N2")</strong>
+                                            <MudText Typo="Typo.caption" Color="Color.Secondary" Class="ml-2" Inline="true">
+                                                @refund.InitiatedAt.ToString("dd MMM yyyy")
+                                            </MudText>
+                                        </MudText>
+                                        <MudChip T="string"
+                                                 Color="@GetRefundColor(refund.Status)"
+                                                 Size="Size.Small"
+                                                 Variant="Variant.Outlined">
+                                            @refund.Status
+                                        </MudChip>
+                                    </MudStack>
+                                    @if (!string.IsNullOrWhiteSpace(refund.Reason))
+                                    {
+                                        <MudText Typo="Typo.caption" Color="Color.Secondary">
+                                            Reason: @refund.Reason
+                                        </MudText>
+                                    }
+                                    @if (!string.IsNullOrWhiteSpace(refund.ArnNumber))
+                                    {
+                                        <MudText Typo="Typo.caption" Color="Color.Secondary">
+                                            ARN: <code>@refund.ArnNumber</code>
+                                        </MudText>
+                                    }
+                                    @if (refund.Status == RefundStatus.Failed
+                                         && !string.IsNullOrWhiteSpace(refund.FailureReason))
+                                    {
+                                        <MudText Typo="Typo.caption" Color="Color.Error">
+                                            @refund.FailureReason
+                                        </MudText>
+                                    }
+                                </MudStack>
+                            </MudListItem>
+                        }
+                    </MudList>
+                </MudCardContent>
+            </MudCard>
+        }
+
         <!-- Action Buttons -->
         <MudStack Row="true" Spacing="3" Justify="Justify.Center" Class="no-print">
             <MudButton Variant="Variant.Filled"

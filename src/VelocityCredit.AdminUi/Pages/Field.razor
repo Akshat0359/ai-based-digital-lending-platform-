@@ -1,0 +1,12 @@
+@namespace VelocityCredit.AdminUi.Pages
+
+<MudStack Spacing="0">
+    <MudText Typo="Typo.caption" Color="Color.Secondary">@Label</MudText>
+    <MudText Typo="Typo.body1" Style="@(Mono ? "font-family: monospace;" : null)">@Value</MudText>
+</MudStack>
+
+@code {
+    [Parameter] public string Label { get; set; } = string.Empty;
+    [Parameter] public string Value { get; set; } = string.Empty;
+    [Parameter] public bool Mono { get; set; }
+}
