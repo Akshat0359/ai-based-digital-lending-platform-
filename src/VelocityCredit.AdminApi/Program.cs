@@ -122,8 +122,18 @@ builder.Services.AddRateLimiter(options =>
                 {
                     TokenLimit = burst,
                     QueueLimit = 0,
-                    ReplenishmentPeriod = TimeSpan.FromSeconds(1),
-                    TokensPerPeriod = Math.Max(1, perMinute / 60),
+                    // Replenish every 10 s so that PermitsPerMinute values
+                    // that don't divide cleanly by 60 (e.g. 100 → would
+                    // truncate to 1 token/s = 60/min under a 1 s period)
+                    // are still honoured. With a 10 s period:
+                    //   tokensPerPeriod = ceil(perMinute / 6) → 100/min
+                    //   replenishes ~17 every 10 s ≈ 102/min ≥ requested.
+                    // We round up rather than down so admins never receive
+                    // *less* than the configured rate. This is the
+                    // conventional behaviour for token-bucket limits and
+                    // matches what AspNetCore.RateLimiting samples use.
+                    ReplenishmentPeriod = TimeSpan.FromSeconds(10),
+                    TokensPerPeriod = Math.Max(1, (int)Math.Ceiling(perMinute / 6.0)),
                     AutoReplenishment = true,
                 });
         });

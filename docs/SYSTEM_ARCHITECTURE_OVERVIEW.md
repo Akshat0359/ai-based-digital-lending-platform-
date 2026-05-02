@@ -124,7 +124,7 @@ Output (SmartFinancialStatement):
 
 ---
 
-### Payment Module (Razorpay) 📋 Planned
+### Payment Module (Razorpay) ✅ Implemented (Phases 01-04)
 
 Handles all financial transactions between borrowers and the platform.
 
@@ -147,7 +147,28 @@ Razorpay Features Used:
   - Invoices           → Auto-generated PDF receipts
 ```
 
-**Webhook security**: All webhook events are verified using Razorpay's HMAC-SHA256 signature before processing.
+**Webhook security**: All webhook events are verified using Razorpay's HMAC-SHA256 signature before processing. The webhook controller additionally enforces a configurable body-size cap (`Razorpay:MaxWebhookBodyBytes`, default 64 KB) before HMAC verification (Phase 04 §27.2).
+
+**Cross-cutting controls (Phase 04):**
+- **Logging redaction** — `RazorpayLogRedactor` strips secrets/PII from all
+  log output (`KeySecret`, `WebhookSecret`, `Authorization`, `card`, `vpa`,
+  `bank_account`).
+- **4-eyes refund control** — refunds at/above
+  `Razorpay:RefundDualApprovalThresholdRupees` (default ₹50,000) require a
+  second approver distinct from the initiator.
+- **Distributed tracing** — `ActivitySource("VelocityCredit.Razorpay")`
+  emits `webhook.dispatch`, `webhook.persist`,
+  `webhook.handle.{event_type}`, and `razorpay.api.{METHOD} {endpoint}`
+  spans.
+- **Health checks** — `/health/razorpay` exposes Mode/key-prefix
+  consistency + cached upstream API ping (default 30 s cache).
+- **Admin rate limiting** — per-admin token-bucket on the Admin API
+  (default 120 req/min, burst 30).
+
+For the full lifecycle and design rationale see the phase plans under
+[`docs/PhasePlans/RazorpayCompletion/`](PhasePlans/RazorpayCompletion/),
+particularly
+[`04-CROSS_CUTTING_CONCERNS.md`](PhasePlans/RazorpayCompletion/04-CROSS_CUTTING_CONCERNS.md).
 
 ---
 
