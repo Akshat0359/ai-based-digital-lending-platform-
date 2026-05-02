@@ -314,6 +314,16 @@ if (app.Environment.IsProduction())
 }
 ```
 
+### 5. Rate Limiting (Phase 04 §27.6)
+
+A global per-admin token bucket protects every AdminApi endpoint. The
+limiter is intentionally placed **before** `UseAuthorization` so anonymous
+or token-less requests are also throttled — otherwise the limiter would
+only see traffic that already passed authentication, defeating the
+abuse-bounding intent. Configure via `RateLimiting:Admin` in
+`appsettings.json`. Webhook intake is not rate-limited (Razorpay manages
+delivery cadence).
+
 ## Troubleshooting
 
 ### "System is already initialized"

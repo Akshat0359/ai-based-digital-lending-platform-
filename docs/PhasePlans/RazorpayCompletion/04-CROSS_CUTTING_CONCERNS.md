@@ -380,12 +380,26 @@ Items intentionally **out of scope** but worth tracking for future phases:
   status (`Matched`, `AmountMismatch`, `MissingInDb`, `MissingInRazorpay`)
   plus aggregate stats. Match key = Razorpay dispute id, fallback = payment
   id. Tolerance = ₹1.00.
+- **Wired into `ReconciliationEngine`** via `IRazorpayChargebackSource`
+  (default impl `StubRazorpayChargebackSource` returns 0 rows until the
+  real Razorpay Adjustments API integration replaces it). Dispute-lane
+  rows reuse `ReconciliationItem` and are tagged in `RazorpaySettlementId`
+  with prefix `chargeback:adj_xxx` or `dispute:disp_xxx` so admin UIs can
+  filter the lane apart from the payments lane without a schema change.
+  Lane failure is contained — the payments lane still completes.
 
 ### §30.2 Distributed tracing
 - `Infrastructure/Telemetry/RazorpayActivitySource.cs` exposes a single
   `ActivitySource` (`VelocityCredit.Razorpay`).
 - Spans emitted: `razorpay.webhook.dispatch`, `razorpay.webhook.persist`,
-  `razorpay.webhook.handle.{event_type}`, `razorpay.api.{METHOD} {endpoint}`.
+  `razorpay.webhook.handle.{event_type}`. The
+  `razorpay.api.{METHOD} {endpoint}` value is now applied as a tag
+  (`razorpay.api.span`) on the standard HttpClient client span — emitting
+  it as a *second* `Client` span produced duplicate nested traces for
+  every outbound call (`AddHttpClientInstrumentation` already covers the
+  client span). Razorpay-specific tags (`razorpay.endpoint`,
+  `razorpay.method`, `razorpay.status`, `razorpay.api.span`) are attached
+  to that single span.
 - Registered with OpenTelemetry via `AddSource("VelocityCredit.Razorpay")`
   in `VelocityCredit.ServiceDefaults`.
 
@@ -394,8 +408,17 @@ Items intentionally **out of scope** but worth tracking for future phases:
   before any I/O, (b) skips the API call entirely in `Mock` mode, (c)
   pings `/v1/payments?count=1` (cheapest authenticated GET), and (d)
   caches the result for `RazorpayOptions.HealthCheckCacheSeconds`
-  (default 30s; `0` disables caching).
+  (default 30s; `0` disables caching). The cache is keyed on a
+  fingerprint of the live `(Mode, KeyId, BaseUrl)` so a credential
+  rotation or `Live↔Test` switch invalidates the cached probe
+  immediately rather than waiting up to TTL seconds.
 - `/health/razorpay` endpoint mapped on **both** Api and AdminApi.
+- The Razorpay health check is registered **once** in
+  `AddRazorpayPlatform` with the unified tag set
+  `[razorpay,ready,external,payment]` so `/health/razorpay`, the
+  readiness probe, and the legacy tag-based filters all resolve from
+  the same registration. The earlier duplicate registration in
+  `AddPhase3HealthChecks` was removed.
 
 ### App settings
 - `Razorpay` block (with all new options) added to
@@ -417,4 +440,10 @@ Items intentionally **out of scope** but worth tracking for future phases:
   Mock mode, caching enabled/disabled.
 - `RazorpayOptionsValidatorTests` — coverage for new validation rules.
 
-**Result:** 2586 unit tests passing, 0 failing.
+**Result:** 2592 unit tests passing, 0 failing.
+
+### Manual testing
+End-to-end verification against a live Razorpay sandbox is documented in
+[`MANUAL_TESTING_GUIDE.md`](MANUAL_TESTING_GUIDE.md): credentials setup,
+secrets configuration, ngrok tunnel for webhooks, and per-section
+walk-throughs for each Phase 04 item.
