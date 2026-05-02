@@ -415,7 +415,8 @@ public class RazorpayCompletionHandlerTests
             EnableDisbursementPollingFallback: true,
             AutoFetchSettlements: false,
             WebhookIpAllowListCount: 3,
-            DisbursementSafetyBufferRupees: 10_000m));
+            DisbursementSafetyBufferRupees: 10_000m,
+            RefundDualApprovalThresholdRupees: 50_000m));
 
         var sut = new GetRazorpaySettingsQueryHandler(
             _rzp.Object, view.Object, _user.Object,
@@ -448,7 +449,8 @@ public class RazorpayCompletionHandlerTests
             EnableDisbursementPollingFallback: true,
             AutoFetchSettlements: false,
             WebhookIpAllowListCount: 0,
-            DisbursementSafetyBufferRupees: 5000m));
+            DisbursementSafetyBufferRupees: 5000m,
+            RefundDualApprovalThresholdRupees: 50_000m));
 
         var sut = new GetRazorpaySettingsQueryHandler(
             _rzp.Object, view.Object, _user.Object,

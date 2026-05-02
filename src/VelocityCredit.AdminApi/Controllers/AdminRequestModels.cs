@@ -19,6 +19,14 @@ public sealed class AdminRefundRequest
     [Required]
     [StringLength(500, MinimumLength = 3)]
     public string Reason { get; init; } = string.Empty;
+
+    /// <summary>
+    /// Phase 04 §27.4 — second admin who approves a high-value refund.
+    /// Required (and must differ from the initiator) when the refund amount
+    /// reaches <c>Razorpay:RefundDualApprovalThresholdRupees</c>. Ignored
+    /// otherwise.
+    /// </summary>
+    public Guid? SecondaryApproverId { get; init; }
 }
 
 /// <summary>Request to manually reconcile a payment record.</summary>

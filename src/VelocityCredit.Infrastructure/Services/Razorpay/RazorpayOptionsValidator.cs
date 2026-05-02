@@ -87,6 +87,31 @@ public sealed class RazorpayOptionsValidator : IValidateOptions<RazorpayOptions>
             }
         }
 
+        // Phase 04 §27.2 — webhook body cap must be at least 1 KB so that
+        // signature/header bytes never overshadow the payload.
+        if (options.MaxWebhookBodyBytes < 1024)
+        {
+            failures.Add(
+                $"Razorpay:MaxWebhookBodyBytes ({options.MaxWebhookBodyBytes}) must be at least 1024 bytes (1 KB).");
+        }
+
+        // Phase 04 §27.4 — dual-approval threshold must be non-negative. A
+        // value of 0 *disables* the requirement (the handler short-circuits
+        // when threshold == 0); to require dual-approval on every refund use a
+        // very small positive value such as 0.01. See InitiateRefundCommandHandler.
+        if (options.RefundDualApprovalThresholdRupees < 0m)
+        {
+            failures.Add(
+                "Razorpay:RefundDualApprovalThresholdRupees must be ≥ 0.");
+        }
+
+        // Phase 04 §30.4 — health-check cache must be non-negative; 0 disables caching.
+        if (options.HealthCheckCacheSeconds < 0)
+        {
+            failures.Add(
+                "Razorpay:HealthCheckCacheSeconds must be ≥ 0 (set to 0 to disable caching).");
+        }
+
         return failures.Count == 0
             ? ValidateOptionsResult.Success
             : ValidateOptionsResult.Fail(failures);

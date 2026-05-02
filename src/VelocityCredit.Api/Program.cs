@@ -414,6 +414,33 @@ app.MapHealthChecks("/health/live", new HealthCheckOptions
     Predicate = _ => false // Only checks that the app is running
 }).WithTags("Health");
 
+// Phase 04 §30.4 — Razorpay surface readiness. Returns the same verbose JSON
+// shape as /health so operators can spot mode mismatches and credential
+// failures at a glance.
+app.MapHealthChecks("/health/razorpay", new HealthCheckOptions
+{
+    Predicate = check => check.Tags.Contains("razorpay"),
+    ResponseWriter = async (context, report) =>
+    {
+        context.Response.ContentType = "application/json";
+        var response = new
+        {
+            status = report.Status.ToString(),
+            checks = report.Entries.Select(e => new
+            {
+                name = e.Key,
+                status = e.Value.Status.ToString(),
+                description = e.Value.Description,
+                duration = e.Value.Duration.ToString(),
+                exception = e.Value.Exception?.Message,
+                data = e.Value.Data
+            }),
+            totalDuration = report.TotalDuration.ToString()
+        };
+        await context.Response.WriteAsJsonAsync(response);
+    }
+}).WithTags("Health");
+
 // AI readiness — ONNX integrity, OpenAI key, Semantic Kernel build.
 // Returns the same verbose JSON shape as /health so testers/Aspire can tell
 // at a glance whether the AI endpoints will succeed.

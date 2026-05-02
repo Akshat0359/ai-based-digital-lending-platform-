@@ -1,11 +1,13 @@
 using System.Diagnostics;
+using VelocityCredit.Infrastructure.Telemetry;
 
 namespace VelocityCredit.Infrastructure.Services.Razorpay;
 
 /// <summary>
 /// HTTP delegating handler that records the Phase 02 §18.4 outbound API
 /// signals (<c>razorpay.api.call_duration_ms</c>, <c>razorpay.api.errors</c>)
-/// for every request issued through the typed <c>"Razorpay"</c> HttpClient.
+/// and the Phase 04 §30.2 <c>razorpay.api.{METHOD} {endpoint}</c> trace
+/// spans for every request issued through the typed <c>"Razorpay"</c> HttpClient.
 /// </summary>
 public sealed class RazorpayApiInstrumentationHandler : DelegatingHandler
 {
@@ -23,14 +25,36 @@ public sealed class RazorpayApiInstrumentationHandler : DelegatingHandler
         var endpoint = ClassifyEndpoint(request);
         var method = request.Method.Method;
 
+        // Phase 04 §30.2 — distributed-trace tags. The standard
+        // OpenTelemetry HttpClient instrumentation (registered in
+        // ServiceDefaults via AddHttpClientInstrumentation) already creates
+        // a Client span for this outbound call; emitting another one here
+        // would double trace volume and duplicate latency on dashboards.
+        // We instead enrich the *existing* span with Razorpay-specific tags
+        // (low-cardinality endpoint, mode-aware descriptor) so dashboards
+        // can filter without span fan-out. RazorpayActivitySource also
+        // exposes a synthetic "razorpay.api.{METHOD} {endpoint}" span via
+        // a manual StartActivity for code paths outside HttpClient (e.g.
+        // SDK callbacks); here, we tag the live HttpClient span instead.
+        var span = Activity.Current;
+        span?.SetTag("razorpay.endpoint", endpoint);
+        span?.SetTag("razorpay.method", method);
+        span?.SetTag("razorpay.api.span", RazorpayActivitySource.ApiCallSpan(method, endpoint));
+
         HttpResponseMessage? response = null;
         try
         {
             response = await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
+            span?.SetTag("razorpay.status", (int)response.StatusCode);
+            if (!response.IsSuccessStatusCode)
+            {
+                span?.SetStatus(ActivityStatusCode.Error, $"http-{(int)response.StatusCode}");
+            }
             return response;
         }
-        catch
+        catch (Exception ex)
         {
+            span?.SetStatus(ActivityStatusCode.Error, ex.GetType().Name);
             _metrics.ApiErrors.Add(
                 1,
                 new KeyValuePair<string, object?>("endpoint", endpoint),

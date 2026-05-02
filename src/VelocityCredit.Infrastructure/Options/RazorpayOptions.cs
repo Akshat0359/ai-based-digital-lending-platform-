@@ -69,4 +69,30 @@ public class RazorpayOptions
 
     /// <summary>Razorpay-specific reconciliation sub-options.</summary>
     public RazorpayReconciliationOptions Reconciliation { get; set; } = new();
+
+    /// <summary>
+    /// Phase 04 §27.2 — maximum size of an inbound webhook body in bytes
+    /// (default 64 KB). Requests exceeding this cap are rejected with
+    /// <c>413 Payload Too Large</c> by the webhook endpoint *before* HMAC
+    /// verification, providing the body-tampering DoS mitigation called out
+    /// in §27.2. Must be ≥ 1 KB.
+    /// </summary>
+    public int MaxWebhookBodyBytes { get; set; } = 64 * 1024;
+
+    /// <summary>
+    /// Phase 04 §27.4 — refund amount (in rupees) above which dual-approval
+    /// (4-eyes) is required. The refund command rejects any request above
+    /// this threshold that does not carry a distinct
+    /// <c>SecondaryApproverId</c> alongside the initiating admin. Default
+    /// ₹50,000 matches the policy in §27.4.
+    /// </summary>
+    public decimal RefundDualApprovalThresholdRupees { get; set; } = 50_000m;
+
+    /// <summary>
+    /// Phase 04 §30.4 — duration in seconds for which the
+    /// <c>RazorpayHealthCheck</c> caches its last result (Healthy / Degraded /
+    /// Unhealthy). Set to 0 to disable caching. Default 30 s prevents
+    /// hammering Razorpay on every readiness probe.
+    /// </summary>
+    public int HealthCheckCacheSeconds { get; set; } = 30;
 }

@@ -29,7 +29,8 @@ public sealed class RazorpayOptionsView : IRazorpayOptionsView
                 EnableDisbursementPollingFallback: o.EnableDisbursementPollingFallback,
                 AutoFetchSettlements: o.Reconciliation?.AutoFetchSettlements ?? false,
                 WebhookIpAllowListCount: o.WebhookIpAllowList?.Length ?? 0,
-                DisbursementSafetyBufferRupees: o.DisbursementSafetyBufferRupees);
+                DisbursementSafetyBufferRupees: o.DisbursementSafetyBufferRupees,
+                RefundDualApprovalThresholdRupees: o.RefundDualApprovalThresholdRupees);
         }
     }
 }

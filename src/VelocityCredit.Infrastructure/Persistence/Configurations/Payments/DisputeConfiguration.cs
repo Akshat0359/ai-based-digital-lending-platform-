@@ -20,7 +20,12 @@ public class DisputeConfiguration : IEntityTypeConfiguration<Dispute>
 
         b.Property(x => x.RazorpayDisputeId).HasMaxLength(100).IsRequired();
         b.Property(x => x.Reason).HasMaxLength(100).IsRequired();
-        b.Property(x => x.Resolution).HasMaxLength(500);
+        // Phase 04 §27.3 — Resolution is bounded at 512 chars: the spec quotes
+        // 512 (a power-of-two aligned cap that comfortably fits the longest
+        // canned admin resolution notes seen in production) and FluentValidation
+        // mirrors the same limit. Bumped from 500 in the
+        // AdjustDisputeResolutionLength migration to match.
+        b.Property(x => x.Resolution).HasMaxLength(512);
 
         b.Property(x => x.Status)
             .IsRequired()

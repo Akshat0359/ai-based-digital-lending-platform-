@@ -319,8 +319,12 @@ public static partial class DependencyInjection
 
     private static IServiceCollection AddPhase3HealthChecks(this IServiceCollection services)
     {
+        // The Razorpay health check is owned by AddRazorpayPlatform (Phase 04 §30.4)
+        // — registering it here too produced two checks named "razorpay" which doubled
+        // outbound API probes per /health hit and produced ambiguous reporting.
+        // The unified registration uses tags ["razorpay","ready","external","payment"]
+        // so both /health/razorpay and the older [external|payment] filters keep working.
         services.AddHealthChecks()
-            .AddCheck<RazorpayHealthCheck>("razorpay", tags: ["external", "payment"])
             .AddCheck<NotificationQueueHealthCheck>("notification-queue", tags: ["internal", "notification"])
             .AddCheck<StalePaymentHealthCheck>("stale-payments", tags: ["internal", "payment"]);
 

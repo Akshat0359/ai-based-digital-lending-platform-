@@ -139,6 +139,52 @@ public class ReconciliationItem : BaseEntity
         };
     }
 
+    /// <summary>
+    /// Phase 04 §28 — Creates a reconciliation item produced by the disputes lane
+    /// (chargeback adjustment ↔ <see cref="Domain.Entities.Payments.Dispute"/>).
+    /// The lane re-uses <see cref="ReconciliationMatchStatus"/>:
+    /// <list type="bullet">
+    ///   <item>amount-tolerated match → <c>Matched</c></item>
+    ///   <item>amount-mismatched match → <c>AmountMismatch</c></item>
+    ///   <item>chargeback present, dispute absent in DB → <c>UnmatchedInRazorpay</c> (operational gap)</item>
+    ///   <item>dispute Open/Lost in DB, no chargeback adjustment → <c>MissingInRazorpay</c></item>
+    /// </list>
+    /// Dispute-lane rows are tagged in <c>RazorpaySettlementId</c> with the
+    /// <c>chargeback:</c> / <c>dispute:</c> prefix so admin UIs and queries can
+    /// filter them apart from the payments lane without a schema change.
+    /// </summary>
+    public static ReconciliationItem CreateDisputeLane(
+        Guid reportId,
+        ReconciliationMatchStatus status,
+        Guid? paymentDbId,
+        string? razorpayPaymentId,
+        string? razorpayDisputeId,
+        string? adjustmentId,
+        decimal expectedAmount,
+        decimal actualAmount,
+        decimal difference,
+        string? paymentNumber)
+    {
+        var marker = adjustmentId is not null
+            ? $"chargeback:{adjustmentId}"
+            : razorpayDisputeId is not null
+                ? $"dispute:{razorpayDisputeId}"
+                : "dispute:";
+
+        return new ReconciliationItem
+        {
+            ReportId = reportId,
+            PaymentId = paymentDbId,
+            RazorpayPaymentId = razorpayPaymentId,
+            RazorpaySettlementId = marker,
+            ExpectedAmount = MoneyConstants.Round(expectedAmount),
+            ActualAmount = MoneyConstants.Round(actualAmount),
+            Difference = MoneyConstants.Round(difference),
+            MatchStatus = status,
+            PaymentNumber = paymentNumber,
+        };
+    }
+
     /// <summary>Resolves this reconciliation item. Only Pending items can be resolved.</summary>
     public void Resolve(ReconciliationResolution resolution, Guid resolvedBy, string? notes)
     {

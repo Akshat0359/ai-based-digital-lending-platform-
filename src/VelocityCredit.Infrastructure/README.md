@@ -841,7 +841,7 @@ Registered via `AddPhase3HealthChecks()` and exposed at `/health`:
 
 | Check | Tags | Degraded Threshold | Unhealthy Threshold |
 |-------|------|-------------------|---------------------|
-| `RazorpayHealthCheck` | `external`, `payment` | 401 (auth failed) | 5xx / timeout / unreachable |
+| `RazorpayHealthCheck` | `razorpay`, `ready`, `external`, `payment` | 401 (auth failed) / Mode-key mismatch | 5xx / timeout / unreachable |
 | `NotificationQueueHealthCheck` | `internal`, `notification` | ≥ 500 queued | ≥ 1000 queued |
 | `StalePaymentHealthCheck` | `internal`, `payment` | ≥ 10 stale (> 30 min) | ≥ 20 stale |
 
@@ -923,8 +923,9 @@ Individual model warmup failures are logged as warnings but don't prevent app st
 
 | Service | Location | Purpose |
 |---------|----------|---------|
-| `ReconciliationEngine` | `Services/` | Three-pass matching algorithm (Razorpay ↔ DB payments). **Note:** `FetchCapturedPaymentsAsync` returns empty until `IPaymentRepository.GetCapturedInRangeAsync` is added. |
+| `ReconciliationEngine` | `Services/` | Two-lane matching: payments lane (Razorpay settlements ↔ DB payments) + disputes lane (Razorpay chargeback adjustments ↔ DB `Dispute` aggregates, Phase 04 §28). Disputes-lane rows are tagged in `RazorpaySettlementId` with prefix `chargeback:adj_xxx` / `dispute:disp_xxx`. |
 | `RazorpaySettlementService` | `Services/` | **Stub** for Razorpay Settlements API (returns empty data). Replace with real API integration before production. |
+| `Razorpay/StubRazorpayChargebackSource` | `Services/Razorpay/` | **Stub** for the Razorpay Adjustments API used by the disputes reconciliation lane (Phase 04 §28). Returns 0 chargebacks; replace with a real `/v1/settlements/adjustments` call before production. |
 | `DashboardAggregationService` | `Services/` | EF Core LINQ queries for dashboard KPI computation. All metrics are windowed consistently. |
 | `StateSnapshotService` | `Services/` | Captures entity state as JSON for audit logging. Entity types must match registered snapshot strategies. |
 | `CorrelationIdProvider` | `Services/` | Extracts/generates X-Correlation-ID per request. Caches generated ID when HttpContext is null (background jobs). |

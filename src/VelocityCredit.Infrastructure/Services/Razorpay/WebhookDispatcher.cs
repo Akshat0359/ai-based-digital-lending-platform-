@@ -8,8 +8,10 @@ using VelocityCredit.Application.Common;
 using VelocityCredit.Domain.Entities.Admin;
 using VelocityCredit.Domain.Enums;
 using VelocityCredit.Domain.ValueObjects;
+using VelocityCredit.Infrastructure.Logging;
 using VelocityCredit.Infrastructure.Options;
 using VelocityCredit.Infrastructure.Persistence;
+using VelocityCredit.Infrastructure.Telemetry;
 
 namespace VelocityCredit.Infrastructure.Services.Razorpay;
 
@@ -70,24 +72,41 @@ public sealed class WebhookDispatcher : IWebhookDispatcher
         string? sourceIp,
         CancellationToken ct)
     {
+        // Phase 04 §30.2 — outermost dispatcher span. Tags are populated as
+        // we learn more (event type, mode, outcome).
+        using var dispatchSpan = RazorpayActivitySource.Source.StartActivity(
+            RazorpayActivitySource.WebhookDispatchSpan,
+            System.Diagnostics.ActivityKind.Server);
+        dispatchSpan?.SetTag("razorpay.mode", _options.Mode.ToString());
+
         // 1. IP allow-list — Live only.
         if (_options.Mode == RazorpayMode.Live && !IsAllowedIp(sourceIp))
         {
             _logger.LogWarning(
                 "Rejected Razorpay webhook from disallowed IP {SourceIp} in Live mode",
                 Redact(sourceIp));
+            dispatchSpan?.SetTag("razorpay.outcome", "rejected.ip");
+            dispatchSpan?.SetStatus(System.Diagnostics.ActivityStatusCode.Error, "ip-not-allowed");
             return Result.Failure("Source IP is not on the Razorpay webhook allow-list.");
         }
 
         if (string.IsNullOrWhiteSpace(rawBody))
+        {
+            dispatchSpan?.SetTag("razorpay.outcome", "rejected.empty_body");
             return Result.Failure("Webhook body is empty.");
+        }
         if (string.IsNullOrWhiteSpace(signatureHeader))
+        {
+            dispatchSpan?.SetTag("razorpay.outcome", "rejected.missing_signature");
             return Result.Failure("Missing X-Razorpay-Signature header.");
+        }
 
         // 2. HMAC verify.
         if (!_razorpay.VerifyWebhookSignature(rawBody, signatureHeader))
         {
             _logger.LogWarning("Rejected Razorpay webhook with invalid signature");
+            dispatchSpan?.SetTag("razorpay.outcome", "rejected.bad_signature");
+            dispatchSpan?.SetStatus(System.Diagnostics.ActivityStatusCode.Error, "bad-signature");
             return Result.Failure("Invalid webhook signature.");
         }
 
@@ -96,7 +115,21 @@ public sealed class WebhookDispatcher : IWebhookDispatcher
         using (var doc = TryParseJson(rawBody, out var parseError))
         {
             if (doc is null)
+            {
+                // Phase 04 §27.1 — when bodies fail to parse, log a *redacted*
+                // slice (first 256 bytes, secrets / card / vpa / bank_account
+                // stripped) so on-call can diagnose without leaking PII into
+                // observability sinks. Wrapped in IsEnabled so we don't pay the
+                // redaction cost on production log levels.
+                if (_logger.IsEnabled(LogLevel.Debug))
+                {
+                    _logger.LogDebug(
+                        "Razorpay webhook body rejected as malformed: {RedactedSlice}",
+                        RazorpayLogRedactor.RedactJson(Truncate(rawBody, 256)));
+                }
+                dispatchSpan?.SetTag("razorpay.outcome", "rejected.malformed");
                 return Result.Failure(parseError ?? "Malformed webhook body.");
+            }
 
             try
             {
@@ -104,10 +137,16 @@ public sealed class WebhookDispatcher : IWebhookDispatcher
             }
             catch (InvalidOperationException ex)
             {
-                _logger.LogWarning(ex, "Razorpay webhook envelope was missing required fields");
+                _logger.LogWarning(ex,
+                    "Razorpay webhook envelope was missing required fields. Redacted preview: {RedactedSlice}",
+                    RazorpayLogRedactor.RedactJson(Truncate(rawBody, 256)));
+                dispatchSpan?.SetTag("razorpay.outcome", "rejected.invalid_envelope");
                 return Result.Failure(ex.Message);
             }
         }
+
+        dispatchSpan?.SetTag("razorpay.event_id", envelope.Id);
+        dispatchSpan?.SetTag("razorpay.event_type", envelope.Event);
 
         // §18.4 — events_received counter (post-signature, post-parse).
         _metrics?.WebhookEventsReceived.Add(
@@ -146,19 +185,28 @@ public sealed class WebhookDispatcher : IWebhookDispatcher
 
         await _db.WebhookEvents.AddAsync(record, ct);
 
-        try
+        // Phase 04 §30.2 — persist span around the audit-row INSERT.
+        using (var persistSpan = RazorpayActivitySource.Source.StartActivity(
+            RazorpayActivitySource.WebhookPersistSpan,
+            System.Diagnostics.ActivityKind.Internal))
         {
-            await _db.SaveChangesAsync(ct);
-        }
-        catch (DbUpdateException ex) when (IsDuplicateKey(ex))
-        {
-            // 4a. Race-condition redelivery — two webhook deliveries hitting
-            // the unique index simultaneously. Ack with 200.
-            _db.ChangeTracker.Clear();
-            _logger.LogInformation(
-                "Webhook redelivery race detected for event {RazorpayEventId}",
-                envelope.Id);
-            return Result.Success();
+            persistSpan?.SetTag("razorpay.event_id", envelope.Id);
+            try
+            {
+                await _db.SaveChangesAsync(ct);
+            }
+            catch (DbUpdateException ex) when (IsDuplicateKey(ex))
+            {
+                // 4a. Race-condition redelivery — two webhook deliveries hitting
+                // the unique index simultaneously. Ack with 200.
+                _db.ChangeTracker.Clear();
+                _logger.LogInformation(
+                    "Webhook redelivery race detected for event {RazorpayEventId}",
+                    envelope.Id);
+                persistSpan?.SetTag("razorpay.outcome", "duplicate.race");
+                dispatchSpan?.SetTag("razorpay.outcome", "duplicate.race");
+                return Result.Success();
+            }
         }
 
         // 5. Resolve handler.
@@ -176,39 +224,55 @@ public sealed class WebhookDispatcher : IWebhookDispatcher
         var dispatchStart = System.Diagnostics.Stopwatch.GetTimestamp();
 
         HandlerResult outcome;
-        try
+        // Phase 04 §30.2 — per-handler span scoped to the handler invocation.
+        using (var handleSpan = RazorpayActivitySource.Source.StartActivity(
+            RazorpayActivitySource.WebhookHandleSpan(envelope.Event),
+            System.Diagnostics.ActivityKind.Internal))
         {
-            var payloadSlice = ExtractPrimaryPayload(envelope);
-            outcome = await handler.HandleAsync(record, envelope, payloadSlice, ct);
-        }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex,
-                "Webhook handler {Handler} threw for event {EventType} (id {RazorpayEventId})",
-                handler.GetType().Name, envelope.Event, envelope.Id);
+            handleSpan?.SetTag("razorpay.event_id", envelope.Id);
+            handleSpan?.SetTag("razorpay.event_type", envelope.Event);
+            handleSpan?.SetTag("razorpay.handler", handler.GetType().Name);
 
-            _metrics?.WebhookEventsFailed.Add(
-                1,
-                new KeyValuePair<string, object?>("event_type", envelope.Event),
-                new KeyValuePair<string, object?>("error_class", ex.GetType().Name));
-            _metrics?.WebhookDispatchDurationMs.Record(
-                System.Diagnostics.Stopwatch.GetElapsedTime(dispatchStart).TotalMilliseconds,
-                new KeyValuePair<string, object?>("event_type", envelope.Event));
+            try
+            {
+                var payloadSlice = ExtractPrimaryPayload(envelope);
+                outcome = await handler.HandleAsync(record, envelope, payloadSlice, ct);
+                handleSpan?.SetTag("razorpay.outcome", outcome.Outcome.ToString());
+            }
+            catch (OperationCanceledException)
+            {
+                handleSpan?.SetStatus(System.Diagnostics.ActivityStatusCode.Error, "cancelled");
+                throw;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex,
+                    "Webhook handler {Handler} threw for event {EventType} (id {RazorpayEventId})",
+                    handler.GetType().Name, envelope.Event, envelope.Id);
 
-            // Discard partial domain mutations from the failed handler so we
-            // don't accidentally commit them alongside the failure marker.
-            _db.ChangeTracker.Clear();
-            record.MarkFailed(TruncateForAudit(ex.ToString()), _time.UtcNow);
-            _db.WebhookEvents.Update(record);
-            await _db.SaveChangesAsync(ct);
+                handleSpan?.SetStatus(System.Diagnostics.ActivityStatusCode.Error, ex.GetType().Name);
+                handleSpan?.SetTag("razorpay.outcome", "failed");
+                dispatchSpan?.SetStatus(System.Diagnostics.ActivityStatusCode.Error, ex.GetType().Name);
 
-            // Return Success so Razorpay does not infinitely redeliver — admin
-            // retries via the Webhook Inbox.
-            return Result.Success();
+                _metrics?.WebhookEventsFailed.Add(
+                    1,
+                    new KeyValuePair<string, object?>("event_type", envelope.Event),
+                    new KeyValuePair<string, object?>("error_class", ex.GetType().Name));
+                _metrics?.WebhookDispatchDurationMs.Record(
+                    System.Diagnostics.Stopwatch.GetElapsedTime(dispatchStart).TotalMilliseconds,
+                    new KeyValuePair<string, object?>("event_type", envelope.Event));
+
+                // Discard partial domain mutations from the failed handler so we
+                // don't accidentally commit them alongside the failure marker.
+                _db.ChangeTracker.Clear();
+                record.MarkFailed(TruncateForAudit(ex.ToString()), _time.UtcNow);
+                _db.WebhookEvents.Update(record);
+                await _db.SaveChangesAsync(ct);
+
+                // Return Success so Razorpay does not infinitely redeliver — admin
+                // retries via the Webhook Inbox.
+                return Result.Success();
+            }
         }
 
         _metrics?.WebhookDispatchDurationMs.Record(
@@ -225,6 +289,7 @@ public sealed class WebhookDispatcher : IWebhookDispatcher
             record.MarkProcessed(outcome.RelatedEntityType, outcome.RelatedEntityId, _time.UtcNow);
 
         await _db.SaveChangesAsync(ct);
+        dispatchSpan?.SetTag("razorpay.outcome", outcome.Outcome.ToString());
         return Result.Success();
     }
 
@@ -312,6 +377,9 @@ public sealed class WebhookDispatcher : IWebhookDispatcher
 
     private static string Redact(string? sourceIp) =>
         string.IsNullOrWhiteSpace(sourceIp) ? "<missing>" : sourceIp;
+
+    private static string Truncate(string s, int maxChars) =>
+        string.IsNullOrEmpty(s) || s.Length <= maxChars ? s : s.Substring(0, maxChars);
 
     private static JsonDocument? TryParseJson(string rawBody, out string? error)
     {

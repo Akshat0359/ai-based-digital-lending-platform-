@@ -81,18 +81,50 @@ public partial class PaymentsController : ControllerBase
     /// </summary>
     /// <response code="200">Webhook processed.</response>
     /// <response code="400">Invalid signature.</response>
+    /// <response code="413">Webhook body exceeds the configured cap (Razorpay:MaxWebhookBodyBytes).</response>
     [HttpPost("webhook")]
     [AllowAnonymous]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> Webhook(CancellationToken cancellationToken)
+    [ProducesResponseType(StatusCodes.Status413PayloadTooLarge)]
+    public async Task<IActionResult> Webhook(
+        [FromServices] Microsoft.Extensions.Options.IOptionsMonitor<VelocityCredit.Infrastructure.Options.RazorpayOptions> razorpayOptions,
+        CancellationToken cancellationToken)
     {
         var signature = Request.Headers["X-Razorpay-Signature"].ToString();
         if (string.IsNullOrWhiteSpace(signature))
             return BadRequest(ApiResponse<object>.Fail("Missing X-Razorpay-Signature header"));
 
-        using var reader = new StreamReader(Request.Body, Encoding.UTF8);
-        var rawBody = await reader.ReadToEndAsync(cancellationToken);
+        var maxBytes = razorpayOptions.CurrentValue.MaxWebhookBodyBytes;
+
+        // §27.2 — reject oversize payloads with 413 *before* HMAC verification
+        // to mitigate body-tampering DoS. Trust the Content-Length header for
+        // the cheap rejection path; fall back to a bounded read so a missing
+        // / lying header cannot bypass the cap.
+        if (Request.ContentLength is { } cl && cl > maxBytes)
+        {
+            LogWebhookPayloadTooLarge(cl, maxBytes);
+            return StatusCode(StatusCodes.Status413PayloadTooLarge,
+                ApiResponse<object>.Fail($"Webhook body exceeds the {maxBytes}-byte limit."));
+        }
+
+        string rawBody;
+        try
+        {
+            rawBody = await ReadBoundedBodyAsync(Request.Body, maxBytes, cancellationToken);
+        }
+        catch (BadHttpRequestException) // ASP.NET Core 8 throws this when MaxRequestBodySize trips
+        {
+            LogWebhookPayloadTooLarge(Request.ContentLength ?? -1, maxBytes);
+            return StatusCode(StatusCodes.Status413PayloadTooLarge,
+                ApiResponse<object>.Fail($"Webhook body exceeds the {maxBytes}-byte limit."));
+        }
+        catch (InvalidOperationException ex) when (ex.Message.Contains("exceeds", StringComparison.OrdinalIgnoreCase))
+        {
+            LogWebhookPayloadTooLarge(Request.ContentLength ?? -1, maxBytes);
+            return StatusCode(StatusCodes.Status413PayloadTooLarge,
+                ApiResponse<object>.Fail($"Webhook body exceeds the {maxBytes}-byte limit."));
+        }
 
         LogProcessingWebhook();
 
@@ -106,6 +138,31 @@ public partial class PaymentsController : ControllerBase
             return BadRequest(ApiResponse<object>.Fail(result.Error!));
 
         return Ok();
+    }
+
+    /// <summary>
+    /// Reads <paramref name="body"/> up to <paramref name="maxBytes"/> + 1 and
+    /// throws <see cref="InvalidOperationException"/> if the body is larger.
+    /// Used in place of <see cref="StreamReader.ReadToEndAsync(CancellationToken)"/>
+    /// to enforce the §27.2 64 KB cap with a hard-bounded buffer.
+    /// </summary>
+    private static async Task<string> ReadBoundedBodyAsync(
+        Stream body, int maxBytes, CancellationToken ct)
+    {
+        // +1 sentinel byte lets us detect "exactly maxBytes+1" overflows.
+        var buffer = new byte[maxBytes + 1];
+        var totalRead = 0;
+        while (totalRead < buffer.Length)
+        {
+            var read = await body.ReadAsync(
+                buffer.AsMemory(totalRead, buffer.Length - totalRead), ct);
+            if (read == 0) break;
+            totalRead += read;
+        }
+        if (totalRead > maxBytes)
+            throw new InvalidOperationException(
+                $"Webhook body exceeds the {maxBytes}-byte limit.");
+        return Encoding.UTF8.GetString(buffer, 0, totalRead);
     }
 
     /// <summary>
@@ -453,6 +510,10 @@ public partial class PaymentsController : ControllerBase
     [LoggerMessage(Level = LogLevel.Information,
         Message = "Processing Razorpay webhook")]
     private partial void LogProcessingWebhook();
+
+    [LoggerMessage(Level = LogLevel.Warning,
+        Message = "Rejected oversized Razorpay webhook (body {ContentLength} bytes > limit {MaxBytes} bytes)")]
+    private partial void LogWebhookPayloadTooLarge(long contentLength, int maxBytes);
 
     [LoggerMessage(Level = LogLevel.Information,
         Message = "Getting payment history for loan {LoanId}, status {Status}")]

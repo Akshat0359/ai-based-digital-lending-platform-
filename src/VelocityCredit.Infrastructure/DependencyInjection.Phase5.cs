@@ -32,6 +32,8 @@ public static partial class DependencyInjection
             configuration.GetSection(ReconciliationOptions.SectionName));
         services.AddScoped<IReconciliationEngine, ReconciliationEngine>();
         services.AddScoped<IRazorpaySettlementService, RazorpaySettlementService>();
+        // Phase 04 §28 — disputes reconciliation lane chargeback source.
+        services.AddScoped<Services.Razorpay.IRazorpayChargebackSource, Services.Razorpay.StubRazorpayChargebackSource>();
 
         // Dashboard aggregation
         services.AddScoped<IDashboardAggregationService, DashboardAggregationService>();

@@ -22,23 +22,26 @@ public class InitiateRefundCommandHandler
 {
     private readonly IUnitOfWork _unitOfWork;
     private readonly IRazorpayService _razorpay;
+    private readonly IRazorpayOptionsView _options;
 
     public InitiateRefundCommandHandler(
         IUnitOfWork unitOfWork,
         IRazorpayService razorpay,
+        IRazorpayOptionsView options,
         ICurrentUser currentUser,
         ILogger<InitiateRefundCommandHandler> logger)
         : base(currentUser, logger)
     {
         _unitOfWork = unitOfWork;
         _razorpay = razorpay;
+        _options = options;
     }
 
     public async Task<Result<PaymentDetailDto>> Handle(
         InitiateRefundCommand request,
         CancellationToken cancellationToken)
     {
-        GetCurrentUserId("initiate refund");
+        var initiatorId = GetCurrentUserId("initiate refund");
 
         var payment = await _unitOfWork.Payments.GetByIdAsync(request.PaymentId, cancellationToken);
         if (payment is null)
@@ -57,6 +60,28 @@ public class InitiateRefundCommandHandler
             return Result<PaymentDetailDto>.Failure(
                 $"Refund amount must be between 0 and {payment.Amount:0.00}.");
 
+        // Phase 04 §27.4 — 4-eyes / dual-approval gate. Refunds at or above the
+        // configured threshold (default ₹50,000) require a second admin's
+        // approval, surfaced in the request as SecondaryApproverId. The
+        // approver must be a different user from the initiator. The threshold
+        // value itself is configurable via Razorpay:RefundDualApprovalThresholdRupees.
+        var threshold = _options.Snapshot.RefundDualApprovalThresholdRupees;
+        if (refundAmount >= threshold && threshold > 0m)
+        {
+            if (request.SecondaryApproverId is null || request.SecondaryApproverId == Guid.Empty)
+                return Result<PaymentDetailDto>.Failure(
+                    $"Refunds of ₹{refundAmount:0.00} require a second approver (SecondaryApproverId). " +
+                    $"Threshold: ₹{threshold:0.00}.");
+
+            if (request.SecondaryApproverId == initiatorId)
+                return Result<PaymentDetailDto>.Failure(
+                    "SecondaryApproverId must be a different admin from the initiator (4-eyes rule).");
+
+            Logger.LogInformation(
+                "Dual-approval refund: payment {PaymentId} amount {Amount:0.00}, initiator {Initiator}, approver {Approver}",
+                payment.Id, refundAmount, initiatorId, request.SecondaryApproverId);
+        }
+
         // Phase 02 §13 — first-class Refund aggregate. Reserves capacity against
         // the un-refunded balance (counting Initiated/Pending/Processed siblings)
         // so two concurrent admin refunds cannot over-refund.
@@ -66,7 +91,7 @@ public class InitiateRefundCommandHandler
         {
             refundEntity = payment.CreateRefund(
                 refundAmount, request.Reason,
-                Guid.TryParse(CurrentUser.UserId, out var uid) ? uid : Guid.Empty,
+                initiatorId,
                 initiatedAt);
         }
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentOutOfRangeException)

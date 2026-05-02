@@ -379,4 +379,15 @@ A pragmatic sequence — each step is independently shippable:
 
 ---
 
+> **Status — 2026-05-02:** all gaps in this document are closed in
+> [`docs/PhasePlans/RazorpayCompletion/`](PhasePlans/RazorpayCompletion/)
+> phases 01–04 (settlements + extended webhook handlers in 02; admin
+> tooling, dispute lifecycle, and reconciliation UI in 03; logging
+> redaction, body-size cap, dual-approval, distributed tracing, cached
+> health check, admin rate-limiting in 04). Refer to
+> [`04-CROSS_CUTTING_CONCERNS.md`](PhasePlans/RazorpayCompletion/04-CROSS_CUTTING_CONCERNS.md)
+> for the consolidated implementation status footer.
+
+---
+
 *End of document.*

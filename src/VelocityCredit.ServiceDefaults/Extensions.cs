@@ -69,7 +69,10 @@ public static class Extensions
                 tracing.AddAspNetCoreInstrumentation()
                     // Uncomment the following line to enable gRPC instrumentation (requires the OpenTelemetry.Instrumentation.GrpcNetClient package)
                     //.AddGrpcClientInstrumentation()
-                    .AddHttpClientInstrumentation();
+                    .AddHttpClientInstrumentation()
+                    // Phase 04 §30.2 — emit Razorpay spans so distributed
+                    // traces correlate webhook handling and outbound API calls.
+                    .AddSource("VelocityCredit.Razorpay");
             });
 
         builder.AddOpenTelemetryExporters();
