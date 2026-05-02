@@ -190,9 +190,17 @@ public sealed class RazorpayHealthCheck : IHealthCheck
             result = default;
             return false;
         }
+        var fingerprint = ComputeOptionsFingerprint(options);
         lock (_cacheGate)
         {
+            // Phase 04 §30.4 — also gate on a fingerprint of the live options
+            // (Mode + KeyId + BaseUrl). When IOptionsMonitor surfaces a credential
+            // rotation or a Live↔Test switch the cached probe must be discarded
+            // immediately, otherwise readiness can keep reporting the previous
+            // result for up to HealthCheckCacheSeconds and either delay recovery
+            // after rotation or mask a freshly-introduced misconfiguration.
             if (_cached is { } c
+                && c.OptionsFingerprint == fingerprint
                 && _time.GetUtcNow() - c.At < TimeSpan.FromSeconds(options.HealthCheckCacheSeconds))
             {
                 result = c.Result;
@@ -207,12 +215,22 @@ public sealed class RazorpayHealthCheck : IHealthCheck
     {
         if (options.HealthCheckCacheSeconds <= 0)
             return result;
+        var fingerprint = ComputeOptionsFingerprint(options);
         lock (_cacheGate)
         {
-            _cached = new CachedResult(result, _time.GetUtcNow());
+            _cached = new CachedResult(result, _time.GetUtcNow(), fingerprint);
         }
         return result;
     }
 
-    private sealed record CachedResult(HealthCheckResult Result, DateTimeOffset At);
+    private static string ComputeOptionsFingerprint(RazorpayOptions options)
+        => string.Concat(
+            options.Mode.ToString(), '|',
+            options.KeyId ?? string.Empty, '|',
+            options.BaseUrl ?? string.Empty);
+
+    private sealed record CachedResult(
+        HealthCheckResult Result,
+        DateTimeOffset At,
+        string OptionsFingerprint);
 }

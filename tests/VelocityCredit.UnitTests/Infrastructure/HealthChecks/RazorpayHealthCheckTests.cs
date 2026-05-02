@@ -276,5 +276,43 @@ public class RazorpayHealthCheckTests
             "SendAsync", Times.Exactly(2),
             ItExpr.IsAny<HttpRequestMessage>(), ItExpr.IsAny<CancellationToken>());
     }
-}
 
+    [Fact]
+    public async Task CheckHealthAsync_Should_Invalidate_Cache_When_Options_Fingerprint_Changes()
+    {
+        // Phase 04 §30.4 — when IOptionsMonitor surfaces a credential rotation
+        // (Mode/KeyId/BaseUrl) the cached probe must be discarded, otherwise
+        // readiness would keep reporting the previous result for up to
+        // HealthCheckCacheSeconds. We mutate the options in-place between
+        // probes (the mock returns _optionsValue.CurrentValue each time).
+        _optionsValue.HealthCheckCacheSeconds = 60;
+        var fakeTime = new TestTimeProvider(DateTimeOffset.UtcNow);
+
+        _httpMessageHandler
+            .Protected()
+            .Setup<Task<HttpResponseMessage>>(
+                "SendAsync",
+                ItExpr.IsAny<HttpRequestMessage>(),
+                ItExpr.IsAny<CancellationToken>())
+            .ReturnsAsync(() => new HttpResponseMessage(HttpStatusCode.OK));
+
+        var sut = new RazorpayHealthCheck(
+            _httpClientFactory.Object, _options.Object, fakeTime, _logger.Object);
+
+        // Probe #1 — cold cache → HTTP call.
+        await sut.CheckHealthAsync(new HealthCheckContext(), CancellationToken.None);
+
+        // Probe #2 — same fingerprint → served from cache (no HTTP call).
+        await sut.CheckHealthAsync(new HealthCheckContext(), CancellationToken.None);
+
+        // Rotate KeyId; well within the 60 s TTL window.
+        _optionsValue.KeyId = "rzp_test_rotated";
+
+        // Probe #3 — fingerprint changed → cache invalidated → HTTP call.
+        await sut.CheckHealthAsync(new HealthCheckContext(), CancellationToken.None);
+
+        _httpMessageHandler.Protected().Verify(
+            "SendAsync", Times.Exactly(2),
+            ItExpr.IsAny<HttpRequestMessage>(), ItExpr.IsAny<CancellationToken>());
+    }
+}

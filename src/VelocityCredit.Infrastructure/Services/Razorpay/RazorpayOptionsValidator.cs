@@ -95,8 +95,10 @@ public sealed class RazorpayOptionsValidator : IValidateOptions<RazorpayOptions>
                 $"Razorpay:MaxWebhookBodyBytes ({options.MaxWebhookBodyBytes}) must be at least 1024 bytes (1 KB).");
         }
 
-        // Phase 04 §27.4 — dual-approval threshold must be non-negative; a
-        // value of 0 effectively requires dual-approval on every refund.
+        // Phase 04 §27.4 — dual-approval threshold must be non-negative. A
+        // value of 0 *disables* the requirement (the handler short-circuits
+        // when threshold == 0); to require dual-approval on every refund use a
+        // very small positive value such as 0.01. See InitiateRefundCommandHandler.
         if (options.RefundDualApprovalThresholdRupees < 0m)
         {
             failures.Add(

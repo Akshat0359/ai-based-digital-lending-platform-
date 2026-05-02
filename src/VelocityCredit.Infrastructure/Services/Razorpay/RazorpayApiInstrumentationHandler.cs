@@ -25,15 +25,21 @@ public sealed class RazorpayApiInstrumentationHandler : DelegatingHandler
         var endpoint = ClassifyEndpoint(request);
         var method = request.Method.Method;
 
-        // Phase 04 §30.2 — distributed-trace span around the outbound call.
-        // The standard HttpClient instrumentation already creates a span, but
-        // this one carries Razorpay-specific tags (endpoint with :id collapsed,
-        // mode-aware descriptor) that downstream dashboards filter on.
-        using var span = RazorpayActivitySource.Source.StartActivity(
-            RazorpayActivitySource.ApiCallSpan(method, endpoint),
-            ActivityKind.Client);
+        // Phase 04 §30.2 — distributed-trace tags. The standard
+        // OpenTelemetry HttpClient instrumentation (registered in
+        // ServiceDefaults via AddHttpClientInstrumentation) already creates
+        // a Client span for this outbound call; emitting another one here
+        // would double trace volume and duplicate latency on dashboards.
+        // We instead enrich the *existing* span with Razorpay-specific tags
+        // (low-cardinality endpoint, mode-aware descriptor) so dashboards
+        // can filter without span fan-out. RazorpayActivitySource also
+        // exposes a synthetic "razorpay.api.{METHOD} {endpoint}" span via
+        // a manual StartActivity for code paths outside HttpClient (e.g.
+        // SDK callbacks); here, we tag the live HttpClient span instead.
+        var span = Activity.Current;
         span?.SetTag("razorpay.endpoint", endpoint);
         span?.SetTag("razorpay.method", method);
+        span?.SetTag("razorpay.api.span", RazorpayActivitySource.ApiCallSpan(method, endpoint));
 
         HttpResponseMessage? response = null;
         try

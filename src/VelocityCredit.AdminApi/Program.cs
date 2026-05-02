@@ -317,8 +317,12 @@ if (app.Environment.IsDevelopment())
 
 // Authentication & Authorization Middleware (ORDER MATTERS!)
 app.UseAuthentication(); // First: Identify who you are
+// Phase 04 §27.6 — admin token-bucket runs BEFORE authorization so anonymous
+// traffic (missing/invalid bearer, unknown principals) is throttled too. If
+// we placed it after UseAuthorization, the limiter would only see requests
+// that already passed auth, which defeats the abuse-bounding intent.
+app.UseRateLimiter();
 app.UseAuthorization();  // Second: Check what you can do
-app.UseRateLimiter();    // Third: Phase 04 §27.6b admin token bucket
 
 app.MapControllers();
 

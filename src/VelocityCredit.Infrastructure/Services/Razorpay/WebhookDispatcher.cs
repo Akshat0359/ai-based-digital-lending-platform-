@@ -8,6 +8,7 @@ using VelocityCredit.Application.Common;
 using VelocityCredit.Domain.Entities.Admin;
 using VelocityCredit.Domain.Enums;
 using VelocityCredit.Domain.ValueObjects;
+using VelocityCredit.Infrastructure.Logging;
 using VelocityCredit.Infrastructure.Options;
 using VelocityCredit.Infrastructure.Persistence;
 using VelocityCredit.Infrastructure.Telemetry;
@@ -115,6 +116,17 @@ public sealed class WebhookDispatcher : IWebhookDispatcher
         {
             if (doc is null)
             {
+                // Phase 04 §27.1 — when bodies fail to parse, log a *redacted*
+                // slice (first 256 bytes, secrets / card / vpa / bank_account
+                // stripped) so on-call can diagnose without leaking PII into
+                // observability sinks. Wrapped in IsEnabled so we don't pay the
+                // redaction cost on production log levels.
+                if (_logger.IsEnabled(LogLevel.Debug))
+                {
+                    _logger.LogDebug(
+                        "Razorpay webhook body rejected as malformed: {RedactedSlice}",
+                        RazorpayLogRedactor.RedactJson(Truncate(rawBody, 256)));
+                }
                 dispatchSpan?.SetTag("razorpay.outcome", "rejected.malformed");
                 return Result.Failure(parseError ?? "Malformed webhook body.");
             }
@@ -125,7 +137,9 @@ public sealed class WebhookDispatcher : IWebhookDispatcher
             }
             catch (InvalidOperationException ex)
             {
-                _logger.LogWarning(ex, "Razorpay webhook envelope was missing required fields");
+                _logger.LogWarning(ex,
+                    "Razorpay webhook envelope was missing required fields. Redacted preview: {RedactedSlice}",
+                    RazorpayLogRedactor.RedactJson(Truncate(rawBody, 256)));
                 dispatchSpan?.SetTag("razorpay.outcome", "rejected.invalid_envelope");
                 return Result.Failure(ex.Message);
             }
@@ -363,6 +377,9 @@ public sealed class WebhookDispatcher : IWebhookDispatcher
 
     private static string Redact(string? sourceIp) =>
         string.IsNullOrWhiteSpace(sourceIp) ? "<missing>" : sourceIp;
+
+    private static string Truncate(string s, int maxChars) =>
+        string.IsNullOrEmpty(s) || s.Length <= maxChars ? s : s.Substring(0, maxChars);
 
     private static JsonDocument? TryParseJson(string rawBody, out string? error)
     {

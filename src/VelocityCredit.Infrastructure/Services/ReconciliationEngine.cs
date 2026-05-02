@@ -7,6 +7,7 @@ using VelocityCredit.Domain.Entities.Admin;
 using VelocityCredit.Domain.Entities.Payments;
 using VelocityCredit.Domain.Enums;
 using VelocityCredit.Infrastructure.Options;
+using VelocityCredit.Infrastructure.Services.Razorpay;
 
 namespace VelocityCredit.Infrastructure.Services;
 
@@ -18,17 +19,20 @@ public class ReconciliationEngine : IReconciliationEngine
 {
     private readonly IUnitOfWork _unitOfWork;
     private readonly IRazorpaySettlementService _settlementService;
+    private readonly IRazorpayChargebackSource _chargebackSource;
     private readonly ReconciliationOptions _options;
     private readonly ILogger<ReconciliationEngine> _logger;
 
     public ReconciliationEngine(
         IUnitOfWork unitOfWork,
         IRazorpaySettlementService settlementService,
+        IRazorpayChargebackSource chargebackSource,
         IOptions<ReconciliationOptions> options,
         ILogger<ReconciliationEngine> logger)
     {
         _unitOfWork = unitOfWork;
         _settlementService = settlementService;
+        _chargebackSource = chargebackSource;
         _options = options.Value;
         _logger = logger;
     }
@@ -59,6 +63,17 @@ public class ReconciliationEngine : IReconciliationEngine
 
             var (items, stats) = MatchSettlementsToPayments(
                 report.Id, settlements, dbPayments);
+
+            // Phase 04 §28 — disputes reconciliation lane. Run alongside the
+            // payments lane so a single report carries both. The chargeback
+            // source is currently a stub (returns 0 rows); Open/Lost disputes
+            // will surface as MissingInRazorpay until the real Razorpay
+            // adjustments integration replaces the stub.
+            var disputesItems = await RunDisputesLaneAsync(report.Id, periodStart, periodEnd, ct);
+            if (disputesItems.Count > 0)
+            {
+                items.AddRange(disputesItems);
+            }
 
             if (items.Count > 0)
             {
@@ -232,5 +247,95 @@ public class ReconciliationEngine : IReconciliationEngine
             AmountMismatchCount: mismatch);
 
         return (items, stats);
+    }
+
+    /// <summary>
+    /// Phase 04 §28 — runs the disputes reconciliation lane and returns the
+    /// items to be persisted alongside the payments lane. Any exception is
+    /// logged and swallowed so a chargeback-source fault does not fail the
+    /// whole reconciliation report (the payments lane has its own value).
+    /// </summary>
+    private async Task<List<ReconciliationItem>> RunDisputesLaneAsync(
+        Guid reportId,
+        DateOnly periodStart,
+        DateOnly periodEnd,
+        CancellationToken ct)
+    {
+        try
+        {
+            var chargebacks = await _chargebackSource.GetChargebacksAsync(periodStart, periodEnd, ct);
+
+            // Pull all currently-actionable disputes (Open + Lost). Razorpay can
+            // raise a chargeback for a Won dispute too, but the engine's job is
+            // to spotlight discrepancies on actionable items.
+            var (open, _) = await _unitOfWork.Disputes.ListAsync(
+                status: DisputeStatus.Open,
+                raisedFrom: null,
+                raisedTo: null,
+                pageNumber: 1,
+                pageSize: int.MaxValue,
+                cancellationToken: ct);
+            var (lost, _) = await _unitOfWork.Disputes.ListAsync(
+                status: DisputeStatus.Lost,
+                raisedFrom: null,
+                raisedTo: null,
+                pageNumber: 1,
+                pageSize: int.MaxValue,
+                cancellationToken: ct);
+            var disputes = open.Concat(lost).ToList();
+
+            var (matches, stats) = DisputesReconciliation.Match(chargebacks, disputes);
+
+            var items = new List<ReconciliationItem>(matches.Count);
+            foreach (var m in matches)
+            {
+                var status = m.Status switch
+                {
+                    DisputesReconciliation.DisputeMatchStatus.Matched
+                        => ReconciliationMatchStatus.Matched,
+                    DisputesReconciliation.DisputeMatchStatus.AmountMismatch
+                        => ReconciliationMatchStatus.AmountMismatch,
+                    DisputesReconciliation.DisputeMatchStatus.MissingInDb
+                        => ReconciliationMatchStatus.UnmatchedInRazorpay,
+                    DisputesReconciliation.DisputeMatchStatus.MissingInRazorpay
+                        => ReconciliationMatchStatus.MissingInRazorpay,
+                    _ => ReconciliationMatchStatus.AmountMismatch,
+                };
+
+                // Walk the chargebacks list to recover the adj_id for the marker.
+                var adj = chargebacks.FirstOrDefault(c =>
+                    (m.RazorpayDisputeId is not null && c.DisputeId == m.RazorpayDisputeId)
+                    || (m.RazorpayPaymentId is not null && c.PaymentId == m.RazorpayPaymentId));
+
+                items.Add(ReconciliationItem.CreateDisputeLane(
+                    reportId: reportId,
+                    status: status,
+                    paymentDbId: null, // Dispute → Payment join not denormalised here.
+                    razorpayPaymentId: m.RazorpayPaymentId,
+                    razorpayDisputeId: m.RazorpayDisputeId,
+                    adjustmentId: adj?.AdjustmentId,
+                    expectedAmount: m.ExpectedAmount,
+                    actualAmount: m.ActualAmount,
+                    difference: m.Difference,
+                    paymentNumber: null));
+            }
+
+            _logger.LogInformation(
+                "Disputes reconciliation lane: matched={Matched}, mismatched={Mismatch}, " +
+                "chargebackWithoutDispute={MissingInDb}, disputeWithoutChargeback={MissingInRzp}",
+                stats.Matched, stats.AmountMismatch, stats.MissingInDb, stats.MissingInRazorpay);
+
+            return items;
+        }
+        catch (Exception ex)
+        {
+            // Never fail the whole report if the disputes lane misbehaves. The
+            // payments lane still has standalone value and the operator will see
+            // the warning in the logs for follow-up.
+            _logger.LogWarning(ex,
+                "Disputes reconciliation lane failed for report {ReportId}; " +
+                "continuing with payments lane only.", reportId);
+            return new List<ReconciliationItem>();
+        }
     }
 }
