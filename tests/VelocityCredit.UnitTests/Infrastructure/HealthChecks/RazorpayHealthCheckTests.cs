@@ -235,5 +235,46 @@ public class RazorpayHealthCheckTests
             "SendAsync", Times.Exactly(2),
             ItExpr.IsAny<HttpRequestMessage>(), ItExpr.IsAny<CancellationToken>());
     }
+
+    private sealed class TestTimeProvider : TimeProvider
+    {
+        private DateTimeOffset _now;
+        public TestTimeProvider(DateTimeOffset start) => _now = start;
+        public override DateTimeOffset GetUtcNow() => _now;
+        public void Advance(TimeSpan delta) => _now = _now.Add(delta);
+    }
+
+    [Fact]
+    public async Task CheckHealthAsync_Should_Refresh_Cache_After_Expiration_Window()
+    {
+        // Drive cache expiration via a fake clock so we deterministically
+        // exercise the time-based eviction path on the internal test-seam ctor.
+        _optionsValue.HealthCheckCacheSeconds = 30;
+        var fakeTime = new TestTimeProvider(DateTimeOffset.UtcNow);
+
+        _httpMessageHandler
+            .Protected()
+            .Setup<Task<HttpResponseMessage>>(
+                "SendAsync",
+                ItExpr.IsAny<HttpRequestMessage>(),
+                ItExpr.IsAny<CancellationToken>())
+            .ReturnsAsync(() => new HttpResponseMessage(HttpStatusCode.OK));
+
+        var sut = new RazorpayHealthCheck(
+            _httpClientFactory.Object, _options.Object, fakeTime, _logger.Object);
+
+        // First probe → cold cache → HTTP call (#1).
+        await sut.CheckHealthAsync(new HealthCheckContext(), CancellationToken.None);
+        // Within window → served from cache.
+        fakeTime.Advance(TimeSpan.FromSeconds(15));
+        await sut.CheckHealthAsync(new HealthCheckContext(), CancellationToken.None);
+        // Past window → cache expired → HTTP call (#2).
+        fakeTime.Advance(TimeSpan.FromSeconds(20));
+        await sut.CheckHealthAsync(new HealthCheckContext(), CancellationToken.None);
+
+        _httpMessageHandler.Protected().Verify(
+            "SendAsync", Times.Exactly(2),
+            ItExpr.IsAny<HttpRequestMessage>(), ItExpr.IsAny<CancellationToken>());
+    }
 }
 
