@@ -73,6 +73,10 @@ public class UploadTransactionLogCommandHandler
         if (format is null)
             return Result<TransactionLogSummaryDto>.Failure("Unsupported file format. Only CSV uploads are supported.");
 
+        Logger.LogInformation(
+            "Upload pipeline starting. User={UserId} File={FileName} SizeBytes={FileSizeBytes} Bank={BankName} Format={Format}",
+            userId, request.FileName, request.FileSizeBytes, request.BankName, format);
+
         // Capture and persist a durable metadata record first so parse outcomes
         // (success, partial, or failure) are always auditable.
         var log = new TransactionLog
@@ -91,6 +95,10 @@ public class UploadTransactionLogCommandHandler
         await _unitOfWork.TransactionLogs.AddAsync(log, cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
+        Logger.LogInformation(
+            "Upload audit row persisted. TransactionLogId={TransactionLogId} ElapsedMs={ElapsedMs}",
+            log.Id, stopwatch.ElapsedMilliseconds);
+
         FinancialStatement? generatedStatement = null;
         try
         {
@@ -101,14 +109,26 @@ public class UploadTransactionLogCommandHandler
                 request.FileStream.Seek(0L, SeekOrigin.Begin);
 
             var parser = _parserResolver.Resolve(request.ContentType, Path.GetExtension(request.FileName));
+            var parseStartMs = stopwatch.ElapsedMilliseconds;
             var parseResult = await parser.ParseAsync(request.FileStream, cancellationToken);
+            Logger.LogInformation(
+                "CSV parse complete. TransactionLogId={TransactionLogId} Rows={RowCount} Errors={ErrorCount} ParseDurationMs={ParseDurationMs}",
+                log.Id, parseResult.Rows.Count, parseResult.Errors.Count, stopwatch.ElapsedMilliseconds - parseStartMs);
 
             log.BankName ??= parseResult.DetectedBankName;
             log.AccountNumberLast4 ??= parseResult.DetectedAccountLast4;
 
+            var categorizeStartMs = stopwatch.ElapsedMilliseconds;
             var transactionRecords = await BuildTransactionRecordsAsync(log.Id, parseResult.Rows, cancellationToken);
+            Logger.LogInformation(
+                "Categorization complete. TransactionLogId={TransactionLogId} Records={RecordCount} CategorizeDurationMs={CategorizeDurationMs}",
+                log.Id, transactionRecords.Count, stopwatch.ElapsedMilliseconds - categorizeStartMs);
 
+            var recurrenceStartMs = stopwatch.ElapsedMilliseconds;
             ApplyRecurrenceSignals(transactionRecords);
+            Logger.LogInformation(
+                "Recurrence detection complete. TransactionLogId={TransactionLogId} RecurrenceDurationMs={RecurrenceDurationMs}",
+                log.Id, stopwatch.ElapsedMilliseconds - recurrenceStartMs);
 
             if (transactionRecords.Count > 0)
             {
@@ -118,25 +138,37 @@ public class UploadTransactionLogCommandHandler
                     .Where(r => !IsTransferCategory(r.GetEffectiveCategory()))
                     .ToList();
 
+                var statementStartMs = stopwatch.ElapsedMilliseconds;
                 generatedStatement = FinancialStatementGenerator.Generate(
                     statementRecords,
                     userId,
                     log.BorrowerId,
                     log.Id);
                 await _unitOfWork.FinancialStatements.AddAsync(generatedStatement, cancellationToken);
+                Logger.LogInformation(
+                    "Financial statement generated. TransactionLogId={TransactionLogId} StatementId={StatementId} TotalIncome={TotalIncome} TotalExpenses={TotalExpenses} NetSavings={NetSavings} SavingsRate={SavingsRate} StatementDurationMs={StatementDurationMs}",
+                    log.Id,
+                    generatedStatement.Id,
+                    generatedStatement.TotalIncome,
+                    generatedStatement.TotalExpenses,
+                    generatedStatement.NetSavings,
+                    generatedStatement.SavingsRate,
+                    stopwatch.ElapsedMilliseconds - statementStartMs);
             }
 
-            stopwatch.Stop();
             FinalizeParsingStatus(log, parseResult.Errors, transactionRecords.Count, startedAt, stopwatch.ElapsedMilliseconds);
         }
         catch (Exception ex)
         {
-            stopwatch.Stop();
             Logger.LogError(ex, "Transaction log parsing failed for log {TransactionLogId}", log.Id);
             log.FailParsing(JsonSerializer.Serialize(new[] { new { message = ex.Message } }), startedAt.AddMilliseconds(stopwatch.ElapsedMilliseconds));
         }
 
+        var saveStartMs = stopwatch.ElapsedMilliseconds;
         await _unitOfWork.SaveChangesAsync(cancellationToken);
+        Logger.LogInformation(
+            "Persisted parsed transaction log + records + statement. TransactionLogId={TransactionLogId} Status={ParseStatus} SaveDurationMs={SaveDurationMs}",
+            log.Id, log.ParseStatus, stopwatch.ElapsedMilliseconds - saveStartMs);
 
         // Orchestration: notify downstream AI modules that a fresh log +
         // financial statement are available. Subscribers (anomaly detection,
@@ -149,6 +181,7 @@ public class UploadTransactionLogCommandHandler
         {
             try
             {
+                var publishStartMs = stopwatch.ElapsedMilliseconds;
                 await _publisher.Publish(
                     new TransactionLogParsedEvent(
                         TransactionLogId: log.Id,
@@ -157,15 +190,27 @@ public class UploadTransactionLogCommandHandler
                         RecordCount: log.RecordCount,
                         FinancialStatementId: generatedStatement?.Id),
                     CancellationToken.None);
+                Logger.LogInformation(
+                    "TransactionLogParsedEvent published. TransactionLogId={TransactionLogId} PublishDurationMs={PublishDurationMs}",
+                    log.Id, stopwatch.ElapsedMilliseconds - publishStartMs);
             }
             catch (Exception ex)
             {
-                Logger.LogWarning(
+                // Logged at Error so AI/bureau subscriber faults (feature
+                // mismatches, ONNX failures, downstream timeouts) are visible
+                // in operator logs even though we deliberately swallow them
+                // to keep the user-visible upload result successful.
+                Logger.LogError(
                     ex,
-                    "Publishing TransactionLogParsedEvent for log {TransactionLogId} failed; upload result is unaffected.",
-                    log.Id);
+                    "Publishing TransactionLogParsedEvent for log {TransactionLogId} failed; upload result is unaffected. ExceptionType={ExceptionType}",
+                    log.Id,
+                    ex.GetType().FullName);
             }
         }
+
+        Logger.LogInformation(
+            "Upload pipeline completed. TransactionLogId={TransactionLogId} Status={ParseStatus} TotalDurationMs={TotalDurationMs}",
+            log.Id, log.ParseStatus, stopwatch.ElapsedMilliseconds);
 
         return Result<TransactionLogSummaryDto>.Success(log.ToSummaryDto());
     }
