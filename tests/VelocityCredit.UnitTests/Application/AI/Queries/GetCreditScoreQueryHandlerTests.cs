@@ -19,6 +19,20 @@ namespace VelocityCredit.UnitTests.Application.AI.Queries;
 [Trait("Feature", "AI")]
 public class GetCreditScoreQueryHandlerTests
 {
+    /// <summary>
+    /// Builds a stub <see cref="ICreditScoringOptionsView"/> exposing a fixed
+    /// CIBIL blend weight. Used by every handler test so the production
+    /// post-hoc CIBIL blend (Issue #3) is exercised exactly as it runs in
+    /// production but with a deterministic weight.
+    /// </summary>
+    private static ICreditScoringOptionsView CreateBlendWeightView(decimal weight)
+    {
+        var view = new Mock<ICreditScoringOptionsView>();
+        view.SetupGet(x => x.Snapshot)
+            .Returns(new CreditScoringOptionsSnapshot(CibilBlendWeight: weight));
+        return view.Object;
+    }
+
     [Fact]
     public async Task Handle_WhenLoanApplicationIdProvided_LinksAssessmentToApplication()
     {
@@ -110,6 +124,7 @@ public class GetCreditScoreQueryHandlerTests
             unitOfWork.Object,
             scoringService.Object,
             new RiskFactorDeriver(),
+            CreateBlendWeightView(0.5m),
             currentUser.Object,
             Mock.Of<ILogger<GetCreditScoreQueryHandler>>());
 
@@ -210,6 +225,7 @@ public class GetCreditScoreQueryHandlerTests
             unitOfWork.Object,
             scoringService.Object,
             new RiskFactorDeriver(),
+            CreateBlendWeightView(0.5m),
             currentUser.Object,
             Mock.Of<ILogger<GetCreditScoreQueryHandler>>());
 
@@ -314,6 +330,7 @@ public class GetCreditScoreQueryHandlerTests
             unitOfWork.Object,
             scoringService.Object,
             new RiskFactorDeriver(),
+            CreateBlendWeightView(0.5m),
             currentUser.Object,
             Mock.Of<ILogger<GetCreditScoreQueryHandler>>());
 
@@ -386,6 +403,7 @@ public class GetCreditScoreQueryHandlerTests
             unitOfWork.Object,
             new Mock<ICreditScoringService>().Object,
             new RiskFactorDeriver(),
+            CreateBlendWeightView(0.5m),
             currentUser.Object,
             Mock.Of<ILogger<GetCreditScoreQueryHandler>>());
 
@@ -461,6 +479,7 @@ public class GetCreditScoreQueryHandlerTests
             unitOfWork.Object,
             scoringService.Object,
             new RiskFactorDeriver(),
+            CreateBlendWeightView(0.5m),
             currentUser.Object,
             Mock.Of<ILogger<GetCreditScoreQueryHandler>>());
 
@@ -476,5 +495,213 @@ public class GetCreditScoreQueryHandlerTests
         scoringService.Verify(
             s => s.PredictDefaultProbabilityAsync(It.IsAny<CreditScoringFeatures>(), It.IsAny<CancellationToken>()),
             Times.Never);
+    }
+
+    // ── Issue #3: notebook-aligned DTI + CIBIL post-hoc blend ──────────────
+
+    /// <summary>
+    /// Verifies the post-hoc CIBIL blend (Issue #3) drags a model-only "all
+    /// looks fine" probability up for a low-CIBIL borrower so the resulting
+    /// VelocityScore lands in the High/VeryHigh band — the regression that
+    /// caused Account B to get 954/1000 in the testing doc.
+    /// </summary>
+    [Theory]
+    // Low CIBIL ⇒ blended P(default) should be high regardless of model_p.
+    // (1-0.5)*0.10 + 0.5*((900-394)/600) = 0.05 + 0.4217 = 0.4717 ⇒ score ≈ 528
+    [InlineData(394, 0.10, 0.4717)]
+    // High CIBIL ⇒ blended P(default) stays low.
+    // (1-0.5)*0.10 + 0.5*((900-886)/600) = 0.05 + 0.0117 = 0.0617 ⇒ score ≈ 938
+    [InlineData(886, 0.10, 0.0617)]
+    // Mid CIBIL midweight pulls toward 0.5.
+    [InlineData(600, 0.20, 0.35)]
+    public async Task Handle_BlendsModelProbabilityWithCibilPrior(
+        int cibil, double modelP, double expectedBlendedP)
+    {
+        // Arrange
+        var (sut, _, capturedAssessmentRef, _) = BuildHandlerForBlendTest(
+            cibil, (decimal)modelP, blendWeight: 0.5m);
+
+        // Act
+        var result = await sut.Handle(
+            new GetCreditScoreQuery(
+                capturedAssessmentRef.BorrowerId,
+                capturedAssessmentRef.ProductId,
+                null, 200_000m, 24, 10_000m),
+            CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        capturedAssessmentRef.Captured.Should().NotBeNull();
+        capturedAssessmentRef.Captured!.DefaultProbability.Should().BeApproximately(
+            (decimal)expectedBlendedP, 0.001m,
+            because: "the handler should blend the model output with the CIBIL prior using the configured weight");
+    }
+
+    /// <summary>
+    /// With <c>CibilBlendWeight = 0.0</c> the blended probability collapses
+    /// to the model output — useful as an AB-test toggle and also as a
+    /// regression guard that the CIBIL prior is not silently always applied.
+    /// </summary>
+    [Fact]
+    public async Task Handle_WhenBlendWeightIsZero_UsesPureModelProbability()
+    {
+        var (sut, _, capturedAssessmentRef, _) = BuildHandlerForBlendTest(
+            cibilScore: 350, modelDefaultProbability: 0.12m, blendWeight: 0.0m);
+
+        var result = await sut.Handle(
+            new GetCreditScoreQuery(
+                capturedAssessmentRef.BorrowerId,
+                capturedAssessmentRef.ProductId,
+                null, 200_000m, 24, 10_000m),
+            CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        capturedAssessmentRef.Captured!.DefaultProbability.Should().Be(0.12m);
+    }
+
+    /// <summary>
+    /// With <c>CibilBlendWeight = 1.0</c> the blended probability is the
+    /// pure CIBIL prior — the model output is ignored. Verifies the upper
+    /// bound of the blend so misconfigurations are bounded.
+    /// </summary>
+    [Fact]
+    public async Task Handle_WhenBlendWeightIsOne_UsesPureCibilPrior()
+    {
+        var (sut, _, capturedAssessmentRef, _) = BuildHandlerForBlendTest(
+            cibilScore: 750, modelDefaultProbability: 0.99m, blendWeight: 1.0m);
+
+        var result = await sut.Handle(
+            new GetCreditScoreQuery(
+                capturedAssessmentRef.BorrowerId,
+                capturedAssessmentRef.ProductId,
+                null, 200_000m, 24, 10_000m),
+            CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        // (900 - 750) / 600 = 0.25
+        capturedAssessmentRef.Captured!.DefaultProbability.Should().BeApproximately(0.25m, 0.001m);
+    }
+
+    /// <summary>
+    /// Pure unit coverage of the blend formula at the boundaries — these
+    /// are the values the testing doc and the manual UI checks rely on.
+    /// </summary>
+    [Theory]
+    [InlineData(900, 0.0, 0.5, 0.0)]    // Bureau ceiling ⇒ prior 0
+    [InlineData(300, 0.0, 0.5, 0.5)]    // Bureau floor ⇒ prior 1
+    [InlineData(150, 0.0, 0.5, 0.5)]    // Out-of-range CIBIL clamps to floor
+    [InlineData(950, 0.0, 0.5, 0.0)]    // Out-of-range CIBIL clamps to ceiling
+    [InlineData(600, 0.4, 0.5, 0.45)]   // (1-0.5)*0.4 + 0.5*0.5 = 0.45
+    [InlineData(600, 0.4, -1.0, 0.4)]   // Out-of-range weight clamps to 0
+    [InlineData(600, 0.4, 2.0, 0.5)]    // Out-of-range weight clamps to 1 (pure CIBIL prior)
+    public void BlendModelWithCibilPrior_ProducesExpectedValueAtBoundaries(
+        int cibil, double modelP, double weight, double expected)
+    {
+        var actual = GetCreditScoreQueryHandler.BlendModelWithCibilPrior(
+            (decimal)modelP, cibil, (decimal)weight);
+
+        actual.Should().BeApproximately((decimal)expected, 0.001m);
+    }
+
+    /// <summary>
+    /// Helper for the CIBIL-blend tests — builds a handler whose
+    /// <c>ICreditScoringService</c> always returns a fixed model probability
+    /// and whose <c>ICreditScoringOptionsView</c> always returns the
+    /// supplied weight, so every test only varies the inputs of interest.
+    /// </summary>
+    private static (
+        GetCreditScoreQueryHandler Sut,
+        Mock<ICreditScoringService> ScoringService,
+        BlendTestRefs Refs,
+        Mock<IUnitOfWork> UnitOfWork) BuildHandlerForBlendTest(
+        int cibilScore,
+        decimal modelDefaultProbability,
+        decimal blendWeight)
+    {
+        var userId = Guid.NewGuid();
+        var borrowerId = Guid.NewGuid();
+        var productId = Guid.NewGuid();
+
+        var borrowerRepo = new Mock<IBorrowerRepository>();
+        borrowerRepo.Setup(x => x.GetByUserIdAsync(userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Borrower
+            {
+                Id = borrowerId,
+                UserId = userId,
+                MonthlyIncome = 100_000m,
+                ExistingEmiAmount = 10_000m,
+                CibilScore = cibilScore,
+                CibilScoreSource = BureauScoreSource.Bureau,
+                CibilScoreCheckedAtUtc = DateTime.UtcNow.AddDays(-1),
+                CibilScoreExpiresAtUtc = DateTime.UtcNow.AddDays(89),
+                DateOfBirth = new DateOnly(1990, 1, 1),
+            });
+
+        var productRepo = new Mock<ILoanProductRepository>();
+        productRepo.Setup(x => x.GetByIdAsync(productId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new LoanProduct
+            {
+                Id = productId,
+                Name = "Personal Loan",
+                Code = "PL",
+                MinAmount = 50_000m,
+                MaxAmount = 500_000m,
+                MinTenureMonths = 6,
+                MaxTenureMonths = 60,
+                InterestRatePerAnnum = 12m,
+                ProcessingFeePercent = 1m,
+                MinAgeYears = 21,
+                MaxAgeYears = 65,
+                MinCibilScore = 300,
+                MinMonthlyIncome = 25_000m,
+            });
+
+        var applicationRepo = new Mock<ILoanApplicationRepository>();
+        applicationRepo.Setup(x => x.GetByBorrowerIdAsync(
+                borrowerId, It.IsAny<ApplicationStatus?>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Array.Empty<LoanApplication>(), 0));
+
+        var loanRepo = new Mock<ILoanRepository>();
+        loanRepo.Setup(x => x.GetByBorrowerIdAsync(
+                borrowerId, It.IsAny<LoanStatus?>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Array.Empty<Loan>(), 0));
+
+        var refs = new BlendTestRefs { BorrowerId = borrowerId, ProductId = productId };
+        var assessmentRepo = new Mock<ICreditAssessmentRepository>();
+        assessmentRepo.Setup(x => x.AddAsync(It.IsAny<CreditAssessment>(), It.IsAny<CancellationToken>()))
+            .Callback<CreditAssessment, CancellationToken>((a, _) => refs.Captured = a)
+            .ReturnsAsync((CreditAssessment a, CancellationToken _) => a);
+
+        var unitOfWork = new Mock<IUnitOfWork>();
+        unitOfWork.SetupGet(x => x.Borrowers).Returns(borrowerRepo.Object);
+        unitOfWork.SetupGet(x => x.LoanProducts).Returns(productRepo.Object);
+        unitOfWork.SetupGet(x => x.LoanApplications).Returns(applicationRepo.Object);
+        unitOfWork.SetupGet(x => x.Loans).Returns(loanRepo.Object);
+        unitOfWork.SetupGet(x => x.CreditAssessments).Returns(assessmentRepo.Object);
+        unitOfWork.Setup(x => x.SaveChangesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(1);
+
+        var currentUser = new Mock<ICurrentUser>();
+        currentUser.SetupGet(x => x.UserId).Returns(userId.ToString());
+
+        var scoringService = new Mock<ICreditScoringService>();
+        scoringService.Setup(x => x.PredictDefaultProbabilityAsync(It.IsAny<CreditScoringFeatures>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new CreditScoreResult(modelDefaultProbability, new Dictionary<string, float>()));
+
+        var sut = new GetCreditScoreQueryHandler(
+            unitOfWork.Object,
+            scoringService.Object,
+            new RiskFactorDeriver(),
+            CreateBlendWeightView(blendWeight),
+            currentUser.Object,
+            Mock.Of<ILogger<GetCreditScoreQueryHandler>>());
+
+        return (sut, scoringService, refs, unitOfWork);
+    }
+
+    private sealed class BlendTestRefs
+    {
+        public Guid BorrowerId { get; set; }
+        public Guid ProductId { get; set; }
+        public CreditAssessment? Captured { get; set; }
     }
 }

@@ -30,7 +30,7 @@ upload page is **not** the only input — it is one of three.
 | Module | Implemented in | Reads from |
 |---|---|---|
 | **Bureau / CIBIL score** | `MockBureauService` | The borrower's **PAN number only**. Same PAN ⇒ same score forever (deterministic clipped Gaussian, mean 720, σ 80, clamped to [300, 900]). |
-| **Credit score (`/api/v1/ai/credit-score`)** | `GetCreditScoreQueryHandler` + `credit_scoring_v1.onnx` | Borrower profile (income, age, gender, employment type, existing EMI), the bureau CIBIL score (must be present and non-expired), the loan product + proposed EMI, and historical loans/applications already in the DB. |
+| **Credit score (`/api/v1/ai/credit-score`)** | `GetCreditScoreQueryHandler` + `credit_scoring_v1.onnx` | Borrower profile (income, age, gender, employment type, existing EMI), the bureau CIBIL score (must be present and non-expired), the loan product + proposed EMI, and historical loans/applications already in the DB. The model output is then **post-hoc blended** with the CIBIL bureau score (see §1.1). |
 | **Financial health (`/api/v1/ai/financial-health`)** | `GetFinancialHealthQueryHandler` + `financial_health_v3_rf_processed_input.onnx` | Borrower profile (DTI from `MonthlyIncome`/`ExistingEmiAmount`, age). |
 | **Financial statement & savings analysis** | `FinancialStatementGenerator`, `GetSavingsAnalysisQueryHandler` | The uploaded CSV's transactions only. |
 | **Anomaly detection** | `OnnxAnomalyDetectionService` + `anomaly_detection_v1.onnx` | Each parsed transaction's amount, channel, time-of-day, etc. |
@@ -39,6 +39,66 @@ upload page is **not** the only input — it is one of three.
 end-to-end, you need to set the **borrower profile and PAN** consistently
 with the CSV you upload. The CSV alone moves the financial-statement /
 anomaly numbers but not the CIBIL or credit-score outputs.
+
+### 1.1 The CIBIL post-hoc blend
+
+The training notebook
+(`docs/PhasePlans/Phase4PartialPlan/notebooks/Phase_4_1_Credit_Scoring_Model_Training.ipynb`)
+**deliberately excludes** CIBIL from the model's feature vector to prevent
+data leakage. Per the trainer:
+
+> ⚠️ Credit_Score EXCLUDED from features to prevent data leakage —
+> VelocityCredit *computes* a credit score from the model's output; the
+> borrower's CIBIL score is not available as an input to the scoring
+> model.
+
+So the customer-facing **Velocity Score** is computed by combining the
+LightGBM model output with the CIBIL score externally, in
+`GetCreditScoreQueryHandler`:
+
+```
+cibil_prior   = clamp((900 − cibil) / 600, 0, 1)
+final_p       = (1 − w) × model_p + w × cibil_prior
+VelocityScore = (int)((1 − final_p) × 1000)
+```
+
+Where `w` is the blend weight, configurable per environment via
+`AI:CreditScoring:CibilBlendWeight` in `appsettings.json` (default `0.5`).
+
+| `w` | Behaviour | Use it for |
+|---|---|---|
+| `0.0` | Model-only — CIBIL ignored | A/B-style debugging when you want to see the raw model number |
+| `0.5` | Balanced (default) | Production / regular manual testing |
+| `1.0` | CIBIL-only — model output ignored | Verifying the bureau path in isolation |
+
+When manually testing, you can change the weight in `appsettings.json` and
+restart the API to see the score move without re-uploading anything else.
+
+> Quick sanity check for the blend at default weight:
+> - CIBIL **886** + model_p **0.10** ⇒ blended_p ≈ **0.062** ⇒ VelocityScore ≈ **938** (Low risk)
+> - CIBIL **394** + model_p **0.10** ⇒ blended_p ≈ **0.472** ⇒ VelocityScore ≈ **528** (High risk)
+> - CIBIL **394** + model_p **0.30** ⇒ blended_p ≈ **0.572** ⇒ VelocityScore ≈ **428** (High risk)
+
+### 1.2 Notebook-aligned feature mapping (Issue #3)
+
+Two .NET-side feature mappings used to disagree with the training pipeline
+and have been corrected — knowing they exist makes manual testing easier:
+
+- **`employment_stability` bins** now match `pd.cut([0, 1, 3, 7, 15, 100])`
+  in the notebook: `<1→0`, `<=3→1`, `<=7→2`, `<=15→3`, `>15→4`. Previously
+  the .NET mapper used `<1, <3, <5, <10, 10+`, which put a typical
+  `SelfEmployed` borrower (3-yr proxy) in band **2** when training had
+  them in band **1**. See `CreditScoringFeatureMapper.CategorizeEmploymentStability`.
+- **`estimated_dti`** is now computed using the notebook formula
+  `(ActiveTradeLines × ₹5,000) / MonthlyIncome` (capped at the notebook's
+  training ceiling of 2.0), with the borrower's declared
+  `(ExistingEmi + ProposedEmi) / Income` taken as a max-cross-check so the
+  DTI risk-factor still triggers for borrowers whose self-declared EMI
+  exceeds what tradelines alone would predict. The previous formula could
+  produce DTI > 1 routinely — values the LightGBM trees never saw at
+  train time — and was the single biggest reason low-credit-score
+  Account B used to get **954/1000** before this change. See
+  `GetCreditScoreQueryHandler.ComputeNotebookAlignedDti`.
 
 ---
 
@@ -102,10 +162,15 @@ submit the following values:
 Why these values:
 - **High monthly income + low existing EMI** ⇒ low DTI when a loan is
   proposed (well under the `0.4` threshold used by `RiskFactorDeriver`).
-- **Salaried** ⇒ employment-stability band 1 (3-yr proxy in
-  `EstimateEmploymentTenureYears`), which the LightGBM model rewards.
+- **Salaried** ⇒ employment-stability band **1** (3-yr proxy in
+  `EstimateEmploymentTenureYears`, mapped via the notebook's
+  `pd.cut([0,1,3,7,15,100])` bins — see §1.2), which the LightGBM model
+  rewards.
 - **Female + age 35** ⇒ `gender_encoded = 1`, `age_band = 2` — the model's
   central distribution.
+- **CIBIL 886** ⇒ blend prior ≈ 0.023, so the post-hoc CIBIL blend keeps
+  the final default probability low even if the model output drifts (see
+  §1.1).
 
 ### 3.3 Run the bureau check
 
@@ -141,13 +206,16 @@ Expected outcomes (verifiable on `/analytics/{logId}/statement` and
 
 - **Credit score** — `POST /api/v1/ai/credit-score` (or the **AI → Credit
   Score** page). Pass any active loan product and a modest proposed EMI
-  (e.g. ₹15,000 on a ₹500,000 / 36-month personal loan). Expected:
-  - `VelocityScore` ≈ 800–950
+  (e.g. ₹15,000 on a ₹500,000 / 36-month personal loan). Expected at the
+  default `CibilBlendWeight = 0.5`:
+  - `VelocityScore` ≈ 850–950
   - `RiskLevel` ∈ {`Low`, `Medium`} (boundaries: <0.15 ⇒ Low, <0.35 ⇒
     Medium, <0.60 ⇒ High, ≥0.60 ⇒ VeryHigh — see
     `CreditAssessment.DeriveRiskLevel`)
   - `ApprovalProbability` high; few risk factors emitted by
     `RiskFactorDeriver`
+  - **Server log line** `Credit score blend: model_p=…, cibil=886,
+    weight=0.50, blended_p=…` confirms the blend ran.
 - **Financial health** — `GET /api/v1/ai/financial-health/{borrowerId}`.
   With DTI ≈ 0.067 and age 35, the v3 model returns a `DelinquencyProbability`
   comfortably under `HealthyMax = 0.10`, mapping to **`Healthy`**.
@@ -189,11 +257,21 @@ in.
 
 Why these values:
 - **Low income + high existing EMI** ⇒ DTI ≈ `0.51` even before the
-  proposed EMI, well above `RiskFactorDeriver`'s 0.40 trigger.
+  proposed EMI, well above `RiskFactorDeriver`'s 0.40 trigger. The handler
+  takes the larger of `(ExistingEmi+ProposedEmi)/Income` and the
+  notebook's `(ActiveTradeLines × ₹5,000)/Income` (see §1.2), so the
+  declared burden still drives the DTI signal here even with no on-file
+  tradelines.
 - **`SelfEmployed`** + **age < 25** push two ONNX features to the riskier
-  bands (`age_band = 0`, `employment_stability = 1`).
+  bands (`age_band = 0`, `employment_stability = 1` under the new
+  notebook-aligned bins).
 - **`Male` + age band 0** lines up with the model's higher default
   prevalence segment.
+- **CIBIL 394** ⇒ blend prior ≈ 0.843, so even if the LightGBM model
+  drifts toward an optimistic prediction, the post-hoc CIBIL blend
+  (§1.1) drags the final default probability up. This is the fix for the
+  earlier regression where Account B was scoring 954/1000 despite a poor
+  bureau signal.
 
 ### 4.3 Run the bureau check
 
@@ -237,13 +315,19 @@ Expected outcomes:
 
 ### 4.5 Run the AI assessments
 
-- **Credit score** — same endpoint. With DTI ≈ 0.51, age band 0, and the
-  CIBIL score of 394 already on the borrower:
-  - `VelocityScore` ≈ 200–450
+- **Credit score** — same endpoint. With DTI clamped to the notebook's
+  trained range, age band 0, and the CIBIL score of 394 already on the
+  borrower (blend prior ≈ 0.843 at the default `CibilBlendWeight = 0.5`):
+  - `VelocityScore` ≈ 200–500 (was ~954 before the Issue #3 fix)
   - `RiskLevel` ∈ {`High`, `VeryHigh`}
   - `RiskFactorDeriver` will emit `HighDti`, `LowIncome`, `YoungAge`, and
     likely `NoCreditHistory`/`InsufficientCollateral` factors.
   - `ApprovalProbability` low.
+  - **Server log line** `Credit score blend: model_p=…, cibil=394,
+    weight=0.50, blended_p=…` lets you verify the bureau signal landed in
+    the blend. Setting `AI:CreditScoring:CibilBlendWeight = 0.0` and
+    re-running shows the raw model probability for comparison; restoring
+    it to `0.5` brings the blended Velocity Score back down.
 - **Financial health** — DTI ≈ 0.51 + age 22 push the model output above
   `AtRiskMax = 0.50`, mapping to **`Critical`**.
 - **Anomaly detection** — expect several `Medium`/`High` anomaly entries
@@ -261,6 +345,13 @@ expected.
 - [ ] **CIBIL score widget** — A: 886. B: 394.
 - [ ] **Velocity score widget** — A in Low/Medium risk band, B in High/
       VeryHigh.
+- [ ] **CIBIL blend log** — `Credit score blend: …` Information lines are
+      present in the API log for both accounts and the `cibil` field
+      matches the borrower's bureau score.
+- [ ] **Blend toggle** — set `AI:CreditScoring:CibilBlendWeight = 0.0` in
+      `appsettings.json`, restart the API, re-run B's credit score. The
+      VelocityScore should rise (model-only) and the log line should show
+      `weight=0.00`. Restore to `0.5` after testing.
 - [ ] `/analytics/{logId}/statement` — A net savings positive; B negative.
 - [ ] `/analytics/{logId}/savings` — A category `Good`, B category
       `Negative`.

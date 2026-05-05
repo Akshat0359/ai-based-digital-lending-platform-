@@ -40,15 +40,25 @@ public sealed class CreditScoringFeatureMapper
     }
 
     /// <summary>
-    /// Maps employment tenure to stability band (matching notebook encoding).
-    /// 0 = &lt;1 yr, 1 = 1-3 yr, 2 = 3-5 yr, 3 = 5-10 yr, 4 = 10+ yr.
+    /// Maps employment tenure to stability band, matching the training-time
+    /// encoding produced by <c>pd.cut(years, bins=[0, 1, 3, 7, 15, 100])</c>
+    /// in <c>docs/PhasePlans/Phase4PartialPlan/notebooks/Phase_4_1_Credit_Scoring_Model_Training.ipynb</c>.
+    /// 0 = &lt;1 yr, 1 = 1-3 yr, 2 = 3-7 yr, 3 = 7-15 yr, 4 = 15+ yr.
     /// </summary>
+    /// <remarks>
+    /// Previously this mapper used the bins <c>&lt;1, &lt;3, &lt;5, &lt;10, 10+</c>,
+    /// which disagreed with the notebook at the 5/7 and 10/15 cut points.
+    /// A SelfEmployed borrower with the 3-yr tenure proxy used to land in
+    /// band 2 (`&lt;5`) here while the model had been trained to expect band 1
+    /// (`(1,3]`), making risky borrowers look one band more stable than the
+    /// trained distribution. See Issue #3 / Bug 3a.
+    /// </remarks>
     public static float CategorizeEmploymentStability(int years) => years switch
     {
         < 1 => 0f,
-        < 3 => 1f,
-        < 5 => 2f,
-        < 10 => 3f,
+        <= 3 => 1f,
+        <= 7 => 2f,
+        <= 15 => 3f,
         _ => 4f
     };
 

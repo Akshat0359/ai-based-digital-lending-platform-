@@ -29,13 +29,17 @@ public class CreditScoringFeatureMapperTests
     }
 
     [Theory]
+    // Notebook uses pd.cut(bins=[0, 1, 3, 7, 15, 100]) — see Issue #3 Bug 3a.
     [InlineData(0, 0f)]   // <1 yr
-    [InlineData(1, 1f)]   // 1-3 yr
+    [InlineData(1, 1f)]   // 1-3 yr (1 ≤ 3)
     [InlineData(2, 1f)]   // 1-3 yr
-    [InlineData(3, 2f)]   // 3-5 yr
-    [InlineData(5, 3f)]   // 5-10 yr
-    [InlineData(10, 4f)]  // 10+ yr
-    [InlineData(20, 4f)]  // 10+ yr
+    [InlineData(3, 1f)]   // 1-3 yr (right-inclusive cut point)
+    [InlineData(4, 2f)]   // 3-7 yr
+    [InlineData(7, 2f)]   // 3-7 yr (right-inclusive cut point)
+    [InlineData(8, 3f)]   // 7-15 yr
+    [InlineData(15, 3f)]  // 7-15 yr (right-inclusive cut point)
+    [InlineData(16, 4f)]  // 15+ yr
+    [InlineData(20, 4f)]  // 15+ yr
     public void Map_CorrectlyCategorizesEmploymentStability(int years, float expected)
     {
         CreditScoringFeatureMapper.CategorizeEmploymentStability(years)
