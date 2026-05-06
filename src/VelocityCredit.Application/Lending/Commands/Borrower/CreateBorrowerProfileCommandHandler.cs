@@ -2,6 +2,7 @@ using MediatR;
 using Microsoft.Extensions.Logging;
 using VelocityCredit.Application.Abstractions;
 using VelocityCredit.Application.Common;
+using VelocityCredit.Application.Lending.Events;
 using VelocityCredit.Contracts.Lending;
 using VelocityCredit.Domain.Entities.Lending;
 using VelocityCredit.Domain.Enums;
@@ -13,14 +14,17 @@ public class CreateBorrowerProfileCommandHandler
     : BaseCommandHandler, IRequestHandler<CreateBorrowerProfileCommand, Result<BorrowerProfileDto>>
 {
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IPublisher _publisher;
 
     public CreateBorrowerProfileCommandHandler(
         IUnitOfWork unitOfWork,
+        IPublisher publisher,
         ICurrentUser currentUser,
         ILogger<CreateBorrowerProfileCommandHandler> logger)
         : base(currentUser, logger)
     {
         _unitOfWork = unitOfWork;
+        _publisher = publisher;
     }
 
     public async Task<Result<BorrowerProfileDto>> Handle(
@@ -71,6 +75,32 @@ public class CreateBorrowerProfileCommandHandler
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
         Logger.LogInformation("Borrower profile created: {BorrowerId} for User: {UserId}", created.Id, userId);
+
+        // Orchestration: notify subscribers that a borrower profile is now
+        // available so cross-module side effects (e.g. an automatic bureau /
+        // CIBIL pull) can run as soon as PAN is known. Subscribers run
+        // best-effort; their failures MUST NOT affect the user-visible
+        // profile-creation outcome. We therefore swallow any exception and
+        // publish with CancellationToken.None so a client-abort after the
+        // borrower was already persisted does not skip orchestration.
+        try
+        {
+            await _publisher.Publish(
+                new BorrowerProfileCreatedEvent(
+                    BorrowerId: created.Id,
+                    UserId: userId,
+                    HasPanNumber: !string.IsNullOrWhiteSpace(created.PanNumber)),
+                CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(
+                ex,
+                "Publishing BorrowerProfileCreatedEvent for borrower {BorrowerId} failed; profile creation is unaffected. ExceptionType={ExceptionType}",
+                created.Id,
+                ex.GetType().FullName);
+        }
+
         return Result<BorrowerProfileDto>.Success(created.ToDto());
     }
 
