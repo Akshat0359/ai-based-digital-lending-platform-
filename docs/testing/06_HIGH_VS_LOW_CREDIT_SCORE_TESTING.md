@@ -204,10 +204,24 @@ Expected outcomes (verifiable on `/analytics/{logId}/statement` and
 
 ### 3.5 Run the AI assessments
 
-- **Credit score** — `POST /api/v1/ai/credit-score` (or the **AI → Credit
-  Score** page). Pass any active loan product and a modest proposed EMI
-  (e.g. ₹15,000 on a ₹500,000 / 36-month personal loan). Expected at the
-  default `CibilBlendWeight = 0.5`:
+> **Where in the UI?** All three Borrower-side AI assessments live under
+> the sidebar **AI Insights** group (icon: 🧠 *Psychology*) on the
+> Borrower portal:
+>
+> | Assessment | Route | Sidebar entry |
+> |---|---|---|
+> | Credit score | `/ai/credit-score` | **AI Insights → Credit Assessment** |
+> | Financial health / insights | `/ai/insights` | **AI Insights → Financial Insights** |
+> | Anomaly detection | (none — auto-runs) | View on `/analytics/{logId}/statement` |
+>
+> The credit-score page is rendered by `CreditAssessment.razor`; submit
+> the form to call `POST /api/v1/ai/credit-score` under the hood.
+
+- **Credit score** — open **AI Insights → Credit Assessment**
+  (`/ai/credit-score`) and click **Get AI Credit Score**, or call
+  `POST /api/v1/ai/credit-score` directly. Pass any active loan product
+  and a modest proposed EMI (e.g. ₹15,000 on a ₹500,000 / 36-month
+  personal loan). Expected at the default `CibilBlendWeight = 0.5`:
   - `VelocityScore` ≈ 850–950
   - `RiskLevel` ∈ {`Low`, `Medium`} (boundaries: <0.15 ⇒ Low, <0.35 ⇒
     Medium, <0.60 ⇒ High, ≥0.60 ⇒ VeryHigh — see
@@ -216,11 +230,13 @@ Expected outcomes (verifiable on `/analytics/{logId}/statement` and
     `RiskFactorDeriver`
   - **Server log line** `Credit score blend: model_p=…, cibil=886,
     weight=0.50, blended_p=…` confirms the blend ran.
-- **Financial health** — `GET /api/v1/ai/financial-health/{borrowerId}`.
+- **Financial health** — open **AI Insights → Financial Insights**
+  (`/ai/insights`), or call `GET /api/v1/ai/financial-health/{borrowerId}`.
   With DTI ≈ 0.067 and age 35, the v3 model returns a `DelinquencyProbability`
   comfortably under `HealthyMax = 0.10`, mapping to **`Healthy`**.
 - **Anomaly detection** — runs automatically as a subscriber after upload;
-  inspect via the analytics anomaly endpoint. Expect an empty / short list.
+  inspect on `/analytics/{logId}/statement` (Anomalies tab) or via the
+  analytics anomaly endpoint. Expect an empty / short list.
 
 ---
 
@@ -315,9 +331,15 @@ Expected outcomes:
 
 ### 4.5 Run the AI assessments
 
-- **Credit score** — same endpoint. With DTI clamped to the notebook's
-  trained range, age band 0, and the CIBIL score of 394 already on the
-  borrower (blend prior ≈ 0.843 at the default `CibilBlendWeight = 0.5`):
+> Same screens as §3.5: open **AI Insights → Credit Assessment**
+> (`/ai/credit-score`) and **AI Insights → Financial Insights**
+> (`/ai/insights`) on the Borrower portal. Anomaly results appear under
+> `/analytics/{logId}/statement`.
+
+- **Credit score** — same screen / same endpoint. With DTI clamped to the
+  notebook's trained range, age band 0, and the CIBIL score of 394 already
+  on the borrower (blend prior ≈ 0.843 at the default
+  `CibilBlendWeight = 0.5`):
   - `VelocityScore` ≈ 200–500 (was ~954 before the Issue #3 fix)
   - `RiskLevel` ∈ {`High`, `VeryHigh`}
   - `RiskFactorDeriver` will emit `HighDti`, `LowIncome`, `YoungAge`, and
@@ -328,10 +350,11 @@ Expected outcomes:
     the blend. Setting `AI:CreditScoring:CibilBlendWeight = 0.0` and
     re-running shows the raw model probability for comparison; restoring
     it to `0.5` brings the blended Velocity Score back down.
-- **Financial health** — DTI ≈ 0.51 + age 22 push the model output above
+- **Financial health** — **AI Insights → Financial Insights**
+  (`/ai/insights`). DTI ≈ 0.51 + age 22 push the model output above
   `AtRiskMax = 0.50`, mapping to **`Critical`**.
 - **Anomaly detection** — expect several `Medium`/`High` anomaly entries
-  visible on the dashboard.
+  visible on `/analytics/{logId}/statement` and on the dashboard.
 
 ---
 
