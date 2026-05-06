@@ -29,7 +29,7 @@ public interface ICreditScoringOptionsView
 /// <param name="CibilBlendWeight">
 /// Weight (0.0–1.0) given to the CIBIL-implied prior when blending with
 /// the LightGBM model's default probability. The combined probability is
-/// <c>(1 − w) · model_p + w · clamp((900 − cibil) / 600, 0, 1)</c>.
+/// <c>(1 - w) · model_p + w · clamp((900 - cibil) / 600, 0, 1)</c>.
 /// 0 = ignore CIBIL (model-only); 1 = ignore the model (CIBIL-only).
 /// Default 0.5 keeps both signals balanced.
 /// </param>

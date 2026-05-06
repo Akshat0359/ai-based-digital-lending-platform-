@@ -317,7 +317,7 @@ public class GetCreditScoreQueryHandler
     /// </para>
     /// <para>
     /// The CIBIL prior is a linear map of the bureau range (300–900) into
-    /// a [0, 1] default probability: <c>(900 − cibil) / 600</c>, clamped.
+    /// a [0, 1] default probability: <c>(900 - cibil) / 600</c>, clamped.
     /// 900 → 0 (no risk), 300 → 1 (max risk). The blend weight is
     /// configurable via <c>AI:CreditScoring:CibilBlendWeight</c>; setting
     /// it to 0 reverts to model-only scoring (useful for AB tests).

@@ -43,7 +43,7 @@ public sealed class CreditScoringOptions
     /// Weight (0.0–1.0) given to the CIBIL-implied prior when blending with
     /// the LightGBM model's default probability in
     /// <c>GetCreditScoreQueryHandler</c>. The blended probability is
-    /// <c>(1 − w) · model_p + w · clamp((900 − cibil) / 600, 0, 1)</c>.
+    /// <c>(1 - w) · model_p + w · clamp((900 - cibil) / 600, 0, 1)</c>.
     /// </summary>
     /// <remarks>
     /// CIBIL is intentionally excluded from the model's training features
