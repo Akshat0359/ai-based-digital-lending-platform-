@@ -16,9 +16,15 @@ public sealed class ApiClientOptions
     public string BaseUrl { get; set; } = string.Empty;
 
     /// <summary>
-    /// Gets or sets the request timeout in seconds.
+    /// Gets or sets the default request timeout in seconds.
     /// </summary>
     public int TimeoutSeconds { get; set; } = 30;
+
+    /// <summary>
+    /// Gets or sets the timeout in seconds for long-running upload operations
+    /// (e.g. bank-statement parsing + AI categorization). Defaults to 300 s (5 min).
+    /// </summary>
+    public int UploadTimeoutSeconds { get; set; } = 300;
 
     /// <summary>
     /// Gets or sets the number of retry attempts for failed requests.

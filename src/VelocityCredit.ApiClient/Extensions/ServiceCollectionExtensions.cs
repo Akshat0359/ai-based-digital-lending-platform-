@@ -205,7 +205,9 @@ public static class ServiceCollectionExtensions
 
         // Phase 3 — payments, analytics, and notification clients
         ConfigureHttpClient<IPaymentsApiClient, PaymentsApiClient>(services, options, authOptions, useAuthHandler: true);
-        ConfigureHttpClient<IAnalyticsApiClient, AnalyticsApiClient>(services, options, authOptions, useAuthHandler: true);
+        // Analytics upload involves CSV parsing + AI categorization which can take several minutes;
+        // use UploadTimeoutSeconds so the HttpClient does not cut the request short.
+        ConfigureHttpClient<IAnalyticsApiClient, AnalyticsApiClient>(services, options, authOptions, useAuthHandler: true, timeoutOverrideSeconds: options.UploadTimeoutSeconds);
         ConfigureHttpClient<INotificationsApiClient, NotificationsApiClient>(services, options, authOptions, useAuthHandler: true);
 
         // Phase 4 — AI and chatbot clients
@@ -226,7 +228,8 @@ public static class ServiceCollectionExtensions
         IServiceCollection services,
         ApiClientOptions options,
         AuthenticationOptions authOptions,
-        bool useAuthHandler = true)
+        bool useAuthHandler = true,
+        int? timeoutOverrideSeconds = null)
         where TInterface : class
         where TImplementation : class, TInterface
     {
@@ -237,7 +240,10 @@ public static class ServiceCollectionExtensions
         {
             var resolvedOptions = sp.GetRequiredService<IOptions<ApiClientOptions>>().Value;
             client.BaseAddress = new Uri(resolvedOptions.BaseUrl);
-            client.Timeout = TimeSpan.FromSeconds(resolvedOptions.TimeoutSeconds);
+            client.Timeout = TimeSpan.FromSeconds(
+                timeoutOverrideSeconds.HasValue
+                    ? timeoutOverrideSeconds.Value
+                    : resolvedOptions.TimeoutSeconds);
             client.DefaultRequestHeaders.Add("Accept", "application/json");
         });
 
