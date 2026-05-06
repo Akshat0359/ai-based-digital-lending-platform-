@@ -172,13 +172,23 @@ Why these values:
   the final default probability low even if the model output drifts (see
   §1.1).
 
-### 3.3 Run the bureau check
+### 3.3 Run the bureau check (usually automatic)
 
-From `/dashboard` or via `POST /api/v1/borrower/bureau-check`, click **Run
-Bureau Check**. The mock service will return a CIBIL score of **886** (cached
-for `BureauOptions.CacheValidityDays`, default 30 days). Confirm it shows
-under **Profile → CIBIL Score**. Without this step the credit-score
-endpoint refuses to run.
+When you click **Submit Profile** on `/onboarding/kyc`, the API auto-fires a
+bureau check via the `AutoBureauCheckOnProfileCreated` feature flag (default
+**ON** — see `appsettings.json` → `Features:AutoBureauCheckOnProfileCreated`).
+For PAN `WTUPW7658F` the mock service returns CIBIL **886** and caches it for
+`BureauOptions.CacheValidityDays` (default 30 days). Open `/dashboard` (or
+**Profile → CIBIL Score**) and confirm the score is already populated — no
+manual step needed.
+
+Fallback paths (only if the auto trigger is disabled or skipped):
+
+- The bank-statement upload step (§3.4) re-tries the same call as a safety
+  net via `AutoBureauCheckOnStatement` (also default **ON**).
+- You can always run it manually from `/dashboard` or via `POST
+  /api/v1/borrower/bureau-check`. Without a CIBIL score on file the
+  credit-score endpoint refuses to run.
 
 ### 3.4 Upload the bank statement
 
@@ -289,11 +299,18 @@ Why these values:
   earlier regression where Account B was scoring 954/1000 despite a poor
   bureau signal.
 
-### 4.3 Run the bureau check
+### 4.3 Run the bureau check (usually automatic)
 
-`POST /api/v1/borrower/bureau-check` will return CIBIL **394** for
-`XMYPP3105O`. The credit-score endpoint requires this step before it will
-score; without it you will get *"CIBIL score is not available."*.
+As with Account A, clicking **Submit Profile** on `/onboarding/kyc`
+auto-fires `POST /api/v1/borrower/bureau-check` for you when the
+`AutoBureauCheckOnProfileCreated` feature flag is on (default). For PAN
+`XMYPP3105O` the mock service returns CIBIL **394** and caches it. The
+upload step (§4.4) is also a fallback trigger via
+`AutoBureauCheckOnStatement`.
+
+Run it manually only if both feature flags are disabled or the auto trigger
+was skipped — without a CIBIL score the credit-score endpoint will return
+*"CIBIL score is not available."*.
 
 ### 4.4 Upload the bank statement
 
