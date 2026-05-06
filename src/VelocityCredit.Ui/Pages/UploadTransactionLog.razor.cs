@@ -93,12 +93,39 @@ public partial class UploadTransactionLog : ComponentBase
             }
             else
             {
-                Snackbar.Add(response.Message ?? "Upload failed. Please try again.", Severity.Error);
+                // Surface the underlying server-side detail (validation messages,
+                // timeout reason, network error) so users/operators can diagnose
+                // failures instead of seeing only a generic message.
+                var detail = response.Errors is { } errors && errors.Any()
+                    ? string.Join("; ", errors)
+                    : null;
+
+                var snackbarMessage = string.IsNullOrWhiteSpace(detail)
+                    ? response.Message ?? "Upload failed. Please try again."
+                    : $"{response.Message ?? "Upload failed."} ({detail})";
+
+                errorMessage = snackbarMessage;
+                Snackbar.Add(snackbarMessage, Severity.Error);
             }
+        }
+        catch (TaskCanceledException ex)
+        {
+            // The upload pipeline is fully synchronous (parse, GPT categorize,
+            // AI orchestration). For larger statements this can exceed the API
+            // client's HttpClient.Timeout. Make that situation explicit so the
+            // user knows to check the "Recent Uploads" list — the upload may
+            // still have been persisted on the server.
+            errorMessage =
+                "Upload is taking longer than expected and the request timed out. " +
+                "The statement may still be processing — refresh the Recent Uploads list in a few moments.";
+            Snackbar.Add(errorMessage, Severity.Warning);
+            Console.Error.WriteLine($"[UploadTransactionLog] Timeout: {ex}");
         }
         catch (Exception ex)
         {
-            Snackbar.Add($"Upload error: {ex.Message}", Severity.Error);
+            errorMessage = $"Upload error: {ex.GetType().Name}: {ex.Message}";
+            Snackbar.Add(errorMessage, Severity.Error);
+            Console.Error.WriteLine($"[UploadTransactionLog] Unexpected error: {ex}");
         }
         finally
         {

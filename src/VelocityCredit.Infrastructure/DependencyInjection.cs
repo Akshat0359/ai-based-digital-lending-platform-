@@ -371,6 +371,10 @@ public static partial class DependencyInjection
         services.AddSingleton<IAnomalyDetectionService, OnnxAnomalyDetectionService>();
         services.AddSingleton<IFinancialHealthService, OnnxFinancialHealthService>();
 
+        // Layer-pure projection of CreditScoringOptions for Application handlers
+        // (e.g. GetCreditScoreQueryHandler reads CibilBlendWeight). See Issue #3.
+        services.AddSingleton<ICreditScoringOptionsView, CreditScoringOptionsView>();
+
         // Derived risk-factor / improvement-suggestion narrative (GAP_03 §2.5).
         services.AddSingleton<IRiskFactorDeriver, RiskFactorDeriver>();
 

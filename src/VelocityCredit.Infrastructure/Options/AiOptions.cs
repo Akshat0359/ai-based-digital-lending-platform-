@@ -38,6 +38,21 @@ public sealed class CreditScoringOptions
     public string ModelFileName { get; set; } = "credit_scoring_v1.onnx";
 
     public RiskThresholdOptions RiskThresholds { get; set; } = new();
+
+    /// <summary>
+    /// Weight (0.0–1.0) given to the CIBIL-implied prior when blending with
+    /// the LightGBM model's default probability in
+    /// <c>GetCreditScoreQueryHandler</c>. The blended probability is
+    /// <c>(1 - w) · model_p + w · clamp((900 - cibil) / 600, 0, 1)</c>.
+    /// </summary>
+    /// <remarks>
+    /// CIBIL is intentionally excluded from the model's training features
+    /// to prevent data leakage (see Phase 4.1 training notebook). The
+    /// customer-facing Velocity Score is supposed to combine the model
+    /// output and CIBIL externally; this knob controls that combination.
+    /// 0.0 = pure model, 1.0 = pure CIBIL, 0.5 = balanced (default).
+    /// </remarks>
+    public decimal CibilBlendWeight { get; set; } = 0.5m;
 }
 
 /// <summary>Probability thresholds for risk category mapping.</summary>
