@@ -1,3 +1,6 @@
+@inject IUiAuthorizationService AuthorizationService
+@using VelocityCredit.SharedKernel.Constants
+
 @*
     Top navigation bar for the public landing page.
     Transparent by default, turns into a frosted translucent bar when the user
@@ -20,7 +23,14 @@
         <div class="vc-landing-nav-cta">
             @if (_isAuthenticated)
             {
-                <a class="vc-landing-btn vc-landing-btn-primary" href="/dashboard">Go to Dashboard</a>
+                if(isAdmin)
+                {
+                    <a class="vc-landing-btn vc-landing-btn-primary" href="/admin">Go to Dashboard</a>
+                }
+                else
+                {
+                    <a class="vc-landing-btn vc-landing-btn-primary" href="/dashboard">Go to Dashboard</a>
+                }
             }
             else
             {
@@ -41,8 +51,10 @@
     /// </summary>
     [CascadingParameter]
     private Task<AuthenticationState>? AuthenticationStateTask { get; set; }
+    private bool isAdmin;
 
     private bool _isAuthenticated;
+    private readonly string[] adminPermissions = new[] { PermissionNames.Users.Read, PermissionNames.Roles.Read };
 
     /// <inheritdoc />
     protected override async Task OnParametersSetAsync()
@@ -51,6 +63,7 @@
         {
             var state = await AuthenticationStateTask;
             _isAuthenticated = state.User.Identity?.IsAuthenticated == true;
+            isAdmin = await AuthorizationService.HasAnyPermissionAsync(adminPermissions);
         }
     }
 }

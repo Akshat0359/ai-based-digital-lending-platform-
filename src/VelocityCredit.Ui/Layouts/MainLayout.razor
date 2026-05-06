@@ -17,10 +17,10 @@
             <Authorized>
                 <MudMenu Color="Color.Inherit" AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight" ActivatorContent="@AccountMenuActivator">
                     <MudText Class="px-4 py-2">@context.User.Identity?.Name</MudText>
-                    <MudDivider />
+                    @* <MudDivider />
                     <MudMenuItem Icon="@Icons.Material.Filled.Person" Href="/profile">Profile</MudMenuItem>
                     <MudMenuItem Icon="@Icons.Material.Filled.Settings" Href="/settings">Settings</MudMenuItem>
-                    <MudDivider />
+                    <MudDivider /> *@
                     <MudMenuItem Icon="@Icons.Material.Filled.Logout" OnClick="HandleLogoutAsync">Logout</MudMenuItem>
                 </MudMenu>
             </Authorized>

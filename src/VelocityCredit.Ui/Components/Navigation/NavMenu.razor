@@ -1,4 +1,5 @@
 @inject IClientFeatureService ClientFeatureService
+@inject IUiAuthorizationService AuthorizationService
 @using VelocityCredit.SharedKernel.Constants
 
 <nav role="navigation" aria-label="Primary navigation">
@@ -7,8 +8,12 @@
 
         <AuthorizeView>
             <Authorized>
-                <MudNavLink Href="/dashboard" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Dashboard" TabIndex="0">Dashboard</MudNavLink>
 
+
+
+                @if (!isAdmin)
+                {
+                    <MudNavLink Href="/dashboard" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Dashboard" TabIndex="0">Dashboard</MudNavLink>
                 <MudNavGroup Title="Loans" Icon="@Icons.Material.Filled.AccountBalance" Expanded="true">
                     <MudNavLink Href="/loans" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Storefront" TabIndex="0">Loan Products</MudNavLink>
                     <MudNavLink Href="/loans/calculator" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Calculate" TabIndex="0">EMI Calculator</MudNavLink>
@@ -36,6 +41,7 @@
                 <Authorized Permission="@PermissionNames.Products.Read">
                     <MudNavLink Href="/products" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.ShoppingCart" TabIndex="0">Products</MudNavLink>
                 </Authorized>
+                }
 
                 @if (isPreviewEnabled)
                 {
@@ -72,6 +78,7 @@
 
 @code {
     private bool isPreviewEnabled;
+    private bool isAdmin;
     private readonly string[] adminPermissions = new[] { PermissionNames.Users.Read, PermissionNames.Roles.Read };
 
     /// <summary>
@@ -80,5 +87,6 @@
     protected override async Task OnInitializedAsync()
     {
         isPreviewEnabled = await ClientFeatureService.IsEnabledAsync(ClientFeatureFlags.PreviewComponents);
+        isAdmin = await AuthorizationService.HasAnyPermissionAsync(adminPermissions);
     }
 }
