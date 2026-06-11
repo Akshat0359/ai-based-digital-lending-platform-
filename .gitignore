@@ -1,3 +1,34 @@
+# Build
+bin/
+obj/
+
+# Test outputs
+TestResults/
+test-results/
+
+# Playwright
+.playwright/
+
+# Node
+node_modules/
+
+# Environment
 .env
 .env.*
-appsettings.Development.json
+
+# IDE
+.vscode/
+.idea/
+
+# Python
+venv/
+__pycache__/
+
+# Generated docs
+API_REFERENCE.md
+DATABASE_GUIDE.md
+LEARN_THIS_PROJECT.md
+PORTFOLIO_PACKAGE.md
+PROJECT_FLOW.md
+PROJECT_STRUCTURE.md
+REPO_IMPROVEMENTS.md
