@@ -1,0 +1,233 @@
+{
+  "$schema": "model_registry_schema",
+  "description": "Registry of ONNX models for VelocityCredit Phase 4 AI features",
+  "lastUpdated": "2026-04-14",
+  "models": [
+    {
+      "id": "credit_scoring",
+      "fileName": "credit_scoring_v1.onnx",
+      "version": "1.0",
+      "subPhase": "4.1",
+      "description": "Credit default probability prediction using LightGBM binary classifier",
+      "framework": "LightGBM",
+      "converter": "onnxmltools 1.16.0",
+      "opset": 13,
+      "inputName": "input",
+      "inputShape": [ -1, 14 ],
+      "inputType": "tensor(float)",
+      "outputs": [
+        { "name": "label", "shape": [-1], "type": "tensor(int64)", "note": "LightGBM converter reports [1] in ONNX metadata but produces batch-sized output at runtime" },
+        { "name": "probabilities", "type": "seq(map(int64,tensor(float)))" }
+      ],
+      "featureColumns": [
+        "log_monthly_income",
+        "employment_stability",
+        "estimated_dti",
+        "age_band",
+        "has_existing_emi",
+        "total_delinquencies",
+        "has_delinquency",
+        "active_ratio",
+        "unsecured_ratio",
+        "credit_mix_count",
+        "log_total_inquiries",
+        "education_encoded",
+        "marital_encoded",
+        "gender_encoded"
+      ],
+      "dataset": "CreditRiskModelling CIBIL (~51K records, India-native, Kaggle)",
+      "achievedMetrics": {
+        "aucRoc": 0.8196,
+        "precision_default": 0.50,
+        "recall_default": 0.74,
+        "f1_default": 0.60,
+        "defaultRate": 0.2597
+      },
+      "notes": "Credit_Score column intentionally excluded to prevent data leakage. Sentinel values (-99999) replaced with median.",
+      "sha256": "045c1cb3923216be8b58d3534b7d9f4c04db32000a61f23e5acdc67949c34779",
+      "dotnetService": "OnnxCreditScoringService",
+      "configKeys": {
+        "path": "AI:ModelsPath",
+        "file": "AI:CreditScoringModel"
+      }
+    },
+    {
+      "id": "loan_recommendation",
+      "fileName": "loan_recommendation_v1.onnx",
+      "version": "1.0",
+      "subPhase": "4.2",
+      "description": "Multi-class loan product recommendation using XGBoost (softprob, 4 classes). PROTOTYPE — uses proxy labels from US Lending Club data adapted to India.",
+      "framework": "XGBoost",
+      "converter": "onnxmltools 1.16.0",
+      "opset": 13,
+      "inputName": "input",
+      "inputShape": [ -1, 8 ],
+      "inputType": "tensor(float)",
+      "outputs": [
+        { "name": "label", "shape": [-1], "type": "tensor(int64)" },
+        { "name": "probabilities", "shape": [-1, 4], "type": "tensor(float)" }
+      ],
+      "featureColumns": [
+        "cibil_normalized",
+        "log_income",
+        "dti_india",
+        "employment_type",
+        "loan_to_income",
+        "int_rate_india",
+        "grade_encoded",
+        "has_existing_debt"
+      ],
+      "classes": {
+        "0": "Personal",
+        "1": "Business",
+        "2": "Education",
+        "3": "Emergency"
+      },
+      "dataset": "Lending Club accepted loans (~2.26M records, India-preprocessed via PPP scaling + FICO→CIBIL mapping)",
+      "achievedMetrics": {
+        "accuracy": 0.9244,
+        "balancedAccuracy": 0.3530,
+        "macroF1": 0.2839,
+        "weightedF1": 0.9399,
+        "macroPrecision": 0.2749,
+        "macroRecall": 0.3530
+      },
+      "notes": "Extreme natural imbalance: Personal ~97.6%. Target is proxy label (loan purpose → product type). Retrain on real Indian lending data for production.",
+      "sha256": "062060bd31538b2417a48166b53d7702a3ab145282dbc38f023f484ebee48869",
+      "dotnetService": "OnnxLoanRecommendationService",
+      "configKeys": {
+        "path": "AI:ModelsPath",
+        "file": "AI:LoanRecommendationModel"
+      }
+    },
+    {
+      "id": "anomaly_detection",
+      "fileName": "anomaly_detection_v1.onnx",
+      "version": "1.0",
+      "subPhase": "4.4a",
+      "description": "Spending anomaly (fraud) detection using XGBoost binary classifier with Isolation Forest score as feature",
+      "framework": "XGBoost (with Isolation Forest score as input feature)",
+      "converter": "onnxmltools 1.16.0",
+      "opset": 13,
+      "inputName": "input",
+      "inputShape": [ -1, 16 ],
+      "inputType": "tensor(float)",
+      "outputs": [
+        { "name": "label", "shape": [-1], "type": "tensor(int64)" },
+        { "name": "probabilities", "shape": [-1, 2], "type": "tensor(float)" }
+      ],
+      "featureColumns": [
+        "amount_log",
+        "is_high_amount",
+        "is_round_amount",
+        "hour",
+        "day_of_week",
+        "is_night",
+        "product_encoded",
+        "card_brand_encoded",
+        "card_type_encoded",
+        "email_domain_encoded",
+        "device_type_encoded",
+        "match_m4_encoded",
+        "addr_count",
+        "card_txn_count",
+        "days_since_first",
+        "iso_score"
+      ],
+      "encoderMappings": {
+        "product": { "C": 0, "H": 1, "R": 2, "S": 3, "W": 4 },
+        "card_brand": { "Unknown": 0, "american express": 1, "discover": 2, "mastercard": 3, "visa": 4 },
+        "card_type": { "Unknown": 0, "charge card": 1, "credit": 2, "debit": 3, "debit or credit": 4 },
+        "email_domain": { "anonymous.com": 0, "aol.com": 1, "att.net": 2, "comcast.net": 3, "gmail.com": 4, "hotmail.com": 5, "icloud.com": 6, "msn.com": 7, "other": 8, "outlook.com": 9, "yahoo.com": 10 },
+        "device_type": { "Unknown": 0, "desktop": 1, "mobile": 2 },
+        "match_m4": { "M0": 0, "M1": 1, "M2": 2, "missing": 3 }
+      },
+      "dataset": "IEEE-CIS Fraud Detection (~183K records, Kaggle competition by IEEE & Vesta)",
+      "achievedMetrics": {
+        "precision": 0.1733,
+        "recall": 0.6324,
+        "f1": 0.2720,
+        "rocAuc": 0.8420,
+        "prAuc": 0.4541,
+        "fraudRate": 0.0289
+      },
+      "notes": "IEEE-CIS data is US-based. Model architecture and feature engineering are transferable to Indian UPI/NEFT data. In .NET, set iso_score=0 (Option A) since IF model is not separately exported.",
+      "sha256": "2aff3f9f7aaff200430239f7d741753a7eb05b83985e98adc461e9b03b72f8a5",
+      "dotnetService": "OnnxAnomalyDetectionService",
+      "configKeys": {
+        "path": "AI:ModelsPath",
+        "file": "AI:AnomalyDetectionModel"
+      }
+    },
+    {
+      "id": "financial_health",
+      "fileName": "financial_health_v3_rf_processed_input.onnx",
+      "version": "3.0",
+      "subPhase": "4.4b",
+      "description": "Financial health binary classifier (delinquent vs non-delinquent) using Random Forest on preprocessed features. 3-class health (Healthy/AtRisk/Critical) derived via post-processing thresholds on P(delinquent).",
+      "framework": "RandomForest (scikit-learn)",
+      "converter": "skl2onnx",
+      "opset": 13,
+      "inputName": "float_input",
+      "inputShape": [ -1, 13 ],
+      "inputType": "tensor(float)",
+      "outputs": [
+        { "name": "label", "shape": [-1], "type": "tensor(int64)" },
+        { "name": "probabilities", "shape": [-1, 2], "type": "tensor(float)" }
+      ],
+      "featureColumns": [
+        "credit_utilization",
+        "age",
+        "debt_to_income",
+        "monthly_income",
+        "open_credit_lines",
+        "real_estate_loans",
+        "dependents",
+        "past_due_30_59",
+        "past_due_60_89",
+        "past_due_90_plus",
+        "monthly_income_log",
+        "total_past_due",
+        "has_past_due"
+      ],
+      "binaryClasses": {
+        "0": "NonDelinquent",
+        "1": "Delinquent"
+      },
+      "postProcessing": {
+        "operatingThreshold": 0.21,
+        "healthCategories": {
+          "Healthy": "P(delinquent) < 0.10",
+          "AtRisk": "0.10 <= P(delinquent) < 0.50",
+          "Critical": "P(delinquent) >= 0.50"
+        },
+        "healthScore": "HealthScore = (int)(100 * (1 - P(delinquent)))",
+        "calibration": "Isotonic calibration NOT baked into ONNX — replicate in .NET via exported breakpoints or skip for MVP"
+      },
+      "healthScoreRange": { "min": 0, "max": 100 },
+      "dataset": "Give Me Some Credit (~150K records, Kaggle competition, real credit bureau data)",
+      "achievedMetrics": {
+        "rocAuc": 0.8645,
+        "prAuc": 0.3871,
+        "brierScore": 0.0496,
+        "precision_delinquent_t021": 0.3882,
+        "recall_delinquent_t021": 0.4928,
+        "f1_delinquent_t021": 0.4343,
+        "specificity_t021": 0.9444,
+        "delinquencyRate": 0.0668
+      },
+      "notes": "ONNX model expects PREPROCESSED input (imputation + clipping + derived features already applied). Preprocessing pipeline is NOT included in ONNX — must be replicated in .NET.",
+      "sha256": "550f85eaec74ca8bcc0a138948ad3082d72fee44e6d25b356d481cae1ec5e027",
+      "dotnetService": "OnnxFinancialHealthService",
+      "configKeys": {
+        "path": "AI:ModelsPath",
+        "file": "AI:FinancialHealthModel"
+      }
+    }
+  ],
+  "runtimeRequirements": {
+    "onnxRuntime": "Microsoft.ML.OnnxRuntime 1.24.4",
+    "targetFramework": "net10.0",
+    "minOpset": 13
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "VelocityCredit.Api, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null": "C:\\Users\\HP\\Desktop\\major_project\\velocity_credit\\src\\VelocityCredit.Api",
+  "VelocityCredit.Application, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null": "C:\\Users\\HP\\Desktop\\major_project\\velocity_credit\\src\\VelocityCredit.Application",
+  "VelocityCredit.Contracts, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null": "C:\\Users\\HP\\Desktop\\major_project\\velocity_credit\\src\\VelocityCredit.Contracts",
+  "VelocityCredit.Domain, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null": "C:\\Users\\HP\\Desktop\\major_project\\velocity_credit\\src\\VelocityCredit.Domain",
+  "VelocityCredit.Infrastructure, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null": "C:\\Users\\HP\\Desktop\\major_project\\velocity_credit\\src\\VelocityCredit.Infrastructure",
+  "VelocityCredit.ServiceDefaults, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null": "C:\\Users\\HP\\Desktop\\major_project\\velocity_credit\\src\\VelocityCredit.ServiceDefaults",
+  "VelocityCredit.SharedKernel, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null": "C:\\Users\\HP\\Desktop\\major_project\\velocity_credit\\src\\VelocityCredit.SharedKernel"
+}

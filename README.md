@@ -1,731 +1,478 @@
-<div align="center">
+# LoanFlow
 
-# 🚀 Velocity Credit
-### AI‑Native Digital Lending Platform — Log Analyzer · Smart Statements · AI Decisioning · Chatbot
+**AI-Powered Digital Lending Platform** — Production-grade fintech backend with ONNX credit scoring, Razorpay payment integration, and Clean Architecture on .NET 10.
 
-*An end‑to‑end lending experience where **raw bank transactions** become **smart financial statements**, **AI credit decisions**, and a **conversational borrower assistant** — all stitched together through a single **orchestration pipeline**.*
-
-[![.NET 10](https://img.shields.io/badge/.NET-10.0-512BD4?style=for-the-badge&logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/download/dotnet/10.0)
-[![.NET Aspire](https://img.shields.io/badge/Aspire-Orchestration-7B2FBE?style=for-the-badge&logo=microsoft&logoColor=white)](src/VelocityCredit.AppHost)
-[![Clean Architecture](https://img.shields.io/badge/Architecture-Clean_CQRS-00B4D8?style=for-the-badge)](docs/ARCHITECTURE.md)
-[![ONNX Runtime](https://img.shields.io/badge/ONNX-4_models-005CED?style=for-the-badge&logo=onnx&logoColor=white)](docs/PhasePlans/Phase4PartialPlan/notebooks)
-[![OpenAI GPT-5.4](https://img.shields.io/badge/OpenAI-GPT--5.4_Nano-412991?style=for-the-badge&logo=openai&logoColor=white)](docs/gap-analysis/GAP_04_AI_CHATBOT_OPENAI.md)
-[![EF Core 10](https://img.shields.io/badge/EF_Core-10.0-00897B?style=for-the-badge)](docs/DATABASE_GUIDE.md)
-
-**[⚡ Quick Start](QUICKSTART.md)** · **[🧠 Models](#-the-four-ai-models-powering-velocity-credit)** · **[💬 Chatbot](#-the-ai-chatbot)** · **[🔗 Orchestration](#-orchestration-based-design)** · **[🎤 Presentation](docs/PRESENTATION_OUTLINE.md)** · **[📚 Docs](docs/README.md)**
-
-</div>
+[![.NET](https://img.shields.io/badge/.NET-10.0-512BD4?logo=dotnet)](https://dotnet.microsoft.com)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![Architecture: Clean](https://img.shields.io/badge/Architecture-Clean%20Architecture-blue)](https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html)
+[![Pattern: CQRS](https://img.shields.io/badge/Pattern-CQRS%20%2B%20MediatR-green)](https://www.mediatr.com)
 
 ---
 
-## 🎯 The Problem We Solve
+## Overview
 
-<table>
-<tr>
-<td width="50%" valign="top">
+**LoanFlow** is a full-stack digital lending platform built to production standards. It enables borrowers to apply for loans, complete KYC onboarding, make EMI payments via Razorpay, and receive AI-powered credit assessments — all through a Blazor WebAssembly frontend backed by a Clean Architecture .NET API.
 
-### 📉 Before Velocity Credit
-- Loan officers read **raw CSV bank statements** line‑by‑line
-- Credit decisions are **rule‑of‑thumb**, inconsistent across officers
-- Borrowers wait **days** for a decision and have **no one to ask questions**
-- Log analysis, statement generation, scoring and lending live in **four disconnected tools**
-
-</td>
-<td width="50%" valign="top">
-
-### 📈 With Velocity Credit
-- Upload a statement → **auto‑categorized transactions** in seconds
-- A **smart income / expense / savings** statement is generated automatically
-- **Four AI models** score risk, recommend products, detect anomalies, grade financial health
-- A **GPT‑5.4 chatbot** answers borrower questions 24×7 using *their* data
-- Everything flows through **one orchestration pipeline** — no silos
-
-</td>
-</tr>
-</table>
+The platform ships with:
+- **4 ONNX ML models** for credit scoring, loan recommendations, anomaly detection, and financial health assessment
+- **Razorpay** payment integration (EMI payments, auto-debit mandates, disbursements, refunds, disputes)
+- **14 background jobs** for EMI reminders, NPA classification, reconciliation, and more
+- **Dual API surface**: Customer API + Admin API with fine-grained RBAC
+- **Blazor WebAssembly** frontend (customer portal + admin portal)
+- **OpenTelemetry** observability with custom business metrics
+- **.NET Aspire** orchestration for zero-config local development
 
 ---
 
-## 🧩 The Requirement → The Product
+## Features
 
-> **"Log analyzer to process transaction data and generate smart financial statements (income, expenses, savings) and AI‑based analysis for better loan decisions, and integrating an AI chatbot (API key required) for user interaction. All modules (log analysis, smart statement, AI, lending system) should be connected using orchestration‑based design."**
+### Lending Lifecycle
+- 🏦 **Borrower Onboarding** — 4-step KYC wizard with document upload
+- 📋 **Loan Applications** — Submit, review, approve/reject workflow
+- 💰 **Loan Products Catalog** — Configurable interest rates, tenure, processing fees
+- 📅 **EMI Schedule Generation** — Reducing-balance method with end-of-month date handling
+- 🚫 **Loan Foreclosure** — Early closure with penalty calculation
+- ⚠️ **NPA Classification** — Automated 90-day RBI-compliant NPA detection
 
-<table>
-<tr>
-<th width="20%">Pillar</th>
-<th width="55%">What it does</th>
-<th width="25%">Where it lives</th>
-</tr>
+### Payments (Razorpay)
+- 💳 **EMI Payments** — Razorpay order + HMAC signature verification flow
+- 🔄 **Auto-Debit Mandates** — Recurring collection via Razorpay subscriptions
+- 🏧 **Disbursements** — Razorpay payout with polling-based status tracking
+- 💸 **Refunds & Disputes** — Full refund lifecycle and dispute management
+- 🔗 **Webhook Processing** — HMAC-verified, bounded-read (64KB cap), idempotent
 
-<tr>
-<td>
+### AI & Analytics
+- 🤖 **Credit Scoring** — ONNX Runtime inference on 12 borrower features
+- 📊 **Loan Recommendations** — ML-based product matching
+- 🔍 **Anomaly Detection** — Transaction pattern analysis
+- 💡 **Financial Health** — Holistic borrower financial assessment
+- 💬 **AI Chatbot** — Microsoft Semantic Kernel + OpenAI GPT loan advisor
+- 📈 **Transaction Analytics** — CSV upload, GPT categorization, expense/income/savings analysis
 
-### 📥 Log Analyzer
-</td>
-<td>
+### Security & Auth
+- 🔐 **JWT Authentication** — Access tokens (1hr) + rotating refresh tokens (7d)
+- 👥 **Role-Based Access Control** — Roles + permissions embedded in JWT claims
+- 🛡️ **Aadhaar Protection** — SHA-256 hashing; raw number never stored
+- ⚡ **Rate Limiting** — Bureau check: 3/min per user
+- 🔒 **Webhook HMAC** — X-Razorpay-Signature validation
 
-Ingests **CSV** bank statements, parses rows with `CsvHelper`, normalizes dates, merchants and amounts, deduplicates, and categorizes each row into one of **30 categories** using OpenAI GPT‑5.4 Nano (with a keyword‑rule fallback when the API key is absent). XLS/PDF ingestion is tracked as a future enhancement.
-
-</td>
-<td>
-
-`src/VelocityCredit.Infrastructure/Parsers/CsvTransactionParser.cs`<br/>
-`src/VelocityCredit.Infrastructure/AI/Services/OpenAiTransactionCategorizationService.cs`<br/>
-`src/VelocityCredit.Application/Analytics/TransactionCategorizationEngine.cs`
-
-</td>
-</tr>
-
-<tr>
-<td>
-
-### 📊 Smart Statement
-</td>
-<td>
-
-Aggregates categorized transactions into a **monthly Income / Expense / Savings** ledger, with recurring‑payment detection, savings rate, burn rate, top merchants, and trends — exported as JSON to the UI and to downstream AI models.
-
-</td>
-<td>
-
-`src/VelocityCredit.Application/Analytics/*`<br/>
-`src/VelocityCredit.Domain/Entities/Analytics/FinancialStatement.cs`
-
-</td>
-</tr>
-
-<tr>
-<td>
-
-### 🧠 AI Decisioning
-</td>
-<td>
-
-**Four ONNX models** (Credit Scoring, Loan Recommendation, Anomaly Detection, Financial Health) run locally via **ML.NET + ONNX Runtime**. Outputs feed directly into the lending engine to approve, recommend, or flag applications.
-
-</td>
-<td>
-
-`src/VelocityCredit.Infrastructure/AI/Services/Onnx*.cs`<br/>
-`src/VelocityCredit.Application/AI/*`<br/>
-`src/VelocityCredit.Api/Controllers/Ai*.cs`
-
-</td>
-</tr>
-
-<tr>
-<td>
-
-### 💬 AI Chatbot
-</td>
-<td>
-
-A **Semantic Kernel** chatbot powered by **OpenAI GPT‑5.4 Nano** (API key required). Plugins call real MediatR handlers — **EMI Calculator**, **FAQ**, **Loan Product**, **Eligibility**, and **Borrower Profile** (their active loans, latest AI score, documents).
-
-</td>
-<td>
-
-`src/VelocityCredit.Infrastructure/AI/Chatbot/**`<br/>
-`src/VelocityCredit.Api/Controllers/ChatbotController.cs`
-
-</td>
-</tr>
-
-<tr>
-<td>
-
-### 🔗 Orchestrator
-</td>
-<td>
-
-**Event‑driven orchestration** via MediatR `INotification`: when a statement upload finishes, `TransactionLogParsedEvent` is published and `RunAiAssessmentsOnParsedLogHandler` auto‑runs anomaly detection + financial health for the borrower. Cross‑cutting MediatR behaviors (`Validation`, `Transaction`, `Idempotency`, `Performance`, `AdminAudit`) wrap every command. Every step is observable in the Aspire Dashboard.
-
-</td>
-<td>
-
-`src/VelocityCredit.Application/Analytics/Events/TransactionLogParsedEvent.cs`<br/>
-`src/VelocityCredit.Application/Analytics/Events/RunAiAssessmentsOnParsedLogHandler.cs`<br/>
-`src/VelocityCredit.Application/Common/Behaviors/*`
-
-</td>
-</tr>
-</table>
+### Operations
+- 🏥 **Health Checks** — SQL Server, EF Core, Razorpay, AI models, notification queue
+- 📊 **OpenTelemetry Metrics** — Payment, analytics, AI, notification counters/histograms
+- 📝 **Structured Logging** — High-performance `[LoggerMessage]` source generators
+- 🔄 **14 Background Jobs** — EMI updates, NPA classification, reconciliation, notifications
+- 🛠️ **Aspire Orchestration** — Single command starts entire platform
 
 ---
 
-## 🔗 Orchestration‑Based Design
-
-The app is wired together with **event‑driven MediatR orchestration** rather than a single monolithic orchestrator class. Each user action flows through a sequence of handlers; notifications fan out to downstream modules asynchronously.
+## Architecture
 
 ```
-  ┌──────────────┐   ┌──────────────┐   ┌──────────────┐   ┌──────────────┐
-  │ 1. Upload    │ → │ 2. Parse &   │ → │ 3. Smart     │ → │ 4. Publish   │
-  │   Statement  │   │  Categorize  │   │   Statement  │   │  Parsed Evt  │
-  │ (Analytics   │   │ (GPT-5.4 +   │   │ (Income /    │   │ (MediatR     │
-  │  controller) │   │  rule back.) │   │ Expense / …) │   │ notification)│
-  └──────────────┘   └──────────────┘   └──────────────┘   └──────┬───────┘
-                                                                   │ fan-out
-                                 ┌─────────────────────────────────┼──────────────┐
-                                 ▼                                 ▼              ▼
-                       ┌──────────────────┐              ┌──────────────────┐  ┌──────────────────┐
-                       │ 5a. Anomaly Scan │              │ 5b. Financial    │  │ 5c. (future)     │
-                       │ (OnnxAnomaly…)   │              │    Health Query  │  │ Credit re-score  │
-                       └──────────────────┘              │ (OnnxFinancial…) │  └──────────────────┘
-                                                         └──────────────────┘
-  On-demand (from Loan Application or UI):
-  ┌──────────────┐   ┌──────────────┐   ┌──────────────┐   ┌──────────────┐
-  │ Credit Score │ → │ Loan Product │ → │ Underwriting │ → │ Notify &     │
-  │ (linked to   │   │ Recommend    │   │ Decision     │   │  Chatbot     │
-  │ Application) │   │              │   │              │   │              │
-  └──────────────┘   └──────────────┘   └──────────────┘   └──────────────┘
-
-  Cross-cutting MediatR behaviors:
-    Shared (Api + AdminApi): Validation · Transaction · Idempotency · Performance
-    AdminApi only:           AdminAudit (audit trail for admin commands)
-  Observability:
-    OpenTelemetry spans · Aspire Dashboard · /health/ai · Polly retries
+┌────────────────────────────────────────────────────────────────────┐
+│                        CLIENT LAYER                                 │
+│  VelocityCredit.Web (Blazor WASM)  VelocityCredit.AdminWeb (WASM)  │
+└────────────────────┬───────────────────────────┬────────────────────┘
+                     │                           │
+          ┌──────────▼──────────┐    ┌──────────▼──────────┐
+          │  VelocityCredit.Api │    │ VelocityCredit.Admin │
+          │   (Customer REST)   │    │      Api (Admin)     │
+          └──────────┬──────────┘    └──────────┬──────────┘
+                     │                           │
+          ┌──────────▼───────────────────────────▼──────────┐
+          │              APPLICATION LAYER                    │
+          │  CQRS Handlers · MediatR Pipeline Behaviors      │
+          │  Validators · DTOs · Domain Event Handlers       │
+          └──────────────────────┬───────────────────────────┘
+                                 │
+          ┌──────────────────────▼───────────────────────────┐
+          │                 DOMAIN LAYER                      │
+          │  Entities · Value Objects · Enums · Domain Rules  │
+          │  (Zero external dependencies)                     │
+          └──────────────────────┬───────────────────────────┘
+                                 │
+          ┌──────────────────────▼───────────────────────────┐
+          │             INFRASTRUCTURE LAYER                  │
+          │  EF Core · JWT · Razorpay · ONNX · Semantic      │
+          │  Kernel · Background Jobs · OpenTelemetry        │
+          └──────────────────────┬───────────────────────────┘
+                                 │
+          ┌──────────────────────▼───────────────────────────┐
+          │                   DATABASE                        │
+          │      Microsoft SQL Server (35+ tables)            │
+          └──────────────────────────────────────────────────┘
 ```
 
-Why it matters:
+**Design Patterns:**
+- Clean Architecture (Onion Architecture)
+- CQRS with MediatR + Pipeline Behaviors (Validation → Idempotency → Transaction → Performance)
+- Repository + Unit of Work
+- Domain-Driven Design (rich entities, state machines, factory methods, value objects)
+- Result Pattern (`Result<T>` — no exceptions for business failures)
+- Soft Delete (global EF query filters)
 
-| Benefit | How orchestration delivers it |
+---
+
+## Tech Stack
+
+| Layer | Technology |
 |---|---|
-| 🧭 **Clear contracts** | `TransactionLogParsedEvent` carries `TransactionLogId`, `BorrowerId`, `RecordCount` — downstream handlers are pure consumers, no hidden state. |
-| 🔁 **Safe retries** | `IdempotencyBehavior` (payment commands) + `TransactionBehavior` (DB scope) make each step replayable. |
-| 🛡️ **Best‑effort AI fan‑out** | Anomaly / health failures are **logged, never propagated** — the upload itself is already persisted, so AI side‑effects never roll back user data. |
-| 🔍 **Full observability** | Every handler emits OpenTelemetry spans — visible in the Aspire Dashboard and tagged with the correlation id from `CorrelationIdProvider`. |
-| 🧩 **Pluggable AI** | A new model becomes *one* `INotificationHandler<TransactionLogParsedEvent>` — the pipeline does not need to change. |
-| 🩺 **Graceful degradation** | If OpenAI is down, categorization falls back to the 30‑category keyword engine; if an ONNX model is missing or its SHA‑256 mismatches, `/health/ai` reports **Degraded** and non‑AI endpoints keep serving. |
-
-📖 Deep dive: **[`docs/gap-analysis/GAP_05_ORCHESTRATION_DESIGN.md`](docs/gap-analysis/GAP_05_ORCHESTRATION_DESIGN.md)**
-
----
-
-## 🧠 The Four AI Models Powering Velocity Credit
-
-All four models are trained in Google Colab notebooks (under [`docs/PhasePlans/Phase4PartialPlan/notebooks/`](docs/PhasePlans/Phase4PartialPlan/notebooks)) and exported to **ONNX** for zero‑python inference inside the .NET runtime.
-
-<table>
-<tr>
-<td width="25%" align="center">
-
-### 🎯 1. Credit Scoring
-**`credit_scoring_v1.onnx`**
-
-LightGBM · Binary Classifier
-
-</td>
-<td width="25%" align="center">
-
-### 🛍️ 2. Loan Recommendation
-**`loan_recommendation_v1.onnx`**
-
-XGBoost · 4‑class
-
-</td>
-<td width="25%" align="center">
-
-### 🚨 3. Anomaly Detection
-**`anomaly_detection_v1.onnx`**
-
-IsolationForest + XGBoost + SHAP
-
-</td>
-<td width="25%" align="center">
-
-### ❤️ 4. Financial Health
-**`financial_health_v3_rf_processed_input.onnx`**
-
-Random Forest · Pipeline‑calibrated
-
-</td>
-</tr>
-</table>
+| **Language** | C# 13 / .NET 10 |
+| **API Framework** | ASP.NET Core 10 (Minimal + Controller) |
+| **Frontend** | Blazor WebAssembly, MudBlazor 8 |
+| **Database** | Microsoft SQL Server |
+| **ORM** | Entity Framework Core 10 |
+| **CQRS** | MediatR 13 |
+| **Validation** | FluentValidation 12 |
+| **Authentication** | JWT Bearer (System.IdentityModel.Tokens.Jwt) |
+| **Payments** | Razorpay (orders, payouts, subscriptions, webhooks) |
+| **AI/ML** | ONNX Runtime 1.24, Microsoft.SemanticKernel 1.74, OpenAI GPT |
+| **Observability** | OpenTelemetry (traces + metrics + logs) |
+| **API Docs** | Scalar 2.9 (OpenAPI) |
+| **Orchestration** | .NET Aspire 13 |
+| **Testing** | xUnit, Moq, FluentAssertions, Testcontainers, bunit, Playwright |
+| **Versioning** | Asp.Versioning (URL segments: `/api/v1/`) |
 
 ---
 
-### 🎯 Model 1 — Credit Scoring (Default Prediction)
+## Folder Structure
 
-| | |
+```
+velocity_credit/
+├── src/
+│   ├── VelocityCredit.Domain/          # Business entities, rules, enums, value objects
+│   ├── VelocityCredit.Application/     # CQRS handlers, validators, DTOs
+│   ├── VelocityCredit.Infrastructure/  # EF Core, JWT, Razorpay, ONNX, jobs
+│   ├── VelocityCredit.Api/             # Customer REST API (15 controllers)
+│   ├── VelocityCredit.AdminApi/        # Admin REST API (24 controllers)
+│   ├── VelocityCredit.Web/             # Customer Blazor WebAssembly app
+│   ├── VelocityCredit.AdminWeb/        # Admin Blazor WebAssembly app
+│   ├── VelocityCredit.Ui/              # Customer shared Razor components (69 pages)
+│   ├── VelocityCredit.AdminUi/         # Admin shared Razor components
+│   ├── VelocityCredit.ApiClient/       # Typed HTTP client for Customer API
+│   ├── VelocityCredit.AdminApiClient/  # Typed HTTP client for Admin API
+│   ├── VelocityCredit.Contracts/       # Shared DTOs and request/response models
+│   ├── VelocityCredit.SharedKernel/    # Result<T>, ApiResponse<T>, pagination
+│   ├── VelocityCredit.ServiceDefaults/ # Aspire service defaults (OTel, health checks)
+│   └── VelocityCredit.AppHost/         # Aspire orchestration host
+├── tests/
+│   ├── VelocityCredit.UnitTests/
+│   ├── VelocityCredit.IntegrationTests/
+│   ├── VelocityCredit.ApiClient.Tests/
+│   ├── VelocityCredit.AdminApiClient.Tests/
+│   └── VelocityCredit.Ui.Tests/
+├── docs/                               # Extended documentation
+├── PROJECT_STRUCTURE.md
+├── PROJECT_FLOW.md
+├── DATABASE_GUIDE.md
+├── API_REFERENCE.md
+└── LEARN_THIS_PROJECT.md
+```
+
+---
+
+## Installation
+
+### Prerequisites
+
+| Requirement | Version |
 |---|---|
-| **Notebook** | [`Phase_4_1_Credit_Scoring_Model_Training.ipynb`](docs/PhasePlans/Phase4PartialPlan/notebooks/Phase_4_1_Credit_Scoring_Model_Training.ipynb) |
-| **Algorithm** | LightGBM binary classifier |
-| **Dataset** | CreditRiskModelling CIBIL — ~50K Indian records (Kaggle) |
-| **Target** | `Approved_Flag ∈ {P1,P2,P3,P4}` → default (P3/P4) vs non‑default (P1/P2) |
-| **Why no CIBIL as input?** | Avoids data leakage — CIBIL itself encodes repayment history, which **is** the target. VelocityCredit *computes* the score rather than consuming it. |
-| **Output** | Probability of default (PD) → mapped to a **0–1000** VelocityScore (`(1 − PD) × 1000`, see `CreditAssessment.SetScoringResult`) |
+| .NET SDK | 10.0 (see `global.json`) |
+| SQL Server | 2022+ or SQL Express (or Docker) |
+| Docker Desktop | Latest (for Aspire SQL container) |
+| Node.js | Not required (Blazor WASM only) |
 
-**How it is used in the project:** when a borrower submits a loan application, the orchestrator extracts **9 features** (age, employment, income, existing EMIs, delinquencies, …) from the borrower profile + smart statement, invokes the ONNX session via `OnnxCreditScoringService`, persists a `CreditAssessment` **linked to the `LoanApplicationId`**, and the `RiskFactorDeriver` populates human‑readable risk factors + improvement suggestions.
-
-```csharp
-// Orchestrated through GetCreditScoreQuery → GetCreditScoreQueryHandler
-var features  = _featureMapper.MapToCreditScoring(borrower, smartStatement);
-var pd        = await _creditScoring.PredictAsync(features);   // ONNX call
-var velocity  = _scoreMapper.ToVelocityScale(pd);               // 0–1000 scale
-assessment.LinkToApplication(request.LoanApplicationId);
-assessment.SetRiskFactors(_riskFactorDeriver.Derive(features, pd));
-```
-
-**Example request → response:**
-```http
-POST /api/v1/ai/credit-score
-{
-  "borrowerId":        "…",
-  "loanProductId":     "…",
-  "loanApplicationId": "…",
-  "loanAmount":        500000,
-  "tenureMonths":      36,
-  "proposedEmi":       17088
-}
-
-200 OK
-{
-  "success": true,
-  "message": "Credit score assessed successfully",
-  "data": {
-    "assessmentId":         "…",
-    "velocityScore":        742,                   // 0–1000
-    "riskLevel":            "Low",
-    "defaultProbability":   0.081,                 // admin-only field
-    "approvalProbability":  0.78,
-    "riskFactors":          ["high_existing_emi_ratio"],
-    "improvementSuggestions":["Close dormant credit cards to lower utilization"],
-    "modelVersion":         "v1.0",
-    "assessedAt":           "2026-04-18T19:46:47Z"
-  }
-}
-```
-
-Retrieve the latest assessment:
-```http
-GET  /api/v1/ai/credit-score/{borrowerId}
-GET  /api/v1/ai/credit-score/application/{applicationId}
-```
-
----
-
-### 🛍️ Model 2 — Loan Product Recommendation
-
-| | |
-|---|---|
-| **Notebook** | [`Phase_4_2_Loan_Recommendation_Model_Training.ipynb`](docs/PhasePlans/Phase4PartialPlan/notebooks/Phase_4_2_Loan_Recommendation_Model_Training.ipynb) |
-| **Algorithm** | XGBoost multi‑class (4 classes) |
-| **Dataset** | Lending Club 2.26M US loans, **re‑scaled to India** (USD→INR via PPP ×20, FICO→CIBIL mapping, US NBFC rate band) |
-| **Classes** | `0 = Personal`, `1 = Business`, `2 = Education`, `3 = Emergency` |
-| **Tricky bit** | Raw data is 97.8% Personal → we use **inverse‑frequency class weights** instead of SMOTE, and exclude rejected rows (no ground‑truth product labels). |
-| **Status** | ⚠️ Marked as *synthetic prototype*; true product recommendation retraining is planned once production data arrives. |
-
-**How it is used in the project:** after the credit score is known, the orchestrator asks this model *"which product suits this borrower?"*. The top prediction powers the **`/loan-recommendations`** UI page and is surfaced to the chatbot's `LoanProductPlugin`.
-
-**Example:**
-```http
-GET /api/v1/ai/recommendations/{borrowerId}
-
-200 OK
-{
-  "success": true,
-  "message": "Recommendations retrieved successfully",
-  "data": {
-    "borrowerId": "…",
-    "recommendations": [
-      {
-        "loanProductId":      "…",
-        "productCode":        "BUSINESS",
-        "productName":        "Business Growth Loan",
-        "probability":        0.71,
-        "isEligible":         true,
-        "reasoning":          "Strong savings rate and business income signals",
-        "minAmount":          100000,
-        "maxAmount":          2000000,
-        "interestRateRange":  "13.5%–16.0%"
-      },
-      {
-        "loanProductId":      "…",
-        "productCode":        "PERSONAL",
-        "productName":        "Personal Loan",
-        "probability":        0.22,
-        "isEligible":         true,
-        "minAmount":          50000,
-        "maxAmount":          1000000,
-        "interestRateRange":  "14.0%–18.0%"
-      }
-    ],
-    "generatedAt": "2026-04-18T19:46:47Z",
-    "expiresAt":   "2026-04-25T19:46:47Z"
-  }
-}
-```
-
----
-
-### 🚨 Model 3 — Spending Anomaly Detection
-
-| | |
-|---|---|
-| **Notebook** | [`Phase_4_4a_Spending_Anomaly_Detection.ipynb`](docs/PhasePlans/Phase4PartialPlan/notebooks/Phase_4_4a_Spending_Anomaly_Detection.ipynb) |
-| **Algorithm** | **Isolation Forest** (unsupervised) **+ XGBoost** (supervised) ensemble |
-| **Explainability** | SHAP TreeExplainer — per‑transaction "why was this flagged" |
-| **Dataset** | IEEE‑CIS Fraud Detection — ~590K real transactions, ~3.5% fraud rate |
-| **Benchmark** | 0.92+ AUC‑ROC (Fraud Dataset Benchmark, arXiv 2208.14417) |
-| **Purpose** | Catches **suspicious spending spikes**, round‑tripping, structuring, and sudden behavioural changes in a borrower's transactions. |
-
-**How it is used in the project:** auto‑runs **immediately after a statement upload** via `RunAiAssessmentsOnParsedLogHandler` subscribing to `TransactionLogParsedEvent`. Every flagged row is persisted as an `AnomalyAlert`; underwriters can dismiss false positives.
-
-**Example:**
-```http
-GET  /api/v1/ai/anomalies/{borrowerId}?status=open
-POST /api/v1/ai/anomalies/{alertId}/dismiss
-
-200 OK
-{
-  "success": true,
-  "message": "Anomaly alerts retrieved successfully",
-  "data": [
-    {
-      "id":                "6f5b7c2e-8c44-4f4d-9c4f-1d2e3a4b5c6d",
-      "alertType":         "SpendingSpike",
-      "severity":          "High",
-      "title":             "Unusual spending spike detected",
-      "description":       "Transaction is 18× the borrower's monthly average.",
-      "anomalyScore":      0.94,
-      "transactionRecordId":"…",
-      "transactionDate":   "2026-04-12T11:02:00Z",
-      "transactionAmount": 124500,
-      "status":            "Open",
-      "detectedAt":        "2026-04-12T11:02:04Z"
-    }
-  ]
-}
-```
-
----
-
-### ❤️ Model 4 — Financial Health Classification
-
-| | |
-|---|---|
-| **Notebook** | [`Colab_4_4b_FinancialHealth_v3.ipynb`](docs/PhasePlans/Phase4PartialPlan/notebooks/Colab_4_4b_FinancialHealth_v3.ipynb) |
-| **Algorithm** | Calibrated Random Forest inside a scikit‑learn `Pipeline` (SimpleImputer + clipping + RF) |
-| **Dataset** | Kaggle "Give Me Some Credit" — 150K real records |
-| **v3 improvements** | 80/20 held‑out split (honest test eval), pipeline‑based preprocessing (no CV leakage), unbiased calibration curves |
-| **Output** | `HealthBand ∈ {Excellent, Good, Fair, Poor}` + probability, savings‑rate signal, DTI signal |
-
-**How it is used in the project:** the same `TransactionLogParsedEvent` fan‑out triggers `GetFinancialHealthQuery`. The result powers the `FinancialInsights.razor` borrower page, the Admin AI Dashboard aggregation, and the chatbot's `BorrowerProfilePlugin`.
-
-**Example:**
-```http
-GET /api/v1/ai/financial-health/{borrowerId}
-
-200 OK
-{
-  "success": true,
-  "message": "Financial health assessment retrieved successfully",
-  "data": {
-    "borrowerId":              "…",
-    "healthCategory":          "Good",
-    "healthScore":             78,                 // 0–100
-    "delinquencyProbability":  0.12,               // 0.0–1.0
-    "savingsRate":             0.22,
-    "dtiRatio":                0.31,
-    "recommendations":         ["Increase emergency fund to 6× monthly expense"],
-    "topRiskFactors": [
-      { "feature": "debt_to_income", "contribution": 0.18, "description": "High debt-to-income ratio" },
-      { "feature": "emergency_fund", "contribution": 0.09, "description": "Low emergency savings"     }
-    ],
-    "modelVersion": "v3.0",
-    "thresholdsUsed": { "healthyMax": 0.10, "atRiskMax": 0.50 },
-    "assessedAt":    "2026-04-18T19:46:47Z"
-  }
-}
-```
-
----
-
-## 💬 The AI Chatbot
-
-The chatbot is a **Semantic Kernel** agent that talks to the borrower in natural language and can **call real MediatR handlers** as tools.
-
-<table>
-<tr>
-<td width="40%" valign="top">
-
-### 🔧 Tech Stack
-- **LLM:** OpenAI GPT‑5.4 Nano (configurable)
-- **SDK:** Microsoft Semantic Kernel
-- **Fallback:** FAQ‑only mode when no API key
-- **Auth:** Reads borrower from `ICurrentUser` — **never** from LLM input (prevents prompt‑injection identity spoofing)
-
-</td>
-<td width="60%" valign="top">
-
-### 🧰 Plugins (Tools the LLM can call)
-
-| Plugin | What it can answer |
-|---|---|
-| `EmiCalculatorPlugin` | *"What's the EMI for ₹5 L over 36 months at 12%?"* |
-| `FaqPlugin` | 15 lending FAQs — CIBIL, documents, processing time, prepayment |
-| `BorrowerProfilePlugin` | *"Show my active loans"*, *"What's my latest credit score?"*, *"Summarize my last statement"* |
-| `LoanProductPlugin` | *"What loan products do you offer?"*, *"Show me business loans"* — queries `LoanProduct` entities |
-| `EligibilityPlugin` | *"Am I eligible for a ₹5 L personal loan?"* — combines credit score + income + DTI |
-
-</td>
-</tr>
-</table>
-
-### 🔑 API Key Setup
+### Clone
 
 ```bash
-# Development (.NET User Secrets)
-cd src/VelocityCredit.Api
-dotnet user-secrets set "AI:OpenAI:ApiKey" "sk-your-openai-key-here"
-
-# Production / CI
-export AI__OpenAI__ApiKey="sk-your-openai-key-here"
-```
-
-> ⚠️ **Never commit an API key.** Placeholders in `appsettings.json` are always empty strings.
-
-### 💬 Example Conversation
-
-```
-👤 User:  "What's my credit score and why did it drop?"
-
-🤖 Bot:   [calls BorrowerProfilePlugin.GetLatestCreditScore]
-          [calls BorrowerProfilePlugin.GetScoreHistory]
-
-          "Your latest Velocity Credit score is 712 (Good), down from 738
-           last month. The top driver is a ₹42k entertainment spike in
-           March, which pushed your credit‑utilization ratio from 28% to
-           47%. Keep utilization under 30% for 2 months and you'll likely
-           climb back above 735."
-
-👤 User:  "Can I afford a ₹5 lakh loan?"
-
-🤖 Bot:   [calls EmiCalculatorPlugin.CalculateEmi(500000, 36, 14)]
-
-          "At 14% over 36 months, the EMI would be ₹17,088. Your current
-           free cash flow after EMIs is ~₹22k/mo, so it's affordable but
-           tight. A 48‑month tenure drops the EMI to ₹13,665."
-```
-
-### 🏥 Readiness Probe
-
-```http
-GET /health/ai
-
-{
-  "status": "Healthy",
-  "checks": [
-    { "name": "openai",                   "status": "Healthy" },
-    { "name": "onnx.creditScoring",       "status": "Healthy" },
-    { "name": "onnx.loanRecommendation",  "status": "Healthy" },
-    { "name": "onnx.anomalyDetection",    "status": "Healthy" },
-    { "name": "onnx.financialHealth",     "status": "Healthy" },
-    { "name": "chatbot",                  "status": "Healthy" }
-  ],
-  "totalDuration": "00:00:00.0123456"
-}
-```
-
-📖 Full spec: **[`docs/gap-analysis/GAP_04_AI_CHATBOT_OPENAI.md`](docs/gap-analysis/GAP_04_AI_CHATBOT_OPENAI.md)**
-
----
-
-## 🏗️ Architecture at a Glance
-
-```
-╔══════════════════════════════════════════════════════════════════════╗
-║                  VelocityCredit.AppHost (.NET Aspire)                ║
-║        Dashboard · OpenTelemetry · Health Checks · Polly             ║
-╚══════════════════════════════════════════════════════════════════════╝
-           │                       │                       │
-           ▼                       ▼                       ▼
-   ┌──────────────┐        ┌──────────────┐        ┌──────────────┐
-   │  Web (Blazor │        │     Api      │        │   AdminApi   │
-   │   + MudBlazor│        │  (borrower)  │        │ (loan officer)│
-   └──────────────┘        └──────┬───────┘        └──────┬───────┘
-                                  │                       │
-                                  ▼                       ▼
-   ┌───────────────────────────────────────────────────────────────┐
-   │              VelocityCredit.Application (MediatR)              │
-   │  ┌─────────────────────────────────────────────────────────┐  │
-   │  │  Event-driven orchestration:                             │  │
-   │  │   Upload → Parse → Categorize (GPT-5.4 + keyword         │  │
-   │  │   fallback) → SmartStatement → TransactionLogParsedEvent │  │
-   │  │    ↳ RunAiAssessmentsOnParsedLogHandler fans out to      │  │
-   │  │      Anomaly + FinancialHealth                           │  │
-   │  │   On-demand: CreditScore (linked to LoanApplicationId)   │  │
-   │  │   + LoanRecommendation + Chatbot plugins                 │  │
-   │  │  Behaviors: Validation · Transaction · Idempotency ·     │  │
-   │  │             Performance · AdminAudit                     │  │
-   │  └─────────────────────────────────────────────────────────┘  │
-   └───────────┬────────────────────────┬───────────────────────────┘
-               ▼                        ▼
-   ┌─────────────────────┐    ┌──────────────────────────────────┐
-   │  Domain (entities,  │    │  Infrastructure                   │
-   │  value objects,     │    │   EF Core 10 · SQL Server         │
-   │  Result<T>, events) │    │   Razorpay SDK · Azure Blob       │
-   └─────────────────────┘    │   ONNX Runtime · Semantic Kernel  │
-                              │   OpenAI (categorization+chatbot) │
-                              └──────────────────────────────────┘
-```
-
-**Principles:** Clean Architecture · CQRS + MediatR · `Result<T>` · Optimistic concurrency (`rowversion`) · Soft delete · Automatic audit tracking · Zero dependencies in Domain.
-
----
-
-## 🗺️ Project Status Dashboard
-
-> **Note:** `docs/PROJECT_ROADMAP.md` is historical and predates Phases 2–5. The status below reflects the **actual state of the `src/` tree** (verified April 2026).
-
-<table>
-<tr>
-<th>Phase</th><th>Scope</th><th>Status</th>
-</tr>
-<tr><td><b>1 · Foundation</b></td><td>Clean Architecture, Aspire, Auth, CQRS pipeline, tests, Scalar/OpenAPI</td><td>✅ Complete</td></tr>
-<tr><td><b>2 · Lending</b></td><td>Domain (Borrower, LoanApplication, Loan, EMI, Guarantor, Document, LoanProduct), multi-step application wizard, EMI engine, KYC upload</td><td>✅ Complete</td></tr>
-<tr><td><b>3 · Payments + Log Analyzer</b></td><td>Razorpay orchestration, webhook verification, auto-debit mandates, disbursements, CSV/XLS/PDF parsers, 30-category GPT categorization with keyword fallback, smart statement generator</td><td>✅ Complete</td></tr>
-<tr><td><b>4 · AI Features</b></td><td>4 ONNX models (credit, recommendation, anomaly, health) + feature mappers + SHA-256 integrity + warmup, Semantic Kernel chatbot with <b>5 plugins</b>, credit assessment linked to <code>LoanApplicationId</code>, risk factor deriver, AI dashboard aggregation, event-driven orchestration (<code>TransactionLogParsedEvent</code>)</td><td>✅ Largely Complete</td></tr>
-<tr><td><b>5 · Admin</b></td><td>Separate <code>AdminApi</code> / <code>AdminWeb</code> / <code>AdminUi</code> / <code>AdminApiClient</code> projects, reconciliation engine, audit log, KYC queue & review, RBAC (roles, permissions, user-roles, user-permissions), admin AI dashboard</td><td>✅ Largely Complete</td></tr>
-<tr><td><b>6 · Profile</b></td><td>Identity entities for roles/permissions in place; TOTP 2FA, document vault, notification preferences</td><td>🔨 In Progress</td></tr>
-</table>
-
-📋 Full roadmap: **[`docs/PROJECT_ROADMAP.md`](docs/PROJECT_ROADMAP.md)**
-
----
-
-## 🛠️ Tech Stack
-
-<table>
-<tr>
-<td width="33%" valign="top">
-
-### ⚙️ Core
-- .NET 10 · ASP.NET Core
-- EF Core 10 · SQL Server
-- .NET Aspire (orchestration)
-- MediatR · FluentValidation
-- OpenTelemetry · Polly
-
-</td>
-<td width="33%" valign="top">
-
-### 🧠 AI & ML
-- ONNX Runtime · ML.NET
-- LightGBM · XGBoost · RF · IsolationForest
-- SHAP (explainability)
-- Microsoft Semantic Kernel
-- OpenAI GPT‑5.4 Nano
-
-</td>
-<td width="33%" valign="top">
-
-### 🧪 Quality & UX
-- xUnit · Moq · FluentAssertions
-- Testcontainers · Respawn
-- bUnit · WCAG 2.1
-- Blazor WebAssembly · MudBlazor
-- Scalar (OpenAPI)
-
-</td>
-</tr>
-</table>
-
----
-
-## ⚡ Quick Start
-
-```bash
-# 1. Clone
 git clone https://github.com/chethandvg/velocity_credit.git
 cd velocity_credit
-
-# 2. Configure the OpenAI key (chatbot + categorization)
-cd src/VelocityCredit.Api
-dotnet user-secrets set "AI:OpenAI:ApiKey" "sk-your-openai-key-here"
-cd ../..
-
-# 3. Run everything with Aspire
-dotnet run --project src/VelocityCredit.AppHost
 ```
 
-The **Aspire Dashboard** opens on `http://localhost:15001` with live endpoints, logs, and traces.
+---
 
-> 📖 Step‑by‑step onboarding for every capability (analyzer, statements, AI, chatbot, orchestration): **[QUICKSTART.md](QUICKSTART.md)**
+## Configuration
 
-### 🏦 Credit Bureau integration
+### Environment Variables
 
-A borrower's CIBIL score is obtained via a pluggable `IBureauService` abstraction, not from their uploaded bank statements. This keeps the ONNX credit model free of circular features and lets real bureau providers (TransUnion CIBIL / Experian) be wired in later without touching handlers, UI, or contracts.
+Copy and fill in the required values:
 
-```jsonc
-// src/VelocityCredit.Api/appsettings.json
-"Bureau": {
-  "Provider": "Mock",          // "Mock" (default) | "Cibil" | "Experian"
-  "CacheValidityDays": 90,     // skip re-pull within this window
-  "SimulatedFailureRate": 0.0, // [0..1] — negative-path testing only
-  "MockMaxLatencyMs": 150
-},
-"Features": {
-  // Auto-run a bureau check at the end of the bank-statement upload
-  // flow so the user sees the score on the same page.
-  "AutoBureauCheckOnStatement": true
+```bash
+cp src/VelocityCredit.Api/appsettings.Development.json.example src/VelocityCredit.Api/appsettings.Development.json
+```
+
+### Required Configuration Sections
+
+#### JWT (required)
+```json
+{
+  "Jwt": {
+    "Secret": "your-super-secret-key-minimum-32-characters-long",
+    "Issuer": "LoanFlow",
+    "Audience": "LoanFlow.Client",
+    "AccessTokenExpiryMinutes": 60,
+    "RefreshTokenExpiryDays": 7
+  }
 }
 ```
 
-Endpoints:
-- `POST /api/v1.0/borrower/bureau-check` — borrower triggers for self (rate-limited 3/min).
-- `POST /api/v1.0/borrower/bureau-check/{borrowerId}?force=true` — admin force-refresh.
-- `GET  /api/v1.0/borrower/bureau-check/{borrowerId}/history` — admin audit trail.
+#### Razorpay (required for payments)
+```json
+{
+  "Razorpay": {
+    "KeyId": "rzp_test_your_key_id",
+    "KeySecret": "your_key_secret",
+    "WebhookSecret": "your_webhook_secret",
+    "MaxWebhookBodyBytes": 65536,
+    "Mode": "Test"
+  }
+}
+```
 
-Every call is stored in the append-only `BureauCheckHistory` table with full provenance, and the score on `Borrower.CibilScore` is stamped with `CibilScoreSource`, `CibilScoreCheckedAtUtc`, `CibilScoreExpiresAtUtc`, and `CibilScoreProviderReference`. Swapping the mock for a real provider is a one-implementation-class change in `Infrastructure/Bureau/`.
+#### AI (required for AI endpoints)
+```json
+{
+  "AI": {
+    "OpenAiApiKey": "sk-...",
+    "OpenAiModel": "gpt-4o",
+    "EnableWarmup": true
+  }
+}
+```
 
----
+#### Bureau (mock for development)
+```json
+{
+  "Bureau": {
+    "Provider": "Mock"
+  }
+}
+```
 
-## 📚 Documentation Hub
-
-| Document | What's inside |
-|---|---|
-| **[QUICKSTART.md](QUICKSTART.md)** | 5‑minute setup, per‑feature tutorials, troubleshooting |
-| **[docs/PRESENTATION_OUTLINE.md](docs/PRESENTATION_OUTLINE.md)** | 🎤 Slide‑by‑slide PPT outline (requirement → models → chatbot → future) |
-| **[docs/PROJECT_ROADMAP.md](docs/PROJECT_ROADMAP.md)** | Full 6‑phase delivery plan |
-| **[docs/SYSTEM_ARCHITECTURE_OVERVIEW.md](docs/SYSTEM_ARCHITECTURE_OVERVIEW.md)** | Module architecture & data flows |
-| **[docs/FRONTEND_SCREENS_MAP.md](docs/FRONTEND_SCREENS_MAP.md)** | All 48 planned UI screens |
-| **[docs/gap-analysis/GAP_01…05](docs/gap-analysis/)** | Requirement‑vs‑implementation gap analyses (analyzer, statement, AI, chatbot, orchestration) |
-| **[docs/PhasePlans/Phase4PartialPlan/notebooks/](docs/PhasePlans/Phase4PartialPlan/notebooks/)** | 4 Colab notebooks + exported ONNX models |
-| **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** | Clean Architecture patterns |
-| **[docs/AUTHENTICATION_GUIDE.md](docs/AUTHENTICATION_GUIDE.md)** | JWT auth & security |
-| **[tests/TESTING_GUIDE.md](tests/TESTING_GUIDE.md)** | Testing strategy |
-
----
-
-## 🧪 Testing
-
-```bash
-dotnet test                                         # everything
-dotnet test tests/VelocityCredit.UnitTests          # domain + handlers
-dotnet test tests/VelocityCredit.IntegrationTests   # full HTTP → DB (Testcontainers)
-dotnet test tests/VelocityCredit.ApiClient.Tests    # typed HTTP client
-dotnet test tests/VelocityCredit.Ui.Tests           # Blazor WCAG 2.1
+#### Database
+```json
+{
+  "ConnectionStrings": {
+    "Sql": "Server=localhost\\SQLEXPRESS;Database=LoanFlowDb;Trusted_Connection=True;TrustServerCertificate=True"
+  }
+}
 ```
 
 ---
 
-## 🤝 Contributing
+## Running Locally
 
-1. Respect layer boundaries — Domain has **zero** external dependencies.
-2. New feature = new **Command/Query + Handler + Validator** (+ tests).
-3. Always include `RowVersion` on entity updates.
-4. Update the corresponding **gap‑analysis** doc if you close a gap.
-5. Use `📋 Planned` · `🔨 In Progress` · `✅ Complete` · `🔮 Future` status markers.
+### Option 1: .NET Aspire (Recommended)
 
-📖 [Development Guide](docs/DEVELOPMENT_GUIDE.md)
+Starts everything (Customer API + Admin API + Customer Web + Admin Web + SQL Server Docker container):
+
+```bash
+cd src/VelocityCredit.AppHost
+dotnet run
+```
+
+Open the **Aspire Dashboard** at `http://localhost:15012` to see all running services.
+
+### Option 2: Local SQL Server
+
+```bash
+# Use local SQL Express instead of Docker
+$env:VELOCITYCREDIT_USE_LOCAL_DB="true"
+cd src/VelocityCredit.AppHost
+dotnet run
+```
+
+### Option 3: API Only
+
+```bash
+cd src/VelocityCredit.Api
+dotnet run
+```
 
 ---
 
-<div align="center">
+## Database Setup
 
-**Built with ☕, CQRS, and a healthy respect for Clean Architecture.**
+### Apply Migrations
 
-**Maintained by** · Velocity Credit Development Team &nbsp;·&nbsp; **Last Updated** · 2026‑04‑18
+```bash
+dotnet ef database update \
+    --project src/VelocityCredit.Infrastructure \
+    --startup-project src/VelocityCredit.Api
+```
 
-</div>
+### Seed Initial Data
+
+```bash
+# Initialize roles and permissions via Admin API:
+POST https://localhost:7124/api/admin/v1/initialization/seed
+```
+
+This creates all system roles (Borrower, Manager, Admin) and all permission definitions.
+
+---
+
+## API Reference
+
+Interactive API documentation (Scalar UI) is available at runtime:
+- **Customer API:** `https://localhost:7123/scalar/v1`
+- **Admin API:** `https://localhost:7124/scalar/v1`
+
+See [`API_REFERENCE.md`](API_REFERENCE.md) for the complete endpoint documentation.
+
+### Quick Start
+
+```bash
+# 1. Register
+curl -X POST https://localhost:7123/api/v1/authentication/register \
+  -H "Content-Type: application/json" \
+  -d '{"email":"user@example.com","password":"SecurePass123!","firstName":"Jane","lastName":"Doe"}'
+
+# 2. Use the returned accessToken in subsequent requests:
+curl https://localhost:7123/api/v1/loan-products \
+  -H "Authorization: Bearer eyJ..."
+```
+
+---
+
+## Screenshots Section
+
+> Screenshots of the customer portal, admin dashboard, AI credit assessment page, and payment flows.  
+> *(Add screenshots here for portfolio presentation)*
+
+---
+
+## Deployment
+
+### Environment Targets
+
+| Environment | Configuration File | Notes |
+|---|---|---|
+| Development | `appsettings.Development.json` | Mock bureau, Docker SQL |
+| Staging | `appsettings.Staging.json` | Real Razorpay test keys |
+| Production | `appsettings.Production.json` | Real keys, HTTPS enforced |
+
+### Docker / Containers
+
+The Aspire AppHost generates Docker Compose-compatible configurations for all services. For production, deploy each project as a separate container:
+
+```bash
+docker build -t loanflow-api -f src/VelocityCredit.Api/Dockerfile .
+docker build -t loanflow-admin-api -f src/VelocityCredit.AdminApi/Dockerfile .
+```
+
+### Health Checks
+
+Before routing traffic, verify all health checks pass:
+```bash
+curl https://your-domain.com/health
+curl https://your-domain.com/health/razorpay
+curl https://your-domain.com/health/ai
+```
+
+---
+
+## Performance
+
+- **EF Core retry policy:** 5 retries with 30-second exponential backoff
+- **ONNX InferenceSession:** Singleton (thread-safe), zero per-request allocation
+- **JWT claims-based auth:** Zero DB hits per request for authorization
+- **Dashboard denormalization:** Outstanding balance, overdue count cached on Loan entity
+- **DashboardSnapshotJob:** Pre-computes admin dashboard metrics hourly
+- **Structured logging:** `[LoggerMessage]` source generators eliminate boxing allocations
+
+---
+
+## Security
+
+- ✅ JWT with HMAC-SHA256 signing, clock skew tolerance
+- ✅ Rotating refresh tokens (revoked on use)
+- ✅ Aadhaar: SHA-256 hash + only last 4 digits stored
+- ✅ Razorpay webhook: HMAC-SHA256 signature verification on every event
+- ✅ Webhook DoS protection: 64KB body cap with bounded reads
+- ✅ Bureau rate limiting: 3 calls/min per user (cost protection)
+- ✅ GHSA-vh55-786g-wjwj: Explicit `System.Security.Cryptography.Xml` version pin
+- ✅ Soft delete: No hard deletes, full audit trail
+- ✅ HTTP/HTTPS: Redirect enforced in non-dev environments
+- ✅ CORS: Locked to known Blazor origins in production
+
+---
+
+## Testing
+
+```bash
+# Unit tests
+dotnet test tests/VelocityCredit.UnitTests
+
+# Integration tests (requires Docker for SQL Server container)
+dotnet test tests/VelocityCredit.IntegrationTests
+
+# UI component tests
+dotnet test tests/VelocityCredit.Ui.Tests
+
+# API client contract tests
+dotnet test tests/VelocityCredit.ApiClient.Tests
+dotnet test tests/VelocityCredit.AdminApiClient.Tests
+```
+
+**Test stack:**
+- xUnit 2.9 + Moq 4.20 + FluentAssertions 7.0
+- Testcontainers.MsSql (real SQL Server in Docker)
+- Respawn (database reset between integration tests)
+- bunit (Blazor component testing)
+- Playwright (E2E flows)
+- Bogus (test data generation)
+
+---
+
+## Troubleshooting
+
+**"Database connection string not configured"**  
+→ Ensure `ConnectionStrings:Sql` is set in `appsettings.Development.json` or set `VELOCITYCREDIT_USE_LOCAL_DB=true` for Aspire with local SQL Express.
+
+**"JWT configuration is missing"**  
+→ Ensure `Jwt:Secret` (minimum 32 characters), `Jwt:Issuer`, and `Jwt:Audience` are configured.
+
+**AI health check failing**  
+→ ONNX model files must exist in `src/VelocityCredit.Infrastructure/AI/Models/`. Check `model_registry.json` SHA-256 hashes match the actual files.
+
+**Razorpay webhook signature mismatch**  
+→ Verify `Razorpay:WebhookSecret` matches the webhook secret configured in the Razorpay dashboard.
+
+**Bureau check 429 Too Many Requests**  
+→ Rate limit: 3 requests per minute per user. Wait 60 seconds or test with a different user account.
+
+---
+
+## Roadmap
+
+- [ ] Push notifications (FCM/APNs) via SendGrid
+- [ ] Co-applicant/joint loan application support
+- [ ] Real bureau provider integration (CIBIL/Experian API)
+- [ ] Loan statement PDF generation
+- [ ] Multi-currency support
+- [ ] Mobile app (MAUI)
+- [ ] Azure/AWS deployment manifests
+- [ ] Admin bulk operations (bulk KYC, bulk disbursement)
+
+See [`docs/PROJECT_ROADMAP.md`](docs/PROJECT_ROADMAP.md) for the full phase-by-phase roadmap.
+
+---
+
+## Contributing
+
+1. Fork the repository
+2. Create a feature branch: `git checkout -b feature/your-feature-name`
+3. Follow the existing CQRS + Clean Architecture patterns
+4. Add unit tests for domain logic and integration tests for API endpoints
+5. Ensure `dotnet build` and `dotnet test` pass cleanly
+6. Submit a pull request with a clear description
+
+---
+
+## License
+
+MIT License — see [LICENSE](LICENSE) for details.
+
+---
+
+*Built with .NET 10, Clean Architecture, CQRS, Razorpay, ONNX Runtime, and Microsoft Semantic Kernel.*

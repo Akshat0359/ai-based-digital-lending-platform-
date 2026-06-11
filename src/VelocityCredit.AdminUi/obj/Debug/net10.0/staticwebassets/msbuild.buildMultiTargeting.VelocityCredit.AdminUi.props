@@ -1,0 +1,3 @@
+﻿<Project>
+  <Import Project="..\build\VelocityCredit.AdminUi.props" />
+</Project>

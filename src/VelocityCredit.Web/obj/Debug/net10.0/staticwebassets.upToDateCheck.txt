@@ -1,0 +1,16 @@
+wwwroot\favicon.ico
+wwwroot\index.html
+wwwroot\js\razorpay-checkout.js
+wwwroot\sample-data\weather.json
+wwwroot\appsettings.Development.json
+wwwroot\appsettings.json
+wwwroot\appsettings.Production.json
+wwwroot\appsettings.Staging.json
+C:\Users\HP\Desktop\major_project\velocity_credit\src\VelocityCredit.Web\wwwroot\favicon.ico
+C:\Users\HP\Desktop\major_project\velocity_credit\src\VelocityCredit.Web\wwwroot\index.html
+C:\Users\HP\Desktop\major_project\velocity_credit\src\VelocityCredit.Web\wwwroot\js\razorpay-checkout.js
+C:\Users\HP\Desktop\major_project\velocity_credit\src\VelocityCredit.Web\wwwroot\sample-data\weather.json
+C:\Users\HP\Desktop\major_project\velocity_credit\src\VelocityCredit.Web\wwwroot\appsettings.Development.json
+C:\Users\HP\Desktop\major_project\velocity_credit\src\VelocityCredit.Web\wwwroot\appsettings.json
+C:\Users\HP\Desktop\major_project\velocity_credit\src\VelocityCredit.Web\wwwroot\appsettings.Production.json
+C:\Users\HP\Desktop\major_project\velocity_credit\src\VelocityCredit.Web\wwwroot\appsettings.Staging.json

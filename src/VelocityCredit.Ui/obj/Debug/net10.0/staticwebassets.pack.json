@@ -1,0 +1,49 @@
+{
+  "Files": [
+    {
+      "Id": "C:\\Users\\HP\\Desktop\\major_project\\velocity_credit\\src\\VelocityCredit.Ui\\wwwroot\\css\\landing.css",
+      "PackagePath": "staticwebassets\\css\\landing.css"
+    },
+    {
+      "Id": "C:\\Users\\HP\\Desktop\\major_project\\velocity_credit\\src\\VelocityCredit.Ui\\wwwroot\\css\\loading.css",
+      "PackagePath": "staticwebassets\\css\\loading.css"
+    },
+    {
+      "Id": "C:\\Users\\HP\\Desktop\\major_project\\velocity_credit\\src\\VelocityCredit.Ui\\wwwroot\\js\\downloads.js",
+      "PackagePath": "staticwebassets\\js\\downloads.js"
+    },
+    {
+      "Id": "C:\\Users\\HP\\Desktop\\major_project\\velocity_credit\\src\\VelocityCredit.Ui\\wwwroot\\js\\landing.js",
+      "PackagePath": "staticwebassets\\js\\landing.js"
+    },
+    {
+      "Id": "C:\\Users\\HP\\Desktop\\major_project\\velocity_credit\\src\\VelocityCredit.Ui\\wwwroot\\velocitycredit-theme-tokens.css",
+      "PackagePath": "staticwebassets\\velocitycredit-theme-tokens.css"
+    },
+    {
+      "Id": "C:\\Users\\HP\\Desktop\\major_project\\velocity_credit\\src\\VelocityCredit.Ui\\wwwroot\\velocitycredit-ui.css",
+      "PackagePath": "staticwebassets\\velocitycredit-ui.css"
+    },
+    {
+      "Id": "obj\\Debug\\net10.0\\staticwebassets\\msbuild.VelocityCredit.Ui.Microsoft.AspNetCore.StaticWebAssetEndpoints.props",
+      "PackagePath": "build\\Microsoft.AspNetCore.StaticWebAssetEndpoints.props"
+    },
+    {
+      "Id": "obj\\Debug\\net10.0\\staticwebassets\\msbuild.VelocityCredit.Ui.Microsoft.AspNetCore.StaticWebAssets.props",
+      "PackagePath": "build\\Microsoft.AspNetCore.StaticWebAssets.props"
+    },
+    {
+      "Id": "obj\\Debug\\net10.0\\staticwebassets\\msbuild.build.VelocityCredit.Ui.props",
+      "PackagePath": "build\\VelocityCredit.Ui.props"
+    },
+    {
+      "Id": "obj\\Debug\\net10.0\\staticwebassets\\msbuild.buildMultiTargeting.VelocityCredit.Ui.props",
+      "PackagePath": "buildMultiTargeting\\VelocityCredit.Ui.props"
+    },
+    {
+      "Id": "obj\\Debug\\net10.0\\staticwebassets\\msbuild.buildTransitive.VelocityCredit.Ui.props",
+      "PackagePath": "buildTransitive\\VelocityCredit.Ui.props"
+    }
+  ],
+  "ElementsToRemove": []
+}
